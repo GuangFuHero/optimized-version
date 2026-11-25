@@ -106,10 +106,29 @@ export function buildStyle(name: PresetName = "light") {
           },
         };
       }
+      // Park and forest fills are nearly opaque from zoom 10, which would hide the hillshade under them.
+      if (layer.id === "landuse_park") {
+        return {
+          ...layer,
+          paint: { ...layer.paint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1] },
+        };
+      }
       // The extrusions below replace the flat footprints from this zoom on.
       if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };
       return layer;
     });
+
+  const hillshade = {
+    id: "hillshade",
+    type: "hillshade",
+    source: "dem",
+    paint: {
+      "hillshade-exaggeration": 0.35,
+      "hillshade-shadow-color": "#9aa5a8",
+      "hillshade-highlight-color": "#ffffff",
+      "hillshade-accent-color": "#c9d3d5",
+    },
+  };
 
   const extrusions = {
     id: "buildings-3d",
@@ -124,6 +143,8 @@ export function buildStyle(name: PresetName = "light") {
       "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
     },
   };
+  // Right above the land, so parks, water and roads draw over the shading.
+  styleLayers.splice(styleLayers.findIndex((layer) => layer.id === "earth") + 1, 0, hillshade as never);
   // Above the roads, below every label.
   styleLayers.splice(
     styleLayers.findIndex((layer) => layer.type === "symbol"),
@@ -142,6 +163,14 @@ export function buildStyle(name: PresetName = "light") {
         tiles: ["/tiles/protomaps/{z}/{x}/{y}"],
         maxzoom: 15,
         attribution: "© OpenStreetMap contributors, Protomaps",
+      },
+      dem: {
+        type: "raster-dem",
+        encoding: "terrarium",
+        tiles: ["/tiles/dem/{z}/{x}/{y}"],
+        tileSize: 512,
+        maxzoom: 12,
+        attribution: "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)",
       },
       buildings: {
         type: "vector",

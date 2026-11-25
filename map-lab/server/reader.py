@@ -56,11 +56,13 @@ class PMTilesReader:
         location: str,
         client: httpx.AsyncClient,
         limiter: asyncio.Semaphore,
+        etag: str | None = None,
     ):
         self._location = location
         self._remote = location.startswith(("http://", "https://"))
         self._client = client
         self._limiter = limiter
+        self._etag = etag
         self._header: HeaderDict | None = None
         self._root: list[Entry] = []
         self._leaves: OrderedDict[tuple[int, int], list[Entry]] = OrderedDict()
@@ -161,18 +163,26 @@ class PMTilesReader:
     async def _read(self, offset: int, length: int) -> bytes:
         if not self._remote:
             return await asyncio.to_thread(self._read_file, offset, length)
+        headers = {
+            "Range": f"bytes={offset}-{offset + length - 1}",
+            # Tile bytes must reach us exactly as stored.
+            "Accept-Encoding": "identity",
+        }
+        if self._etag:
+            headers["If-Match"] = self._etag
         async with self._limiter:
             try:
-                response = await self._client.get(
-                    self._location,
-                    headers={
-                        "Range": f"bytes={offset}-{offset + length - 1}",
-                        # Tile bytes must reach us exactly as stored.
-                        "Accept-Encoding": "identity",
-                    },
-                )
+                response = await self._client.get(self._location, headers=headers)
             except httpx.HTTPError as exc:
                 raise UpstreamError(f"upstream request failed: {exc!r}") from exc
+        if self._etag and (
+            response.status_code == 412 or response.headers.get("etag", self._etag) != self._etag
+        ):
+            raise UpstreamError(
+                f"{self._location} has changed: expected ETag {self._etag}, "
+                f"got {response.headers.get('etag', 'a precondition failure')}. "
+                "Update the pinned version and ETag in config.toml."
+            )
         if response.status_code != 206:
             raise UpstreamError(f"upstream answered {response.status_code}")
         return response.content

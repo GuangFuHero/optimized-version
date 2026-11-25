@@ -12,6 +12,16 @@
       "maxzoom": 15,
       "attribution": "© OpenStreetMap contributors, Protomaps"
     },
+    "dem": {
+      "type": "raster-dem",
+      "encoding": "terrarium",
+      "tiles": [
+        "/tiles/dem/{z}/{x}/{y}"
+      ],
+      "tileSize": 512,
+      "maxzoom": 12,
+      "attribution": "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)"
+    },
     "buildings": {
       "type": "vector",
       "tiles": [
@@ -41,6 +51,17 @@
       "source-layer": "earth",
       "paint": {
         "fill-color": "#ffffff"
+      }
+    },
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "dem",
+      "paint": {
+        "hillshade-exaggeration": 0.35,
+        "hillshade-shadow-color": "#9aa5a8",
+        "hillshade-highlight-color": "#ffffff",
+        "hillshade-accent-color": "#c9d3d5"
       }
     },
     {
@@ -121,6 +142,8 @@
           6,
           0,
           11,
+          0.45,
+          14,
           1
         ],
         "fill-color": [

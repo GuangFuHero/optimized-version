@@ -30,7 +30,7 @@ def create_app(config: Config) -> FastAPI:
             app.state.client = client
             app.state.limiter = limiter
             app.state.readers = {
-                name: PMTilesReader(source.location, client, limiter)
+                name: PMTilesReader(source.location, client, limiter, source.etag)
                 for name, source in config.sources.items()
             }
             yield

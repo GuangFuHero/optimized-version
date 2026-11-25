@@ -31,6 +31,36 @@ describe("generated light style", () => {
     expect(ids.indexOf("buildings-3d")).toBeLessThan(ids.indexOf("places_locality"));
   });
 
+  it("reads Terrarium elevation tiles from the tile server", () => {
+    expect(style.sources.dem).toMatchObject({
+      type: "raster-dem",
+      encoding: "terrarium",
+      tiles: ["/tiles/dem/{z}/{x}/{y}"],
+      tileSize: 512,
+      maxzoom: 12,
+    });
+    expect(style.sources.dem.attribution).toContain("Mapterhorn");
+  });
+
+  it("shades the terrain right above the land, below water and roads, without a terrain property", () => {
+    const ids = style.layers.map((l) => l.id);
+    expect(ids.indexOf("hillshade")).toBe(ids.indexOf("earth") + 1);
+    expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf("water"));
+    expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf("roads_highway"));
+    expect(layer("hillshade")).toMatchObject({ type: "hillshade", source: "dem" });
+    expect(layer("hillshade").paint).toEqual({
+      "hillshade-exaggeration": 0.35,
+      "hillshade-shadow-color": "#9aa5a8",
+      "hillshade-highlight-color": "#ffffff",
+      "hillshade-accent-color": "#c9d3d5",
+    });
+    expect(style).not.toHaveProperty("terrain");
+  });
+
+  it("lets the shading show through park and forest fills until zoom 14", () => {
+    expect(layer("landuse_park").paint["fill-opacity"]).toEqual(["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1]);
+  });
+
   it("stops the flat Protomaps buildings where the extrusions start", () => {
     expect(layer("buildings").maxzoom).toBe(15);
   });

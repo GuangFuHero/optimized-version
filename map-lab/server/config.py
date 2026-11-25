@@ -10,6 +10,7 @@ class Source:
     name: str
     version: str
     location: str  # http(s) URL or absolute file path
+    etag: str | None = None  # expected ETag of an unversioned remote file
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
             location = entry["url"]
         else:
             location = str(LAB_ROOT / entry["path"])
-        sources[name] = Source(name, str(entry["version"]), location)
+        sources[name] = Source(name, str(entry["version"]), location, entry.get("etag"))
     return Config(
         sources=sources,
         cache_dir=LAB_ROOT / raw["cache_dir"],
