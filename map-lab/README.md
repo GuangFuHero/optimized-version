@@ -48,14 +48,24 @@ Everything lives under `data/live/` (not committed):
 - `state.json`: what the browser shows, written about a second after the last change. It holds the view, active style, the editor's full text (even unsaved or invalid) with its problems, buildings source, layer visibility, graphics backend, canvas size, device (`phone` at 700 px wide or less, else `desktop`) and whether the editor has unsaved edits. The last tab to change wins.
 - `snapshots/<UTC time>-<device>.png` and `.json`: written by the **Share view** button (with an optional note). The PNG is exactly what the map canvas shows, at device resolution; the JSON has the state, the note and the server time. `latest.png` and `latest.json` copy the newest pair.
 
-From `map-lab/`, with the servers running:
+### The MCP server
+
+`server/mcp_server.py` is a stdio MCP server (the Python `mcp` SDK, in the server project so it shares its `uv` environment) that gives the supervisor these tools through the map-lab server's HTTP API; only `maplab_render` also needs the web app. After the branch is merged, register it once:
 
 ```
-cat data/live/state.json                                              # what the browser shows
-cd web && npx pnpm@11.24.0 render ../data/live/latest.json /tmp/out.png      # draw a saved state again, headless
-npx pnpm@11.24.0 render ../data/live/state.json /tmp/out.png --style ../styles/muted.json   # the same view with another style
-curl -X PUT localhost:18790/live/goto -H 'content-type: application/json' \
-  -d '{"zoom": 15, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 45}'      # fly every open browser there
+claude mcp add maplab -- uv run --directory /Users/hsunchao/.herdr/worktrees/optimized-version/exp-map-lab/map-lab --project server python -m server.mcp_server --api http://localhost:18790 --web http://localhost:15790/
+```
+
+(`--api` and `--web` also come from `MAPLAB_API` and `MAPLAB_WEB`; `--gpu` renders with the Mac's GPU.) Read-only tools: `maplab_get_state` (what the tab shows; the editor text only when it differs from the saved style), `maplab_list_snapshots`, `maplab_get_snapshot` (the PNG with its note and state), `maplab_list_styles`, `maplab_get_style` and `maplab_render` (a headless picture of any view, style, building source, layer toggles and terrain, from the tab's current state by default; it touches neither the tab nor a style file). Tools that change what HC sees: `maplab_set_layer_property`, `maplab_put_style` and `maplab_undo_style` write a style file, which reaches the open tab (or its "Style changed on disk" banner), and `maplab_goto` moves the map. Writes are validated first, with the sidebar's own validator (`web/scripts/validate-style.ts`), and an invalid style is refused; properties tangram.gl does not draw come back as warnings. The server keeps the file each write replaces under `data/live/style-history/` (HC's Save included), and undo restores them one by one.
+
+`python -m server.check_mcp --api http://localhost:18791 --web http://localhost:15791/` (from `map-lab/`, with one tab open) calls every tool against a running stack and saves the pictures under `data/mcp-check/`.
+
+By hand, from `map-lab/`:
+
+```
+cat data/live/state.json
+curl -X PUT localhost:18790/live/goto -H 'content-type: application/json' -d '{"zoom": 15, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 45}'
+cd web && npx pnpm@11.24.0 render ../data/live/latest.json /tmp/out.png
 ```
 
 `render <state.json> <out.png>` takes `--style <file>` (draw that file instead of the state's editor text), `--width`/`--height` (default: the state's canvas plus the sidebar), `--url` (default `http://localhost:15790/`) and `--gpu`. It exits non-zero and lists the problems when the editor text is invalid; use `--style` then. It saves only the map canvas and prints the graphics backend it got. Render and screenshot runs cannot reach `/live/*`, so they never overwrite `state.json` or receive `goto`.

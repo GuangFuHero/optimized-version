@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import time
 from contextlib import asynccontextmanager
 
 import httpx
@@ -122,12 +123,44 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, f"unknown style {name!r}")
         return FileResponse(path, media_type="application/json")
 
+    history_dir = config.live_dir / "style-history"
+
+    def history_files(name: str):
+        pattern = re.compile(re.escape(name) + r"-(\d{8}T\d{9})(?:-(\d+))?\.json")
+        found = []
+        for path in history_dir.glob(f"{name}-*.json"):
+            match = pattern.fullmatch(path.name)
+            if match:
+                found.append(((match[1], int(match[2] or 1)), path))
+        return [path for _, path in sorted(found)]
+
+    def stamp() -> str:
+        now = time.time()
+        return time.strftime("%Y%m%dT%H%M%S", time.gmtime(now)) + f"{int(now * 1000) % 1000:03d}"
+
     @app.put("/style/{name}", status_code=204)
     async def put_style(name: str, style: dict = Body(...)):
         path = style_path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_file():
+            history_dir.mkdir(parents=True, exist_ok=True)
+            target = history_dir / f"{name}-{stamp()}.json"
+            counter = 1
+            while target.exists():
+                counter += 1
+                target = history_dir / f"{name}-{stamp()}-{counter}.json"
+            write_atomic(target, path.read_bytes())
         text = json.dumps(style, indent=2, ensure_ascii=False) + "\n"
         write_atomic(path, text.encode())
+
+    @app.post("/style/{name}/undo", status_code=204)
+    async def undo_style(name: str):
+        path = style_path(name)
+        files = history_files(name)
+        if not files:
+            raise HTTPException(409, f"nothing to undo for {name!r}")
+        write_atomic(path, files[-1].read_bytes())
+        files[-1].unlink()
 
     @app.get("/assets/{path:path}")
     async def asset(path: str, request: Request):

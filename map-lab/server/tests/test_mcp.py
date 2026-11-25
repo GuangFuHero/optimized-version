@@ -1,0 +1,236 @@
+import json
+
+import httpx
+import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
+
+from server.config import Config
+from server.main import create_app
+from server.mcp_server import MapLab, create_mcp
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"data"
+STYLE = {
+    "version": 8,
+    "name": "one",
+    "sources": {"s": {"type": "vector", "tiles": ["/tiles/s/{z}/{x}/{y}"]}},
+    "layers": [
+        {"id": "bg", "type": "background", "paint": {"background-color": "#ffffff"}},
+        {"id": "water", "type": "fill", "source": "s", "source-layer": "water", "paint": {"fill-color": "#0000ff"}},
+    ],
+}
+
+
+class FakeRenderLab(MapLab):
+    """Runs the real style validator but not the browser: a render writes a fixed picture."""
+
+    renders: list
+
+    async def run_node(self, args, stdin=None, timeout=60):
+        if args[0] != "scripts/render.ts":
+            return await super().run_node(args, stdin, timeout)
+        self.renders.append({"args": args, "state": json.loads(open(args[1]).read())})
+        open(args[2], "wb").write(PNG)
+        return 0, "backend: webgl2", ""
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+async def session(tmp_path):
+    styles = tmp_path / "styles"
+    styles.mkdir()
+    (styles / "light.json").write_text(json.dumps(STYLE, indent=2) + "\n")
+    (styles / "muted.json").write_text(json.dumps({**STYLE, "name": "muted"}, indent=2) + "\n")
+    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
+    app = create_app(config)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        lab = FakeRenderLab(client, "http://web/")
+        lab.renders = []
+        async with create_connected_server_and_client_session(create_mcp(lab)._mcp_server) as client_session:
+            client_session.lab = lab
+            client_session.api = client
+            client_session.styles = styles
+            yield client_session
+
+
+async def call(session, tool, **arguments):
+    return await session.call_tool(f"maplab_{tool}", arguments)
+
+
+def text_of(result):
+    return "\n".join(item.text for item in result.content if item.type == "text")
+
+
+def data_of(result):
+    """The structured result of a tool: a list comes wrapped, a dict does not."""
+    content = result.structuredContent
+    return content["result"] if set(content) == {"result"} else content
+
+
+def saved(session, name="light"):
+    return json.loads((session.styles / f"{name}.json").read_text())
+
+
+@pytest.mark.anyio
+async def test_every_tool_is_listed_with_a_description(session):
+    tools = {t.name: t for t in (await session.list_tools()).tools}
+    assert set(tools) == {f"maplab_{n}" for n in (
+        "get_state", "list_snapshots", "get_snapshot", "list_styles", "get_style",
+        "set_layer_property", "put_style", "undo_style", "goto", "render",
+    )}
+    for name in ("set_layer_property", "put_style", "undo_style"):
+        assert "CHANGES A STYLE FILE" in tools[f"maplab_{name}"].description
+    assert "MOVES HC'S MAP" in tools["maplab_goto"].description
+
+
+@pytest.mark.anyio
+async def test_state_leaves_out_editor_text_that_matches_the_saved_style(session):
+    assert (await call(session, "get_state")).isError
+    state = {"style": "light", "editorText": json.dumps(STYLE), "dirty": False, "view": {"zoom": 3}}
+    await session.api.put("/live/state", json=state)
+    shown = json.loads(text_of(await call(session, "get_state")))
+    assert "editorText" not in shown and shown["view"] == {"zoom": 3}
+    await session.api.put("/live/state", json={**state, "editorText": "{ broken"})
+    assert json.loads(text_of(await call(session, "get_state")))["editorText"] == "{ broken"
+
+
+@pytest.mark.anyio
+async def test_snapshots_are_listed_and_returned_as_png(session):
+    await session.api.post(
+        "/live/snapshot",
+        files={"png": ("s.png", PNG, "image/png")},
+        data={"state": json.dumps({"device": "phone", "view": {"zoom": 5}}), "note": "look"},
+    )
+    rows = data_of(await call(session, "list_snapshots", limit=5))
+    assert rows[0]["note"] == "look" and rows[0]["device"] == "phone"
+    for snapshot_id in ("latest", rows[0]["id"]):
+        result = await call(session, "get_snapshot", id=snapshot_id)
+        image = next(item for item in result.content if item.type == "image")
+        assert image.mimeType == "image/png"
+        assert json.loads(text_of(result))["note"] == "look"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("bad", ["../state", "..%2Fstate", "latest/../x", "20261125T100000Z-phone.png", "nope"])
+async def test_snapshot_ids_that_are_not_ids_are_refused(session, bad):
+    assert (await call(session, "get_snapshot", id=bad)).isError
+
+
+@pytest.mark.anyio
+async def test_styles_are_listed_and_read(session):
+    assert data_of(await call(session, "list_styles")) == ["light", "muted"]
+    assert json.loads(text_of(await call(session, "get_style", name="muted")))["name"] == "muted"
+    assert (await call(session, "get_style", name="nope")).isError
+
+
+@pytest.mark.anyio
+async def test_set_layer_property_edits_and_undo_restores_it(session):
+    result = await call(session, "set_layer_property", style="light", layer_id="water", property="fill-color", value="#ff0000")
+    assert not result.isError
+    assert saved(session)["layers"][1]["paint"]["fill-color"] == "#ff0000"
+    await call(session, "set_layer_property", style="light", layer_id="water", property="visibility", value="none", kind="layout")
+    assert saved(session)["layers"][1]["layout"]["visibility"] == "none"
+    await call(session, "set_layer_property", style="light", layer_id="water", property="fill-color", value=None)
+    assert "fill-color" not in saved(session)["layers"][1]["paint"]
+    for step in range(3):
+        assert not (await call(session, "undo_style", name="light")).isError
+    assert saved(session) == STYLE
+    assert (await call(session, "undo_style", name="light")).isError
+
+
+@pytest.mark.anyio
+async def test_unknown_layer_and_bad_kind_are_errors_that_write_nothing(session):
+    before = (session.styles / "light.json").read_text()
+    assert (await call(session, "set_layer_property", style="light", layer_id="nope", property="x", value=1)).isError
+    assert (await call(session, "set_layer_property", style="light", layer_id="water", property="x", value=1, kind="other")).isError
+    assert (session.styles / "light.json").read_text() == before
+
+
+@pytest.mark.anyio
+async def test_an_invalid_style_is_refused_with_its_errors_and_nothing_is_written(session):
+    before = (session.styles / "light.json").read_text()
+    result = await call(session, "put_style", name="light", style_json='{"version": 8,\n "layers": "no"}')
+    assert result.isError and "line" in text_of(result)
+    broken = await call(session, "set_layer_property", style="light", layer_id="water", property="fill-color", value={"bad": ["nope"]})
+    assert broken.isError
+    assert (session.styles / "light.json").read_text() == before
+    assert not (session.styles.parent / "live" / "style-history").exists()
+
+
+@pytest.mark.anyio
+async def test_put_style_writes_and_keeps_history(session):
+    new = {**STYLE, "name": "two"}
+    result = await call(session, "put_style", name="light", style_json=json.dumps(new))
+    assert not result.isError
+    assert saved(session)["name"] == "two"
+    assert len(list((session.styles.parent / "live" / "style-history").glob("light-*.json"))) == 1
+    assert not (await call(session, "put_style", name="fresh", style_json=json.dumps(new))).isError
+    assert saved(session, "fresh")["name"] == "two"
+
+
+@pytest.mark.anyio
+async def test_unsupported_properties_come_back_as_warnings(session):
+    label = {"id": "lbl", "type": "symbol", "source": "s", "source-layer": "p", "layout": {"symbol-spacing": 250}}
+    style = {**STYLE, "layers": [*STYLE["layers"], label]}
+    result = await call(session, "put_style", name="light", style_json=json.dumps(style))
+    assert not result.isError and "warnings" in text_of(result)
+
+
+@pytest.mark.anyio
+async def test_goto_reports_how_many_browsers_got_it(session):
+    queue = session.api._transport.app.state.hub.subscribe()
+    result = await call(session, "goto", zoom=12, latitude=24, longitude=121.5, pitch=40)
+    assert text_of(result).startswith("1 browser")
+    assert queue.get_nowait() == ("goto", {"zoom": 12.0, "latitude": 24.0, "longitude": 121.5, "bearing": 0.0, "pitch": 40.0})
+    assert (await call(session, "goto", zoom=30, latitude=0, longitude=0)).isError
+
+
+@pytest.mark.anyio
+async def test_render_uses_the_current_state_and_returns_a_png(session):
+    state = {"style": "muted", "editorText": json.dumps({**STYLE, "name": "edited"}), "view": {"zoom": 9, "latitude": 24, "longitude": 121, "bearing": 5, "pitch": 30}, "terrain": {"on": True, "exaggeration": 2}}
+    await session.api.put("/live/state", json=state)
+    result = await call(session, "render", width=800, height=600, toggles={"water": False}, building_source="gba-buildings")
+    assert not result.isError
+    image = next(item for item in result.content if item.type == "image")
+    assert image.mimeType == "image/png"
+    run = session.lab.renders[0]
+    assert run["state"]["view"] == state["view"]
+    assert json.loads(run["state"]["editorText"])["name"] == "edited"
+    assert run["state"]["terrain"] == {"on": True, "exaggeration": 2.0}
+    assert "--toggles" in run["args"] and run["args"][run["args"].index("--building-source") + 1] == "gba-buildings"
+    assert run["state"]["canvas"] == {"width": 800, "height": 600, "devicePixelRatio": 1}
+
+
+@pytest.mark.anyio
+async def test_render_options_override_the_state_and_use_a_preset_or_a_full_style(session):
+    await call(session, "render", style="muted", view={"zoom": 4}, terrain={"on": False, "exaggeration": 1})
+    first = session.lab.renders[-1]["state"]
+    assert json.loads(first["editorText"])["name"] == "muted"
+    assert first["view"]["zoom"] == 4 and first["view"]["latitude"] == 23.98
+    await call(session, "render", style={**STYLE, "name": "inline"})
+    assert json.loads(session.lab.renders[-1]["state"]["editorText"])["name"] == "inline"
+    assert (await call(session, "render", style="nope")).isError
+    assert (await call(session, "render", terrain={"on": True, "exaggeration": 9})).isError
+    assert (await call(session, "render", style='{"version": 8}')).isError
+
+
+@pytest.mark.anyio
+async def test_render_falls_back_to_the_saved_style_when_the_editor_text_is_invalid(session):
+    await session.api.put("/live/state", json={"style": "muted", "editorText": "{ broken", "view": {"zoom": 2, "latitude": 1, "longitude": 1, "bearing": 0, "pitch": 0}})
+    await call(session, "render")
+    assert json.loads(session.lab.renders[-1]["state"]["editorText"])["name"] == "muted"
+
+
+@pytest.mark.anyio
+async def test_render_failure_is_an_error_with_the_script_output(session):
+    async def failing(args, stdin=None, timeout=60):
+        if args[0] == "scripts/render.ts":
+            return 1, "", "the style text has 1 problem(s)"
+        return await FakeRenderLab.run_node(session.lab, args, stdin, timeout)
+
+    session.lab.run_node = failing
+    result = await call(session, "render")
+    assert result.isError and "1 problem" in text_of(result)

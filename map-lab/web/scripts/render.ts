@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { formatHash } from "../src/hash.ts";
 import { parseStateFile } from "../src/liveState.ts";
+import { adjustStyleText } from "../src/styleText.ts";
 import { evaluate } from "../src/problems.ts";
 import { glRenderer, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
 
@@ -14,6 +15,9 @@ const { values, positionals } = parseArgs({
   options: {
     // A style file to draw instead of the state's editor text.
     style: { type: "string" },
+    // A JSON file of {layer id: visible}, and a buildings source id, applied to the style text as the sidebar would.
+    toggles: { type: "string" },
+    "building-source": { type: "string" },
     width: { type: "string" },
     height: { type: "string" },
     url: { type: "string", default: "http://localhost:15790/" },
@@ -28,7 +32,11 @@ if (!statePath || !outPath) {
 
 const { state, note } = parseStateFile(JSON.parse(readFileSync(statePath, "utf8")));
 if (note) console.log(`note: ${note}`);
-const styleText: string = values.style ? readFileSync(values.style, "utf8") : state.editorText;
+const baseText: string = values.style ? readFileSync(values.style, "utf8") : state.editorText;
+const styleText = adjustStyleText(baseText, {
+  buildingSource: values["building-source"],
+  toggles: values.toggles ? JSON.parse(readFileSync(values.toggles, "utf8")) : undefined,
+});
 const { problems } = evaluate(styleText, null);
 if (problems.length > 0) {
   console.error(`the style text has ${problems.length} problem(s):`);

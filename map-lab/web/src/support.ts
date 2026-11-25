@@ -1,5 +1,5 @@
 import { findNodeAtLocation, parseTree, type Node } from "jsonc-parser";
-import table from "./tangram-support.json";
+import table from "./tangram-support.json" with { type: "json" };
 
 export type Support = "supported" | "partial" | "not-supported" | "unlisted";
 export type Section = "layerTypes" | "paint" | "layout";

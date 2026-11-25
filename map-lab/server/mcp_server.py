@@ -1,0 +1,269 @@
+"""MCP server (stdio) that lets a supervisor work with the map-lab app: read what the browser shows, edit styles, move the map and render pictures."""
+
+import argparse
+import asyncio
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import httpx
+from mcp.server.fastmcp import FastMCP, Image
+from mcp.server.fastmcp.exceptions import ToolError
+
+from server.config import LAB_ROOT
+
+WEB_DIR = LAB_ROOT / "web"
+DEFAULT_VIEW = {"zoom": 13, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 0}
+RENDER_TIMEOUT_SECONDS = 240
+
+
+def same_json(a: str, b: str) -> bool:
+    try:
+        return json.loads(a) == json.loads(b)
+    except ValueError:
+        return False
+
+
+def pretty(style: Any) -> str:
+    return json.dumps(style, indent=2, ensure_ascii=False) + "\n"
+
+
+def describe(items: list[dict]) -> str:
+    return "; ".join(f"line {item['line']}: {item['message']}" for item in items)
+
+
+class MapLab:
+    """The map-lab server over HTTP, and the node scripts of the web app."""
+
+    def __init__(self, client: httpx.AsyncClient, web_url: str, web_dir: Path = WEB_DIR, gpu: bool = False):
+        self.client = client
+        self.web_url = web_url
+        self.web_dir = web_dir
+        self.gpu = gpu
+        self.render_lock = asyncio.Lock()
+
+    async def request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        try:
+            response = await self.client.request(method, path, **kwargs)
+        except httpx.HTTPError as exc:
+            raise ToolError(f"cannot reach the map-lab server: {exc!r}") from exc
+        if response.status_code >= 400:
+            try:
+                detail = response.json()["detail"]
+            except (ValueError, KeyError, TypeError):
+                detail = response.text
+            raise ToolError(f"{method} {path} answered {response.status_code}: {detail}")
+        return response
+
+    async def run_node(self, args: list[str], stdin: str | None = None, timeout: float = 60) -> tuple[int, str, str]:
+        process = await asyncio.create_subprocess_exec(
+            "node",
+            *args,
+            cwd=self.web_dir,
+            stdin=asyncio.subprocess.PIPE if stdin is not None else None,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            out, err = await asyncio.wait_for(
+                process.communicate(stdin.encode() if stdin is not None else None), timeout
+            )
+        except asyncio.TimeoutError:
+            process.kill()
+            raise ToolError(f"node {args[0]} did not finish within {timeout:.0f} s") from None
+        return process.returncode, out.decode(), err.decode()
+
+    async def validate(self, text: str) -> list[dict]:
+        """Warnings for `text`; raises when the style is invalid."""
+        code, out, err = await self.run_node(["scripts/validate-style.ts"], text)
+        if code != 0:
+            raise ToolError(f"the style validator failed: {err.strip()[-500:]}")
+        result = json.loads(out)
+        if result["problems"]:
+            raise ToolError(f"the style is invalid and was not written: {describe(result['problems'])}")
+        return result["warnings"]
+
+    async def write_style(self, name: str, text: str) -> list[dict]:
+        warnings = await self.validate(text)
+        await self.request("PUT", f"/style/{name}", content=text, headers={"content-type": "application/json"})
+        return warnings
+
+    async def saved_text(self, name: str) -> str:
+        return (await self.request("GET", f"/style/{name}")).text
+
+    async def state_or_none(self) -> dict | None:
+        try:
+            return (await self.request("GET", "/live/state")).json()
+        except ToolError as exc:
+            if "answered 404" in str(exc):
+                return None
+            raise
+
+    async def render_style_text(self, style: str | dict | None, state: dict | None) -> tuple[str, str]:
+        """The style text to draw and a name for it."""
+        if isinstance(style, dict):
+            return pretty(style), "custom"
+        if isinstance(style, str) and style.lstrip().startswith("{"):
+            return style, "custom"
+        if isinstance(style, str):
+            return await self.saved_text(style), style
+        name = (state or {}).get("style") or "light"
+        text = (state or {}).get("editorText")
+        if text is not None:
+            try:
+                await self.validate(text)
+                return text, name
+            except ToolError:
+                pass
+        return await self.saved_text(name), name
+
+    async def render(self, args: dict) -> tuple[bytes, str]:
+        state = await self.state_or_none()
+        view = {**((state or {}).get("view") or DEFAULT_VIEW), **(args["view"] or {})}
+        text, name = await self.render_style_text(args["style"], state)
+        await self.validate(text)
+        terrain = args["terrain"] or (state or {}).get("terrain") or {"on": False, "exaggeration": 1}
+        if not isinstance(terrain.get("on"), bool) or not 1 <= float(terrain.get("exaggeration", 1)) <= 3:
+            raise ToolError("terrain must be {on: bool, exaggeration: 1 to 3}")
+        width, height = args["width"], args["height"]
+        async with self.render_lock:
+            with tempfile.TemporaryDirectory(prefix="maplab-render-") as tmp:
+                folder = Path(tmp)
+                record = {
+                    "view": view,
+                    "style": name,
+                    "editorText": text,
+                    "terrain": {"on": terrain["on"], "exaggeration": float(terrain.get("exaggeration", 1))},
+                    "canvas": {"width": width, "height": height, "devicePixelRatio": 1},  # the picture is the map alone; render adds the sidebar to the window
+                    "device": "desktop",
+                }
+                (folder / "state.json").write_text(json.dumps(record))
+                command = [
+                    "scripts/render.ts", str(folder / "state.json"), str(folder / "out.png"),
+                    "--url", self.web_url,
+                ]
+                if args["building_source"]:
+                    command += ["--building-source", args["building_source"]]
+                if args["toggles"]:
+                    (folder / "toggles.json").write_text(json.dumps(args["toggles"]))
+                    command += ["--toggles", str(folder / "toggles.json")]
+                if self.gpu:
+                    command.append("--gpu")
+                code, out, err = await self.run_node(command, timeout=RENDER_TIMEOUT_SECONDS)
+                if code != 0:
+                    raise ToolError(f"render failed: {(err or out).strip()[-800:]}")
+                return (folder / "out.png").read_bytes(), out.strip()
+
+
+def create_mcp(lab: MapLab) -> FastMCP:
+    mcp = FastMCP("maplab")
+
+    @mcp.tool(name="maplab_get_state")
+    async def get_state() -> dict:
+        """What the browser tab shows now: view, style name, dirty flag, problems, building source, layer toggles, terrain, backend, device, canvas and when it was sent. Includes editorText only when the editor text differs from the saved style. Read-only."""
+        state = await lab.state_or_none()
+        if state is None:
+            raise ToolError("no browser has reported its state yet: open the app")
+        text = state.get("editorText")
+        if text is not None and state.get("style"):
+            try:
+                saved = await lab.saved_text(state["style"])
+            except ToolError:
+                saved = None
+            if saved is not None and same_json(text, saved):
+                del state["editorText"]
+        return state
+
+    @mcp.tool(name="maplab_list_snapshots")
+    async def list_snapshots(limit: int = 10) -> list[dict]:
+        """The newest Share view snapshots first, as id, time, device and note. Read-only."""
+        return (await lab.request("GET", "/live/snapshots", params={"limit": limit})).json()
+
+    @mcp.tool(name="maplab_get_snapshot")
+    async def get_snapshot(id: str = "latest") -> list:
+        """A snapshot's picture (image/png, exactly what the map showed) and its note and state as text. `id` is from list_snapshots, or "latest". Read-only."""
+        record = (await lab.request("GET", f"/live/snapshots/{id}.json")).json()
+        png = (await lab.request("GET", f"/live/snapshots/{id}.png")).content
+        return [Image(data=png, format="png"), json.dumps({"note": record["note"], "state": record["state"]}, ensure_ascii=False)]
+
+    @mcp.tool(name="maplab_list_styles")
+    async def list_styles() -> list[str]:
+        """The names of the saved styles. Read-only."""
+        return (await lab.request("GET", "/style")).json()
+
+    @mcp.tool(name="maplab_get_style")
+    async def get_style(name: str) -> dict:
+        """A saved style file as JSON. Read-only."""
+        return (await lab.request("GET", f"/style/{name}")).json()
+
+    @mcp.tool(name="maplab_set_layer_property")
+    async def set_layer_property(style: str, layer_id: str, property: str, value: Any, kind: str = "paint") -> str:
+        """Sets one paint or layout property of one layer in a saved style (`value` is any JSON; null removes the property). The style is validated first and an invalid result is refused with its errors and nothing written. CHANGES A STYLE FILE: the previous file is kept so undo_style can restore it, and HC's screen changes (or shows the "Style changed on disk" banner if HC has unsaved edits). Returns a confirmation and any warnings about properties tangram.gl does not draw."""
+        if kind not in ("paint", "layout"):
+            raise ToolError('kind must be "paint" or "layout"')
+        data = json.loads(await lab.saved_text(style))
+        layer = next((l for l in data.get("layers", []) if l.get("id") == layer_id), None)
+        if layer is None:
+            raise ToolError(f"style {style!r} has no layer {layer_id!r}")
+        if value is None:
+            layer.get(kind, {}).pop(property, None)
+        else:
+            layer.setdefault(kind, {})[property] = value
+        warnings = await lab.write_style(style, pretty(data))
+        done = f"set {kind}.{property} of {layer_id} in {style}" if value is not None else f"removed {kind}.{property} of {layer_id} in {style}"
+        return done + (f"; warnings: {describe(warnings)}" if warnings else "")
+
+    @mcp.tool(name="maplab_put_style")
+    async def put_style(name: str, style_json: str) -> str:
+        """Writes a whole style file from JSON text (a new name creates a style). The text is validated first and an invalid style is refused with its errors, line numbers relative to your text, and nothing written. CHANGES A STYLE FILE: the previous file is kept for undo_style, and HC's screen changes (or shows the "Style changed on disk" banner if HC has unsaved edits). Returns a confirmation and any warnings."""
+        warnings = await lab.validate(style_json)
+        await lab.request("PUT", f"/style/{name}", content=style_json, headers={"content-type": "application/json"})
+        return f"wrote {name}" + (f"; warnings: {describe(warnings)}" if warnings else "")
+
+    @mcp.tool(name="maplab_undo_style")
+    async def undo_style(name: str) -> str:
+        """Restores the style file as it was before its latest write (by anyone, including HC's Save); repeating steps further back. Fails when there is nothing to undo. CHANGES A STYLE FILE, which changes HC's screen (or shows the "Style changed on disk" banner)."""
+        await lab.request("POST", f"/style/{name}/undo")
+        return f"restored the previous {name}"
+
+    @mcp.tool(name="maplab_goto")
+    async def goto(zoom: float, latitude: float, longitude: float, bearing: float = 0, pitch: float = 0) -> str:
+        """Flies HC's map to a view (zoom 0-22, latitude +-85, longitude +-180, pitch 0-60). MOVES HC'S MAP in every open tab. Returns how many browsers received it."""
+        view = {"zoom": zoom, "latitude": latitude, "longitude": longitude, "bearing": bearing, "pitch": pitch}
+        clients = (await lab.request("PUT", "/live/goto", json=view)).json()["clients"]
+        return f"{clients} browser(s) received it"
+
+    @mcp.tool(name="maplab_render")
+    async def render(
+        view: dict | None = None,
+        style: str | dict | None = None,
+        building_source: str | None = None,
+        toggles: dict[str, bool] | None = None,
+        terrain: dict | None = None,
+        width: int = 1280,
+        height: int = 800,
+    ) -> list:
+        """Draws the map in a headless browser and returns the picture (image/png) and the graphics backend used. The picture is `width` × `height` pixels of map. Defaults come from HC's current state: its view (`view` may give only some of zoom, latitude, longitude, bearing, pitch), its editor text if valid else the saved style, its terrain. `style` is a preset name or a full style JSON; `building_source` is "buildings" (Overture) or "gba-buildings"; `toggles` maps layer ids to visibility; `terrain` is {on, exaggeration 1-3}. Does not touch HC's browser or any style file; one render runs at a time and it can take tens of seconds. Needs the web app running."""
+        png, info = await lab.render(
+            {"view": view, "style": style, "building_source": building_source, "toggles": toggles,
+             "terrain": terrain, "width": width, "height": height}
+        )
+        return [Image(data=png, format="png"), info]
+
+    return mcp
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--api", default=os.environ.get("MAPLAB_API", "http://localhost:18790"), help="the map-lab server")
+    parser.add_argument("--web", default=os.environ.get("MAPLAB_WEB", "http://localhost:15790/"), help="the web app, for render")
+    parser.add_argument("--gpu", action="store_true", help="render with the Mac's GPU instead of software WebGL")
+    args = parser.parse_args()
+    client = httpx.AsyncClient(base_url=args.api, timeout=30)
+    create_mcp(MapLab(client, args.web, gpu=args.gpu)).run()
+
+
+if __name__ == "__main__":
+    main()

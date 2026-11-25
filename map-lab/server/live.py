@@ -5,8 +5,8 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from server.cache import write_atomic
@@ -15,6 +15,7 @@ MAX_STATE_BYTES = 2 * 1024 * 1024
 MAX_SNAPSHOT_BYTES = 32 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 DEVICE = re.compile(r"phone|desktop")
+SNAPSHOT_STEM = re.compile(r"\d{8}T\d{6}Z-(?:phone|desktop|unknown)")
 KEEPALIVE_SECONDS = 15
 
 
@@ -95,6 +96,47 @@ def create_live_router(live_dir: Path, hub: Hub) -> APIRouter:
             raise HTTPException(400, "state must be a JSON object")
         live_dir.mkdir(parents=True, exist_ok=True)
         write_atomic(live_dir / "state.json", (json.dumps(state, indent=2, ensure_ascii=False) + "\n").encode())
+
+    @router.get("/state")
+    async def get_state():
+        path = live_dir / "state.json"
+        if not path.is_file():
+            raise HTTPException(404, "no browser has reported its state yet")
+        return FileResponse(path, media_type="application/json")
+
+    def snapshot_stem(name: str) -> str:
+        if name == "latest":
+            return name
+        if not SNAPSHOT_STEM.fullmatch(name):
+            raise HTTPException(404, f"unknown snapshot {name!r}")
+        return name
+
+    @router.get("/snapshots")
+    async def list_snapshots(limit: int = Query(10, ge=1, le=200)):
+        stems = sorted((p.stem for p in snapshots.glob("*.json") if SNAPSHOT_STEM.fullmatch(p.stem)), reverse=True)
+        rows = []
+        for stem in stems[:limit]:
+            record = json.loads((snapshots / f"{stem}.json").read_text())
+            rows.append(
+                {
+                    "id": stem,
+                    "time": record["serverTime"],
+                    "device": record["state"].get("device"),
+                    "note": record["note"],
+                }
+            )
+        return rows
+
+    @router.get("/snapshots/{name}")
+    async def get_snapshot(name: str):
+        stem, dot, extension = name.rpartition(".")
+        if not dot or extension not in ("png", "json"):
+            raise HTTPException(404, "a snapshot is <id>.png or <id>.json")
+        folder = live_dir if snapshot_stem(stem) == "latest" else snapshots
+        path = folder / f"{stem}.{extension}"
+        if not path.is_file():
+            raise HTTPException(404, f"unknown snapshot {stem!r}")
+        return FileResponse(path, media_type="image/png" if extension == "png" else "application/json")
 
     @router.post("/snapshot")
     async def post_snapshot(

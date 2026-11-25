@@ -111,3 +111,40 @@ def test_style_watcher_reports_changed_and_new_files(tmp_path):
     (tmp_path / "new.json").write_text("{}")
     assert sorted(watcher.poll()) == ["light", "new"]
     assert watcher.poll() == []
+
+
+def test_state_can_be_read_back(live):
+    assert live.get("/live/state").status_code == 404
+    live.put("/live/state", json={"style": "light"})
+    assert live.get("/live/state").json() == {"style": "light"}
+
+
+def test_snapshots_are_listed_newest_first_and_served(live, monkeypatch):
+    folder = live.live_dir / "snapshots"
+    folder.mkdir(parents=True)
+    for stem, note in [("20261125T100000Z-phone", "first"), ("20261125T110000Z-desktop", "second")]:
+        (folder / f"{stem}.png").write_bytes(PNG)
+        record = {"state": {"device": stem.split("-")[1]}, "note": note, "serverTime": "2026-11-25T10:00:00+00:00"}
+        (folder / f"{stem}.json").write_text(json.dumps(record))
+    rows = live.get("/live/snapshots").json()
+    assert [r["id"] for r in rows] == ["20261125T110000Z-desktop", "20261125T100000Z-phone"]
+    assert rows[0] == {"id": "20261125T110000Z-desktop", "time": "2026-11-25T10:00:00+00:00", "device": "desktop", "note": "second"}
+    assert len(live.get("/live/snapshots", params={"limit": 1}).json()) == 1
+    image = live.get("/live/snapshots/20261125T100000Z-phone.png")
+    assert image.content == PNG and image.headers["content-type"] == "image/png"
+    assert live.get("/live/snapshots/20261125T100000Z-phone.json").json()["note"] == "first"
+
+
+def test_latest_snapshot_is_served(live):
+    assert snapshot(live).status_code == 200
+    assert live.get("/live/snapshots/latest.png").content == PNG
+    assert live.get("/live/snapshots/latest.json").json()["note"] == "look here"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["..%2F..%2Fstate.json", "..%2Fstate.png", "20261125T100000Z-phone.txt", "latest", "nope.png", "latest.png.png"],
+)
+def test_snapshot_ids_are_checked_strictly(live, name):
+    snapshot(live)
+    assert live.get(f"/live/snapshots/{name}").status_code in (404, 422)
