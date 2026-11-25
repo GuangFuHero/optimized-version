@@ -30,6 +30,11 @@ describe("attributions", () => {
     expect(attributions(style(layers))).toEqual(["A credit"]);
   });
 
+  it("includes the sources the app uses itself, even when every layer of them is hidden", () => {
+    const layers = [{ id: "1", type: "fill", source: "a", layout: { visibility: "none" } }];
+    expect(attributions(style(layers), ["a"])).toEqual(["A credit"]);
+  });
+
   it("follows the source a layer is switched to", () => {
     expect(attributions(style([{ id: "1", type: "fill", source: "b" }]))).toEqual(["B credit"]);
   });

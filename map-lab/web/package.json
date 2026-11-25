@@ -42,6 +42,7 @@
     "gen:style": "node scripts/generate-style.ts",
     "screenshot": "node scripts/screenshot.ts",
     "render": "node scripts/render.ts",
+    "measure-fps": "node scripts/measure-fps.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }

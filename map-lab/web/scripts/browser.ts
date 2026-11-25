@@ -53,3 +53,20 @@ export function glRenderer(page: Page): Promise<string> {
     return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")!.UNMASKED_RENDERER_WEBGL);
   });
 }
+
+/** Turns terrain on or off through the sidebar's checkbox and slider, then waits for the map to draw again. */
+export async function setTerrain(page: Page, terrain: { on: boolean; exaggeration: number }): Promise<void> {
+  const checkbox = page.getByLabel("3D terrain");
+  if ((await checkbox.isChecked()) === terrain.on && !terrain.on) return;
+  await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+  await checkbox.setChecked(terrain.on);
+  if (terrain.on) await page.locator('.terrain-controls input[type="range"]').fill(String(terrain.exaggeration));
+  await page.waitForFunction(
+    () => {
+      const g = globalThis as any;
+      return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
+    },
+    undefined,
+    { timeout: 240_000 },
+  );
+}

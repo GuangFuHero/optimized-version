@@ -1,3 +1,4 @@
+import type { TerrainState } from "./elevation.ts";
 import type { View } from "./hash.ts";
 import type { LayerRow } from "./layers.ts";
 import type { Problem } from "./problems.ts";
@@ -20,6 +21,7 @@ export interface SidebarState {
 export interface MapState {
   view: View;
   backend: string | null;
+  terrain: TerrainState;
 }
 
 export interface Environment {
@@ -55,6 +57,7 @@ export function buildState(sidebar: SidebarState, map: MapState, env: Environmen
     buildingSource: sidebar.buildingSource,
     layers: sidebar.layers,
     backend: map.backend,
+    terrain: map.terrain,
     canvas: env.canvas,
     device: deviceLabel(env.windowWidth),
     dirty: sidebar.dirty,

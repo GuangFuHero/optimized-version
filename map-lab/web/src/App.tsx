@@ -1,5 +1,6 @@
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TERRAIN_OFF, type TerrainState } from "./elevation.ts";
 import { sendLiveState } from "./api.ts";
 import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
@@ -21,6 +22,7 @@ function currentCanvas() {
 export function App() {
   const [style, setStyle] = useState<StyleSpecification | null>(null);
   const [changedStyle, setChangedStyle] = useState<{ name: string; seq: number } | null>(null);
+  const [terrain, setTerrain] = useState<TerrainState>(TERRAIN_OFF);
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
   const mapState = useRef<MapState | null>(null);
@@ -56,6 +58,8 @@ export function App() {
       <Sidebar
         onStyle={setStyle}
         changedStyle={changedStyle}
+        terrain={terrain}
+        onTerrain={setTerrain}
         onState={(state) => {
           sidebarState.current = state;
           scheduleSend();
@@ -63,6 +67,7 @@ export function App() {
       />
       <MapPane
         style={style}
+        terrain={terrain}
         goto={goto}
         getState={getState}
         onState={(state) => {

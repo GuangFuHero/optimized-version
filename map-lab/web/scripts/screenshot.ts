@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { glRenderer, launchBrowser, openPage, waitForMap } from "./browser.ts";
+import { glRenderer, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
 
 const { values } = parseArgs({
   options: {
@@ -16,6 +16,9 @@ const { values } = parseArgs({
     height: { type: "string", default: "800" },
     // The label of a sidebar radio button to choose (e.g. "GlobalBuildingAtlas"), after the edits.
     radio: { type: "string" },
+    // Draw with 3D terrain, through the sidebar's checkbox, at this vertical exaggeration (1 to 3).
+    terrain: { type: "boolean", default: false },
+    exaggeration: { type: "string", default: "1" },
     // Use the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead of software WebGL.
     gpu: { type: "boolean", default: false },
   },
@@ -86,6 +89,7 @@ try {
     await page.keyboard.press("ControlOrMeta+Home");
     await reportReload(JSON.stringify(spec));
   }
+  if (values.terrain) await setTerrain(page, { on: true, exaggeration: Number(values.exaggeration) });
   if (values.radio) {
     await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
     await page.getByLabel(values.radio).check();

@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { formatHash } from "../src/hash.ts";
 import { parseStateFile } from "../src/liveState.ts";
 import { evaluate } from "../src/problems.ts";
-import { glRenderer, launchBrowser, openPage, waitForMap } from "./browser.ts";
+import { glRenderer, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
 const PHONE_SIDEBAR_SHARE = 0.45;
@@ -53,6 +53,7 @@ try {
   );
   await page.goto(`${values.url}#${formatHash(state.view).slice(1)}`);
   await waitForMap(page);
+  if (state.terrain?.on) await setTerrain(page, state.terrain);
   const readout = (await page.locator(".readout").textContent()) ?? "";
   console.log(`GL renderer: ${await glRenderer(page)}`);
   console.log(`backend: ${readout.split(" · ").at(-1)}`);

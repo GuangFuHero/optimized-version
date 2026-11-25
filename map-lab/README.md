@@ -62,6 +62,19 @@ curl -X PUT localhost:18790/live/goto -H 'content-type: application/json' \
 
 `goto` takes zoom 0–22, latitude ±85, longitude ±180, bearing and pitch 0–60, and answers how many browsers received it. Editing `styles/<name>.json` on disk reaches the open browsers too: a tab whose editor has no unsaved edits loads the new text, otherwise it shows a "Style changed on disk" banner (Load / Keep mine).
 
+## 3D terrain
+
+The sidebar's "3D terrain" checkbox lifts the ground: deck.gl's `TerrainLayer` draws the Mapterhorn elevation tiles as a mesh, and the basemap is draped on it, so the hills rise and the 3D buildings stand on the slope they are built on. The slider scales the ground's height from 1× to 3×; building heights stay real. Both apply at once, they are not style edits. With the checkbox off the app draws exactly the flat map, with no terrain layer. The camera orbits the ground under the view centre, whose height is read from the elevation tile there. The checkbox is not in the URL hash.
+
+It needs WebGL 2, which is what the app uses (deck.gl 9.4 only registers its WebGL adapter here). tangram.gl has no terrain support, so `web/src/terrainLayers.ts` copies the layers it builds with deck.gl's terrain extension added. Known limits:
+
+- While terrain is on, deck.gl redraws every frame even when nothing moves, because the draped layers read the view each frame. Expect a steady GPU load, and a lower frame rate than the flat map (`pnpm measure-fps` compares them).
+- Label placement was written for the flat map: with terrain more labels show than on the flat map and neighbours can overlap.
+- Elevation tiles stop at zoom 12 (about 38 m a pixel), so slopes look faceted at zoom 15 and deeper.
+- The draped map is sampled from a texture, so it is slightly softer than the flat map at a low pitch.
+
+`pnpm screenshot` takes `--terrain` and `--exaggeration` and drives the sidebar like a person would; `render` does the same for a saved state.
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them.
@@ -78,7 +91,7 @@ With both servers running:
 cd web && npx pnpm@11.24.0 screenshot --hash 13/23.98/121.60/0/0 --out ../docs/screenshots/m1.png
 ```
 
-`--hash` is `zoom/lat/lon/bearing/pitch`. `--replace "old=>new"` (repeatable) first edits the style text in the sidebar and prints how long the map took to load again. The script uses the installed Chromium (Playwright 1.57, revision 1200) with software WebGL; `--gpu` uses the Mac's GPU instead.
+`--hash` is `zoom/lat/lon/bearing/pitch`. `--width` and `--height` set the window size. `--replace "old=>new"` (repeatable) first edits the style text in the sidebar and prints how long the map took to load again. The script uses the installed Chromium (Playwright 1.57, revision 1200) with software WebGL; `--gpu` uses the Mac's GPU instead.
 
 ## Tests
 

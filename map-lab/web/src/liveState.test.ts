@@ -28,6 +28,7 @@ describe("buildState", () => {
   const map = {
     view: { zoom: 12, latitude: 24, longitude: 121, bearing: 5, pitch: 30, transitionDuration: 1000 } as never,
     backend: "webgpu",
+    terrain: { on: true, exaggeration: 2 },
   };
 
   it("collects everything the supervisor needs, keeping invalid text", () => {
@@ -39,6 +40,7 @@ describe("buildState", () => {
       buildingSource: "overture",
       layers: { water: true },
       backend: "webgpu",
+      terrain: { on: true, exaggeration: 2 },
       canvas: { width: 800, height: 600, devicePixelRatio: 2 },
       device: "desktop",
       dirty: true,
@@ -64,7 +66,7 @@ describe("layerVisibility", () => {
 });
 
 describe("parseStateFile", () => {
-  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null }, env);
+  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null, terrain: { on: false, exaggeration: 1 } }, env);
 
   it("reads a state file as it is", () => {
     expect(parseStateFile(state)).toEqual({ state, note: "" });

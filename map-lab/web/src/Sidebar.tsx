@@ -5,6 +5,8 @@ import { layerVisibility, type SidebarState } from "./liveState.ts";
 import { decideStyleChange } from "./styleSync.ts";
 import { createDebouncer } from "./debounce.ts";
 import { BuildingsSwitch } from "./BuildingsSwitch.tsx";
+import type { TerrainState } from "./elevation.ts";
+import { TerrainControls } from "./TerrainControls.tsx";
 import { readBuildingsSource, setBuildingsSource } from "./buildingsSource.ts";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 import { LayerList } from "./LayerList.tsx";
@@ -23,9 +25,11 @@ interface Props {
   /** A style file that changed on disk; `seq` tells repeated changes of the same file apart. */
   changedStyle: { name: string; seq: number } | null;
   onState(state: SidebarState): void;
+  terrain: TerrainState;
+  onTerrain(terrain: TerrainState): void;
 }
 
-export function Sidebar({ onStyle, changedStyle, onState }: Props) {
+export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain }: Props) {
   const editor = useRef<EditorHandle>(null);
   const [names, setNames] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -195,6 +199,7 @@ export function Sidebar({ onStyle, changedStyle, onState }: Props) {
         disabled={problems.length > 0 || !settled}
         onChange={(source) => editor.current?.applyEdits(setBuildingsSource(text, source))}
       />
+      <TerrainControls terrain={terrain} onChange={onTerrain} />
       <LayerList
         rows={rows}
         disabled={problems.length > 0 || !settled}
