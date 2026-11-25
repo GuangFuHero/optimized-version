@@ -19,6 +19,7 @@ class Config:
     sources: dict[str, Source]
     cache_dir: Path
     styles_dir: Path
+    live_dir: Path
     upstream_concurrency: int
     user_agent: str
 
@@ -36,6 +37,7 @@ def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
         sources=sources,
         cache_dir=LAB_ROOT / raw["cache_dir"],
         styles_dir=LAB_ROOT / raw["styles_dir"],
+        live_dir=LAB_ROOT / raw["live_dir"],
         upstream_concurrency=raw["upstream_concurrency"],
         user_agent=raw["user_agent"],
     )

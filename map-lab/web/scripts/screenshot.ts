@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { chromium } from "playwright";
+import { glRenderer, launchBrowser, openPage, waitForMap } from "./browser.ts";
 
 const { values } = parseArgs({
   options: {
@@ -24,28 +24,11 @@ const { values } = parseArgs({
 const out = resolve(values.out!);
 mkdirSync(dirname(out), { recursive: true });
 
-// Headless Chromium has no WebGPU, so deck.gl falls back to WebGL; SwiftShader gives it a software GL.
-const browser = await chromium.launch(
-  values.gpu
-    ? { channel: "chromium", args: ["--use-angle=metal", "--ignore-gpu-blocklist"] }
-    : { args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
-);
+const browser = await launchBrowser(values.gpu!);
 try {
-  const page = await browser.newPage({ viewport: { width: Number(values.width), height: Number(values.height) } });
-  await page.addInitScript(() => {
-    const log: { value: string; time: number }[] = [];
-    (globalThis as any).__mapLoadedLog = log;
-    new MutationObserver(() => {
-      log.push({ value: document.documentElement.dataset.mapLoaded ?? "", time: performance.now() });
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-map-loaded"] });
-  });
-  page.on("console", (message) => {
-    if (message.type() === "error") console.error(`[browser] ${message.text()}`);
-  });
+  const page = await openPage(browser, { width: Number(values.width), height: Number(values.height) });
   await page.goto(`${values.url}#${values.hash!.replace(/^#/, "")}`);
-  await page.waitForFunction(() => document.documentElement.dataset.mapLoaded === "true", undefined, {
-    timeout: 60_000,
-  });
+  await waitForMap(page);
 
   // Waits for the map to load again after an edit and prints how long that took.
   async function reportReload(what: string) {
@@ -70,13 +53,7 @@ try {
   }
   }
 
-  console.log(
-    "GL renderer:",
-    await page.evaluate(() => {
-      const gl = document.createElement("canvas").getContext("webgl2")!;
-      return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")!.UNMASKED_RENDERER_WEBGL);
-    }),
-  );
+  console.log("GL renderer:", await glRenderer(page));
 
   if (values.preset) {
     await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));

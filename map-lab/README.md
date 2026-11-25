@@ -7,13 +7,15 @@ A prototype for trying a vector basemap in the browser: a PMTiles tile server, d
 Two terminals, from `map-lab/`:
 
 ```
-uv run --project server uvicorn server.main:app --port 18790     # tile server
+uv run --project server uvicorn server.main:app --port 18790 --timeout-graceful-shutdown 1   # tile server
 cd web && npx pnpm@11.24.0 install && npx pnpm@11.24.0 exec vite   # web app on http://localhost:15790
 ```
 
 A second instance can run beside the first: set `MAPLAB_API` (the tile server's URL, default `http://localhost:18790`) and `MAPLAB_WEB_PORT` (default `15790`) when starting Vite; `dev:lan` honours both.
 
 Downloaded tiles and glyphs are cached under `data/cache/` (not committed).
+
+The `--timeout-graceful-shutdown 1` lets Ctrl-C stop the server while a browser tab is connected: the tab's event stream (see "Working with the supervisor") would otherwise keep it waiting.
 
 ## GlobalBuildingAtlas buildings
 
@@ -38,6 +40,27 @@ cd web && npx pnpm@11.24.0 dev:lan
 Find the Mac's address with `ipconfig getifaddr en0` and open `http://<address>:15790` on a phone on the same Wi-Fi. macOS may ask whether to allow incoming connections for node; allow it. Only port 15790 is exposed: the tile server listens on 127.0.0.1 and is reached through Vite's proxy.
 
 Over plain http on a LAN address the page is not a secure context, so the browser offers no WebGPU and the map uses WebGL. Drag two fingers vertically to tilt and twist them to rotate.
+
+## Working with the supervisor
+
+Everything lives under `data/live/` (not committed):
+
+- `state.json`: what the browser shows, written about a second after the last change. It holds the view, active style, the editor's full text (even unsaved or invalid) with its problems, buildings source, layer visibility, graphics backend, canvas size, device (`phone` at 700 px wide or less, else `desktop`) and whether the editor has unsaved edits. The last tab to change wins.
+- `snapshots/<UTC time>-<device>.png` and `.json`: written by the **Share view** button (with an optional note). The PNG is exactly what the map canvas shows, at device resolution; the JSON has the state, the note and the server time. `latest.png` and `latest.json` copy the newest pair.
+
+From `map-lab/`, with the servers running:
+
+```
+cat data/live/state.json                                              # what the browser shows
+cd web && npx pnpm@11.24.0 render ../data/live/latest.json /tmp/out.png      # draw a saved state again, headless
+npx pnpm@11.24.0 render ../data/live/state.json /tmp/out.png --style ../styles/muted.json   # the same view with another style
+curl -X PUT localhost:18790/live/goto -H 'content-type: application/json' \
+  -d '{"zoom": 15, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 45}'      # fly every open browser there
+```
+
+`render <state.json> <out.png>` takes `--style <file>` (draw that file instead of the state's editor text), `--width`/`--height` (default: the state's canvas plus the sidebar), `--url` (default `http://localhost:15790/`) and `--gpu`. It exits non-zero and lists the problems when the editor text is invalid; use `--style` then. It saves only the map canvas and prints the graphics backend it got. Render and screenshot runs cannot reach `/live/*`, so they never overwrite `state.json` or receive `goto`.
+
+`goto` takes zoom 0–22, latitude ±85, longitude ±180, bearing and pitch 0–60, and answers how many browsers received it. Editing `styles/<name>.json` on disk reaches the open browsers too: a tab whose editor has no unsaved edits loads the new text, otherwise it shows a "Style changed on disk" banner (Load / Keep mine).
 
 ## Styles
 

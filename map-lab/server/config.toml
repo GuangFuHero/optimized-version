@@ -2,6 +2,7 @@
 # (local file, relative to map-lab/). The version is part of the cache key.
 cache_dir = "data/cache"
 styles_dir = "styles"
+live_dir = "data/live"
 upstream_concurrency = 8
 user_agent = "map-lab-prototype"
 

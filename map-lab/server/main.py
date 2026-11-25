@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 
 from server.cache import AssetCache, TileCache, write_atomic
 from server.config import Config, load_config
+from server.live import Hub, create_live_router, watch_styles
 from server.reader import PMTilesReader, UpstreamError
 
 MAX_ZOOM = 30
@@ -33,9 +34,16 @@ def create_app(config: Config) -> FastAPI:
                 name: PMTilesReader(source.location, client, limiter, source.etag)
                 for name, source in config.sources.items()
             }
-            yield
+            watcher = asyncio.create_task(watch_styles(config.styles_dir, hub))
+            try:
+                yield
+            finally:
+                watcher.cancel()
 
+    hub = Hub()
     app = FastAPI(lifespan=lifespan)
+    app.state.hub = hub
+    app.include_router(create_live_router(config.live_dir, hub))
     cache = TileCache(config.cache_dir)
     assets = AssetCache(config.cache_dir / "assets")
 

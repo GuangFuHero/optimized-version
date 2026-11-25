@@ -6,6 +6,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "httpx>=0.28.1",
     "pmtiles>=3.8.1",
+    "python-multipart>=0.0.34",
     "uvicorn>=0.54.0",
 ]
 

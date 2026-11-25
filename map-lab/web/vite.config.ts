@@ -30,6 +30,7 @@ export default defineConfig({
       "/tiles": server,
       "/style": server,
       "/assets": server,
+      "/live": server,
     },
   },
 });

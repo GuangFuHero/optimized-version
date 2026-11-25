@@ -1,6 +1,8 @@
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listStyles, loadStyleText, saveStyle } from "./api.ts";
+import { layerVisibility, type SidebarState } from "./liveState.ts";
+import { decideStyleChange } from "./styleSync.ts";
 import { createDebouncer } from "./debounce.ts";
 import { BuildingsSwitch } from "./BuildingsSwitch.tsx";
 import { readBuildingsSource, setBuildingsSource } from "./buildingsSource.ts";
@@ -16,13 +18,24 @@ const APPLY_DELAY_MS = 3000;
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
-export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void }) {
+interface Props {
+  onStyle(style: StyleSpecification): void;
+  /** A style file that changed on disk; `seq` tells repeated changes of the same file apart. */
+  changedStyle: { name: string; seq: number } | null;
+  onState(state: SidebarState): void;
+}
+
+export function Sidebar({ onStyle, changedStyle, onState }: Props) {
   const editor = useRef<EditorHandle>(null);
   const [names, setNames] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [evaluation, setEvaluation] = useState<Evaluation & { text: string }>({ style: null, problems: [], text: "" });
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  // The text last loaded from or saved to disk; the editor is "dirty" when it differs.
+  const [baseText, setBaseText] = useState<string | null>(null);
+  // A newer version of the open style that is on disk while the editor holds unsaved edits.
+  const [offered, setOffered] = useState<string | null>(null);
 
   useEffect(() => {
     listStyles().then((all) => {
@@ -47,12 +60,15 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
   };
   useEffect(() => applyDelay.cancel, [applyDelay]);
 
+  const show = (loaded: string) => {
+    loadedText.current = loaded;
+    setBaseText(loaded);
+    setOffered(null);
+    editor.current?.setText(loaded);
+  };
   const load = (name: string) => {
     setSaveState("idle");
-    loadStyleText(name).then((loaded) => {
-      loadedText.current = loaded;
-      editor.current?.setText(loaded);
-    });
+    loadStyleText(name).then(show);
   };
   useEffect(() => {
     if (selected) load(selected);
@@ -82,11 +98,46 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
   const buildingsSource = useMemo(() => readBuildingsSource(text), [text]);
   const rows = useMemo(() => (evaluation.style ? listLayers(evaluation.style) : []), [evaluation.style]);
 
+  const textRef = useRef(text);
+  textRef.current = text;
+  const baseRef = useRef(baseText);
+  baseRef.current = baseText;
+  useEffect(() => {
+    if (!changedStyle) return;
+    loadStyleText(changedStyle.name).then((diskText) => {
+      const decision = decideStyleChange({
+        active: selected,
+        changed: changedStyle.name,
+        diskText,
+        editorText: textRef.current,
+        baseText: baseRef.current,
+      });
+      if (decision === "load") show(diskText);
+      else if (decision === "banner") setOffered(diskText);
+    });
+  }, [changedStyle]);
+
+  const layers = useMemo(() => layerVisibility(rows), [rows]);
+  useEffect(() => {
+    onState({
+      style: selected,
+      editorText: text,
+      problems,
+      buildingSource: buildingsSource,
+      layers,
+      dirty: baseText !== null && text !== baseText,
+    });
+  }, [selected, text, problems, buildingsSource, layers, baseText]);
+
   const save = () => {
     if (!selected) return;
     setSaveState("saving");
-    saveStyle(selected, text).then(
-      () => setSaveState("saved"),
+    const saved = text;
+    saveStyle(selected, saved).then(
+      () => {
+        setBaseText(saved);
+        setSaveState("saved");
+      },
       () => setSaveState("failed"),
     );
   };
@@ -108,6 +159,13 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
           {saveState === "saved" ? "saved" : saveState === "failed" ? "save failed" : ""}
         </span>
       </div>
+      {offered !== null && (
+        <div className="changed-banner">
+          Style changed on disk:
+          <button onClick={() => show(offered)}>Load</button>
+          <button onClick={() => setOffered(null)}>Keep mine</button>
+        </div>
+      )}
       <Editor
         ref={editor}
         onChange={(next) => {

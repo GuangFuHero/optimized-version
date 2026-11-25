@@ -1,0 +1,64 @@
+import type { View } from "./hash.ts";
+import type { LayerRow } from "./layers.ts";
+import type { Problem } from "./problems.ts";
+
+// The layout switches to its phone form at this width; see the media query in app.css.
+export const PHONE_MAX_WIDTH = 700;
+
+export interface SidebarState {
+  /** The active preset's name. */
+  style: string | null;
+  /** The editor's full text, even when unsaved or invalid. */
+  editorText: string;
+  problems: Problem[];
+  buildingSource: string | null;
+  layers: Record<string, boolean>;
+  /** The editor text differs from the text last loaded or saved. */
+  dirty: boolean;
+}
+
+export interface MapState {
+  view: View;
+  backend: string | null;
+}
+
+export interface Environment {
+  canvas: { width: number; height: number; devicePixelRatio: number };
+  windowWidth: number;
+  clientId: string;
+  now: Date;
+}
+
+export type LiveState = SidebarState &
+  MapState & {
+    canvas: Environment["canvas"];
+    device: "phone" | "desktop";
+    clientId: string;
+    sentAt: string;
+  };
+
+export function deviceLabel(windowWidth: number): "phone" | "desktop" {
+  return windowWidth <= PHONE_MAX_WIDTH ? "phone" : "desktop";
+}
+
+export function layerVisibility(rows: LayerRow[]): Record<string, boolean> {
+  return Object.fromEntries(rows.map((row) => [row.id, row.visible]));
+}
+
+export function buildState(sidebar: SidebarState, map: MapState, env: Environment): LiveState {
+  const { zoom, latitude, longitude, bearing, pitch } = map.view;
+  return {
+    view: { zoom, latitude, longitude, bearing, pitch },
+    style: sidebar.style,
+    editorText: sidebar.editorText,
+    problems: sidebar.problems,
+    buildingSource: sidebar.buildingSource,
+    layers: sidebar.layers,
+    backend: map.backend,
+    canvas: env.canvas,
+    device: deviceLabel(env.windowWidth),
+    dirty: sidebar.dirty,
+    clientId: env.clientId,
+    sentAt: env.now.toISOString(),
+  };
+}

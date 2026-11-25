@@ -41,6 +41,7 @@
     "build": "vite build",
     "gen:style": "node scripts/generate-style.ts",
     "screenshot": "node scripts/screenshot.ts",
+    "render": "node scripts/render.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }
