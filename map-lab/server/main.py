@@ -13,6 +13,8 @@ from server.reader import PMTilesReader, UpstreamError
 
 MAX_ZOOM = 30
 ASSETS_UPSTREAM = "https://protomaps.github.io/basemaps-assets/"
+# Lets the browser keep tiles and assets across style edits, which make the map request them again.
+CACHEABLE = {"Cache-Control": "public, max-age=3600"}
 STYLE_NAME = re.compile(r"[a-z0-9-]+")
 
 
@@ -86,7 +88,7 @@ def create_app(config: Config) -> FastAPI:
             cache.put(source, info.version, z, x, y, found)
             state = "MISS"
 
-        headers = {"X-Cache": state}
+        headers = {"X-Cache": state, **CACHEABLE}
         if found is None:
             return Response(status_code=204, headers=headers)
         if found.content_encoding:
@@ -137,7 +139,7 @@ def create_app(config: Config) -> FastAPI:
                 raise HTTPException(502, f"upstream answered {response.status_code}")
             cached = (response.content, response.headers.get("content-type", "application/octet-stream"))
             assets.put(path, *cached)
-        return Response(cached[0], media_type=cached[1], headers={"X-Cache": state})
+        return Response(cached[0], media_type=cached[1], headers={"X-Cache": state, **CACHEABLE})
 
     return app
 

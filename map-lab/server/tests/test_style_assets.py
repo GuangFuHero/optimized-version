@@ -84,6 +84,8 @@ def test_asset_fetched_once_then_served_from_cache(client):
     assert first.status_code == 200
     assert first.headers["x-cache"] == "MISS"
     assert first.headers["content-type"] == "application/x-protobuf"
+    assert first.headers["cache-control"] == "public, max-age=3600"
+    assert "cache-control" not in client.get("/style/light").headers
     second = client.get("/assets/fonts/Noto/0-255.pbf")
     assert second.content == b"glyphs"
     assert second.headers["x-cache"] == "HIT"

@@ -10,6 +10,8 @@ const { values } = parseArgs({
     url: { type: "string", default: "http://localhost:15790/" },
     // "old=>new": replaces text in the sidebar's editor through its search panel (as a person would), then waits for the map.
     replace: { type: "string", multiple: true },
+    // Use the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead of software WebGL.
+    gpu: { type: "boolean", default: false },
   },
 });
 
@@ -17,9 +19,11 @@ const out = resolve(values.out!);
 mkdirSync(dirname(out), { recursive: true });
 
 // Headless Chromium has no WebGPU, so deck.gl falls back to WebGL; SwiftShader gives it a software GL.
-const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-});
+const browser = await chromium.launch(
+  values.gpu
+    ? { channel: "chromium", args: ["--use-angle=metal", "--ignore-gpu-blocklist"] }
+    : { args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
+);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.addInitScript(() => {
@@ -36,6 +40,14 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.mapLoaded === "true", undefined, {
     timeout: 60_000,
   });
+
+  console.log(
+    "GL renderer:",
+    await page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl2")!;
+      return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")!.UNMASKED_RENDERER_WEBGL);
+    }),
+  );
 
   for (const spec of values.replace ?? []) {
     const [from, to] = spec.split("=>");

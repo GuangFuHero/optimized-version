@@ -42,6 +42,11 @@ def test_tile_then_cache_hit(client):
     assert second.content == b"tile"
 
 
+def test_tiles_are_browser_cacheable(client):
+    assert client.get("/tiles/local/2/1/1").headers["cache-control"] == "public, max-age=3600"
+    assert client.get("/tiles/local/2/0/0").headers["cache-control"] == "public, max-age=3600"
+
+
 def test_missing_tile_is_204_and_remembered(client):
     assert client.get("/tiles/local/2/0/0").status_code == 204
     again = client.get("/tiles/local/2/0/0")
