@@ -6,7 +6,13 @@ const EXTRUSION_MINZOOM = 15;
 const PLACE_LABEL = "#6195a0";
 const HIGHWAY_LABEL = "#4e4e4e";
 
-type Preset = { flavor: Flavor; highwayLabel: string; buildingColor: string };
+type Preset = {
+  flavor: Flavor;
+  highwayLabel: string;
+  buildingColor: string;
+  /** Draw the hillshade over the park and forest fills instead of letting it show through them. */
+  hillshadeAboveForest?: boolean;
+};
 
 function withHighways(flavor: Flavor, highway: string): Flavor {
   return {
@@ -89,11 +95,11 @@ const muted: Preset = {
   ),
 };
 
-export const PRESETS = { light, muted };
+export const PRESETS = { light, muted, "light-hillshade-top": { ...light, hillshadeAboveForest: true } };
 export type PresetName = keyof typeof PRESETS;
 
 export function buildStyle(name: PresetName = "light") {
-  const { flavor, highwayLabel, buildingColor } = PRESETS[name];
+  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest } = PRESETS[name];
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
     .map((layer) => {
@@ -107,7 +113,7 @@ export function buildStyle(name: PresetName = "light") {
         };
       }
       // Park and forest fills are nearly opaque from zoom 10, which would hide the hillshade under them.
-      if (layer.id === "landuse_park") {
+      if (layer.id === "landuse_park" && !hillshadeAboveForest) {
         return {
           ...layer,
           paint: { ...layer.paint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1] },
@@ -143,8 +149,9 @@ export function buildStyle(name: PresetName = "light") {
       "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
     },
   };
-  // Right above the land, so parks, water and roads draw over the shading.
-  styleLayers.splice(styleLayers.findIndex((layer) => layer.id === "earth") + 1, 0, hillshade as never);
+  // Right above the land, so parks, water and roads draw over the shading; or above the park and forest fills.
+  const below = hillshadeAboveForest ? "landuse_urban_green" : "earth";
+  styleLayers.splice(styleLayers.findIndex((layer) => layer.id === below) + 1, 0, hillshade as never);
   // Above the roads, below every label.
   styleLayers.splice(
     styleLayers.findIndex((layer) => layer.type === "symbol"),

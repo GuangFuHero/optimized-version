@@ -10,6 +10,8 @@ const { values } = parseArgs({
     url: { type: "string", default: "http://localhost:15790/" },
     // "old=>new": replaces text in the sidebar's editor through its search panel (as a person would), then waits for the map.
     replace: { type: "string", multiple: true },
+    // A preset from the sidebar's dropdown, chosen before any --replace.
+    preset: { type: "string" },
     // Use the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead of software WebGL.
     gpu: { type: "boolean", default: false },
   },
@@ -48,6 +50,19 @@ try {
       return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")!.UNMASKED_RENDERER_WEBGL);
     }),
   );
+
+  if (values.preset) {
+    await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+    await page.selectOption("select", values.preset);
+    await page.waitForFunction(
+      () => {
+        const g = globalThis as any;
+        return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+  }
 
   for (const spec of values.replace ?? []) {
     const [from, to] = spec.split("=>");

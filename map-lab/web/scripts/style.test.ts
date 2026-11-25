@@ -61,6 +61,32 @@ describe("generated light style", () => {
     expect(layer("landuse_park").paint["fill-opacity"]).toEqual(["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1]);
   });
 
+  describe("light-hillshade-top", () => {
+    const top = buildStyle("light-hillshade-top");
+    const ids = top.layers.map((l) => l.id);
+    const topLayer = (id: string) => top.layers.find((l) => l.id === id) as any;
+
+    it("draws the hillshade above the park and forest fills, below water, roads, buildings and labels", () => {
+      for (const fill of ["landcover", "landuse_park", "landuse_urban_green"]) {
+        expect(ids.indexOf("hillshade")).toBeGreaterThan(ids.indexOf(fill));
+      }
+      for (const above of ["water", "roads_highway", "buildings", "buildings-3d", "places_locality"]) {
+        expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf(above));
+      }
+    });
+
+    it("keeps the park fill opacity the Protomaps flavor gives it", () => {
+      expect(topLayer("landuse_park").paint["fill-opacity"]).toEqual(["interpolate", ["linear"], ["zoom"], 6, 0, 11, 1]);
+    });
+
+    it("differs from light only in that layer order and opacity", () => {
+      const strip = (s: ReturnType<typeof buildStyle>) =>
+        s.layers.filter((l) => !["hillshade", "landuse_park"].includes(l.id));
+      expect(strip(top)).toEqual(strip(style));
+      expect({ ...top, layers: [], name: "" }).toEqual({ ...style, layers: [], name: "" });
+    });
+  });
+
   it("stops the flat Protomaps buildings where the extrusions start", () => {
     expect(layer("buildings").maxzoom).toBe(15);
   });
