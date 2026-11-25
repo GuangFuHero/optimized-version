@@ -2,10 +2,11 @@ import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
 const REMOVED_LAYERS = new Set(["pois", "roads_shields"]);
 
+const EXTRUSION_MINZOOM = 15;
 const PLACE_LABEL = "#6195a0";
 const HIGHWAY_LABEL = "#4e4e4e";
 
-type Preset = { flavor: Flavor; highwayLabel: string };
+type Preset = { flavor: Flavor; highwayLabel: string; buildingColor: string };
 
 function withHighways(flavor: Flavor, highway: string): Flavor {
   return {
@@ -32,6 +33,7 @@ function withPlaceLabels(flavor: Flavor, color: string): Flavor {
 
 const light: Preset = {
   highwayLabel: HIGHWAY_LABEL,
+  buildingColor: "#d6d0c4",
   flavor: withPlaceLabels(
     withHighways(
       {
@@ -56,6 +58,7 @@ const light: Preset = {
 // The same layers in greys, for a basemap that stays out of the way of an alert layer.
 const muted: Preset = {
   highwayLabel: "#6e6e6e",
+  buildingColor: "#d4d4d4",
   flavor: withPlaceLabels(
     withHighways(
       {
@@ -90,20 +93,43 @@ export const PRESETS = { light, muted };
 export type PresetName = keyof typeof PRESETS;
 
 export function buildStyle(name: PresetName = "light") {
-  const { flavor, highwayLabel } = PRESETS[name];
+  const { flavor, highwayLabel, buildingColor } = PRESETS[name];
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
-    .map((layer) =>
-      layer.id === "roads_labels_major"
-        ? {
-            ...layer,
-            paint: {
-              ...layer.paint,
-              "text-color": ["match", ["get", "kind"], "highway", highwayLabel, flavor.roads_label_major],
-            },
-          }
-        : layer,
-    );
+    .map((layer) => {
+      if (layer.id === "roads_labels_major") {
+        return {
+          ...layer,
+          paint: {
+            ...layer.paint,
+            "text-color": ["match", ["get", "kind"], "highway", highwayLabel, flavor.roads_label_major],
+          },
+        };
+      }
+      // The extrusions below replace the flat footprints from this zoom on.
+      if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };
+      return layer;
+    });
+
+  const extrusions = {
+    id: "buildings-3d",
+    type: "fill-extrusion",
+    source: "buildings",
+    "source-layer": "building",
+    minzoom: EXTRUSION_MINZOOM,
+    filter: ["!=", ["get", "is_underground"], true],
+    paint: {
+      "fill-extrusion-color": buildingColor,
+      "fill-extrusion-height": ["coalesce", ["get", "height"], ["*", ["get", "num_floors"], 3], 3],
+      "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
+    },
+  };
+  // Above the roads, below every label.
+  styleLayers.splice(
+    styleLayers.findIndex((layer) => layer.type === "symbol"),
+    0,
+    extrusions as never,
+  );
 
   return {
     version: 8,
@@ -116,6 +142,12 @@ export function buildStyle(name: PresetName = "light") {
         tiles: ["/tiles/protomaps/{z}/{x}/{y}"],
         maxzoom: 15,
         attribution: "© OpenStreetMap contributors, Protomaps",
+      },
+      buildings: {
+        type: "vector",
+        tiles: ["/tiles/overture-buildings/{z}/{x}/{y}"],
+        maxzoom: 14,
+        attribution: "© Overture Maps Foundation, © OpenStreetMap contributors (ODbL)",
       },
     },
     layers: styleLayers,

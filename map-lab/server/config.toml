@@ -8,3 +8,7 @@ user_agent = "map-lab-prototype"
 [sources.protomaps]
 url = "https://build.protomaps.com/20261124.pmtiles"
 version = "20261124"
+
+[sources.overture-buildings]
+url = "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-11-18.0/buildings.pmtiles"
+version = "2026-11-18.0"

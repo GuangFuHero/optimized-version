@@ -11,6 +11,14 @@
       ],
       "maxzoom": 15,
       "attribution": "© OpenStreetMap contributors, Protomaps"
+    },
+    "buildings": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/overture-buildings/{z}/{x}/{y}"
+      ],
+      "maxzoom": 14,
+      "attribution": "© Overture Maps Foundation, © OpenStreetMap contributors (ODbL)"
     }
   },
   "layers": [
@@ -962,7 +970,8 @@
       "paint": {
         "fill-color": "#cccccc",
         "fill-opacity": 0.5
-      }
+      },
+      "maxzoom": 15
     },
     {
       "id": "roads_pier",
@@ -2225,6 +2234,48 @@
           5,
           18,
           15
+        ]
+      }
+    },
+    {
+      "id": "buildings-3d",
+      "type": "fill-extrusion",
+      "source": "buildings",
+      "source-layer": "building",
+      "minzoom": 15,
+      "filter": [
+        "!=",
+        [
+          "get",
+          "is_underground"
+        ],
+        true
+      ],
+      "paint": {
+        "fill-extrusion-color": "#d6d0c4",
+        "fill-extrusion-height": [
+          "coalesce",
+          [
+            "get",
+            "height"
+          ],
+          [
+            "*",
+            [
+              "get",
+              "num_floors"
+            ],
+            3
+          ],
+          3
+        ],
+        "fill-extrusion-base": [
+          "coalesce",
+          [
+            "get",
+            "min_height"
+          ],
+          0
         ]
       }
     },

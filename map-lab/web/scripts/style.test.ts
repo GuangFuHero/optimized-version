@@ -12,6 +12,29 @@ describe("generated light style", () => {
     expect(style.sources.protomaps.attribution).toContain("Protomaps");
   });
 
+  it("reads Overture buildings from the tile server", () => {
+    expect(style.sources.buildings.tiles).toEqual(["/tiles/overture-buildings/{z}/{x}/{y}"]);
+    expect(style.sources.buildings.maxzoom).toBe(14);
+    expect(style.sources.buildings.attribution).toContain("Overture");
+  });
+
+  it("extrudes buildings from zoom 15, above the roads and below the labels", () => {
+    const extrusion = layer("buildings-3d");
+    expect(extrusion).toMatchObject({ type: "fill-extrusion", source: "buildings", "source-layer": "building", minzoom: 15 });
+    expect(extrusion.filter).toEqual(["!=", ["get", "is_underground"], true]);
+    expect(extrusion.paint["fill-extrusion-height"]).toEqual(["coalesce", ["get", "height"], ["*", ["get", "num_floors"], 3], 3]);
+    expect(extrusion.paint["fill-extrusion-base"]).toEqual(["coalesce", ["get", "min_height"], 0]);
+    expect(extrusion.paint["fill-extrusion-color"]).toBe("#d6d0c4");
+    const ids = style.layers.map((l) => l.id);
+    expect(ids.indexOf("buildings-3d")).toBeGreaterThan(ids.indexOf("roads_highway"));
+    expect(ids.indexOf("buildings-3d")).toBeLessThan(ids.indexOf("roads_labels_major"));
+    expect(ids.indexOf("buildings-3d")).toBeLessThan(ids.indexOf("places_locality"));
+  });
+
+  it("stops the flat Protomaps buildings where the extrusions start", () => {
+    expect(layer("buildings").maxzoom).toBe(15);
+  });
+
   it("loads glyphs and sprites through the asset proxy", () => {
     expect(style.glyphs).toMatch(/^\/assets\/fonts\//);
     expect(style.sprite).toMatch(/^\/assets\/sprites\//);
