@@ -73,14 +73,16 @@ export function MapPane({ style }: { style: StyleSpecification | null }) {
         }}
         onAfterRender={checkLoaded}
       />
-      <div className="controls">
-        <span className="readout">{formatReadout(viewState, backend)}</span>
-        <button onClick={() => moveTo(toggle3D(viewState))}>3D</button>
-        <button onClick={() => moveTo(resetNorth(viewState))} title="Reset north">
-          ⟲
-        </button>
+      <div className="map-overlay">
+        <div className="controls">
+          <span className="readout">{formatReadout(viewState, backend)}</span>
+          <button onClick={() => moveTo(toggle3D(viewState))}>3D</button>
+          <button onClick={() => moveTo(resetNorth(viewState))} title="Reset north">
+            ⟲
+          </button>
+        </div>
+          <div className="attribution">{attributions(style).join(" | ")}</div>
       </div>
-      <div className="attribution">{attributions(style).join(" | ")}</div>
     </div>
   );
 }

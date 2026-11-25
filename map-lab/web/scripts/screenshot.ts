@@ -12,6 +12,8 @@ const { values } = parseArgs({
     replace: { type: "string", multiple: true },
     // A preset from the sidebar's dropdown, chosen before any --replace.
     preset: { type: "string" },
+    width: { type: "string", default: "1280" },
+    height: { type: "string", default: "800" },
     // The label of a sidebar radio button to choose (e.g. "GlobalBuildingAtlas"), after the edits.
     radio: { type: "string" },
     // Use the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead of software WebGL.
@@ -29,7 +31,7 @@ const browser = await chromium.launch(
     : { args: ["--use-angle=swiftshader", "--use-gl=angle", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },
 );
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: Number(values.width), height: Number(values.height) } });
   await page.addInitScript(() => {
     const log: { value: string; time: number }[] = [];
     (globalThis as any).__mapLoadedLog = log;
