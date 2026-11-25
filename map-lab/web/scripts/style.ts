@@ -183,7 +183,17 @@ export function buildStyle(name: PresetName = "light") {
         type: "vector",
         tiles: ["/tiles/overture-buildings/{z}/{x}/{y}"],
         maxzoom: 14,
-        attribution: "© Overture Maps Foundation, © OpenStreetMap contributors (ODbL)",
+        attribution:
+          "© Overture Maps Foundation; © OpenStreetMap contributors (ODbL); Esri Community Maps contributors (CC BY 4.0); " +
+          "Microsoft Global ML Building Footprints (ODbL); Google Open Buildings (CC BY 4.0); " +
+          "Shi et al., East Asian buildings (CC BY 4.0)",
+      },
+      "gba-buildings": {
+        type: "vector",
+        tiles: ["/tiles/gba-buildings/{z}/{x}/{y}"],
+        minzoom: 14,
+        maxzoom: 14,
+        attribution: "GlobalBuildingAtlas (Zhu et al., TUM), CC BY-NC 4.0",
       },
     },
     layers: styleLayers,

@@ -17,7 +17,10 @@ def client(tmp_path):
         metadata={"vector_layers": [{"id": "roads"}]},
     )
     config = Config(
-        sources={"local": Source("local", "v1", str(archive))},
+        sources={
+            "local": Source("local", "v1", str(archive)),
+            "unbuilt": Source("unbuilt", "v1", str(tmp_path / "missing.pmtiles"), hint="Run the pipeline."),
+        },
         cache_dir=tmp_path / "cache",
         styles_dir=tmp_path / "styles",
         upstream_concurrency=8,
@@ -86,3 +89,10 @@ def test_tilejson(client):
 
 def test_tilejson_unknown_source(client):
     assert client.get("/tiles/nope.json").status_code == 404
+
+
+def test_source_whose_file_is_missing_is_502_with_its_hint(client):
+    for path in ("/tiles/unbuilt/2/1/1", "/tiles/unbuilt.json"):
+        response = client.get(path)
+        assert response.status_code == 502
+        assert response.json()["detail"].endswith("Run the pipeline.")

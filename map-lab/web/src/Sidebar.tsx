@@ -2,6 +2,8 @@ import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listStyles, loadStyleText, saveStyle } from "./api.ts";
 import { createDebouncer } from "./debounce.ts";
+import { BuildingsSwitch } from "./BuildingsSwitch.tsx";
+import { readBuildingsSource, setBuildingsSource } from "./buildingsSource.ts";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 import { LayerList } from "./LayerList.tsx";
 import { listLayers, setColor, setVisibility } from "./layers.ts";
@@ -77,6 +79,7 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
 
   const { problems } = evaluation;
   const settled = evaluation.text === text;
+  const buildingsSource = useMemo(() => readBuildingsSource(text), [text]);
   const rows = useMemo(() => (evaluation.style ? listLayers(evaluation.style) : []), [evaluation.style]);
 
   const save = () => {
@@ -129,6 +132,11 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
           </ul>
         </div>
       )}
+      <BuildingsSwitch
+        current={buildingsSource}
+        disabled={problems.length > 0 || !settled}
+        onChange={(source) => editor.current?.applyEdits(setBuildingsSource(text, source))}
+      />
       <LayerList
         rows={rows}
         disabled={problems.length > 0 || !settled}

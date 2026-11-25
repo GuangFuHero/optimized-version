@@ -12,6 +12,8 @@ const { values } = parseArgs({
     replace: { type: "string", multiple: true },
     // A preset from the sidebar's dropdown, chosen before any --replace.
     preset: { type: "string" },
+    // The label of a sidebar radio button to choose (e.g. "GlobalBuildingAtlas"), after the edits.
+    radio: { type: "string" },
     // Use the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead of software WebGL.
     gpu: { type: "boolean", default: false },
   },
@@ -42,6 +44,29 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.mapLoaded === "true", undefined, {
     timeout: 60_000,
   });
+
+  // Waits for the map to load again after an edit and prints how long that took.
+  async function reportReload(what: string) {
+    const reloaded = await page
+      .waitForFunction(
+        () => {
+          const g = globalThis as any;
+          return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
+        },
+        undefined,
+        { timeout: 6_000 },
+      )
+      .then(() => true, () => false);
+    if (reloaded) {
+      const ms = await page.evaluate(() => {
+        const g = globalThis as any;
+        return g.__mapLoadedLog.find((e: any) => e.value === "true" && e.time > g.__editedAt).time - g.__editedAt;
+      });
+      console.log(`${what}: mapLoaded again after ${Math.round(ms)} ms`);
+    } else {
+      console.log(`${what}: the map did not reload within 6 s`);
+  }
+  }
 
   console.log(
     "GL renderer:",
@@ -80,25 +105,12 @@ try {
     });
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+Home");
-    const reloaded = await page
-      .waitForFunction(
-        () => {
-          const g = globalThis as any;
-          return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
-        },
-        undefined,
-        { timeout: 6_000 },
-      )
-      .then(() => true, () => false);
-    if (reloaded) {
-      const ms = await page.evaluate(() => {
-        const g = globalThis as any;
-        return g.__mapLoadedLog.find((e: any) => e.value === "true" && e.time > g.__editedAt).time - g.__editedAt;
-      });
-      console.log(`edit ${JSON.stringify(spec)}: mapLoaded again after ${Math.round(ms)} ms`);
-    } else {
-      console.log(`edit ${JSON.stringify(spec)}: the map did not reload within 6 s`);
-    }
+    await reportReload(JSON.stringify(spec));
+  }
+  if (values.radio) {
+    await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+    await page.getByLabel(values.radio).check();
+    await reportReload(`radio ${JSON.stringify(values.radio)}`);
   }
   await page.screenshot({ path: out });
   console.log(`saved ${out}`);

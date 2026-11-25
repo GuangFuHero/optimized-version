@@ -18,6 +18,31 @@ describe("generated light style", () => {
     expect(style.sources.buildings.attribution).toContain("Overture");
   });
 
+  it("credits every Overture buildings contributor", () => {
+    for (const credit of ["Overture Maps Foundation", "OpenStreetMap", "Esri Community Maps", "Microsoft", "Google Open Buildings", "Shi et al."]) {
+      expect(style.sources.buildings.attribution).toContain(credit);
+    }
+  });
+
+  it("offers GlobalBuildingAtlas tiles from the tile server, only at zoom 14", () => {
+    expect(style.sources["gba-buildings"]).toMatchObject({
+      type: "vector",
+      tiles: ["/tiles/gba-buildings/{z}/{x}/{y}"],
+      minzoom: 14,
+      maxzoom: 14,
+    });
+    expect(style.sources["gba-buildings"].attribution).toBe("GlobalBuildingAtlas (Zhu et al., TUM), CC BY-NC 4.0");
+  });
+
+  it("draws the extrusions from the Overture source unless the editor switches it", () => {
+    expect(layer("buildings-3d").source).toBe("buildings");
+  });
+
+  it.each(Object.keys(PRESETS))("%s has both building sources", (name) => {
+    const sources = buildStyle(name as PresetName).sources;
+    expect(Object.keys(sources)).toEqual(expect.arrayContaining(["buildings", "gba-buildings"]));
+  });
+
   it("extrudes buildings from zoom 15, above the roads and below the labels", () => {
     const extrusion = layer("buildings-3d");
     expect(extrusion).toMatchObject({ type: "fill-extrusion", source: "buildings", "source-layer": "building", minzoom: 15 });

@@ -39,6 +39,9 @@ def create_app(config: Config) -> FastAPI:
     cache = TileCache(config.cache_dir)
     assets = AssetCache(config.cache_dir / "assets")
 
+    def with_hint(error: UpstreamError, info) -> str:
+        return f"{error}. {info.hint}" if info.hint else str(error)
+
     def source_or_404(name: str):
         source = config.sources.get(name)
         if source is None:
@@ -47,13 +50,13 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/tiles/{source}.json")
     async def tilejson(source: str, request: Request):
-        source_or_404(source)
+        info = source_or_404(source)
         reader: PMTilesReader = request.app.state.readers[source]
         try:
             header = await reader.header()
             metadata = await reader.metadata()
         except UpstreamError as exc:
-            raise HTTPException(502, str(exc)) from exc
+            raise HTTPException(502, with_hint(exc, info)) from exc
         tilejson = {
             "tilejson": "3.0.0",
             "tiles": [f"{request.base_url}tiles/{source}/{{z}}/{{x}}/{{y}}"],
@@ -84,7 +87,7 @@ def create_app(config: Config) -> FastAPI:
             try:
                 found = await reader.get_tile(z, x, y)
             except UpstreamError as exc:
-                raise HTTPException(502, str(exc)) from exc
+                raise HTTPException(502, with_hint(exc, info)) from exc
             cache.put(source, info.version, z, x, y, found)
             state = "MISS"
 
