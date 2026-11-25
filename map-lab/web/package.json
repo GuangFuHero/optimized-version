@@ -1,0 +1,39 @@
+{
+  "name": "map-lab-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "devDependencies": {
+    "@protomaps/basemaps": "^5.7.2",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "1.57.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@deck.gl-community/geo-layers": "~9.4.10",
+    "@deck.gl/core": "~9.4.2",
+    "@deck.gl/extensions": "~9.4.2",
+    "@deck.gl/geo-layers": "~9.4.2",
+    "@deck.gl/layers": "~9.4.2",
+    "@deck.gl/react": "~9.4.2",
+    "@loaders.gl/core": "^4.5.5",
+    "@luma.gl/core": "~9.4.2",
+    "@luma.gl/engine": "~9.4.2",
+    "@tangram.gl/basemap-layers": "0.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "gen:style": "node scripts/generate-style.ts",
+    "screenshot": "node scripts/screenshot.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LAB_ROOT = Path(__file__).resolve().parent.parent
+STYLES_DIR = LAB_ROOT / "styles"
 
 
 @dataclass(frozen=True)

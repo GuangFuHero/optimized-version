@@ -1,0 +1,52 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildStyle } from "./style.ts";
+
+const style = buildStyle();
+const layer = (id: string) => style.layers.find((l) => l.id === id) as any;
+
+describe("generated light style", () => {
+  it("reads tiles from the local tile server", () => {
+    expect(style.sources.protomaps.tiles).toEqual(["/tiles/protomaps/{z}/{x}/{y}"]);
+    expect(style.sources.protomaps.maxzoom).toBe(15);
+    expect(style.sources.protomaps.attribution).toContain("Protomaps");
+  });
+
+  it("loads glyphs and sprites through the asset proxy", () => {
+    expect(style.glyphs).toMatch(/^\/assets\/fonts\//);
+    expect(style.sprite).toMatch(/^\/assets\/sprites\//);
+  });
+
+  it("has no POI layers and no road shields", () => {
+    const ids = style.layers.map((l) => l.id);
+    expect(ids).not.toContain("pois");
+    expect(ids).not.toContain("roads_shields");
+    expect(style.layers.some((l) => "source-layer" in l && l["source-layer"] === "pois")).toBe(false);
+  });
+
+  it("applies the target colors to the layers they are meant for", () => {
+    expect(layer("background").paint["background-color"]).toBe("#f2f2f2");
+    expect(layer("earth").paint["fill-color"]).toBe("#ffffff");
+    expect(layer("water").paint["fill-color"]).toBe("#eaf6f8");
+    expect(layer("landuse_urban_green").paint["fill-color"]).toBe("#e6f3d6");
+    expect(JSON.stringify(layer("landuse_park").paint["fill-color"])).toContain("#e6f3d6");
+    expect(layer("roads_highway").paint["line-color"]).toBe("#f4d2c5");
+    expect(layer("roads_major").paint["line-color"]).toBe("#f4f4f4");
+    expect(layer("places_locality").paint["text-color"]).toBe("#6195a0");
+  });
+
+  it("colors highway labels darker than arterial labels", () => {
+    expect(JSON.stringify(layer("roads_labels_major").paint["text-color"])).toBe(
+      '["match",["get","kind"],"highway","#4e4e4e","#787878"]',
+    );
+  });
+
+  it("labels places in Traditional Chinese", () => {
+    expect(JSON.stringify(layer("places_locality").layout["text-field"])).toContain("name:zh-Hant");
+  });
+
+  it("matches the committed styles/light.json", () => {
+    const committed = readFileSync(new URL("../../styles/light.json", import.meta.url), "utf8");
+    expect(JSON.parse(committed)).toEqual(style);
+  });
+});

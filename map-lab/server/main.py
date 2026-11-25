@@ -1,17 +1,21 @@
 import asyncio
+import re
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 
-from server.cache import TileCache
-from server.config import Config, load_config
+from server.cache import AssetCache, TileCache
+from server.config import STYLES_DIR, Config, load_config
 from server.reader import PMTilesReader, UpstreamError
 
 MAX_ZOOM = 30
+ASSETS_UPSTREAM = "https://protomaps.github.io/basemaps-assets/"
+STYLE_NAME = re.compile(r"[a-z0-9-]+")
 
 
-def create_app(config: Config) -> FastAPI:
+def create_app(config: Config, styles_dir=STYLES_DIR) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         limiter = asyncio.Semaphore(config.upstream_concurrency)
@@ -20,6 +24,8 @@ def create_app(config: Config) -> FastAPI:
             follow_redirects=True,
             timeout=30,
         ) as client:
+            app.state.client = client
+            app.state.limiter = limiter
             app.state.readers = {
                 name: PMTilesReader(source.location, client, limiter)
                 for name, source in config.sources.items()
@@ -28,6 +34,7 @@ def create_app(config: Config) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     cache = TileCache(config.cache_dir)
+    assets = AssetCache(config.cache_dir / "assets")
 
     def source_or_404(name: str):
         source = config.sources.get(name)
@@ -84,6 +91,36 @@ def create_app(config: Config) -> FastAPI:
         if found.content_encoding:
             headers["Content-Encoding"] = found.content_encoding
         return Response(found.data, media_type=found.content_type, headers=headers)
+
+    @app.get("/style/{name}")
+    async def style(name: str):
+        path = styles_dir / f"{name}.json"
+        if not STYLE_NAME.fullmatch(name) or not path.is_file():
+            raise HTTPException(404, f"unknown style {name!r}")
+        return FileResponse(path, media_type="application/json")
+
+    @app.get("/assets/{path:path}")
+    async def asset(path: str, request: Request):
+        if not path or any(part in ("", ".", "..") for part in path.split("/")):
+            raise HTTPException(400, "invalid asset path")
+        cached = assets.get(path)
+        state = "HIT"
+        if cached is None:
+            state = "MISS"
+            async with request.app.state.limiter:
+                try:
+                    response = await request.app.state.client.get(
+                        ASSETS_UPSTREAM + path
+                    )
+                except httpx.HTTPError as exc:
+                    raise HTTPException(502, f"upstream request failed: {exc!r}") from exc
+            if response.status_code == 404:
+                raise HTTPException(404, "no such asset")
+            if response.status_code != 200:
+                raise HTTPException(502, f"upstream answered {response.status_code}")
+            cached = (response.content, response.headers.get("content-type", "application/octet-stream"))
+            assets.put(path, *cached)
+        return Response(cached[0], media_type=cached[1], headers={"X-Cache": state})
 
     return app
 

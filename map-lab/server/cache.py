@@ -67,3 +67,25 @@ def _write_atomic(target: Path, data: bytes) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+class AssetCache:
+    """Disk cache for proxied static assets at <root>/<path>, with a `.meta` sidecar for the content type."""
+
+    def __init__(self, root: Path):
+        self._root = root
+
+    def get(self, path: str) -> tuple[bytes, str] | None:
+        body = self._root / path
+        try:
+            meta = json.loads(body.with_name(body.name + ".meta").read_text())
+            return body.read_bytes(), meta["content_type"]
+        except FileNotFoundError:
+            return None
+
+    def put(self, path: str, data: bytes, content_type: str) -> None:
+        body = self._root / path
+        body.parent.mkdir(parents=True, exist_ok=True)
+        _write_atomic(body, data)
+        meta = json.dumps({"content_type": content_type}).encode()
+        _write_atomic(body.with_name(body.name + ".meta"), meta)
