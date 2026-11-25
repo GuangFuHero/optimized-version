@@ -26,10 +26,45 @@ def client(tmp_path, monkeypatch):
     styles = tmp_path / "styles"
     styles.mkdir()
     (styles / "light.json").write_text('{"version": 8}')
-    config = Config({}, tmp_path / "cache", 8, "test")
-    with TestClient(create_app(config, styles_dir=styles)) as client:
+    (styles / "dark.json").write_text("{}")
+    config = Config({}, tmp_path / "cache", styles, 8, "test")
+    with TestClient(create_app(config)) as client:
         client.calls = calls
         yield client
+
+
+def test_style_names_listed_sorted(client):
+    assert client.get("/style").json() == ["dark", "light"]
+
+
+def test_put_style_writes_pretty_json_atomically(client, tmp_path):
+    body = {"version": 8, "name": "花蓮", "layers": []}
+    assert client.put("/style/new-one", json=body).status_code == 204
+    written = (tmp_path / "styles" / "new-one.json").read_text()
+    assert written == '{\n  "version": 8,\n  "name": "花蓮",\n  "layers": []\n}\n'
+    assert client.get("/style/new-one").json() == body
+    assert [p.name for p in (tmp_path / "styles").iterdir() if p.name.startswith(".tmp")] == []
+
+
+def test_put_style_replaces_existing(client):
+    assert client.put("/style/light", json={"version": 8, "name": "x"}).status_code == 204
+    assert client.get("/style/light").json()["name"] == "x"
+
+
+@pytest.mark.parametrize("body", [[1, 2], "text", 3])
+def test_put_style_rejects_non_objects(client, body):
+    assert client.put("/style/light", json=body).status_code == 422
+
+
+def test_put_style_rejects_invalid_json(client):
+    response = client.put("/style/light", content=b"{oops", headers={"content-type": "application/json"})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("name", ["Light", "a_b", "..%2Fx"])
+def test_put_style_rejects_bad_names(client, tmp_path, name):
+    assert client.put(f"/style/{name}", json={}).status_code == 404
+    assert sorted(p.name for p in (tmp_path / "styles").iterdir()) == ["dark.json", "light.json"]
 
 
 def test_style_served(client):

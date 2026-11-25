@@ -8,6 +8,8 @@ const { values } = parseArgs({
     hash: { type: "string", default: "13/23.98/121.60/0/0" },
     out: { type: "string", default: "../docs/screenshots/shot.png" },
     url: { type: "string", default: "http://localhost:15790/" },
+    // "old=>new": replaces text in the sidebar's editor through its search panel (as a person would), then waits for the map.
+    replace: { type: "string", multiple: true },
   },
 });
 
@@ -20,6 +22,13 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(() => {
+    const log: { value: string; time: number }[] = [];
+    (globalThis as any).__mapLoadedLog = log;
+    new MutationObserver(() => {
+      log.push({ value: document.documentElement.dataset.mapLoaded ?? "", time: performance.now() });
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-map-loaded"] });
+  });
   page.on("console", (message) => {
     if (message.type() === "error") console.error(`[browser] ${message.text()}`);
   });
@@ -27,6 +36,43 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.mapLoaded === "true", undefined, {
     timeout: 60_000,
   });
+
+  for (const spec of values.replace ?? []) {
+    const [from, to] = spec.split("=>");
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+f");
+    // CodeMirror reads a search field on "change", which fill() does not fire.
+    for (const [name, value] of [["search", from], ["replace", to]]) {
+      const field = page.locator(`.cm-search input[name="${name}"]`);
+      await field.fill(value);
+      await field.dispatchEvent("change");
+    }
+    await page.evaluate(() => {
+      (globalThis as any).__editedAt = performance.now();
+      document.querySelector<HTMLElement>('.cm-search button[name="replaceAll"]')!.click();
+    });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+Home");
+    const reloaded = await page
+      .waitForFunction(
+        () => {
+          const g = globalThis as any;
+          return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
+        },
+        undefined,
+        { timeout: 2_000 },
+      )
+      .then(() => true, () => false);
+    if (reloaded) {
+      const ms = await page.evaluate(() => {
+        const g = globalThis as any;
+        return g.__mapLoadedLog.find((e: any) => e.value === "true" && e.time > g.__editedAt).time - g.__editedAt;
+      });
+      console.log(`edit ${JSON.stringify(spec)}: mapLoaded again after ${Math.round(ms)} ms`);
+    } else {
+      console.log(`edit ${JSON.stringify(spec)}: the map did not reload within 2 s`);
+    }
+  }
   await page.screenshot({ path: out });
   console.log(`saved ${out}`);
 } finally {

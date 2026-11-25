@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LAB_ROOT = Path(__file__).resolve().parent.parent
-STYLES_DIR = LAB_ROOT / "styles"
 
 
 @dataclass(frozen=True)
@@ -17,6 +16,7 @@ class Source:
 class Config:
     sources: dict[str, Source]
     cache_dir: Path
+    styles_dir: Path
     upstream_concurrency: int
     user_agent: str
 
@@ -33,6 +33,7 @@ def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
     return Config(
         sources=sources,
         cache_dir=LAB_ROOT / raw["cache_dir"],
+        styles_dir=LAB_ROOT / raw["styles_dir"],
         upstream_concurrency=raw["upstream_concurrency"],
         user_agent=raw["user_agent"],
     )

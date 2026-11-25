@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildStyle } from "./style.ts";
+import { buildStyle, PRESETS, type PresetName } from "./style.ts";
 
-const out = fileURLToPath(new URL("../../styles/light.json", import.meta.url));
-mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, JSON.stringify(buildStyle(), null, 2) + "\n");
-console.log(`wrote ${out}`);
+const dir = fileURLToPath(new URL("../../styles/", import.meta.url));
+mkdirSync(dir, { recursive: true });
+for (const name of Object.keys(PRESETS) as PresetName[]) {
+  const file = `${dir}${name}.json`;
+  writeFileSync(file, JSON.stringify(buildStyle(name), null, 2) + "\n");
+  console.log(`wrote ${file}`);
+}

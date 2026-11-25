@@ -50,15 +50,15 @@ class TileCache:
         if tile is None:
             meta: dict = {"empty": True}
         else:
-            _write_atomic(body, tile.data)
+            write_atomic(body, tile.data)
             meta = {
                 "content_type": tile.content_type,
                 "content_encoding": tile.content_encoding,
             }
-        _write_atomic(body.with_name(body.name + ".meta"), json.dumps(meta).encode())
+        write_atomic(body.with_name(body.name + ".meta"), json.dumps(meta).encode())
 
 
-def _write_atomic(target: Path, data: bytes) -> None:
+def write_atomic(target: Path, data: bytes) -> None:
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".tmp-")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -86,6 +86,6 @@ class AssetCache:
     def put(self, path: str, data: bytes, content_type: str) -> None:
         body = self._root / path
         body.parent.mkdir(parents=True, exist_ok=True)
-        _write_atomic(body, data)
+        write_atomic(body, data)
         meta = json.dumps({"content_type": content_type}).encode()
-        _write_atomic(body.with_name(body.name + ".meta"), meta)
+        write_atomic(body.with_name(body.name + ".meta"), meta)

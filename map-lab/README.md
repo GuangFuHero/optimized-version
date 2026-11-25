@@ -1,0 +1,46 @@
+# map-lab
+
+A prototype for trying a vector basemap in the browser: a PMTiles tile server, deck.gl with tangram.gl on the client, and a sidebar to edit the map style live.
+
+## Run
+
+Two terminals, from `map-lab/`:
+
+```
+uv run --project server uvicorn server.main:app --port 18790     # tile server
+cd web && npx pnpm@11.24.0 install && npx pnpm@11.24.0 exec vite   # web app on http://localhost:15790
+```
+
+Downloaded tiles and glyphs are cached under `data/cache/` (not committed).
+
+## Styles
+
+`styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them.
+
+```
+cd web && npx pnpm@11.24.0 gen:style
+```
+
+## Screenshots
+
+With both servers running:
+
+```
+cd web && npx pnpm@11.24.0 screenshot --hash 13/23.98/121.60/0/0 --out ../docs/screenshots/m1.png
+```
+
+`--hash` is `zoom/lat/lon/bearing/pitch`. `--replace "old=>new"` (repeatable) first edits the style text in the sidebar and prints how long the map took to load again. The script uses the installed Chromium (Playwright 1.57, revision 1200) with software WebGL.
+
+## Tests
+
+```
+uv run --project server pytest server/tests -q
+cd web && npx pnpm@11.24.0 exec tsc --noEmit && npx pnpm@11.24.0 test
+```
+
+## Data sources
+
+| Source | Use | Licence |
+|---|---|---|
+| [Protomaps basemap build](https://build.protomaps.com/), pinned in `server/config.toml` | Vector tiles, read live with range requests | ODbL, © OpenStreetMap contributors |
+| [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets) | Glyphs and sprites | Fonts: SIL OFL; sprites: MIT (derived from tangrams/icons) |

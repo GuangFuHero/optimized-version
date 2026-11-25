@@ -1,13 +1,14 @@
 import asyncio
+import json
 import re
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Body, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 
-from server.cache import AssetCache, TileCache
-from server.config import STYLES_DIR, Config, load_config
+from server.cache import AssetCache, TileCache, write_atomic
+from server.config import Config, load_config
 from server.reader import PMTilesReader, UpstreamError
 
 MAX_ZOOM = 30
@@ -15,7 +16,7 @@ ASSETS_UPSTREAM = "https://protomaps.github.io/basemaps-assets/"
 STYLE_NAME = re.compile(r"[a-z0-9-]+")
 
 
-def create_app(config: Config, styles_dir=STYLES_DIR) -> FastAPI:
+def create_app(config: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         limiter = asyncio.Semaphore(config.upstream_concurrency)
@@ -92,12 +93,28 @@ def create_app(config: Config, styles_dir=STYLES_DIR) -> FastAPI:
             headers["Content-Encoding"] = found.content_encoding
         return Response(found.data, media_type=found.content_type, headers=headers)
 
+    def style_path(name: str):
+        if not STYLE_NAME.fullmatch(name):
+            raise HTTPException(404, f"unknown style {name!r}")
+        return config.styles_dir / f"{name}.json"
+
+    @app.get("/style")
+    async def list_styles():
+        return sorted(p.stem for p in config.styles_dir.glob("*.json"))
+
     @app.get("/style/{name}")
-    async def style(name: str):
-        path = styles_dir / f"{name}.json"
-        if not STYLE_NAME.fullmatch(name) or not path.is_file():
+    async def get_style(name: str):
+        path = style_path(name)
+        if not path.is_file():
             raise HTTPException(404, f"unknown style {name!r}")
         return FileResponse(path, media_type="application/json")
+
+    @app.put("/style/{name}", status_code=204)
+    async def put_style(name: str, style: dict = Body(...)):
+        path = style_path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(style, indent=2, ensure_ascii=False) + "\n"
+        write_atomic(path, text.encode())
 
     @app.get("/assets/{path:path}")
     async def asset(path: str, request: Request):

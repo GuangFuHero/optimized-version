@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildStyle } from "./style.ts";
+import { buildStyle, PRESETS, type PresetName } from "./style.ts";
 
 const style = buildStyle();
 const layer = (id: string) => style.layers.find((l) => l.id === id) as any;
@@ -45,8 +45,14 @@ describe("generated light style", () => {
     expect(JSON.stringify(layer("places_locality").layout["text-field"])).toContain("name:zh-Hant");
   });
 
-  it("matches the committed styles/light.json", () => {
-    const committed = readFileSync(new URL("../../styles/light.json", import.meta.url), "utf8");
-    expect(JSON.parse(committed)).toEqual(style);
+  it.each(Object.keys(PRESETS) as PresetName[])("matches the committed styles/%s.json", (name) => {
+    const committed = readFileSync(new URL(`../../styles/${name}.json`, import.meta.url), "utf8");
+    expect(JSON.parse(committed)).toEqual(buildStyle(name));
+  });
+
+  it("muted preset uses the same layers with greyer colors", () => {
+    const muted = buildStyle("muted");
+    expect(muted.layers.map((l) => l.id)).toEqual(style.layers.map((l) => l.id));
+    expect((muted.layers.find((l) => l.id === "water") as any).paint["fill-color"]).toBe("#e3e6e8");
   });
 });

@@ -1,6 +1,7 @@
 # Each source has a version and either `url` (remote PMTiles) or `path`
 # (local file, relative to map-lab/). The version is part of the cache key.
 cache_dir = "data/cache"
+styles_dir = "styles"
 upstream_concurrency = 8
 user_agent = "map-lab-prototype"
 

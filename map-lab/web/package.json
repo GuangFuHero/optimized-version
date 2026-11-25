@@ -15,6 +15,10 @@
     "vitest": "^5.1.1"
   },
   "dependencies": {
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
     "@deck.gl-community/geo-layers": "~9.4.10",
     "@deck.gl/core": "~9.4.2",
     "@deck.gl/extensions": "~9.4.2",
@@ -24,7 +28,10 @@
     "@loaders.gl/core": "^4.5.5",
     "@luma.gl/core": "~9.4.2",
     "@luma.gl/engine": "~9.4.2",
+    "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@tangram.gl/basemap-layers": "0.0.1",
+    "codemirror": "^6.0.2",
+    "jsonc-parser": "^3.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

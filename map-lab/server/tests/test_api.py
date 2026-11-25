@@ -19,6 +19,7 @@ def client(tmp_path):
     config = Config(
         sources={"local": Source("local", "v1", str(archive))},
         cache_dir=tmp_path / "cache",
+        styles_dir=tmp_path / "styles",
         upstream_concurrency=8,
         user_agent="test",
     )
