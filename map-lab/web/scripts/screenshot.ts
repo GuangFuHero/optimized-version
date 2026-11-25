@@ -72,7 +72,7 @@ try {
           return g.__mapLoadedLog.some((e: any) => e.value === "true" && e.time > g.__editedAt);
         },
         undefined,
-        { timeout: 2_000 },
+        { timeout: 6_000 },
       )
       .then(() => true, () => false);
     if (reloaded) {
@@ -82,7 +82,7 @@ try {
       });
       console.log(`edit ${JSON.stringify(spec)}: mapLoaded again after ${Math.round(ms)} ms`);
     } else {
-      console.log(`edit ${JSON.stringify(spec)}: the map did not reload within 2 s`);
+      console.log(`edit ${JSON.stringify(spec)}: the map did not reload within 6 s`);
     }
   }
   await page.screenshot({ path: out });

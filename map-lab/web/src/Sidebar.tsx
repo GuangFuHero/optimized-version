@@ -1,13 +1,16 @@
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listStyles, loadStyleText, saveStyle } from "./api.ts";
+import { createDebouncer } from "./debounce.ts";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 import { LayerList } from "./LayerList.tsx";
 import { listLayers, setColor, setVisibility } from "./layers.ts";
 import { evaluate, type Evaluation } from "./problems.ts";
 
-// How long typing must pause before the text is validated and applied.
-const APPLY_DELAY_MS = 300;
+// How long typing must pause before the text is validated (problem list, Save, layer list).
+const VALIDATE_DELAY_MS = 300;
+// How long editing must pause before a valid style is applied to the map.
+const APPLY_DELAY_MS = 3000;
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
@@ -26,9 +29,28 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
     });
   }, []);
 
+  // The text a preset load put in the editor: it is applied at once, unlike typed text.
+  const loadedText = useRef<string | null>(null);
+  const applyDelay = useRef(createDebouncer(APPLY_DELAY_MS)).current;
+  const candidate = useRef<StyleSpecification | null>(null);
+  const applied = useRef<StyleSpecification | null>(null);
+  const onStyleRef = useRef(onStyle);
+  onStyleRef.current = onStyle;
+
+  const applyCandidate = () => {
+    if (candidate.current && candidate.current !== applied.current) {
+      applied.current = candidate.current;
+      onStyleRef.current(candidate.current);
+    }
+  };
+  useEffect(() => applyDelay.cancel, [applyDelay]);
+
   const load = (name: string) => {
     setSaveState("idle");
-    loadStyleText(name).then((loaded) => editor.current?.setText(loaded));
+    loadStyleText(name).then((loaded) => {
+      loadedText.current = loaded;
+      editor.current?.setText(loaded);
+    });
   };
   useEffect(() => {
     if (selected) load(selected);
@@ -38,14 +60,20 @@ export function Sidebar({ onStyle }: { onStyle(style: StyleSpecification): void 
     if (text === "") return;
     const timer = window.setTimeout(
       () => setEvaluation((previous) => ({ ...evaluate(text, previous.style), text })),
-      APPLY_DELAY_MS,
+      VALIDATE_DELAY_MS,
     );
     return () => window.clearTimeout(timer);
   }, [text]);
 
+  // Every edit restarts the wait before the map changes.
   useEffect(() => {
-    if (evaluation.style) onStyle(evaluation.style);
-  }, [evaluation.style]);
+    if (text !== "") applyDelay.call(applyCandidate);
+  }, [text]);
+
+  useEffect(() => {
+    candidate.current = evaluation.style;
+    if (evaluation.text === loadedText.current) applyDelay.flush(applyCandidate);
+  }, [evaluation]);
 
   const { problems } = evaluation;
   const settled = evaluation.text === text;
