@@ -1,7 +1,7 @@
 import { chromium, type Browser, type Page } from "playwright";
 
 /**
- * Headless Chromium has no WebGPU, so deck.gl falls back to WebGL: SwiftShader gives it a software GL,
+ * deck.gl only registers its WebGL 2 adapter, so the app draws with WebGL 2: SwiftShader gives it a software GL,
  * and `gpu` uses the Mac's GPU (Chromium's new headless mode through ANGLE/Metal) instead.
  */
 export function launchBrowser(gpu: boolean): Promise<Browser> {

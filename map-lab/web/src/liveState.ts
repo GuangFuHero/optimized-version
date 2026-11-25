@@ -62,3 +62,14 @@ export function buildState(sidebar: SidebarState, map: MapState, env: Environmen
     sentAt: env.now.toISOString(),
   };
 }
+
+/** Reads `state.json` (a state) or a snapshot's `.json` (`{state, note, serverTime}`); the note is empty for the former. */
+export function parseStateFile(raw: unknown): { state: LiveState; note: string } {
+  const record = raw as { state?: unknown; note?: unknown } | null;
+  const isRecord = typeof record === "object" && record !== null && "state" in record;
+  const state = (isRecord ? record.state : raw) as LiveState | null;
+  if (typeof state !== "object" || state === null || typeof state.view !== "object" || typeof state.editorText !== "string") {
+    throw new Error("not a live state or a snapshot record: it has no view and editorText");
+  }
+  return { state, note: isRecord && typeof record.note === "string" ? record.note : "" };
+}

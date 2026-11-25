@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildState, deviceLabel, layerVisibility, type Environment, type SidebarState } from "./liveState.ts";
+import { buildState, deviceLabel, layerVisibility, parseStateFile, type Environment, type SidebarState } from "./liveState.ts";
 
 const sidebar: SidebarState = {
   style: "light",
@@ -60,5 +60,21 @@ describe("layerVisibility", () => {
         { index: 1, id: "b", visible: false },
       ]),
     ).toEqual({ a: true, b: false });
+  });
+});
+
+describe("parseStateFile", () => {
+  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null }, env);
+
+  it("reads a state file as it is", () => {
+    expect(parseStateFile(state)).toEqual({ state, note: "" });
+  });
+  it("reads a snapshot record and returns its note", () => {
+    expect(parseStateFile({ state, note: "look here", serverTime: "2026-11-25T10:30:12+00:00" })).toEqual({ state, note: "look here" });
+  });
+  it("rejects anything else", () => {
+    expect(() => parseStateFile({ state: {} })).toThrow(/live state/);
+    expect(() => parseStateFile([1])).toThrow(/live state/);
+    expect(() => parseStateFile(null)).toThrow(/live state/);
   });
 });

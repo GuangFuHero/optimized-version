@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { formatHash } from "../src/hash.ts";
+import { parseStateFile } from "../src/liveState.ts";
 import { evaluate } from "../src/problems.ts";
 import { glRenderer, launchBrowser, openPage, waitForMap } from "./browser.ts";
 
@@ -25,7 +26,8 @@ if (!statePath || !outPath) {
   process.exit(2);
 }
 
-const state = JSON.parse(readFileSync(statePath, "utf8"));
+const { state, note } = parseStateFile(JSON.parse(readFileSync(statePath, "utf8")));
+if (note) console.log(`note: ${note}`);
 const styleText: string = values.style ? readFileSync(values.style, "utf8") : state.editorText;
 const { problems } = evaluate(styleText, null);
 if (problems.length > 0) {
@@ -44,8 +46,9 @@ const height = Number(values.height ?? (phone ? Math.round(canvas.height / (1 - 
 const browser = await launchBrowser(values.gpu!);
 try {
   const page = await openPage(browser, { width, height, deviceScaleFactor: canvas.devicePixelRatio });
+  // The app opens "light" first whatever the state's preset is, so every style request gets the state's text.
   await page.route(
-    (url) => url.pathname === `/style/${state.style}`,
+    (url) => /^\/style\/[^/]+$/.test(url.pathname),
     (route) => (route.request().method() === "GET" ? route.fulfill({ body: styleText, contentType: "application/json" }) : route.continue()),
   );
   await page.goto(`${values.url}#${formatHash(state.view).slice(1)}`);
