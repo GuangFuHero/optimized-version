@@ -11,6 +11,8 @@ import { Sidebar } from "./Sidebar.tsx";
 
 // How long the state must stay unchanged before it is sent to the server.
 const SEND_DELAY_MS = 1000;
+// The longest a send is put off while changes keep coming, such as during a pan.
+const SEND_MAX_WAIT_MS = 1000;
 
 const clientId = crypto.randomUUID();
 
@@ -26,7 +28,7 @@ export function App() {
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
   const mapState = useRef<MapState | null>(null);
-  const sendDelay = useRef(createDebouncer(SEND_DELAY_MS)).current;
+  const sendDelay = useRef(createDebouncer(SEND_DELAY_MS, SEND_MAX_WAIT_MS)).current;
 
   const getState = useCallback(() => {
     if (!sidebarState.current || !mapState.current) return null;

@@ -47,4 +47,28 @@ describe("createDebouncer", () => {
     vi.advanceTimersByTime(5000);
     expect(fn).not.toHaveBeenCalled();
   });
+
+  it("runs at most the longest wait after the first call of a burst", () => {
+    const fn = vi.fn();
+    const debouncer = createDebouncer(1000, 1500);
+    debouncer.call(fn);
+    vi.advanceTimersByTime(800);
+    debouncer.call(fn);
+    vi.advanceTimersByTime(600);
+    debouncer.call(fn);
+    vi.advanceTimersByTime(99);
+    expect(fn).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fn).toHaveBeenCalledOnce();
+  });
+
+  it("starts a new burst after a run", () => {
+    const fn = vi.fn();
+    const debouncer = createDebouncer(1000, 1500);
+    debouncer.call(fn);
+    vi.advanceTimersByTime(1000);
+    debouncer.call(fn);
+    vi.advanceTimersByTime(1000);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
 });

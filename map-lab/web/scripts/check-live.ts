@@ -29,25 +29,28 @@ try {
   await waitForMap(page);
 
   if (checks.has("pan")) {
-    const before = existsSync(stateFile) ? readFileSync(stateFile, "utf8") : "";
     const box = (await page.locator(".map canvas").boundingBox())!;
     const startedAt = Date.now();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 10 });
     await page.mouse.up();
-    const hash = await page.evaluate(() => window.location.hash);
+    const releasedAt = Date.now();
+    // The state is current once state.json holds the view the URL hash shows after the pan.
+    const [, latitude, longitude] = (await page.evaluate(() => window.location.hash)).slice(1).split("/").map(Number);
     let took = -1;
-    while (Date.now() - startedAt < 10_000) {
-      const now = existsSync(stateFile) ? readFileSync(stateFile, "utf8") : "";
-      if (now !== before && JSON.parse(now).view.longitude !== 121.6) {
-        took = Date.now() - startedAt;
+    while (Date.now() - releasedAt < 10_000) {
+      const view = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")).view : null;
+      if (view && Math.abs(view.latitude - latitude) < 1e-4 && Math.abs(view.longitude - longitude) < 1e-4) {
+        took = Date.now() - releasedAt;
         break;
       }
       await sleep(50);
     }
-    const view = JSON.parse(readFileSync(stateFile, "utf8")).view;
-    console.log(`pan: hash ${hash}; state.json view ${JSON.stringify(view)} after ${took} ms`);
+    console.log(
+      `pan: the drag took ${releasedAt - startedAt} ms; state.json held the final view ${took} ms after the mouse was released` +
+        ` (view ${JSON.stringify(JSON.parse(readFileSync(stateFile, "utf8")).view)})`,
+    );
   }
 
   if (checks.has("share")) {
