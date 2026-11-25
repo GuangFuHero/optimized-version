@@ -13,6 +13,18 @@ cd web && npx pnpm@11.24.0 install && npx pnpm@11.24.0 exec vite   # web app on 
 
 Downloaded tiles and glyphs are cached under `data/cache/` (not committed).
 
+## Try it on a phone
+
+Start the tile server as above, but the web app with `dev:lan`:
+
+```
+cd web && npx pnpm@11.24.0 dev:lan
+```
+
+Find the Mac's address with `ipconfig getifaddr en0` and open `http://<address>:15790` on a phone on the same Wi-Fi. macOS may ask whether to allow incoming connections for node; allow it. Only port 15790 is exposed: the tile server listens on 127.0.0.1 and is reached through Vite's proxy.
+
+Over plain http on a LAN address the page is not a secure context, so the browser offers no WebGPU and the map uses WebGL. Drag two fingers vertically to tilt and twist them to rotate.
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them.

@@ -37,6 +37,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:lan": "vite --host",
     "build": "vite build",
     "gen:style": "node scripts/generate-style.ts",
     "screenshot": "node scripts/screenshot.ts",
