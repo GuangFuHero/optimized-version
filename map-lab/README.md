@@ -11,6 +11,8 @@ uv run --project server uvicorn server.main:app --port 18790     # tile server
 cd web && npx pnpm@11.24.0 install && npx pnpm@11.24.0 exec vite   # web app on http://localhost:15790
 ```
 
+A second instance can run beside the first: set `MAPLAB_API` (the tile server's URL, default `http://localhost:18790`) and `MAPLAB_WEB_PORT` (default `15790`) when starting Vite; `dev:lan` honours both.
+
 Downloaded tiles and glyphs are cached under `data/cache/` (not committed).
 
 ## GlobalBuildingAtlas buildings

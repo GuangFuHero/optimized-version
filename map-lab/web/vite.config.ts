@@ -11,7 +11,7 @@ const PEERS = [
   "@loaders.gl/core",
   "@deck.gl-community/geo-layers",
 ];
-const server = "http://localhost:18790";
+const server = process.env.MAPLAB_API ?? "http://localhost:18790";
 
 export default defineConfig({
   plugins: [react()],
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   resolve: { dedupe: PEERS },
   server: {
-    port: 15790,
+    port: Number(process.env.MAPLAB_WEB_PORT ?? 15790),
     strictPort: true,
     proxy: {
       "/tiles": server,
