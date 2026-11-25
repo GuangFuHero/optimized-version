@@ -1,0 +1,37 @@
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+LAB_ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str
+    version: str
+    location: str  # http(s) URL or absolute file path
+
+
+@dataclass(frozen=True)
+class Config:
+    sources: dict[str, Source]
+    cache_dir: Path
+    upstream_concurrency: int
+    user_agent: str
+
+
+def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
+    raw = tomllib.loads(path.read_text())
+    sources = {}
+    for name, entry in raw["sources"].items():
+        if "url" in entry:
+            location = entry["url"]
+        else:
+            location = str(LAB_ROOT / entry["path"])
+        sources[name] = Source(name, str(entry["version"]), location)
+    return Config(
+        sources=sources,
+        cache_dir=LAB_ROOT / raw["cache_dir"],
+        upstream_concurrency=raw["upstream_concurrency"],
+        user_agent=raw["user_agent"],
+    )
