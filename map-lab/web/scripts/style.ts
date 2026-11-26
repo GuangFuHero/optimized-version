@@ -1,6 +1,9 @@
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
-const REMOVED_LAYERS = new Set(["pois", "roads_shields"]);
+const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor"]);
+
+// Landmarks the pois layer labels: the kinds people navigate by, each from the zoom the data gives it (stations 13, schools 13-15, hospitals 14, police 14-16, ...).
+const LANDMARK_KINDS = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
 
 const EXTRUSION_MINZOOM = 15;
 // Below this zoom the terrain preset draws no road casings.
@@ -45,8 +48,8 @@ function withPlaceLabels(flavor: Flavor, color: string): Flavor {
 }
 
 const light: Preset = {
-  contourColor: "#cdbfa8",
-  contourIndexColor: "#a8916f",
+  contourColor: "rgba(168, 145, 111, 0.35)",
+  contourIndexColor: "rgba(168, 145, 111, 0.65)",
   highwayLabel: HIGHWAY_LABEL,
   buildingColor: "#d6d0c4",
   flavor: withPlaceLabels(
@@ -72,8 +75,8 @@ const light: Preset = {
 
 // The same layers in greys, for a basemap that stays out of the way of an alert layer.
 const muted: Preset = {
-  contourColor: "#d2d2d2",
-  contourIndexColor: "#a6a6a6",
+  contourColor: "rgba(128, 128, 128, 0.3)",
+  contourIndexColor: "rgba(128, 128, 128, 0.6)",
   highwayLabel: "#6e6e6e",
   buildingColor: "#d4d4d4",
   flavor: withPlaceLabels(
@@ -90,6 +93,8 @@ const muted: Preset = {
         major: "#fafafa",
         roads_label_major: "#9a9a9a",
         roads_label_minor: "#9a9a9a",
+        // The grayscale flavor has no landmark colors, and without them no pois layer.
+        pois: { blue: "#7d8589", green: "#7d8589", lapis: "#7d8589", pink: "#7d8589", red: "#7d8589", slategray: "#7d8589", tangerine: "#7d8589", turquoise: "#7d8589" },
         landcover: {
           barren: "#f0f0f0",
           farmland: "#f1f1ee",
@@ -139,6 +144,10 @@ export function buildStyle(name: PresetName = "light") {
           ...layer,
           paint: { ...layer.paint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1] },
         };
+      }
+      // The flavor's own landmark layer, kept to the kinds above; the flavor draws their icons and colors.
+      if (layer.id === "pois") {
+        return { ...layer, filter: ["all", ["in", ["get", "kind"], ["literal", LANDMARK_KINDS]], (layer as unknown as { filter: unknown[] }).filter.at(-1)], paint: { ...layer.paint, "text-halo-color": "#ffffff" } };
       }
       // The extrusions below replace the flat footprints from this zoom on.
       if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };

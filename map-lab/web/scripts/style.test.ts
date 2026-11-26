@@ -122,11 +122,9 @@ describe("generated light style", () => {
     expect(style.sprite).toMatch(/^\/assets\/sprites\//);
   });
 
-  it("has no POI layers and no road shields", () => {
+  it("has no road shields", () => {
     const ids = style.layers.map((l) => l.id);
-    expect(ids).not.toContain("pois");
     expect(ids).not.toContain("roads_shields");
-    expect(style.layers.some((l) => "source-layer" in l && l["source-layer"] === "pois")).toBe(false);
   });
 
   it("applies the target colors to the layers they are meant for", () => {
@@ -155,6 +153,32 @@ describe("generated light style", () => {
     expect(JSON.parse(committed)).toEqual(buildStyle(name));
   });
 
+
+  describe("landmarks and road labels", () => {
+    it.each(Object.keys(PRESETS) as PresetName[])("%s labels only the landmark kinds, from the zoom their data gives them, in white halos", (name) => {
+      const pois = buildStyle(name).layers.find((l) => l.id === "pois") as any;
+      expect(pois.filter[0]).toBe("all");
+      expect(pois.filter[1]).toEqual(["in", ["get", "kind"], ["literal", ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"]]]);
+      expect(pois.filter[2]).toEqual([">=", ["zoom"], ["+", ["get", "min_zoom"], 0]]);
+      expect(pois.paint["text-halo-color"]).toBe("#ffffff");
+    });
+
+    it("hides the labels of minor roads, service roads and paths and keeps the major ones", () => {
+      const ids = style.layers.map((l) => l.id);
+      expect(ids).not.toContain("roads_labels_minor");
+      expect(ids).toContain("roads_labels_major");
+    });
+  });
+
+  describe("contour colors", () => {
+    it.each(Object.keys(PRESETS) as PresetName[])("%s draws thin lines fainter than the 100 m lines, both with alpha", (name) => {
+      const built = buildStyle(name);
+      const [, , , minor, index] = (built.layers.find((l) => l.id === "contours") as any).paint["line-color"];
+      const alpha = (color: string) => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(color)![1]);
+      expect(alpha(minor)).toBeLessThan(alpha(index));
+      expect(alpha(index)).toBeLessThan(1);
+    });
+  });
 
   describe("contours", () => {
     it.each(Object.keys(PRESETS) as PresetName[])("%s draws them right above the hillshade, below the roads and water", (name) => {

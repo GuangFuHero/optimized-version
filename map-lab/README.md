@@ -347,6 +347,13 @@ It needs the tile server running: the script asks it for the `dem` tiles over th
 
 Pictures: `docs/screenshots/m-contours-g12.png`, `-g13`, `-g14`, `-g15` (Guangfu, flat), `-gtilt` (terrain on, tilted), `-jiufen` (terrain on), `-off` (toggle off).
 
+## Landmarks, road labels, contour colors
+
+- **Landmarks:** the Protomaps flavor's own `pois` layer (its icons, from the v4 light sprite where the sprite has one, and its colors), kept to these kinds: station (from zoom 13), school (13–15), hospital (14), police (14–16), bus station and townhall (15), fire station (15), ferry terminal, aerodrome, university, courthouse (16). Each kind appears from the `min_zoom` its tile feature carries, so the big ones (stations, large schools, the county hospital) come first. In `muted` the pois are one grey. Hualien and Guangfu tiles carry many more kinds (restaurants, shops, parking, kindergartens, post offices, parks); they stay out to keep the map quiet. The list is `LANDMARK_KINDS` in `web/scripts/style.ts`.
+- **Road labels:** `roads_labels_minor` (minor roads, service roads, paths) is left out of every preset; the major road labels stay.
+- **Contour colors:** `rgba(168, 145, 111, a)` in `light` (a = 0.35 thin, 0.65 from 100 m up) and a grey in `muted`; the widths still tell the 100 / 500 / 1000 m lines apart. "A" was read as alpha.
+- **Borders:** not done. The Protomaps `boundaries` layer holds only counties (`kind_detail` 4, mostly along the coast) and a few township lines (`kind_detail` 8) for Taiwan, and no villages; the existing dashed layer is unchanged. The official village boundaries (村里界圖, dataset 7438 on data.gov.tw, 政府資料開放授權條款 1.0, 內政部國土測繪中心) could not be fetched by script: see the report.
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").
