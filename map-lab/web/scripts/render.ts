@@ -6,6 +6,7 @@ import { parseStateFile } from "../src/liveState.ts";
 import { adjustStyleText } from "../src/styleText.ts";
 import { evaluate } from "../src/problems.ts";
 import { parseBackendOption } from "../src/gpu.ts";
+import { causeLine, describeRenderFailure, looksLikeCause } from "../src/renderFailure.ts";
 import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
@@ -58,8 +59,16 @@ const width = Number(values.width ?? (phone ? canvas.width : canvas.width + SIDE
 const height = Number(values.height ?? (phone ? Math.round(canvas.height / (1 - PHONE_SIDEBAR_SHARE)) : canvas.height));
 
 const browser = await launchBrowser(values.gpu! || backend === "webgpu");
+let firstError: string | null = null;
+let firstCause: string | null = null;
 try {
   const page = await openPage(browser, { width, height, deviceScaleFactor: canvas.devicePixelRatio });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const line = causeLine(message.text());
+    firstError ??= line;
+    if (line && looksLikeCause(line)) firstCause ??= line;
+  });
   // The app opens "light" first whatever the state's preset is, so every style request gets the state's text.
   await page.route(
     (url) => /^\/style\/[^/]+$/.test(url.pathname),
@@ -82,6 +91,11 @@ try {
     const box = await target.boundingBox();
     console.log(`saved ${resolve(outPath)} (map ${Math.round(box!.width)}×${Math.round(box!.height)} CSS px at ${canvas.devicePixelRatio}x)`);
   }
+} catch (error) {
+  const report = describeRenderFailure(error as Error, backend ?? "auto", firstCause ?? firstError);
+  if (!report) throw error;
+  console.error(report);
+  process.exitCode = 1;
 } finally {
   await browser.close();
 }

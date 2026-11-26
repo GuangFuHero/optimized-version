@@ -260,3 +260,24 @@ async def test_render_failure_is_an_error_with_the_script_output(session):
     session.lab.run_node = failing
     result = await call(session, "render")
     assert result.isError and "1 problem" in text_of(result)
+
+
+@pytest.mark.anyio
+async def test_render_failure_reports_the_script_s_last_render_failed_line_not_the_stack_trace(session):
+    stderr = "\n".join(
+        ["[browser] luma.gl: Error while parsing WGSL"] * 100
+        + ["render failed: the page crashed on webgpu (first console error: Error while parsing WGSL: :762:1)"]
+        + ["node:internal/modules/run_main:107", "    at Proxy.emit (node_modules/playwright-core/lib/client/eventEmitter.js:66:29)", "Node.js v26.0.0"]
+    )
+
+    async def crashing(args, stdin=None, timeout=60):
+        if args[0] == "scripts/render.ts":
+            return 1, "", stderr
+        return await FakeRenderLab.run_node(session.lab, args, stdin, timeout)
+
+    session.lab.run_node = crashing
+    result = await call(session, "render", gpu="webgpu")
+    assert result.isError
+    message = text_of(result)
+    assert message.endswith("render failed: the page crashed on webgpu (first console error: Error while parsing WGSL: :762:1)")
+    assert "node:internal" not in message and "Proxy.emit" not in message and len(message) < 300

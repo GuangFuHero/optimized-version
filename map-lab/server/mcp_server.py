@@ -156,8 +156,15 @@ class MapLab:
                     command.append("--gpu")
                 code, out, err = await self.run_node(command, timeout=RENDER_TIMEOUT_SECONDS)
                 if code != 0:
-                    raise ToolError(f"render failed: {(err or out).strip()[-800:]}")
+                    raise ToolError(failure_line(err or out))
                 return (folder / "out.png").read_bytes(), out.strip()
+
+
+def failure_line(output: str) -> str:
+    """The `render failed:` line the render script ended with, or else the start of its output."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    reported = [line for line in lines if line.startswith("render failed:")]
+    return reported[-1] if reported else f"render failed: {' '.join(lines)[:300] or 'no output'}"
 
 
 def create_mcp(lab: MapLab) -> FastMCP:
