@@ -104,4 +104,17 @@ describe("createMapLayers", () => {
     const layers = createMapLayers(basemap, { on: true, exaggeration: 2 }, true) as unknown as { id: string }[];
     expect(layers.map((layer) => layer.id)).toEqual(["terrain", "basemap-terrain"]);
   });
+
+  it("draws dashed lines solid only while terrain is on", () => {
+    const dashed = {
+      version: 8,
+      sources: {},
+      layers: [{ id: "rail", type: "line", source: "s", paint: { "line-dasharray": [2, 2] } }],
+    } as never;
+    const styleOf = (layers: unknown[]) => (layers.at(-1) as { props: { style: { layers: { paint: object }[] } } }).props.style;
+    const flat = createMapLayers({ ...(basemap as object), style: dashed } as never, { on: false, exaggeration: 1 }, false);
+    const draped = createMapLayers({ ...(basemap as object), style: dashed } as never, { on: true, exaggeration: 1 }, false);
+    expect(styleOf(flat).layers[0].paint).toHaveProperty("line-dasharray");
+    expect(styleOf(draped).layers[0].paint).not.toHaveProperty("line-dasharray");
+  });
 });
