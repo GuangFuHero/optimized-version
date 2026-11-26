@@ -180,11 +180,41 @@ describe("generated light style", () => {
     });
   });
 
+  describe("landmark text", () => {
+    it.each(Object.keys(PRESETS) as PresetName[])("%s gives every landmark kind a color of its own branch or the civic one, never white", (name) => {
+      const color = (buildStyle(name).layers.find((l) => l.id === "pois") as any).paint["text-color"] as unknown[];
+      const kinds = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
+      // A case expression: the color of a kind is that of the first branch listing it, else the fallback.
+      const colorOf = (kind: string) => {
+        for (let i = 1; i < color.length - 1; i += 2) if (JSON.stringify(color[i]).includes(`"${kind}"`)) return color[i + 1];
+        return color.at(-1);
+      };
+      for (const kind of kinds) expect(colorOf(kind)).not.toBe("#ffffff");
+      expect(color.at(-1)).toBe(colorOf("school"));
+    });
+
+    it.each(Object.keys(PRESETS) as PresetName[])("%s draws landmarks as centred text, with no icon or offset", (name) => {
+      const layout = (buildStyle(name).layers.find((l) => l.id === "pois") as any).layout;
+      expect(layout).not.toHaveProperty("icon-image");
+      expect(layout).not.toHaveProperty("text-offset");
+      expect(layout).not.toHaveProperty("text-variable-anchor");
+      expect(layout).toHaveProperty("text-field");
+    });
+
+    it.each(Object.keys(PRESETS) as PresetName[])("%s has the contour colors in the form the sidebar controls write", (name) => {
+      const built = buildStyle(name);
+      const line = (built.layers.find((l) => l.id === "contours") as any).paint["line-color"];
+      expect(line.slice(0, 3)).toEqual(["match", ["get", "rank"], 0]);
+      expect(line).toHaveLength(5);
+      expect((built.layers.find((l) => l.id === "contours_labels") as any).paint["text-color"]).toMatch(/^rgba\(/);
+    });
+  });
+
   describe("county borders", () => {
     it.each(Object.keys(PRESETS) as PresetName[])("%s draws the county lines from zoom 7 and leaves out the Protomaps ones, keeping the country line", (name) => {
       const built = buildStyle(name);
       const ids = built.layers.map((l) => l.id);
-      expect(built.layers.find((l) => l.id === "boundaries_county")).toMatchObject({ type: "line", source: "counties", "source-layer": "county", minzoom: 7 });
+      expect(built.layers.find((l) => l.id === "boundaries_county")).toMatchObject({ type: "line", source: "counties", "source-layer": "county", minzoom: 7, maxzoom: 16 });
       expect(ids).not.toContain("boundaries");
       expect(ids).toContain("boundaries_country");
       expect(ids.indexOf("boundaries_county")).toBeLessThan(ids.indexOf("roads_highway"));

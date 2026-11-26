@@ -6,6 +6,8 @@ const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundari
 const LANDMARK_KINDS = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
 
 const EXTRUSION_MINZOOM = 15;
+// The county lines are drawn up to zoom 15 (maxzoom is exclusive), from the zoom-12 tiles.
+const COUNTY_MAXZOOM = 16;
 // Below this zoom the terrain preset draws no road casings.
 const TERRAIN_CASING_MINZOOM = 15;
 const PLACE_LABEL = "#6195a0";
@@ -145,9 +147,18 @@ export function buildStyle(name: PresetName = "light") {
           paint: { ...layer.paint, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 6, 0, 11, 0.45, 14, 1] },
         };
       }
-      // The flavor's own landmark layer, kept to the kinds above; the flavor draws their icons and colors.
+      // The flavor's own landmark layer, kept to the kinds above, as text without the flavor's icon and the offset that made room for it.
       if (layer.id === "pois") {
-        return { ...layer, filter: ["all", ["in", ["get", "kind"], ["literal", LANDMARK_KINDS]], (layer as unknown as { filter: unknown[] }).filter.at(-1)], paint: { ...layer.paint, "text-halo-color": "#ffffff" } };
+        const { "icon-image": _icon, "text-offset": _offset, "text-variable-anchor": _anchor, ...layout } = layer.layout as Record<string, unknown>;
+        // The flavor's color list has no hospital, police, fire station, courthouse or bus station, and its fallback is white: use the color of the other civic places (schools, town halls) for them.
+        const colors = (layer.paint as { "text-color": unknown[] })["text-color"];
+        const civic = colors[colors.findIndex((x) => JSON.stringify(x).includes('"school"')) + 1];
+        return {
+          ...layer,
+          layout,
+          filter: ["all", ["in", ["get", "kind"], ["literal", LANDMARK_KINDS]], (layer as unknown as { filter: unknown[] }).filter.at(-1)],
+          paint: { ...layer.paint, "text-color": [...colors.slice(0, -1), civic], "text-halo-color": "#ffffff" },
+        };
       }
       // The extrusions below replace the flat footprints from this zoom on.
       if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };
@@ -221,6 +232,7 @@ export function buildStyle(name: PresetName = "light") {
     source: "counties",
     "source-layer": "county",
     minzoom: 7,
+    maxzoom: COUNTY_MAXZOOM,
     paint: { "line-color": flavor.boundaries, "line-width": 1.3, "line-dasharray": [4, 2] },
   } as never);
 
