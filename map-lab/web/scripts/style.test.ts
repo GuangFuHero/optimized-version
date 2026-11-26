@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseColor } from "../src/layers.ts";
+import { darkColor } from "./dark.ts";
 import { evaluate } from "../src/problems.ts";
-import { buildStyle, PRESETS, type PresetName } from "./style.ts";
+import { buildStyle, PRESET_NAMES, type PresetName } from "./style.ts";
 
 const style = buildStyle();
 const layer = (id: string) => style.layers.find((l) => l.id === id) as any;
@@ -40,7 +41,7 @@ describe("generated light style", () => {
     expect(layer("buildings-3d").source).toBe("buildings");
   });
 
-  it.each(Object.keys(PRESETS))("%s has both building sources", (name) => {
+  it.each(PRESET_NAMES)("%s has both building sources", (name) => {
     const sources = buildStyle(name as PresetName).sources;
     expect(Object.keys(sources)).toEqual(expect.arrayContaining(["buildings", "gba-buildings"]));
   });
@@ -149,19 +150,19 @@ describe("generated light style", () => {
     expect(JSON.stringify(layer("places_locality").layout["text-field"])).toContain("name:zh-Hant");
   });
 
-  it.each(Object.keys(PRESETS) as PresetName[])("matches the committed styles/%s.json", (name) => {
+  it.each(PRESET_NAMES as PresetName[])("matches the committed styles/%s.json", (name) => {
     const committed = readFileSync(new URL(`../../styles/${name}.json`, import.meta.url), "utf8");
     expect(JSON.parse(committed)).toEqual(buildStyle(name));
   });
 
 
   describe("landmarks and road labels", () => {
-    it.each(Object.keys(PRESETS) as PresetName[])("%s labels only the landmark kinds, from the zoom their data gives them, in white halos", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s labels only the landmark kinds, from the zoom their data gives them, in white halos", (name) => {
       const pois = buildStyle(name).layers.find((l) => l.id === "pois") as any;
       expect(pois.filter[0]).toBe("all");
       expect(pois.filter[1]).toEqual(["in", ["get", "kind"], ["literal", ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"]]]);
       expect(pois.filter[2]).toEqual([">=", ["zoom"], ["+", ["get", "min_zoom"], 0]]);
-      expect(pois.paint["text-halo-color"]).toBe("#ffffff");
+      expect(pois.paint["text-halo-color"]).toBe(name === "dark" ? darkColor("#ffffff") : "#ffffff");
     });
 
     it("hides the labels of minor roads, service roads and paths and keeps the major ones", () => {
@@ -172,7 +173,7 @@ describe("generated light style", () => {
   });
 
   describe("contour colors", () => {
-    it.each(Object.keys(PRESETS) as PresetName[])("%s draws thin lines fainter than the 100 m lines, both with alpha", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s draws thin lines fainter than the 100 m lines, both with alpha", (name) => {
       const built = buildStyle(name);
       const [, , , minor, index] = (built.layers.find((l) => l.id === "contours") as any).paint["line-color"];
       const alpha = (color: string) => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(color)![1]);
@@ -206,14 +207,14 @@ describe("generated light style", () => {
       for (const hex of ["#f4d2c5", "#ffffff", "#e6f3d6", "#20834d", "#a8916f", "#7d8589", "#ef56ba", "#fff3d7"]) expect(reserved(hex)).toBe(false);
     });
 
-    it.each(Object.keys(PRESETS) as PresetName[])("%s has no warm saturated color in any paint property", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s has no warm saturated color in any paint property", (name) => {
       const found = (buildStyle(name).layers as any[]).flatMap((l) => colorsIn(l.paint).filter((c) => reserved(parseColor(c)!.hex)).map((c) => `${l.id}: ${c}`));
       expect(found).toEqual([]);
     });
   });
 
   describe("landmark text", () => {
-    it.each(Object.keys(PRESETS) as PresetName[])("%s gives every landmark kind a color of its own branch or the civic one, never white", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s gives every landmark kind a color of its own branch or the civic one, never white", (name) => {
       const color = (buildStyle(name).layers.find((l) => l.id === "pois") as any).paint["text-color"] as unknown[];
       const kinds = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
       // A case expression: the color of a kind is that of the first branch listing it, else the fallback.
@@ -225,7 +226,7 @@ describe("generated light style", () => {
       expect(color.at(-1)).toBe(colorOf("school"));
     });
 
-    it.each(Object.keys(PRESETS) as PresetName[])("%s draws landmarks as centred text, with no icon or offset", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s draws landmarks as centred text, with no icon or offset", (name) => {
       const layout = (buildStyle(name).layers.find((l) => l.id === "pois") as any).layout;
       expect(layout).not.toHaveProperty("icon-image");
       expect(layout).not.toHaveProperty("text-offset");
@@ -233,7 +234,7 @@ describe("generated light style", () => {
       expect(layout).toHaveProperty("text-field");
     });
 
-    it.each(Object.keys(PRESETS) as PresetName[])("%s has the contour colors in the form the sidebar controls write", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s has the contour colors in the form the sidebar controls write", (name) => {
       const built = buildStyle(name);
       const line = (built.layers.find((l) => l.id === "contours") as any).paint["line-color"];
       expect(line.slice(0, 3)).toEqual(["match", ["get", "rank"], 0]);
@@ -243,7 +244,7 @@ describe("generated light style", () => {
   });
 
   describe("county borders", () => {
-    it.each(Object.keys(PRESETS) as PresetName[])("%s draws the county lines from zoom 7 and leaves out the Protomaps ones, keeping the country line", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s draws the county lines from zoom 7 and leaves out the Protomaps ones, keeping the country line", (name) => {
       const built = buildStyle(name);
       const ids = built.layers.map((l) => l.id);
       expect(built.layers.find((l) => l.id === "boundaries_county")).toMatchObject({ type: "line", source: "counties", "source-layer": "county", minzoom: 7, maxzoom: 16 });
@@ -259,7 +260,7 @@ describe("generated light style", () => {
   });
 
   describe("contours", () => {
-    it.each(Object.keys(PRESETS) as PresetName[])("%s draws them right above the hillshade, below the roads and water", (name) => {
+    it.each(PRESET_NAMES as PresetName[])("%s draws them right above the hillshade, below the roads and water", (name) => {
       const built = buildStyle(name);
       const ids = built.layers.map((l) => l.id);
       expect(ids.slice(ids.indexOf("hillshade") + 1, ids.indexOf("hillshade") + 3)).toEqual(["contours", "contours_labels"]);
@@ -309,7 +310,7 @@ describe("generated light style", () => {
       expect(terrain.name).toBe("map-lab light-terrain");
     });
 
-    it.each(Object.keys(PRESETS))("%s passes the validator with no problems", (name) => {
+    it.each(PRESET_NAMES)("%s passes the validator with no problems", (name) => {
       expect(evaluate(JSON.stringify(buildStyle(name as PresetName)), null).problems).toEqual([]);
     });
   });

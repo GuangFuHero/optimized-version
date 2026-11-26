@@ -366,6 +366,43 @@ Labels and markers for disaster tickets will be drawn on top of this basemap, so
 
 `web/scripts/style.test.ts` checks rule 1 for every preset: every color in every paint property (including each output of a `match` or `case` expression, each stop of an `interpolate`, and rgba or hex-with-alpha values) must not have a hue from 0° to 60° or from 330° to 360° together with an HSL saturation of 0.5 or more and a lightness from 0.25 to 0.8. That catches `#cb6704` (hue 30°, saturation 0.96, lightness 0.41) and `#ff0000`, and passes `#f4d2c5` (hue 17°, saturation 0.68, lightness 0.86), greens, greys and the pink `#ef56ba`. To keep the check true, the landmark layer keeps only the color branches of the kinds it shows (stations and civic places).
 
+## The dark preset
+
+`dark` is built by `web/scripts/dark.ts` from the generated `light` style (`toDark`), so later changes to light carry over when `gen:style` runs. It has light's layers, order, filters, zooms, widths and alphas, and uses the v4 dark sprite (`/assets/sprites/v4/dark`, served by the tile server from the already credited basemaps-assets).
+
+- **The rule** (`darkHex`): every color in a layer's `*-color` paint property, including each output of a `match` / `case` and each `interpolate` stop, is taken to OKLab. Its hue stays, its chroma is capped at 0.09, and its lightness L is flipped and stretched: L' = 0.18 + (1 − L)^0.6 × (0.95 − 0.18). White ground becomes `#121212`, black text `#eeeeee`. The power 0.6 matters because light's ground, roads and buildings are all within a few percent of white and a plain flip would put them all at the same dark grey. Alpha is kept. Text therefore becomes light and its white halo dark.
+- **Overrides** (the only hand-set values, `OVERRIDES` in `dark.ts`): `hillshade` (shadow `#050709`, highlight `#6b7478`, accent `#101518`; flipping would light the shaded side), `contours` (thin `rgba(190, 170, 140, 0.12)`, 100 m and up `rgba(200, 180, 150, 0.3)`) and `contours_labels` (`rgba(205, 185, 155, 0.75)`), because the flipped tan was brighter than the slopes, `buildings` (`#3a3835`) and `buildings-3d` (`#3f3d39`), so a dense town does not glare. Water, roads, land cover, county lines and landmarks follow the rule.
+- **Overlays:** the warm, saturated color test and the 縣市, contour and building checks apply to dark like the other presets.
+
+### Readability
+
+WCAG contrast of the main label layers' text against the ground and against its halo (`pnpm exec node scripts/colorReport.ts` prints both tables; the tests require dark to be at least as good as light):
+
+| Layer | light: ground / halo | dark: ground / halo |
+|---|---|---|
+| places_locality | 3.33 / 2.52 | 4.82 / 2.75 |
+| roads_labels_major | 4.42 / 4.42 | 5.64 / 5.64 |
+| water_label_lakes | 3.24 / 2.94 | 4.49 / 3.44 |
+| pois | 5.99 / 5.99 | 6.43 / 6.43 |
+| contours_labels | 1.95 / 1.95 | 5.94 / 5.94 |
+
+(Where ground and halo agree, the halo is the ground's own color.)
+
+### Color-blind check
+
+OKLab distance of the pairs a reader must tell apart, as seen normally and simulated for protan, deutan and tritan vision (Viénot et al. 1999 matrices for protan and deutan, Machado et al. 2009 for tritan; `scripts/color.ts`). The test flags a pair that falls under 0.02, about the smallest difference seen side by side, unless light's pair is already that close; the translucent colors are laid over the ground first.
+
+| Pair | light: normal / protan / deutan / tritan | dark: normal / protan / deutan / tritan |
+|---|---|---|
+| water / land | 0.038 / 0.030 / 0.037 / 0.041 | 0.103 / 0.107 / 0.102 / 0.104 |
+| park / ground | 0.067 / 0.061 / 0.061 / 0.053 | 0.137 / 0.139 / 0.137 / 0.131 |
+| highway / other roads | 0.089 / 0.098 / 0.080 / 0.094 | 0.115 / 0.093 / 0.113 / 0.122 |
+| contours / ground | 0.215 / 0.222 / 0.212 / 0.212 | 0.204 / 0.201 / 0.205 / 0.205 |
+
+No pair is flagged. Light's water and land are the closest (0.03 to 0.04) and that is light's own palette; dark separates them better.
+
+`m-dark-*.png` in `docs/screenshots/` are the dark renders, each next to its `-light` twin.
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").

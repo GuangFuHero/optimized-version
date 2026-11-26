@@ -1,5 +1,6 @@
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 import { formatColor, parseColor } from "../src/layers.ts";
+import { toDark } from "./dark.ts";
 
 const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundaries"]);
 
@@ -154,11 +155,17 @@ export const PRESETS = {
   "light-hillshade-top": { ...light, hillshadeAboveForest: true },
   "light-terrain": { ...light, casingMinzoom: TERRAIN_CASING_MINZOOM },
 };
-export type PresetName = keyof typeof PRESETS;
+/** dark is derived from light, so later light edits carry over. */
+export const PRESET_NAMES: string[] = [...Object.keys(PRESETS), "dark"];
+export type PresetName = keyof typeof PRESETS | "dark";
 
 const isCasing = (layer: { id: string; type: string }) => layer.type === "line" && layer.id.includes("casing");
 
-export function buildStyle(name: PresetName = "light") {
+export function buildStyle(name: PresetName = "light"): ReturnType<typeof buildLight> {
+  return name === "dark" ? toDark(buildLight("light")) : buildLight(name);
+}
+
+function buildLight(name: keyof typeof PRESETS) {
   const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor, landuseAlpha, landuseParkAlpha, visibility } = PRESETS[name] as Preset;
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
