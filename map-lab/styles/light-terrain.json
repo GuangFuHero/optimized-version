@@ -39,6 +39,15 @@
       "maxzoom": 14,
       "attribution": "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)"
     },
+    "counties": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/counties/{z}/{x}/{y}"
+      ],
+      "minzoom": 7,
+      "maxzoom": 12,
+      "attribution": "© OpenStreetMap contributors, Overture Maps Foundation"
+    },
     "gba-buildings": {
       "type": "vector",
       "tiles": [
@@ -498,6 +507,21 @@
         "text-color": "rgba(168, 145, 111, 0.65)",
         "text-halo-color": "#ffffff",
         "text-halo-width": 1
+      }
+    },
+    {
+      "id": "boundaries_county",
+      "type": "line",
+      "source": "counties",
+      "source-layer": "county",
+      "minzoom": 7,
+      "paint": {
+        "line-color": "#adadad",
+        "line-width": 1.3,
+        "line-dasharray": [
+          4,
+          2
+        ]
       }
     },
     {
@@ -1723,42 +1747,6 @@
       "paint": {
         "line-color": "#adadad",
         "line-width": 0.7,
-        "line-dasharray": [
-          "step",
-          [
-            "zoom"
-          ],
-          [
-            "literal",
-            [
-              2,
-              0
-            ]
-          ],
-          4,
-          [
-            "literal",
-            [
-              2,
-              1
-            ]
-          ]
-        ]
-      }
-    },
-    {
-      "id": "boundaries",
-      "type": "line",
-      "source": "protomaps",
-      "source-layer": "boundaries",
-      "filter": [
-        ">",
-        "kind_detail",
-        2
-      ],
-      "paint": {
-        "line-color": "#adadad",
-        "line-width": 0.4,
         "line-dasharray": [
           "step",
           [

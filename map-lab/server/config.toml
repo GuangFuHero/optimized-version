@@ -31,3 +31,9 @@ hint = "Build it with: uv run --project server --group pipeline python pipeline/
 path = "data/contours.pmtiles"
 version = "dem-2026-09-11"
 hint = "Build it with: uv run --project server --group pipeline python -m pipeline.contours"
+
+# Built locally by pipeline/counties.py from Overture's division_boundary theme (release below).
+[sources.counties]
+path = "data/counties.pmtiles"
+version = "overture-2026-11-18.0"
+hint = "Build it with: uv run --project server --group pipeline python -m pipeline.counties"

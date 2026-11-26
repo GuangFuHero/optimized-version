@@ -1,6 +1,6 @@
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
-const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor"]);
+const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundaries"]);
 
 // Landmarks the pois layer labels: the kinds people navigate by, each from the zoom the data gives it (stations 13, schools 13-15, hospitals 14, police 14-16, ...).
 const LANDMARK_KINDS = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
@@ -215,6 +215,13 @@ export function buildStyle(name: PresetName = "light") {
       "text-size": 10,
     },
     paint: { "text-color": contourIndexColor, "text-halo-color": "#ffffff", "text-halo-width": 1 },
+  } as never, {
+    id: "boundaries_county",
+    type: "line",
+    source: "counties",
+    "source-layer": "county",
+    minzoom: 7,
+    paint: { "line-color": flavor.boundaries, "line-width": 1.3, "line-dasharray": [4, 2] },
   } as never);
 
   return {
@@ -252,6 +259,13 @@ export function buildStyle(name: PresetName = "light") {
         minzoom: 11,
         maxzoom: 14,
         attribution: "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)",
+      },
+      counties: {
+        type: "vector",
+        tiles: ["/tiles/counties/{z}/{x}/{y}"],
+        minzoom: 7,
+        maxzoom: 12,
+        attribution: "© OpenStreetMap contributors, Overture Maps Foundation",
       },
       "gba-buildings": {
         type: "vector",

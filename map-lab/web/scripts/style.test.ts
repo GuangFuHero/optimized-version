@@ -71,7 +71,7 @@ describe("generated light style", () => {
   it("shades the terrain above the land fills, just before water and below roads, without a terrain property", () => {
     const ids = style.layers.map((l) => l.id);
     expect(ids.indexOf("hillshade")).toBeGreaterThan(ids.indexOf("landuse_park"));
-    expect(ids.indexOf("hillshade")).toBe(ids.indexOf("water") - 3);
+    expect(ids.indexOf("hillshade")).toBe(ids.indexOf("water") - 4);
     expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf("roads_highway"));
     expect(layer("hillshade")).toMatchObject({ type: "hillshade", source: "dem" });
     expect(layer("hillshade").paint).toEqual({
@@ -107,7 +107,7 @@ describe("generated light style", () => {
 
     it("differs from light only in that layer order and opacity", () => {
       const strip = (s: ReturnType<typeof buildStyle>) =>
-        s.layers.filter((l) => !["hillshade", "landuse_park", "contours", "contours_labels"].includes(l.id));
+        s.layers.filter((l) => !["hillshade", "landuse_park", "contours", "contours_labels", "boundaries_county"].includes(l.id));
       expect(strip(top)).toEqual(strip(style));
       expect({ ...top, layers: [], name: "" }).toEqual({ ...style, layers: [], name: "" });
     });
@@ -177,6 +177,22 @@ describe("generated light style", () => {
       const alpha = (color: string) => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(color)![1]);
       expect(alpha(minor)).toBeLessThan(alpha(index));
       expect(alpha(index)).toBeLessThan(1);
+    });
+  });
+
+  describe("county borders", () => {
+    it.each(Object.keys(PRESETS) as PresetName[])("%s draws the county lines from zoom 7 and leaves out the Protomaps ones, keeping the country line", (name) => {
+      const built = buildStyle(name);
+      const ids = built.layers.map((l) => l.id);
+      expect(built.layers.find((l) => l.id === "boundaries_county")).toMatchObject({ type: "line", source: "counties", "source-layer": "county", minzoom: 7 });
+      expect(ids).not.toContain("boundaries");
+      expect(ids).toContain("boundaries_country");
+      expect(ids.indexOf("boundaries_county")).toBeLessThan(ids.indexOf("roads_highway"));
+    });
+
+    it("reads the county tiles, zoom 7 to 12, with Overture's credit, and leaves the country line as it was", () => {
+      expect(style.sources.counties).toMatchObject({ tiles: ["/tiles/counties/{z}/{x}/{y}"], minzoom: 7, maxzoom: 12, attribution: "© OpenStreetMap contributors, Overture Maps Foundation" });
+      expect(layer("boundaries_country")).toMatchObject({ filter: ["<=", "kind_detail", 2], paint: { "line-width": 0.7 } });
     });
   });
 

@@ -99,8 +99,9 @@ def test_source_whose_file_is_missing_is_502_with_its_hint(client):
         assert response.json()["detail"].endswith("Run the pipeline.")
 
 
-def test_contours_are_a_local_source_with_a_build_hint():
-    source = load_config().sources["contours"]
-    assert source.location.endswith("data/contours.pmtiles")
-    assert "pipeline.contours" in source.hint
+@pytest.mark.parametrize("name", ["contours", "counties"])
+def test_built_tiles_are_local_sources_with_a_build_hint(name):
+    source = load_config().sources[name]
+    assert source.location.endswith(f"data/{name}.pmtiles")
+    assert f"pipeline.{name}" in source.hint
     assert not source.location.startswith("http")
