@@ -200,6 +200,134 @@ At zoom 12, even with no lines, the rate is 39 fps with slow frames, so lines ar
 
 `pnpm count-draws --terrain` counts draw calls per frame (still and rotating) for a style file.
 
+## deck.gl 10 / tangram.gl master spike
+
+A trial of the unreleased stack, to see what an upgrade would give. Nothing here is decided; the numbers are from this branch only and `exp/map-lab` is unchanged.
+
+**Result in one line: wait for releases.** On the stack that can be installed today, WebGL 2 (what ships) got 13 to 21% slower and the bundle 44% larger, none of our workarounds could be deleted, and WebGPU draws the whole `light` style now but still does not drape on terrain.
+
+### What was installed
+
+- **tangram.gl** `818679cb698f2bae5008a69b5704520f2292b4ff` (visgl/tangram.gl master, shallow clone), `@tangram.gl/basemap-layers` 0.0.1 built from it. npm only has 0.0.0-stage, 0.0.0 and 0.0.1 (all from before this).
+- **deck.gl** `@deck.gl/core`, `extensions`, `geo-layers`, `layers`, `react` and `@deck.gl-community/geo-layers` 10.0.0-alpha.1; **luma.gl** `core` and `engine` 10.0.0-alpha.14; **loaders.gl** `core` 5.0.0-beta.8; math.gl 5.0.0-beta.8. These are the exact versions tangram.gl master peers on. The final `@deck.gl/mesh-layers` and `widgets` come in as alpha.1 and the app's other versions (Vite 8, React 19, TypeScript 7, Playwright 1.57) are unchanged.
+- `web/pnpm-workspace.yaml` pins math.gl, loaders.gl, `@deck.gl/mesh-layers` and `@deck.gl/widgets` to those versions, because their ranges also match newer releases that break: math.gl 5.0.3 changes its entry points, and `@deck.gl/geo-layers` alpha.1 depends on `mesh-layers` alpha.2, which drags in loaders.gl rc and luma.gl beta.
+
+To reproduce (from `map-lab/`; nothing is installed system-wide; node and yarn come from `npx`):
+
+```
+git clone --depth 1 https://github.com/visgl/tangram.gl data/tangram.gl && git -C data/tangram.gl checkout 818679cb698f2bae5008a69b5704520f2292b4ff
+cd data/tangram.gl
+export PATH=$(npx -y -p node@24.14.0 node -p 'path.dirname(process.execPath)'):$PATH   # .nvmrc: 24.14.0
+export YARN_ENABLE_GLOBAL_CACHE=false YARN_CACHE_FOLDER=$PWD/../yarn-cache             # keep yarn's cache under data/
+yarn() { npx -y -p @yarnpkg/cli-dist@4.18.0 yarn "$@"; }                               # packageManager: yarn@4.18.0
+yarn workspaces focus @tangram.gl/basemap-layers tangram-basemap-draped-terrain-example
+yarn workspace @tangram.gl/basemap-layers build
+cd ../../web && npx pnpm@11.24.0 install        # reads file:../data/tangram.gl/modules/basemap-layers
+```
+
+The focused install and build take about 1.4 GB of disk (`data/tangram.gl/node_modules` 972 MB, yarn's cache 842 MB) and 20 seconds. The clone and its build are under `data/`, which git ignores.
+
+### The background, checked
+
+| Claim | Checked |
+|---|---|
+| npm has only `@tangram.gl/basemap-layers` 0.0.1 built on deck.gl 9.4.2 | Verified: 0.0.0-stage, 0.0.0, 0.0.1 |
+| master's basemap-layers peers on deck.gl 10.0.0-alpha.1; npm has deck.gl 10.0.0-alpha.2 | Verified, with a catch: its peers are deck.gl alpha.1 and luma.gl alpha.14. deck.gl alpha.2 (24 Nov) depends on luma.gl beta.3 and loaders.gl rc.2, so it does not match what tangram.gl master is built against |
+| deck.gl added WGSL for PathStyleExtension (#11025) and TerrainExtension (#10751, #11169, #11205) | Verified: all four merged (4, 17, 18 and 18 Nov). Catch: alpha.1 was published on 12 Nov, so it has the PathStyleExtension WGSL but none of the three terrain ones; alpha.2 (24 Nov) is the first release that can have them |
+| tangram.gl replaced PathStyleExtension dashes with `line-dash-extension.ts` (#305), hillshade on WebGPU (#263), "close the WebGPU paint gaps" (#265), draped-terrain example (#273) | Verified: merged 24, 20, 19 and 20 Nov. `line-dash-extension.ts` exists, but `globe-layers.ts` still also uses `PathStyleExtension` for some dashes. The example adds `TerrainExtension` to every sublayer by cloning, like our `terrainLayers.ts` |
+| deck.gl's PathStyleExtension still recomputes dash offsets when the projection changes at zoom 12 and up (the round-5 loop) | Verified in the source (`PathLayer.getPathProjectionScale`), and by running it, below |
+
+### API changes needed (the whole list)
+
+- `web/package.json`: the deck.gl, luma.gl and loaders.gl versions above; `@tangram.gl/basemap-layers` as a `file:` dependency; `@luma.gl/webgpu` removed (luma.gl 10 has no such package for these versions).
+- `web/pnpm-workspace.yaml` (new): the overrides above.
+- `web/src/MapPane.tsx`: `webgpuAdapter` is imported from `@luma.gl/core/webgpu` (the adapter moved into luma.gl core). deck.gl's own WebGL adapter is `@luma.gl/core/webgl` now.
+- `web/vite.config.ts`: `@luma.gl/webgpu` dropped from the list of deduplicated packages.
+
+Everything else compiled and ran unchanged: `tsc` is clean, all 155 vitest tests, the server and MCP tests, and `render`, `screenshot`, `measure-fps`, `count-draws` and `check-webgpu`. deck.gl 10 alpha.2's `@deck.gl/react` has a new API (named `DeckGL` export, no `DeckGLRef`), which `MapPane` would have to be ported to.
+
+### WebGPU results (`pnpm check-webgpu --backend webgpu`, real GPU)
+
+| Item | Round 4 | This spike |
+|---|---|---|
+| Flat basemap, whole `light` style | Broken: the tab crashes | **Works**: fills, roads and labels |
+| Fills and background | Works | Works |
+| Lines only | Broken: crash | **Works** |
+| Labels | Works | Works |
+| 3D buildings | Works without line layers; crash with the whole style | **Works** with the whole style |
+| Hillshade | Broken: nothing drawn | **Works** (a faint relief) |
+| Terrain mesh alone | Works | Works |
+| Draped basemap | Not supported: `unresolved value 'terrain'` | **Broken, silently**: the basemap is drawn as a flat sheet, not draped (no relief at Jiufen); console: `Binding terrainUniforms not set: Not found in shader layout`, `Blending is enabled but color format (TextureFormat::RGBA32Float) is not blendable` |
+| Buildings standing on terrain | Not supported | **Broken**: drawn, but not on the ground (same warnings) |
+| Sample areas, flat | Works | Works |
+| Sample areas, draped | Not supported | **Broken**: not drawn at all in the check (empty style, terrain on; `terrainUniforms not set`); in the Hualien picture below they show, but flat |
+| Share view snapshot | Works | Works |
+
+Why the terrain rows stay broken: the installed deck.gl alpha.1 predates the terrain WGSL (see above). The pair that has it is deck.gl alpha.2 with luma.gl beta.3; I tried that with tangram.gl master (peers not met), and the app did not start: `@deck.gl/react` alpha.2 needs a port, and Vite's dependency scan failed on mixed math.gl versions (`"./arrow-geometry/native-geometry" is not exported`). I stopped there (not tried further).
+
+### Frame rate (same method as the round-5 tables: `measure-fps --gpu --runs 3`, 1280×800, Hualien at pitch 60° rotating; median run, fps spread over three runs)
+
+WebGL 2, zoom 14, terrain off / on. Round 5 numbers were re-measured on the round-5 app in the same session:
+
+| Style | Round 5 off | Round 5 on | This spike off | This spike on |
+|---|---|---|---|---|
+| `light` | 57.7 (p95 17.7 ms) | 47.6 (p95 50.0 ms) | 49.0 (48.9–49.2; p95 33.6 ms) | 37.4 (36.7–37.6; p95 50.0 ms) |
+| `light-terrain` | 58.8 (p95 17.4 ms) | 56.4 (p95 17.6 ms) | 57.4 (56.6–57.9; p95 17.5 ms) | 49.0 (48.4–49.5; p95 33.4 ms) |
+
+WebGPU, this spike only (round 4 had no whole-style WebGPU run; with lines it crashed):
+
+| Style | Terrain off | Terrain on |
+|---|---|---|
+| `light` | 32.7 (31.7–35.7; p95 83.4 ms) | 29.3 (27.9–30.4; p95 83.4 ms), but not draped |
+| `light-terrain` | 44.7 (44.6–44.7; p95 50.3 ms) | 35.7 (35.2–36.1; p95 82.3 ms), but not draped |
+
+Other zooms, terrain on (round 5 → this spike, fps, p95 in brackets):
+
+| View | WebGL 2 `light` | WebGL 2 `light-terrain` | WebGPU `light` | WebGPU `light-terrain` |
+|---|---|---|---|---|
+| zoom 12 | 34.6 → 32.3 (131.6 → 100.0 ms) | 35.8 → 34.0 (116.8 → 116.7 ms) | 24.4 (149.9 ms) | 27.0 (150.2 ms) |
+| zoom 16 | 44.6 → 44.5 (49.9 → 50.2 ms) | 43.3 → 43.9 (50.8 → 66.5 ms) | 29.7 (116.7 ms) | 32.1 (116.6 ms) |
+
+All medians are 16.7 ms (the 60 Hz refresh) except one (17.0 ms), so the p95 is what differs. Draw calls per frame at the benchmark view, flat `light`, rotating: 276 in round 5, 346 here.
+
+### Is the dash redraw loop gone? No
+
+With `lineDashes.ts` switched off (`light`, terrain on), the view at rest draws 650 screen and 625 offscreen calls in 3 offscreen passes every frame (43 frames in 3 s), as in round 5, and the rate is 13.5 fps (13.4–13.7). With the workaround on, the view at rest draws nothing, and rotating draws 332 screen and 34 offscreen calls. The `PathLayer` code that tracks the camera for dashed lines at zoom 12 and up is still in alpha.1.
+
+### Pictures (`docs/screenshots/m-upgrade-*.png`; all `--gpu`, terrain on, `light`, whole page so the readout shows the backend)
+
+- `m-upgrade-webgl-hualien.png`: WebGL 2, Hualien at zoom 14, pitch 60°. Identical to the round-5 app's picture of the same view in everything I can see: terrain, hills at the top, roads, labels, the two sample areas draped.
+- `m-upgrade-webgl-jiufen.png`: WebGL 2, Jiufen at zoom 16, pitch 60°. The draped map on the steep slopes (the facets of the 38 m terrain are as visible as before). The only difference from the round-5 app's picture: the road label 金仔山步道 at the bottom edge is missing and a few labels moved.
+- `m-upgrade-webgpu-hualien.png`: WebGPU, the same view. All the map draws, the readout says `webgpu`, and the sample areas are drawn (as a flat sheet over a flat city), so it looks like the WebGL 2 picture; round 4 could not draw this at all.
+- `m-upgrade-webgpu-jiufen.png`: WebGPU, Jiufen. The basemap is a flat sheet with no relief: the mountains of the WebGL 2 picture are not there, which is the missing drape.
+
+### What got worse
+
+- **WebGL 2 speed**: flat `light` 57.7 → 49.0 fps, with terrain 47.6 → 37.4; `light-terrain` with terrain 56.4 → 49.0. About 25% more draw calls (276 → 346).
+- **Bundle** (`vite build`): 2.35 → 3.38 MB of JavaScript (0.69 → 0.99 MB gzipped), +44%.
+- **First load** (dev server, warm tile cache, time to a finished flat map, four loads): about 1.45 s → 1.9 s.
+- **WebGPU** is 22% to 33% slower than WebGL 2 on the same style, with 80 to 150 ms slow frames at p95.
+- **Install**: a local build of tangram.gl, a `file:` dependency, an override file, and pinned alpha versions; nothing publishable.
+- One missing label at Jiufen, and a WebGPU error (`RGBA32Float is not blendable`) when terrain is on.
+- The tests did not change.
+
+### What we could delete
+
+| Code | Tried? | Result |
+|---|---|---|
+| `web/src/lineDashes.ts` (`withoutDashes`) | Yes | **No**: the loop is still there without it (above) |
+| `TerrainBasemapLayer` and `withTerrain` for the basemap | Yes: `BasemapLayer`'s new `extensions` prop, with `getStyleLayerProps` for the height range | **No**: at Jiufen the ground near the camera is not covered by the basemap, and the draped `light` ran at 34.7 fps instead of 37.4 (separate sublayers) |
+| `web/src/underLabels.ts` | Yes: `insertLayers` with `beforeId` | **Probably**: the sample areas drew under the labels in the same place on WebGL 2; not tried on WebGPU, and the inserted layer needs its own terrain extension |
+| `AUTO_USES_WEBGPU` (the guard in `gpu.ts`) | Measured, not changed | **No**: WebGPU draws the flat map but does not drape and is slower |
+| the sample layer, as a GeoJSON source in the style (`sourceData`) | Not tried | – |
+
+### Recommendation: wait for releases
+
+- The upgrade that matters to us, WebGPU terrain, is in deck.gl alpha.2 (WGSL for the terrain extension), which tangram.gl master is not yet built against and which also rewrites `@deck.gl/react`. Alpha.1 can not do it.
+- Where we ship (WebGL 2) it is slower, bigger and no simpler.
+- What is better is real but is for later: the whole `light` style, buildings and hillshade now draw on WebGPU, where round 4 crashed.
+- Revisit when tangram.gl publishes a release on a deck.gl 10 release that includes the terrain WGSL; then try `TerrainBasemapLayer` and the dash loop again with `lineDashes.ts` off, and the WebGPU table with terrain.
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").
