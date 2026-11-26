@@ -13,7 +13,10 @@
 .problems button { all: unset; cursor: pointer; text-decoration: underline; }
 .layer-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .layer-list ul { margin: 4px 0 0; padding: 0; list-style: none; overflow: auto; flex: 1; }
-.layer-list li { display: flex; justify-content: space-between; align-items: center; padding: 1px 0; }
+.layer-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 1px 0; }
+.layer-list .swatch { display: flex; align-items: center; gap: 2px; }
+.layer-list .swatch small { max-width: 90px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #777; }
+.layer-list .swatch input[type="range"] { width: 45px; }
 .layer-list input[type="color"] { width: 28px; height: 18px; padding: 0; border: 1px solid #ccc; }
 .hint { margin: 2px 0; color: #777; }
 .map { flex: 1; position: relative; }

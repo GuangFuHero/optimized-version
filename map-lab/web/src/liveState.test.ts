@@ -75,8 +75,8 @@ describe("layerVisibility", () => {
   it("maps layer ids to visibility", () => {
     expect(
       layerVisibility([
-        { index: 0, id: "a", visible: true },
-        { index: 1, id: "b", visible: false },
+        { index: 0, id: "a", visible: true, swatches: [] },
+        { index: 1, id: "b", visible: false, swatches: [] },
       ]),
     ).toEqual({ a: true, b: false });
   });

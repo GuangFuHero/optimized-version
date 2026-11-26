@@ -14,6 +14,8 @@ const { values } = parseArgs({
     preset: { type: "string" },
     width: { type: "string", default: "1280" },
     height: { type: "string", default: "800" },
+    // "layer label=#rrggbb@alpha": sets a color swatch of the sidebar's layer list through its controls (e.g. "contours 0=#ff0000@0.8"), after any --replace.
+    swatch: { type: "string", multiple: true },
     // The label of a sidebar radio button to choose (e.g. "GlobalBuildingAtlas"), after the edits.
     radio: { type: "string" },
     // Draw with 3D terrain, through the sidebar's checkbox, at this vertical exaggeration (1 to 3).
@@ -90,6 +92,14 @@ try {
     await reportReload(JSON.stringify(spec));
   }
   if (values.terrain) await setTerrain(page, { on: true, exaggeration: Number(values.exaggeration) });
+  for (const spec of values.swatch ?? []) {
+    const [name, rest] = spec.split("=");
+    const [hex, alpha] = rest.split("@");
+    await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+    await page.getByLabel(name, { exact: true }).fill(hex);
+    await page.getByLabel(`${name} alpha`, { exact: true }).fill(alpha);
+    await reportReload(JSON.stringify(spec));
+  }
   if (values.radio) {
     await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
     await page.getByLabel(values.radio).check();

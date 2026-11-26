@@ -1,10 +1,10 @@
-import type { LayerRow } from "./layers.ts";
+import { formatColor, type LayerRow } from "./layers.ts";
 
 interface Props {
   rows: LayerRow[];
   disabled: boolean;
   onVisibility(index: number, visible: boolean): void;
-  onColor(index: number, property: string, color: string): void;
+  onColor(index: number, path: (string | number)[], color: string): void;
 }
 
 export function LayerList({ rows, disabled, onVisibility, onColor }: Props) {
@@ -24,15 +24,28 @@ export function LayerList({ rows, disabled, onVisibility, onColor }: Props) {
               />
               {row.id}
             </label>
-            {row.colorProperty && row.color && (
-              <input
-                type="color"
-                value={row.color}
-                disabled={disabled}
-                title={`${row.colorProperty} ${row.color}`}
-                onChange={(e) => onColor(row.index, row.colorProperty!, e.target.value)}
-              />
-            )}
+            {row.swatches.map(({ path, label, hex, alpha }) => (
+              <span key={path.join(".")} className="swatch" title={`${path.join(".")}: ${label}`}>
+                {row.swatches.length > 1 && <small>{label}</small>}
+                <input
+                  type="color"
+                  value={hex}
+                  disabled={disabled}
+                  aria-label={`${row.id} ${label}`}
+                  onChange={(e) => onColor(row.index, path, formatColor(e.target.value, alpha))}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={alpha}
+                  disabled={disabled}
+                  aria-label={`${row.id} ${label} alpha`}
+                  onChange={(e) => onColor(row.index, path, formatColor(hex, Number(e.target.value)))}
+                />
+              </span>
+            ))}
           </li>
         ))}
       </ul>

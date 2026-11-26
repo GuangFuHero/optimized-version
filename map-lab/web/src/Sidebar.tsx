@@ -215,7 +215,7 @@ export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sa
         rows={rows}
         disabled={problems.length > 0 || !settled}
         onVisibility={(index, visible) => editor.current?.applyEdits(setVisibility(text, index, visible))}
-        onColor={(index, property, color) => editor.current?.applyEdits(setColor(text, index, property, color))}
+        onColor={(index, path, color) => editor.current?.applyEdits(setColor(text, index, path, color))}
       />
     </aside>
   );
