@@ -63,17 +63,6 @@
       }
     },
     {
-      "id": "hillshade",
-      "type": "hillshade",
-      "source": "dem",
-      "paint": {
-        "hillshade-exaggeration": 0.35,
-        "hillshade-shadow-color": "#9aa5a8",
-        "hillshade-highlight-color": "#ffffff",
-        "hillshade-accent-color": "#c9d3d5"
-      }
-    },
-    {
       "id": "landcover",
       "type": "fill",
       "source": "protomaps",
@@ -420,6 +409,17 @@
       ],
       "paint": {
         "fill-color": "#f5f5f5"
+      }
+    },
+    {
+      "id": "hillshade",
+      "type": "hillshade",
+      "source": "dem",
+      "paint": {
+        "hillshade-exaggeration": 0.35,
+        "hillshade-shadow-color": "#9aa5a8",
+        "hillshade-highlight-color": "#ffffff",
+        "hillshade-accent-color": "#c9d3d5"
       }
     },
     {
