@@ -7,7 +7,7 @@ import { adjustStyleText } from "../src/styleText.ts";
 import { evaluate } from "../src/problems.ts";
 import { parseBackendOption } from "../src/gpu.ts";
 import { causeLine, describeRenderFailure, looksLikeCause } from "../src/renderFailure.ts";
-import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
+import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setContours, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
 const PHONE_SIDEBAR_SHARE = 0.45;
@@ -77,6 +77,7 @@ try {
   await page.goto(appUrl(values.url!, backend, formatHash(state.view)));
   await waitForMap(page);
   await setSampleAreas(page, state.sampleAreas ?? true);
+  await setContours(page, state.contours ?? true);
   if (state.terrain?.on) await setTerrain(page, state.terrain);
   console.log(`GL renderer: ${await glRenderer(page)}`);
   console.log(`backend: ${await backendInUse(page)}`);

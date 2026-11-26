@@ -12,6 +12,9 @@ type Preset = {
   flavor: Flavor;
   highwayLabel: string;
   buildingColor: string;
+  /** Contour line colors: the thin lines, and the lines from 100 m up (the ones that get labels). */
+  contourColor: string;
+  contourIndexColor: string;
   /** Draw the hillshade over the park and forest fills instead of letting it show through them. */
   hillshadeAboveForest?: boolean;
   /** Draw road casings (the outline under each road line) only from this zoom on; the map draws each of them as a separate pass, which is what makes terrain slow. */
@@ -42,6 +45,8 @@ function withPlaceLabels(flavor: Flavor, color: string): Flavor {
 }
 
 const light: Preset = {
+  contourColor: "#cdbfa8",
+  contourIndexColor: "#a8916f",
   highwayLabel: HIGHWAY_LABEL,
   buildingColor: "#d6d0c4",
   flavor: withPlaceLabels(
@@ -67,6 +72,8 @@ const light: Preset = {
 
 // The same layers in greys, for a basemap that stays out of the way of an alert layer.
 const muted: Preset = {
+  contourColor: "#d2d2d2",
+  contourIndexColor: "#a6a6a6",
   highwayLabel: "#6e6e6e",
   buildingColor: "#d4d4d4",
   flavor: withPlaceLabels(
@@ -110,7 +117,7 @@ export type PresetName = keyof typeof PRESETS;
 const isCasing = (layer: { id: string; type: string }) => layer.type === "line" && layer.id.includes("casing");
 
 export function buildStyle(name: PresetName = "light") {
-  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom } = PRESETS[name] as Preset;
+  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor } = PRESETS[name] as Preset;
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
     // A casing that ends below the new minzoom is never drawn, so it goes.
@@ -163,15 +170,43 @@ export function buildStyle(name: PresetName = "light") {
       "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
     },
   };
-  // Right above the land, so parks, water and roads draw over the shading; or above the park and forest fills.
-  const below = hillshadeAboveForest ? "landuse_urban_green" : "earth";
-  styleLayers.splice(styleLayers.findIndex((layer) => layer.id === below) + 1, 0, hillshade as never);
+  // Just before water, so the shading covers the land fills and water and roads draw over it; or above the park and forest fills.
+  const at = hillshadeAboveForest ? styleLayers.findIndex((layer) => layer.id === "landuse_urban_green") + 1 : styleLayers.findIndex((layer) => layer.id === "water");
+  styleLayers.splice(at, 0, hillshade as never);
   // Above the roads, below every label.
   styleLayers.splice(
     styleLayers.findIndex((layer) => layer.type === "symbol"),
     0,
     extrusions as never,
   );
+
+  // Right above the hillshade: over the land cover, under water, roads and buildings.
+  const byRank = (...values: number[]) => ["match", ["get", "rank"], 0, values[0], 1, values[1], 2, values[2], values[3]];
+  styleLayers.splice(styleLayers.findIndex((layer) => layer.id === "hillshade") + 1, 0, {
+    id: "contours",
+    type: "line",
+    source: "contours",
+    "source-layer": "contour",
+    layout: { "line-join": "round" },
+    paint: {
+      "line-color": ["match", ["get", "rank"], 0, contourColor, contourIndexColor],
+      "line-width": byRank(0.4, 0.7, 1.1, 1.6),
+    },
+  } as never, {
+    id: "contours_labels",
+    type: "symbol",
+    source: "contours",
+    "source-layer": "contour",
+    minzoom: 14,
+    filter: [">=", ["get", "rank"], 1],
+    layout: {
+      "symbol-placement": "line",
+      "text-font": ["Noto Sans Regular"],
+      "text-field": ["to-string", ["get", "ele"]],
+      "text-size": 10,
+    },
+    paint: { "text-color": contourIndexColor, "text-halo-color": "#ffffff", "text-halo-width": 1 },
+  } as never);
 
   return {
     version: 8,
@@ -201,6 +236,13 @@ export function buildStyle(name: PresetName = "light") {
           "© Overture Maps Foundation; © OpenStreetMap contributors (ODbL); Esri Community Maps contributors (CC BY 4.0); " +
           "Microsoft Global ML Building Footprints (ODbL); Google Open Buildings (CC BY 4.0); " +
           "Shi et al., East Asian buildings (CC BY 4.0)",
+      },
+      contours: {
+        type: "vector",
+        tiles: ["/tiles/contours/{z}/{x}/{y}"],
+        minzoom: 11,
+        maxzoom: 14,
+        attribution: "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)",
       },
       "gba-buildings": {
         type: "vector",

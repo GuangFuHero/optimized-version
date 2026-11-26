@@ -26,6 +26,7 @@ export interface MapState {
   gpu: GpuReport | null;
   terrain: TerrainState;
   sampleAreas: boolean;
+  contours: boolean;
 }
 
 export interface Environment {
@@ -69,6 +70,7 @@ export function buildState(sidebar: SidebarState, map: MapState, env: Environmen
     gpu: map.gpu,
     terrain: map.terrain,
     sampleAreas: map.sampleAreas,
+    contours: map.contours,
     canvas: env.canvas,
     device: deviceLabel(env.windowWidth),
     dirty: sidebar.dirty,

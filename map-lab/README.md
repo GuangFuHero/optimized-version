@@ -328,6 +328,25 @@ With `lineDashes.ts` switched off (`light`, terrain on), the view at rest draws 
 - What is better is real but is for later: the whole `light` style, buildings and hillshade now draw on WebGPU, where round 4 crashed.
 - Revisit when tangram.gl publishes a release on a deck.gl 10 release that includes the terrain WGSL; then try `TerrainBasemapLayer` and the dash loop again with `lineDashes.ts` off, and the WebGPU table with terrain.
 
+## Contour lines
+
+The `contours` source (`data/contours.pmtiles`, not committed) is traced once from the zoom-12 DEM tiles, like the GlobalBuildingAtlas buildings:
+
+```
+uv run --project server --group pipeline python -m pipeline.contours --api http://localhost:18790
+```
+
+It needs the tile server running: the script asks it for the `dem` tiles over the buildings' area (118.0–122.1 °E, 21.8–25.4 °N: Taiwan, Penghu, Kinmen), so they are cached and fetched with the server's User-Agent and its limit of 8 concurrent upstream requests. Result: 2,160 DEM tiles asked, 746 with land, 75 MB downloaded; 11,935 vector tiles (zoom 11–14), 97 MB. Cold DEM cache: 114 s for the download and 405 s in all; warm cache: 9 s and 308 s. The rebuild is byte-identical.
+
+- **Intervals, in the tiles:** every 100 m at zoom 11–12, 50 m at zoom 13, 20 m at zoom 14 (and over-zoomed above). Nothing at 0 m or below. Each line has `ele` (metres) and `rank`: 3 for multiples of 1000 m, 2 for 500 m, 1 for 100 m, 0 for the rest. At zoom 11–12 every line is rank 1 or more, so the 500 m and 1000 m lines still stand out.
+- **No seams:** each tile traces a grid that reaches 64 tile units beyond its edge, at the same places as its neighbours' grids (bilinear over the neighbouring DEM pixels), and keeps that margin as its buffer. Lines are simplified to 2 of 4096 units.
+- **Style** (all presets, from `web/scripts/style.ts`): the `contours` line layer (width 0.4 / 0.7 / 1.1 / 1.6 px for rank 0 / 1 / 2 / 3; the lines from 100 m up are darker) and `contours_labels` (the height on the 100 m-and-up lines from zoom 14), right above `hillshade`. The rank is a tile property because the style needs only a `match` on it. The credit is the DEM's.
+- **Toggle:** the 「等高線」 checkbox under Overlays hides every layer of the `contours` source at once (`withoutContours` in `web/src/mapLayers.ts`). Like Sample areas it is an app control: it applies at once and does not touch the editor text. The layer list's visibility switches edit the style text, which marks the editor unsaved, waits for the 3 s apply delay and would need 2 clicks. It is in the live state (`contours`), and `render` and `maplab_render` (`contours` argument) honour it.
+- **Zoom 13 → 14:** the 50 m lines that are not multiples of 20 m (50, 150, 250 …) disappear and the 20 m lines appear in between, so the lines get about 2.5 times denser while the labelled 100 m lines stay where they were.
+- Frame rate (`measure-fps --gpu --backend webgl --terrain on --runs 3`, Hualien z14 pitch 60°, on this branch's stack): `light` with contours 27.3 fps (24.9–30.8), without 24.2 (24.1–25.1): no measurable cost (one extra line layer and one label layer).
+
+Pictures: `docs/screenshots/m-contours-g12.png`, `-g13`, `-g14`, `-g15` (Guangfu, flat), `-gtilt` (terrain on, tilted), `-jiufen` (terrain on), `-off` (toggle off).
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").

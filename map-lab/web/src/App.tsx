@@ -28,6 +28,7 @@ export function App() {
   const [changedStyle, setChangedStyle] = useState<{ name: string; seq: number } | null>(null);
   const [terrain, setTerrain] = useState<TerrainState>(TERRAIN_OFF);
   const [sampleAreas, setSampleAreas] = useState(true);
+  const [contours, setContours] = useState(true);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
@@ -68,6 +69,8 @@ export function App() {
         onTerrain={setTerrain}
         sampleAreas={sampleAreas}
         onSampleAreas={setSampleAreas}
+        contours={contours}
+        onContours={setContours}
         gpuRequested={gpuRequested}
         gpu={gpu}
         onState={(state) => {
@@ -79,6 +82,7 @@ export function App() {
         style={style}
         terrain={terrain}
         sampleAreas={sampleAreas}
+        contours={contours}
         gpuRequested={gpuRequested}
         onGpu={setGpu}
         goto={goto}

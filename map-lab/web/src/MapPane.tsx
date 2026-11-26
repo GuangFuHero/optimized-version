@@ -28,6 +28,7 @@ interface Props {
   style: StyleSpecification | null;
   terrain: TerrainState;
   sampleAreas: boolean;
+  contours: boolean;
   /** The graphics API asked for in the URL. */
   gpuRequested: GpuChoice;
   onGpu(report: GpuReport): void;
@@ -41,7 +42,7 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, sampleAreas, gpuRequested, onGpu, goto, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
   const [plan, setPlan] = useState<GpuPlan | null>(null);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
@@ -55,8 +56,8 @@ export function MapPane({ style, terrain, sampleAreas, gpuRequested, onGpu, goto
   const elevationPending = useRef(false);
   const layers = useMemo(() => {
     if (!style) return [];
-    return createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas);
-  }, [style, terrain.on, terrain.exaggeration, sampleAreas]);
+    return createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours]);
 
   useEffect(() => {
     probeWebGpu(navigator, window.isSecureContext).then((probe) => setPlan(planGpu(gpuRequested, probe)));
@@ -83,7 +84,7 @@ export function MapPane({ style, terrain, sampleAreas, gpuRequested, onGpu, goto
     }
   };
 
-  useEffect(markLoading, [style, terrain.on, terrain.exaggeration, sampleAreas]);
+  useEffect(markLoading, [style, terrain.on, terrain.exaggeration, sampleAreas, contours]);
 
   const { latitude, longitude, zoom } = viewState;
   useEffect(() => {
@@ -123,8 +124,8 @@ export function MapPane({ style, terrain, sampleAreas, gpuRequested, onGpu, goto
   onStateRef.current = onState;
   useEffect(() => {
     const { zoom, latitude, longitude, bearing, pitch } = viewState;
-    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, backend, gpu, terrain, sampleAreas });
-  }, [viewState, gpu, terrain, sampleAreas]);
+    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, backend, gpu, terrain, sampleAreas, contours });
+  }, [viewState, gpu, terrain, sampleAreas, contours]);
 
   // Neither WebGL nor WebGPU keeps the picture once a frame is shown, so this redraws and reads the canvas in the same task as that draw.
   const capture = () =>

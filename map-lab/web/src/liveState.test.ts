@@ -31,6 +31,7 @@ describe("buildState", () => {
     gpu: { requested: "auto", backend: "webgpu", fallback: null } as const,
     terrain: { on: true, exaggeration: 2 },
     sampleAreas: false,
+    contours: true,
   };
 
   it("collects everything the supervisor needs, keeping invalid text", () => {
@@ -45,6 +46,7 @@ describe("buildState", () => {
       gpu: { requested: "auto", backend: "webgpu", fallback: null },
       terrain: { on: true, exaggeration: 2 },
       sampleAreas: false,
+      contours: true,
       canvas: { width: 800, height: 600, devicePixelRatio: 2 },
       device: "desktop",
       dirty: true,
@@ -58,6 +60,10 @@ describe("buildState", () => {
     const state = buildState(sidebar, { ...map, backend: "webgl2", gpu }, env);
     expect(state.backend).toBe("webgl2");
     expect(state.gpu).toEqual(gpu);
+  });
+
+  it("carries the contour switch", () => {
+    expect(buildState(sidebar, { ...map, contours: false }, env).contours).toBe(false);
   });
 
   it("labels a narrow window a phone", () => {
@@ -77,7 +83,7 @@ describe("layerVisibility", () => {
 });
 
 describe("parseStateFile", () => {
-  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null, gpu: null, terrain: { on: false, exaggeration: 1 }, sampleAreas: true }, env);
+  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null, gpu: null, terrain: { on: false, exaggeration: 1 }, sampleAreas: true, contours: true }, env);
 
   it("reads a state file as it is", () => {
     expect(parseStateFile(state)).toEqual({ state, note: "" });

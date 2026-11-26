@@ -68,10 +68,10 @@ describe("generated light style", () => {
     expect(style.sources.dem.attribution).toContain("Mapterhorn");
   });
 
-  it("shades the terrain right above the land, below water and roads, without a terrain property", () => {
+  it("shades the terrain above the land fills, just before water and below roads, without a terrain property", () => {
     const ids = style.layers.map((l) => l.id);
-    expect(ids.indexOf("hillshade")).toBe(ids.indexOf("earth") + 1);
-    expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf("water"));
+    expect(ids.indexOf("hillshade")).toBeGreaterThan(ids.indexOf("landuse_park"));
+    expect(ids.indexOf("hillshade")).toBe(ids.indexOf("water") - 3);
     expect(ids.indexOf("hillshade")).toBeLessThan(ids.indexOf("roads_highway"));
     expect(layer("hillshade")).toMatchObject({ type: "hillshade", source: "dem" });
     expect(layer("hillshade").paint).toEqual({
@@ -107,7 +107,7 @@ describe("generated light style", () => {
 
     it("differs from light only in that layer order and opacity", () => {
       const strip = (s: ReturnType<typeof buildStyle>) =>
-        s.layers.filter((l) => !["hillshade", "landuse_park"].includes(l.id));
+        s.layers.filter((l) => !["hillshade", "landuse_park", "contours", "contours_labels"].includes(l.id));
       expect(strip(top)).toEqual(strip(style));
       expect({ ...top, layers: [], name: "" }).toEqual({ ...style, layers: [], name: "" });
     });
@@ -155,6 +155,38 @@ describe("generated light style", () => {
     expect(JSON.parse(committed)).toEqual(buildStyle(name));
   });
 
+
+  describe("contours", () => {
+    it.each(Object.keys(PRESETS) as PresetName[])("%s draws them right above the hillshade, below the roads and water", (name) => {
+      const built = buildStyle(name);
+      const ids = built.layers.map((l) => l.id);
+      expect(ids.slice(ids.indexOf("hillshade") + 1, ids.indexOf("hillshade") + 3)).toEqual(["contours", "contours_labels"]);
+      for (const above of ["water", "roads_highway", "buildings-3d", "places_locality"]) {
+        expect(ids.indexOf("contours")).toBeLessThan(ids.indexOf(above));
+      }
+    });
+
+    it("reads the contour tiles, zoom 11 to 14, with the DEM's credit", () => {
+      expect(style.sources.contours).toMatchObject({ tiles: ["/tiles/contours/{z}/{x}/{y}"], minzoom: 11, maxzoom: 14 });
+      expect(style.sources.contours.attribution).toBe(style.sources.dem.attribution);
+    });
+
+    it("steps the line width and color up with the rank, and labels the 100 m lines and up from zoom 14", () => {
+      const lines = layer("contours");
+      expect(lines.paint["line-width"]).toEqual(["match", ["get", "rank"], 0, 0.4, 1, 0.7, 2, 1.1, 1.6]);
+      expect(lines.paint["line-color"][0]).toBe("match");
+      expect(lines.minzoom).toBeUndefined();
+      const labels = layer("contours_labels");
+      expect(labels).toMatchObject({ minzoom: 14, filter: [">=", ["get", "rank"], 1] });
+      expect(labels.layout["symbol-placement"]).toBe("line");
+    });
+
+    it("leaves the buildings above the roads and below the labels", () => {
+      const ids = style.layers.map((l) => l.id);
+      expect(ids.indexOf("buildings-3d")).toBeGreaterThan(ids.indexOf("roads_highway"));
+      expect(ids.indexOf("buildings-3d")).toBeLessThan(ids.indexOf("address_label"));
+    });
+  });
 
   describe("light-terrain", () => {
     const terrain = buildStyle("light-terrain");

@@ -30,6 +30,15 @@
       "maxzoom": 14,
       "attribution": "© Overture Maps Foundation; © OpenStreetMap contributors (ODbL); Esri Community Maps contributors (CC BY 4.0); Microsoft Global ML Building Footprints (ODbL); Google Open Buildings (CC BY 4.0); Shi et al., East Asian buildings (CC BY 4.0)"
     },
+    "contours": {
+      "type": "vector",
+      "tiles": [
+        "/tiles/contours/{z}/{x}/{y}"
+      ],
+      "minzoom": 11,
+      "maxzoom": 14,
+      "attribution": "© Mapterhorn: 內政部地政司 20 m DTM (2024), Copernicus GLO-30 (© DLR, Airbus; EU/ESA)"
+    },
     "gba-buildings": {
       "type": "vector",
       "tiles": [
@@ -420,6 +429,75 @@
         "hillshade-shadow-color": "#9aa5a8",
         "hillshade-highlight-color": "#ffffff",
         "hillshade-accent-color": "#c9d3d5"
+      }
+    },
+    {
+      "id": "contours",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contour",
+      "layout": {
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "rank"
+          ],
+          0,
+          "#d2d2d2",
+          "#a6a6a6"
+        ],
+        "line-width": [
+          "match",
+          [
+            "get",
+            "rank"
+          ],
+          0,
+          0.4,
+          1,
+          0.7,
+          2,
+          1.1,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "contours_labels",
+      "type": "symbol",
+      "source": "contours",
+      "source-layer": "contour",
+      "minzoom": 14,
+      "filter": [
+        ">=",
+        [
+          "get",
+          "rank"
+        ],
+        1
+      ],
+      "layout": {
+        "symbol-placement": "line",
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-field": [
+          "to-string",
+          [
+            "get",
+            "ele"
+          ]
+        ],
+        "text-size": 10
+      },
+      "paint": {
+        "text-color": "#a6a6a6",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1
       }
     },
     {

@@ -137,6 +137,7 @@ class MapLab:
                     "editorText": text,
                     "terrain": {"on": terrain["on"], "exaggeration": float(terrain.get("exaggeration", 1))},
                     "sampleAreas": (state or {}).get("sampleAreas", True),
+                    "contours": (state or {}).get("contours", True) if args["contours"] is None else args["contours"],
                     "canvas": {"width": width, "height": height, "devicePixelRatio": 1},  # the picture is the map alone; render adds the sidebar to the window
                     "device": "desktop",
                 }
@@ -253,13 +254,14 @@ def create_mcp(lab: MapLab) -> FastMCP:
         toggles: dict[str, bool] | None = None,
         terrain: dict | None = None,
         gpu: Literal["webgpu", "webgl"] | None = None,
+        contours: bool | None = None,
         width: int = 1280,
         height: int = 800,
     ) -> list:
-        """Draws the map in a headless browser and returns the picture (image/png) and the graphics backend used. The picture is `width` × `height` pixels of map. Defaults come from HC's current state: its view (`view` may give only some of zoom, latitude, longitude, bearing, pitch), its editor text if valid else the saved style, its terrain. `style` is a preset name or a full style JSON; `building_source` is "buildings" (Overture) or "gba-buildings"; `toggles` maps layer ids to visibility; `terrain` is {on, exaggeration 1-3}; `gpu` is "webgpu" or "webgl" (default: the app's own choice, which is WebGL2 for now). The text result names the backend that drew the picture and, if it differs from `gpu`, why (WebGPU is experimental here and may draw wrongly or crash the page, which is an error). Draws the sample areas as HC's browser has them. Does not touch HC's browser or any style file; one render runs at a time and it can take tens of seconds. Needs the web app running."""
+        """Draws the map in a headless browser and returns the picture (image/png) and the graphics backend used. The picture is `width` × `height` pixels of map. Defaults come from HC's current state: its view (`view` may give only some of zoom, latitude, longitude, bearing, pitch), its editor text if valid else the saved style, its terrain. `style` is a preset name or a full style JSON; `building_source` is "buildings" (Overture) or "gba-buildings"; `toggles` maps layer ids to visibility; `terrain` is {on, exaggeration 1-3}; `gpu` is "webgpu" or "webgl" (default: the app's own choice, which is WebGL2 for now). The text result names the backend that drew the picture and, if it differs from `gpu`, why (WebGPU is experimental here and may draw wrongly or crash the page, which is an error). Draws the sample areas as HC's browser has them; `contours` shows or hides the contour lines (default: as HC's browser has them). Does not touch HC's browser or any style file; one render runs at a time and it can take tens of seconds. Needs the web app running."""
         png, info = await lab.render(
             {"view": view, "style": style, "building_source": building_source, "toggles": toggles,
-             "terrain": terrain, "gpu": gpu, "width": width, "height": height}
+             "terrain": terrain, "gpu": gpu, "contours": contours, "width": width, "height": height}
         )
         return [Image(data=png, format="png"), info]
 

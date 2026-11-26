@@ -103,6 +103,15 @@ export async function setTerrain(page: Page, terrain: { on: boolean; exaggeratio
   await waitForRedraw(page);
 }
 
+/** Turns the contour lines on or off through the sidebar's checkbox, then waits for the map to draw again. */
+export async function setContours(page: Page, on: boolean): Promise<void> {
+  const checkbox = page.getByLabel("等高線");
+  if ((await checkbox.isChecked()) === on) return;
+  await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+  await checkbox.setChecked(on);
+  await waitForRedraw(page);
+}
+
 /** Turns the sample areas on or off through the sidebar's checkbox, then waits for the map to draw again. */
 export async function setSampleAreas(page: Page, on: boolean): Promise<void> {
   const checkbox = page.getByLabel("Sample areas");

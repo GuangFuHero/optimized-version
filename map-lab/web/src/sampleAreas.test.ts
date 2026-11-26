@@ -117,4 +117,21 @@ describe("createMapLayers", () => {
     expect(styleOf(flat).layers[0].paint).toHaveProperty("line-dasharray");
     expect(styleOf(draped).layers[0].paint).not.toHaveProperty("line-dasharray");
   });
+
+  it("leaves out the contour layers when the contour switch is off, and the same style when on", () => {
+    const withContours = {
+      version: 8,
+      sources: {},
+      layers: [
+        { id: "land", type: "fill", source: "p" },
+        { id: "contours", type: "line", source: "contours" },
+        { id: "contours_labels", type: "symbol", source: "contours" },
+      ],
+    } as never;
+    const styleOf = (layers: unknown[]) => (layers.at(-1) as { props: { style: { layers: { id: string }[] } } }).props.style;
+    const on = createMapLayers({ ...(basemap as object), style: withContours } as never, { on: false, exaggeration: 1 }, false, true);
+    const off = createMapLayers({ ...(basemap as object), style: withContours } as never, { on: false, exaggeration: 1 }, false, false);
+    expect(styleOf(on).layers.map((l) => l.id)).toEqual(["land", "contours", "contours_labels"]);
+    expect(styleOf(off).layers.map((l) => l.id)).toEqual(["land"]);
+  });
 });

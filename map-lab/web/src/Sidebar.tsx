@@ -32,11 +32,13 @@ interface Props {
   onTerrain(terrain: TerrainState): void;
   sampleAreas: boolean;
   onSampleAreas(on: boolean): void;
+  contours: boolean;
+  onContours(on: boolean): void;
   gpuRequested: GpuChoice;
   gpu: GpuReport | null;
 }
 
-export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, gpuRequested, gpu }: Props) {
+export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, contours, onContours, gpuRequested, gpu }: Props) {
   const editor = useRef<EditorHandle>(null);
   const [names, setNames] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -207,7 +209,7 @@ export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sa
         onChange={(source) => editor.current?.applyEdits(setBuildingsSource(text, source))}
       />
       <TerrainControls terrain={terrain} onChange={onTerrain} />
-      <SampleAreasControl on={sampleAreas} onChange={onSampleAreas} />
+      <SampleAreasControl sampleAreas={sampleAreas} onSampleAreas={onSampleAreas} contours={contours} onContours={onContours} />
       <GpuSwitch requested={gpuRequested} report={gpu} unsaved={baseText !== null && text !== baseText} />
       <LayerList
         rows={rows}

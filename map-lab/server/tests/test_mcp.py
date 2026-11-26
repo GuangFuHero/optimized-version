@@ -244,6 +244,17 @@ async def test_render_draws_the_sample_areas_as_the_browser_has_them(session):
 
 
 @pytest.mark.anyio
+async def test_render_carries_the_contour_switch_from_the_state_or_the_argument(session):
+    await call(session, "render")
+    assert session.lab.renders[-1]["state"]["contours"] is True
+    await session.api.put("/live/state", json={"style": "muted", "editorText": "{}", "view": {"zoom": 2, "latitude": 1, "longitude": 1, "bearing": 0, "pitch": 0}, "contours": False})
+    await call(session, "render")
+    assert session.lab.renders[-1]["state"]["contours"] is False
+    await call(session, "render", contours=True)
+    assert session.lab.renders[-1]["state"]["contours"] is True
+
+
+@pytest.mark.anyio
 async def test_render_falls_back_to_the_saved_style_when_the_editor_text_is_invalid(session):
     await session.api.put("/live/state", json={"style": "muted", "editorText": "{ broken", "view": {"zoom": 2, "latitude": 1, "longitude": 1, "bearing": 0, "pitch": 0}})
     await call(session, "render")
