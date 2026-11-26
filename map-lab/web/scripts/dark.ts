@@ -29,7 +29,7 @@ const mapColors = (value: unknown): unknown =>
 /** Paint values dark takes by hand instead of by the rule, by layer id: where flipping lightness gives the wrong picture. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
   // Flipping would make the shaded side light and the lit side dark; here the shade is black and the lit side a soft grey.
-  hillshade: { "hillshade-shadow-color": "#050709", "hillshade-highlight-color": "#6b7478", "hillshade-accent-color": "#101518" },
+  hillshade: { "hillshade-shadow-color": "#050709", "hillshade-highlight-color": "#4a5256", "hillshade-accent-color": "#101518" },
   // The flipped tan of the contour lines is brighter than the slopes under it; these are fainter, with the three weights kept by the style's widths.
   contours: { "line-color": ["match", ["get", "rank"], 0, "rgba(190, 170, 140, 0.12)", "rgba(200, 180, 150, 0.3)"] },
   contours_labels: { "text-color": "rgba(205, 185, 155, 0.75)" },

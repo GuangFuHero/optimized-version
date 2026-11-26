@@ -466,7 +466,7 @@
       "paint": {
         "hillshade-exaggeration": 0.35,
         "hillshade-shadow-color": "#050709",
-        "hillshade-highlight-color": "#6b7478",
+        "hillshade-highlight-color": "#4a5256",
         "hillshade-accent-color": "#101518"
       }
     },
