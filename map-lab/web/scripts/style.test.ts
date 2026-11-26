@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { evaluate } from "../src/problems.ts";
 import { buildStyle, PRESETS, type PresetName } from "./style.ts";
 
 const style = buildStyle();
@@ -152,6 +153,31 @@ describe("generated light style", () => {
   it.each(Object.keys(PRESETS) as PresetName[])("matches the committed styles/%s.json", (name) => {
     const committed = readFileSync(new URL(`../../styles/${name}.json`, import.meta.url), "utf8");
     expect(JSON.parse(committed)).toEqual(buildStyle(name));
+  });
+
+
+  describe("light-terrain", () => {
+    const terrain = buildStyle("light-terrain");
+    const casings = (s: ReturnType<typeof buildStyle>) => s.layers.filter((l: any) => l.type === "line" && l.id.includes("casing")) as any[];
+
+    it("draws road casings only from zoom 15, and drops those that end before", () => {
+      expect(casings(style).length).toBe(17);
+      expect(casings(terrain).length).toBe(15);
+      for (const casing of casings(terrain)) expect(casing.minzoom).toBeGreaterThanOrEqual(15);
+      const gone = style.layers.map((l) => l.id).filter((id) => !terrain.layers.some((l) => l.id === id));
+      expect(gone).toEqual(["roads_major_casing_early", "roads_highway_casing_early"]);
+    });
+
+    it("is light in everything but the casings and its name", () => {
+      const strip = (s: ReturnType<typeof buildStyle>) => s.layers.filter((l: any) => !l.id.includes("casing"));
+      expect(strip(terrain)).toEqual(strip(style));
+      expect({ ...terrain, layers: [], name: "" }).toEqual({ ...style, layers: [], name: "" });
+      expect(terrain.name).toBe("map-lab light-terrain");
+    });
+
+    it.each(Object.keys(PRESETS))("%s passes the validator with no problems", (name) => {
+      expect(evaluate(JSON.stringify(buildStyle(name as PresetName)), null).problems).toEqual([]);
+    });
   });
 
   it("muted preset uses the same layers with greyer colors", () => {

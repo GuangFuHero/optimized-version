@@ -3,6 +3,8 @@ import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 const REMOVED_LAYERS = new Set(["pois", "roads_shields"]);
 
 const EXTRUSION_MINZOOM = 15;
+// Below this zoom the terrain preset draws no road casings.
+const TERRAIN_CASING_MINZOOM = 15;
 const PLACE_LABEL = "#6195a0";
 const HIGHWAY_LABEL = "#4e4e4e";
 
@@ -12,6 +14,8 @@ type Preset = {
   buildingColor: string;
   /** Draw the hillshade over the park and forest fills instead of letting it show through them. */
   hillshadeAboveForest?: boolean;
+  /** Draw road casings (the outline under each road line) only from this zoom on; the map draws each of them as a separate pass, which is what makes terrain slow. */
+  casingMinzoom?: number;
 };
 
 function withHighways(flavor: Flavor, highway: string): Flavor {
@@ -95,14 +99,24 @@ const muted: Preset = {
   ),
 };
 
-export const PRESETS = { light, muted, "light-hillshade-top": { ...light, hillshadeAboveForest: true } };
+export const PRESETS = {
+  light,
+  muted,
+  "light-hillshade-top": { ...light, hillshadeAboveForest: true },
+  "light-terrain": { ...light, casingMinzoom: TERRAIN_CASING_MINZOOM },
+};
 export type PresetName = keyof typeof PRESETS;
 
+const isCasing = (layer: { id: string; type: string }) => layer.type === "line" && layer.id.includes("casing");
+
 export function buildStyle(name: PresetName = "light") {
-  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest } = PRESETS[name];
+  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom } = PRESETS[name] as Preset;
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
+    // A casing that ends below the new minzoom is never drawn, so it goes.
+    .filter((layer) => !(casingMinzoom && isCasing(layer) && (layer.maxzoom ?? Infinity) <= casingMinzoom))
     .map((layer) => {
+      if (casingMinzoom && isCasing(layer)) return { ...layer, minzoom: Math.max(layer.minzoom ?? 0, casingMinzoom) };
       if (layer.id === "roads_labels_major") {
         return {
           ...layer,
