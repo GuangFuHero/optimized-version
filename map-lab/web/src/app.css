@@ -34,7 +34,9 @@
 .share-note { width: 9em; height: 26px; }
 .share-result { padding: 4px 8px; font: 12px sans-serif; background: rgba(255, 255, 255, 0.85); border-radius: 3px; }
 .changed-banner { display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: #fff4d6; border: 1px solid #e0b84a; }
-.terrain-controls { display: flex; gap: 12px; align-items: center; margin: 0; padding: 2px 6px 4px; border: 1px solid #ccc; }
-.terrain-controls legend { padding: 0 4px; color: #555; }
-.terrain-controls label { display: flex; gap: 4px; align-items: center; }
-.terrain-controls input[type="range"] { width: 90px; }
+.option-group { display: flex; gap: 12px; align-items: center; margin: 0; padding: 2px 6px 4px; border: 1px solid #ccc; }
+.option-group legend { padding: 0 4px; color: #555; }
+.option-group label { display: flex; gap: 4px; align-items: center; }
+.option-group input[type="range"] { width: 90px; }
+.option-group { flex-wrap: wrap; }
+.gpu-fallback { flex-basis: 100%; color: #8a5a00; font-size: 12px; }

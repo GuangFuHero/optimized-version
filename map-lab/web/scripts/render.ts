@@ -5,7 +5,8 @@ import { formatHash } from "../src/hash.ts";
 import { parseStateFile } from "../src/liveState.ts";
 import { adjustStyleText } from "../src/styleText.ts";
 import { evaluate } from "../src/problems.ts";
-import { glRenderer, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
+import { parseBackendOption } from "../src/gpu.ts";
+import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
 const PHONE_SIDEBAR_SHARE = 0.45;
@@ -22,11 +23,16 @@ const { values, positionals } = parseArgs({
     height: { type: "string" },
     url: { type: "string", default: "http://localhost:15790/" },
     gpu: { type: "boolean", default: false },
+    // webgpu or webgl; without it the app chooses (auto). webgpu needs the real GPU, so it implies --gpu.
+    backend: { type: "string" },
+    // Save the whole page (sidebar, readout and credit included) instead of the map canvas alone.
+    page: { type: "boolean", default: false },
   },
 });
+const backend = parseBackendOption(values.backend);
 const [statePath, outPath] = positionals;
 if (!statePath || !outPath) {
-  console.error("usage: render <state.json> <out.png> [--style <file>] [--width W --height H] [--url URL] [--gpu]");
+  console.error("usage: render <state.json> <out.png> [--style <file>] [--width W --height H] [--url URL] [--gpu] [--backend webgpu|webgl] [--page]");
   process.exit(2);
 }
 
@@ -51,7 +57,7 @@ const phone = state.device === "phone";
 const width = Number(values.width ?? (phone ? canvas.width : canvas.width + SIDEBAR_WIDTH));
 const height = Number(values.height ?? (phone ? Math.round(canvas.height / (1 - PHONE_SIDEBAR_SHARE)) : canvas.height));
 
-const browser = await launchBrowser(values.gpu!);
+const browser = await launchBrowser(values.gpu! || backend === "webgpu");
 try {
   const page = await openPage(browser, { width, height, deviceScaleFactor: canvas.devicePixelRatio });
   // The app opens "light" first whatever the state's preset is, so every style request gets the state's text.
@@ -59,18 +65,23 @@ try {
     (url) => /^\/style\/[^/]+$/.test(url.pathname),
     (route) => (route.request().method() === "GET" ? route.fulfill({ body: styleText, contentType: "application/json" }) : route.continue()),
   );
-  await page.goto(`${values.url}#${formatHash(state.view).slice(1)}`);
+  await page.goto(appUrl(values.url!, backend, formatHash(state.view)));
   await waitForMap(page);
+  await setSampleAreas(page, state.sampleAreas ?? true);
   if (state.terrain?.on) await setTerrain(page, state.terrain);
-  const readout = (await page.locator(".readout").textContent()) ?? "";
   console.log(`GL renderer: ${await glRenderer(page)}`);
-  console.log(`backend: ${readout.split(" · ").at(-1)}`);
-  // Hide the controls and credit that sit over the map, so the picture matches a Share view.
-  await page.addStyleTag({ content: ".map-overlay { display: none; }" });
+  console.log(`backend: ${await backendInUse(page)}`);
   const target = page.locator(".map canvas");
-  await target.screenshot({ path: resolve(outPath) });
-  const box = await target.boundingBox();
-  console.log(`saved ${resolve(outPath)} (map ${Math.round(box!.width)}×${Math.round(box!.height)} CSS px at ${canvas.devicePixelRatio}x)`);
+  if (values.page) {
+    await page.screenshot({ path: resolve(outPath) });
+    console.log(`saved ${resolve(outPath)} (whole page ${width}×${height})`);
+  } else {
+    // Hide the controls and credit that sit over the map, so the picture matches a Share view.
+    await page.addStyleTag({ content: ".map-overlay { display: none; }" });
+    await target.screenshot({ path: resolve(outPath) });
+    const box = await target.boundingBox();
+    console.log(`saved ${resolve(outPath)} (map ${Math.round(box!.width)}×${Math.round(box!.height)} CSS px at ${canvas.devicePixelRatio}x)`);
+  }
 } finally {
   await browser.close();
 }

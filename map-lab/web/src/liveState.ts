@@ -1,4 +1,5 @@
 import type { TerrainState } from "./elevation.ts";
+import type { GpuReport } from "./gpu.ts";
 import type { View } from "./hash.ts";
 import type { LayerRow } from "./layers.ts";
 import type { Problem } from "./problems.ts";
@@ -20,8 +21,11 @@ export interface SidebarState {
 
 export interface MapState {
   view: View;
+  /** The graphics API in use, taken from the created device; `gpu` also holds what was asked for and why it differs. */
   backend: string | null;
+  gpu: GpuReport | null;
   terrain: TerrainState;
+  sampleAreas: boolean;
 }
 
 export interface Environment {
@@ -38,6 +42,11 @@ export type LiveState = SidebarState &
     clientId: string;
     sentAt: string;
   };
+
+/** A random id for this tab; `crypto.randomUUID` does not exist on a page served over plain http from a LAN address. */
+export function newClientId(random: Pick<Crypto, "getRandomValues"> = crypto): string {
+  return Array.from(random.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export function deviceLabel(windowWidth: number): "phone" | "desktop" {
   return windowWidth <= PHONE_MAX_WIDTH ? "phone" : "desktop";
@@ -57,7 +66,9 @@ export function buildState(sidebar: SidebarState, map: MapState, env: Environmen
     buildingSource: sidebar.buildingSource,
     layers: sidebar.layers,
     backend: map.backend,
+    gpu: map.gpu,
     terrain: map.terrain,
+    sampleAreas: map.sampleAreas,
     canvas: env.canvas,
     device: deviceLabel(env.windowWidth),
     dirty: sidebar.dirty,

@@ -7,7 +7,7 @@ interface Props {
 
 export function TerrainControls({ terrain, onChange }: Props) {
   return (
-    <fieldset className="terrain-controls">
+    <fieldset className="option-group">
       <legend>Terrain</legend>
       <label>
         <input

@@ -28,6 +28,7 @@
     "@loaders.gl/core": "^4.5.5",
     "@luma.gl/core": "~9.4.2",
     "@luma.gl/engine": "~9.4.2",
+    "@luma.gl/webgpu": "~9.4.2",
     "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@tangram.gl/basemap-layers": "0.0.1",
     "codemirror": "^6.0.2",
@@ -43,6 +44,7 @@
     "screenshot": "node scripts/screenshot.ts",
     "render": "node scripts/render.ts",
     "measure-fps": "node scripts/measure-fps.ts",
+    "check-webgpu": "node scripts/check-webgpu.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   }

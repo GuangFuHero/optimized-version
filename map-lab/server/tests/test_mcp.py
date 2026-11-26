@@ -30,7 +30,8 @@ class FakeRenderLab(MapLab):
             return await super().run_node(args, stdin, timeout)
         self.renders.append({"args": args, "state": json.loads(open(args[1]).read())})
         open(args[2], "wb").write(PNG)
-        return 0, "backend: webgl2", ""
+        backend = args[args.index("--backend") + 1] if "--backend" in args else "auto"
+        return 0, f"backend: {'webgl2' if backend != 'webgpu' else 'webgpu'} (asked for {backend})", ""
 
 
 @pytest.fixture
@@ -215,6 +216,31 @@ async def test_render_options_override_the_state_and_use_a_preset_or_a_full_styl
     assert (await call(session, "render", style="nope")).isError
     assert (await call(session, "render", terrain={"on": True, "exaggeration": 9})).isError
     assert (await call(session, "render", style='{"version": 8}')).isError
+
+
+@pytest.mark.anyio
+async def test_render_passes_the_gpu_choice_and_reports_the_backend_used(session):
+    default = await call(session, "render")
+    assert "--backend" not in session.lab.renders[-1]["args"]
+    assert "asked for auto" in text_of(default)
+    for gpu in ("webgpu", "webgl"):
+        result = await call(session, "render", gpu=gpu)
+        args = session.lab.renders[-1]["args"]
+        assert args[args.index("--backend") + 1] == gpu
+        assert f"asked for {gpu}" in text_of(result)
+    runs = len(session.lab.renders)
+    for bad in ("auto", "webgl2", "WebGPU", ""):
+        assert (await call(session, "render", gpu=bad)).isError
+    assert len(session.lab.renders) == runs
+
+
+@pytest.mark.anyio
+async def test_render_draws_the_sample_areas_as_the_browser_has_them(session):
+    await call(session, "render")
+    assert session.lab.renders[-1]["state"]["sampleAreas"] is True
+    await session.api.put("/live/state", json={"style": "muted", "editorText": "{}", "view": {"zoom": 2, "latitude": 1, "longitude": 1, "bearing": 0, "pitch": 0}, "sampleAreas": False})
+    await call(session, "render")
+    assert session.lab.renders[-1]["state"]["sampleAreas"] is False
 
 
 @pytest.mark.anyio

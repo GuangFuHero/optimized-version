@@ -1,12 +1,14 @@
 import { LinearInterpolator, MapView, type LayerManager } from "@deck.gl/core";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { BasemapLayer } from "@tangram.gl/basemap-layers";
+import { webgpuAdapter } from "@luma.gl/webgpu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
-import { createTerrainLayers } from "./terrainLayers.ts";
+import { createMapLayers } from "./mapLayers.ts";
+import { SAMPLE_CREDIT } from "./sampleAreas.ts";
+import { planAfterDeviceFailure, planGpu, probeWebGpu, reportGpu, type GpuChoice, type GpuPlan, type GpuReport } from "./gpu.ts";
 import { ShareView } from "./ShareView.tsx";
 import type { LiveState, MapState } from "./liveState.ts";
 import { formatReadout, resetNorth, toggle3D } from "./view.ts";
@@ -25,6 +27,10 @@ const views = [new MapView({ id: "map", controller: { dragRotate: true, touchRot
 interface Props {
   style: StyleSpecification | null;
   terrain: TerrainState;
+  sampleAreas: boolean;
+  /** The graphics API asked for in the URL. */
+  gpuRequested: GpuChoice;
+  onGpu(report: GpuReport): void;
   /** A view the supervisor asked to fly to; `seq` tells repeated requests for the same view apart. */
   goto: { view: View; seq: number } | null;
   getState(): LiveState | null;
@@ -35,9 +41,11 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, goto, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, gpuRequested, onGpu, goto, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
-  const [backend, setBackend] = useState<string | null>(null);
+  const [plan, setPlan] = useState<GpuPlan | null>(null);
+  const [gpu, setGpu] = useState<GpuReport | null>(null);
+  const backend = gpu?.backend ?? null;
   const deckRef = useRef<DeckGLRef>(null);
   const settleTimer = useRef<number>(0);
   // Set while a Share view capture waits for the next frame to be drawn.
@@ -47,13 +55,12 @@ export function MapPane({ style, terrain, goto, getState, onState }: Props) {
   const elevationPending = useRef(false);
   const layers = useMemo(() => {
     if (!style) return [];
-    const basemapProps = {
-      id: "basemap",
-      style: style as unknown as ConstructorParameters<typeof BasemapLayer>[0]["style"],
-      loadOptions: LOAD_OPTIONS,
-    };
-    return terrain.on ? createTerrainLayers(basemapProps, terrain.exaggeration) : [new BasemapLayer(basemapProps)];
-  }, [style, terrain.on, terrain.exaggeration]);
+    return createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas);
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas]);
+
+  useEffect(() => {
+    probeWebGpu(navigator, window.isSecureContext).then((probe) => setPlan(planGpu(gpuRequested, probe)));
+  }, [gpuRequested]);
 
   const markLoading = () => {
     window.clearTimeout(settleTimer.current);
@@ -76,7 +83,7 @@ export function MapPane({ style, terrain, goto, getState, onState }: Props) {
     }
   };
 
-  useEffect(markLoading, [style, terrain.on, terrain.exaggeration]);
+  useEffect(markLoading, [style, terrain.on, terrain.exaggeration, sampleAreas]);
 
   const { latitude, longitude, zoom } = viewState;
   useEffect(() => {
@@ -116,8 +123,8 @@ export function MapPane({ style, terrain, goto, getState, onState }: Props) {
   onStateRef.current = onState;
   useEffect(() => {
     const { zoom, latitude, longitude, bearing, pitch } = viewState;
-    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, backend, terrain });
-  }, [viewState, backend, terrain]);
+    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, backend, gpu, terrain, sampleAreas });
+  }, [viewState, gpu, terrain, sampleAreas]);
 
   // Neither WebGL nor WebGPU keeps the picture once a frame is shown, so this redraws and reads the canvas in the same task as that draw.
   const capture = () =>
@@ -141,35 +148,47 @@ export function MapPane({ style, terrain, goto, getState, onState }: Props) {
 
   return (
     <div className="map">
-      <DeckGL
-        ref={deckRef}
-        views={views}
-        // deck.gl's picking pass fails on draped layers, and the app never picks.
-        _pickable={!terrain.on}
-        viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
-        layers={layers}
-        // luma.gl's "webgl" device is always WebGL 2.
-        onDeviceInitialized={(device) => setBackend(device.type === "webgl" ? "webgl2" : device.type)}
-        onViewStateChange={({ viewState: next }) => {
-          const { zoom, latitude, longitude, bearing, pitch } = next as View;
-          // The camera height comes from the ground under the centre, not from the controller.
-          const { position: _position, ...flat } = next as View & { position?: number[] };
-          setViewState(flat as View);
-          window.history.replaceState(null, "", formatHash({ zoom, latitude, longitude, bearing, pitch }));
-          markLoading();
-        }}
-        onAfterRender={afterRender}
-      />
+      {plan && (
+        <DeckGL
+          key={plan.type}
+          ref={deckRef}
+          deviceProps={plan.type === "webgpu" ? { type: "webgpu", adapters: [webgpuAdapter] } : undefined}
+          onError={(error) => {
+            // Creating the WebGPU device failed before any frame: start again with WebGL 2.
+            if (plan.type === "webgpu" && !gpu) setPlan(planAfterDeviceFailure(plan, error));
+            else console.error(error);
+          }}
+          views={views}
+          // deck.gl's picking pass fails on draped layers, and the app never picks.
+          _pickable={!terrain.on}
+          viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
+          layers={layers}
+          onDeviceInitialized={(device) => {
+            const report = reportGpu(plan, device.type);
+            setGpu(report);
+            onGpu(report);
+          }}
+          onViewStateChange={({ viewState: next }) => {
+            const { zoom, latitude, longitude, bearing, pitch } = next as View;
+            // The camera height comes from the ground under the centre, not from the controller.
+            const { position: _position, ...flat } = next as View & { position?: number[] };
+            setViewState(flat as View);
+            window.history.replaceState(null, "", formatHash({ zoom, latitude, longitude, bearing, pitch }));
+            markLoading();
+          }}
+          onAfterRender={afterRender}
+        />
+      )}
       <div className="map-overlay">
         <div className="controls">
-          <span className="readout">{formatReadout(viewState, backend)}</span>
+          <span className="readout">{formatReadout(viewState, gpu)}</span>
           <button onClick={() => moveTo(toggle3D(viewState))}>3D</button>
           <button onClick={() => moveTo(resetNorth(viewState))} title="Reset north">
             ⟲
           </button>
           <ShareView capture={capture} getState={getState} />
         </div>
-        <div className="attribution">{attributions(style, terrain.on ? ["dem"] : []).join(" | ")}</div>
+        <div className="attribution">{[...attributions(style, terrain.on ? ["dem"] : []), ...(sampleAreas ? [SAMPLE_CREDIT] : [])].join(" | ")}</div>
       </div>
     </div>
   );

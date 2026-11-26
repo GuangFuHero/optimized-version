@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildState, deviceLabel, layerVisibility, parseStateFile, type Environment, type SidebarState } from "./liveState.ts";
+import { buildState, deviceLabel, newClientId, layerVisibility, parseStateFile, type Environment, type SidebarState } from "./liveState.ts";
 
 const sidebar: SidebarState = {
   style: "light",
@@ -28,7 +28,9 @@ describe("buildState", () => {
   const map = {
     view: { zoom: 12, latitude: 24, longitude: 121, bearing: 5, pitch: 30, transitionDuration: 1000 } as never,
     backend: "webgpu",
+    gpu: { requested: "auto", backend: "webgpu", fallback: null } as const,
     terrain: { on: true, exaggeration: 2 },
+    sampleAreas: false,
   };
 
   it("collects everything the supervisor needs, keeping invalid text", () => {
@@ -40,13 +42,22 @@ describe("buildState", () => {
       buildingSource: "overture",
       layers: { water: true },
       backend: "webgpu",
+      gpu: { requested: "auto", backend: "webgpu", fallback: null },
       terrain: { on: true, exaggeration: 2 },
+      sampleAreas: false,
       canvas: { width: 800, height: 600, devicePixelRatio: 2 },
       device: "desktop",
       dirty: true,
       clientId: "abc",
       sentAt: "2026-11-25T10:30:12.000Z",
     });
+  });
+
+  it("shows a fallback to WebGL2 and why, next to the backend in use", () => {
+    const gpu = { requested: "webgpu", backend: "webgl2", fallback: "WebGPU unavailable: not a secure context" } as const;
+    const state = buildState(sidebar, { ...map, backend: "webgl2", gpu }, env);
+    expect(state.backend).toBe("webgl2");
+    expect(state.gpu).toEqual(gpu);
   });
 
   it("labels a narrow window a phone", () => {
@@ -66,7 +77,7 @@ describe("layerVisibility", () => {
 });
 
 describe("parseStateFile", () => {
-  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null, terrain: { on: false, exaggeration: 1 } }, env);
+  const state = buildState(sidebar, { view: { zoom: 1, latitude: 2, longitude: 3, bearing: 0, pitch: 0 }, backend: null, gpu: null, terrain: { on: false, exaggeration: 1 }, sampleAreas: true }, env);
 
   it("reads a state file as it is", () => {
     expect(parseStateFile(state)).toEqual({ state, note: "" });
@@ -78,5 +89,15 @@ describe("parseStateFile", () => {
     expect(() => parseStateFile({ state: {} })).toThrow(/live state/);
     expect(() => parseStateFile([1])).toThrow(/live state/);
     expect(() => parseStateFile(null)).toThrow(/live state/);
+  });
+});
+
+describe("newClientId", () => {
+  it("needs only getRandomValues, which insecure pages have", () => {
+    const random = { getRandomValues: <T extends ArrayBufferView>(array: T) => (new Uint8Array(array.buffer).fill(171), array) };
+    expect(newClientId(random)).toBe("ab".repeat(16));
+  });
+  it("differs between calls", () => {
+    expect(newClientId()).not.toBe(newClientId());
   });
 });

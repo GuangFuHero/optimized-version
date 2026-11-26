@@ -8,6 +8,7 @@ const PEERS = [
   "@deck.gl/geo-layers",
   "@luma.gl/core",
   "@luma.gl/engine",
+  "@luma.gl/webgpu",
   "@loaders.gl/core",
   "@deck.gl-community/geo-layers",
 ];

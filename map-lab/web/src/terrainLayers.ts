@@ -1,6 +1,6 @@
 import { _TerrainExtension as TerrainExtension } from "@deck.gl/extensions";
 import { TerrainLayer } from "@deck.gl/geo-layers";
-import { BasemapLayer } from "@tangram.gl/basemap-layers";
+import { UnderLabelsBasemapLayer } from "./underLabels.ts";
 import { DEM_MAX_ZOOM, elevationDecoder, MAX_ELEVATION } from "./elevation.ts";
 
 type Cloneable = { props: { extensions?: unknown[] }; clone(props: object): unknown };
@@ -34,9 +34,12 @@ export function withTerrain<T>(layers: T, extension: unknown, zRange: [number, n
 
 /**
  * tangram builds its sublayers with its own function, so an `extensions` prop on `BasemapLayer`
- * never reaches them; this adds the terrain extension to the layers it renders instead.
+ * never reaches them; this adds the terrain extension to the layers it renders, and to those it holds under its labels, instead.
  */
-export class TerrainBasemapLayer extends (BasemapLayer as unknown as new (...args: unknown[]) => { renderLayers(): unknown; props: { zRange?: [number, number] } }) {
+export class TerrainBasemapLayer extends (UnderLabelsBasemapLayer as unknown as new (...args: unknown[]) => {
+  renderLayers(): unknown;
+  props: { zRange?: [number, number] };
+}) {
   static layerName = "TerrainBasemapLayer";
 
   renderLayers() {
@@ -48,10 +51,10 @@ export class TerrainBasemapLayer extends (BasemapLayer as unknown as new (...arg
 const MESH_MAX_ERROR = 1;
 
 /**
- * The elevation mesh, and the basemap draped on it. The basemap gets its own id: tangram reuses
+ * The elevation mesh, and the basemap draped on it, with `underLabels` (also draped) beneath the labels. The basemap gets its own id: tangram reuses
  * the shader programs of layers with the same id, and those of the flat basemap lack the terrain bindings.
  */
-export function createTerrainLayers(basemapProps: { id: string }, exaggeration: number) {
+export function createTerrainLayers(basemapProps: { id: string; underLabels?: unknown[] }, exaggeration: number) {
   const zRange = terrainZRange(exaggeration);
   return [
     new TerrainLayer({

@@ -1,0 +1,118 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sample area: Guangfu (made-up)",
+        "sample": true,
+        "note": "made-up sample area, not real data"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.418,
+              23.67
+            ],
+            [
+              121.4262,
+              23.6712
+            ],
+            [
+              121.4285,
+              23.665
+            ],
+            [
+              121.423,
+              23.661
+            ],
+            [
+              121.4165,
+              23.664
+            ],
+            [
+              121.418,
+              23.67
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sample area: Hualien City centre (made-up)",
+        "sample": true,
+        "note": "made-up sample area, not real data"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.598,
+              23.983
+            ],
+            [
+              121.6075,
+              23.9845
+            ],
+            [
+              121.61,
+              23.977
+            ],
+            [
+              121.604,
+              23.9725
+            ],
+            [
+              121.5965,
+              23.976
+            ],
+            [
+              121.598,
+              23.983
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sample area: Hualien City harbour side (made-up)",
+        "sample": true,
+        "note": "made-up sample area, not real data"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              121.614,
+              24.002
+            ],
+            [
+              121.623,
+              24.003
+            ],
+            [
+              121.6245,
+              23.996
+            ],
+            [
+              121.617,
+              23.9935
+            ],
+            [
+              121.614,
+              24.002
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

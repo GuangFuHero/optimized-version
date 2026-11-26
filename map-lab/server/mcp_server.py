@@ -6,7 +6,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from mcp.server.fastmcp import FastMCP, Image
@@ -136,6 +136,7 @@ class MapLab:
                     "style": name,
                     "editorText": text,
                     "terrain": {"on": terrain["on"], "exaggeration": float(terrain.get("exaggeration", 1))},
+                    "sampleAreas": (state or {}).get("sampleAreas", True),
                     "canvas": {"width": width, "height": height, "devicePixelRatio": 1},  # the picture is the map alone; render adds the sidebar to the window
                     "device": "desktop",
                 }
@@ -149,6 +150,8 @@ class MapLab:
                 if args["toggles"]:
                     (folder / "toggles.json").write_text(json.dumps(args["toggles"]))
                     command += ["--toggles", str(folder / "toggles.json")]
+                if args["gpu"]:
+                    command += ["--backend", args["gpu"]]
                 if self.gpu:
                     command.append("--gpu")
                 code, out, err = await self.run_node(command, timeout=RENDER_TIMEOUT_SECONDS)
@@ -242,13 +245,14 @@ def create_mcp(lab: MapLab) -> FastMCP:
         building_source: str | None = None,
         toggles: dict[str, bool] | None = None,
         terrain: dict | None = None,
+        gpu: Literal["webgpu", "webgl"] | None = None,
         width: int = 1280,
         height: int = 800,
     ) -> list:
-        """Draws the map in a headless browser and returns the picture (image/png) and the graphics backend used. The picture is `width` × `height` pixels of map. Defaults come from HC's current state: its view (`view` may give only some of zoom, latitude, longitude, bearing, pitch), its editor text if valid else the saved style, its terrain. `style` is a preset name or a full style JSON; `building_source` is "buildings" (Overture) or "gba-buildings"; `toggles` maps layer ids to visibility; `terrain` is {on, exaggeration 1-3}. Does not touch HC's browser or any style file; one render runs at a time and it can take tens of seconds. Needs the web app running."""
+        """Draws the map in a headless browser and returns the picture (image/png) and the graphics backend used. The picture is `width` × `height` pixels of map. Defaults come from HC's current state: its view (`view` may give only some of zoom, latitude, longitude, bearing, pitch), its editor text if valid else the saved style, its terrain. `style` is a preset name or a full style JSON; `building_source` is "buildings" (Overture) or "gba-buildings"; `toggles` maps layer ids to visibility; `terrain` is {on, exaggeration 1-3}; `gpu` is "webgpu" or "webgl" (default: the app's own choice, which is WebGL2 for now). The text result names the backend that drew the picture and, if it differs from `gpu`, why (WebGPU is experimental here and may draw wrongly or crash the page, which is an error). Draws the sample areas as HC's browser has them. Does not touch HC's browser or any style file; one render runs at a time and it can take tens of seconds. Needs the web app running."""
         png, info = await lab.render(
             {"view": view, "style": style, "building_source": building_source, "toggles": toggles,
-             "terrain": terrain, "width": width, "height": height}
+             "terrain": terrain, "gpu": gpu, "width": width, "height": height}
         )
         return [Image(data=png, format="png"), info]
 

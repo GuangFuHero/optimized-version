@@ -5,7 +5,8 @@ import { sendLiveState } from "./api.ts";
 import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
 import { useLiveEvents } from "./liveEvents.ts";
-import { buildState, type MapState, type SidebarState } from "./liveState.ts";
+import { buildState, newClientId, type MapState, type SidebarState } from "./liveState.ts";
+import { parseGpuChoice, type GpuReport } from "./gpu.ts";
 import { MapPane } from "./MapPane.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 
@@ -14,7 +15,8 @@ const SEND_DELAY_MS = 1000;
 // The longest a send is put off while changes keep coming, such as during a pan.
 const SEND_MAX_WAIT_MS = 1000;
 
-const clientId = crypto.randomUUID();
+const clientId = newClientId();
+const gpuRequested = parseGpuChoice(window.location.search);
 
 function currentCanvas() {
   const canvas = document.querySelector<HTMLCanvasElement>(".map canvas");
@@ -25,6 +27,8 @@ export function App() {
   const [style, setStyle] = useState<StyleSpecification | null>(null);
   const [changedStyle, setChangedStyle] = useState<{ name: string; seq: number } | null>(null);
   const [terrain, setTerrain] = useState<TerrainState>(TERRAIN_OFF);
+  const [sampleAreas, setSampleAreas] = useState(true);
+  const [gpu, setGpu] = useState<GpuReport | null>(null);
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
   const mapState = useRef<MapState | null>(null);
@@ -62,6 +66,10 @@ export function App() {
         changedStyle={changedStyle}
         terrain={terrain}
         onTerrain={setTerrain}
+        sampleAreas={sampleAreas}
+        onSampleAreas={setSampleAreas}
+        gpuRequested={gpuRequested}
+        gpu={gpu}
         onState={(state) => {
           sidebarState.current = state;
           scheduleSend();
@@ -70,6 +78,9 @@ export function App() {
       <MapPane
         style={style}
         terrain={terrain}
+        sampleAreas={sampleAreas}
+        gpuRequested={gpuRequested}
+        onGpu={setGpu}
         goto={goto}
         getState={getState}
         onState={(state) => {
