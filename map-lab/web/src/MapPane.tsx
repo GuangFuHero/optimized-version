@@ -1,7 +1,7 @@
 import { LinearInterpolator, MapView, type LayerManager } from "@deck.gl/core";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { webgpuAdapter } from "@luma.gl/webgpu";
+import { webgpuAdapter } from "@luma.gl/core/webgpu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
