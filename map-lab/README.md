@@ -78,7 +78,7 @@ The sidebar's "3D terrain" checkbox lifts the ground: deck.gl's `TerrainLayer` d
 
 It works on WebGL 2 only (see "Graphics" for WebGPU). tangram.gl has no terrain support, so `web/src/terrainLayers.ts` copies the layers it builds with deck.gl's terrain extension added. Known limits:
 
-- While terrain is on, deck.gl redraws every frame even when nothing moves, because the draped layers read the view each frame. Expect a steady GPU load, and a lower frame rate than the flat map (`pnpm measure-fps` compares them).
+- Terrain costs frame rate (`pnpm measure-fps` compares it with the flat map). Dashed lines used to make deck.gl redraw the whole draped map every frame, even at rest; they are drawn solid while terrain is on (see "Terrain and line layers").
 - Label placement was written for the flat map: with terrain more labels show than on the flat map and neighbours can overlap.
 - Elevation tiles stop at zoom 12 (about 38 m a pixel), so slopes look faceted at zoom 15 and deeper.
 - The draped map is sampled from a texture, so it is slightly softer than the flat map at a low pitch.
@@ -125,7 +125,7 @@ Desktop Chromium with the Apple M4 GPU (`web/scripts/check-webgpu.ts`, `--backen
 | WebGPU, `light` without line layers | 53.3, 16.7 ms, 17.6 ms | not supported (`unresolved value 'terrain'`) |
 | WebGPU, `light` | not supported (the tab crashes) | not supported |
 
-Taking the line layers out lifts WebGL 2 with terrain from 17.5 fps to the 60 fps cap. The WebGPU run has the same median and p95 as WebGL 2 but a lower average rate (53.3 fps).
+Taking the line layers out lifts WebGL 2 with terrain from 17.5 fps to the 60 fps cap. The WebGPU run has the same median and p95 as WebGL 2 but a lower average rate (53.3 fps). The WebGL 2 `light` terrain-on row is from before dashed lines were drawn solid under terrain; it now measures 47.6 fps (see "Terrain and line layers").
 
 ## Sample areas
 
@@ -134,9 +134,75 @@ The sidebar's **Sample areas (made-up)** checkbox (default on) draws one deck.gl
 - **Under the labels.** tangram.gl draws its labels as sublayers of `BasemapLayer`, so a separate deck.gl layer would sit over all of them. `web/src/underLabels.ts` subclasses `BasemapLayer` and inserts the layer into the sublayer list just before the first label layer (`MVTLabelLayer`); shapes listed after the first label, if a style has any, still draw over the areas.
 - **On terrain** the same layer gets deck.gl's `_TerrainExtension` (draped), like the basemap, so it lies on the ground. On WebGPU this is not supported (above).
 
+## Terrain and line layers
+
+Benchmark for every number here: `pnpm measure-fps --gpu --backend webgl --terrain on --runs 3 --hash 14/23.98/121.60/0/60` (1280×800, Apple M4 GPU, Hualien at zoom 14 tilted 60°, rotated by dragging, sample areas on, tiles loaded before each run). Each row is the run with the median fps of three; "spread" is the lowest and highest fps of the three. Frame times are multiples of the 16.7 ms refresh of a 60 Hz display, which also caps the rate.
+
+### What costs the frame rate
+
+With terrain on, `light` ran at 15.9 fps (median 66.6 ms, p95 83.3 ms, spread 15.5–17.4); with every line layer removed, 57.8 fps (spread 57.1–57.8). The map has 42 line layers. In the nine Hualien tiles around the view (zoom 14) there are 2,118 road line features (1,757 minor roads, 134 major roads, 91 paths, 22 rail), 18 water and 9 boundary features, 16,700 vertices in all: far too few to matter, so the cost is not geometry.
+
+**Why only with terrain: a redraw loop.** With terrain on and the view at rest, deck.gl drew 432 screen draw calls and 411 offscreen ones (the terrain texture pass, 3 passes) *every frame* (about 18 frames a second with nobody touching the map); with the line layers removed it drew nothing at rest, as the flat map does. The draped layers are drawn into a texture that deck.gl redraws only when one of them asks for a redraw. Eleven line sublayers asked on every frame. The cause is in deck.gl's `PathLayer`: a layer that has dashes keeps its dash offsets in step with the camera (at zoom 12 and up), and with terrain on the screen pass and the texture pass use different cameras, so each pass undoes the other's update and asks for a redraw. Nine layers of `light` have a `line-dasharray` (tunnel casings and roads, rail, both boundaries, bridge roads), and tangram.gl merges neighbouring layers into one sublayer, so the dashes drag the plain minor and service roads into the loop too. Nothing in deck.gl or tangram.gl can switch this off, but our own code can remove the dashes.
+
+Fps of `light` with one group of line layers removed (terrain on):
+
+| Group | Line layers | Fps without it | Share of the 45.6 ms the lines cost |
+|---|---|---|---|
+| (nothing removed) | 42 | 15.9 | – |
+| All line layers | 42 | 57.8 | 100% |
+| Road casings (all classes) | 17 | 28.3 | 60% |
+| Minor roads | 1 | 13.0 | none (not faster) |
+| Service roads and paths | 2 | 11.0 | none |
+| Major roads | 1 | 12.0 | none |
+| Highways and links | 2 | 16.6 | none |
+| Tunnels | 5 | 17.5 | none |
+| Bridges | 5 | 17.6 | none |
+| Rail | 1 | 16.5 | none |
+| Water lines | 2 | 17.5 | none |
+| Boundaries | 2 | 16.9 | none |
+| Airport and pier | 3 | 16.9 | none |
+
+Removing one road class changes nothing (the run-to-run noise is about ±2 fps) because any remaining dashed layer keeps the loop going; only the casings help, as four of the dashed layers are tunnel casings. There are no highways in the view. This table is why the fix below is about dashes and not about road classes.
+
+### Variants
+
+All rows terrain on, same view, three runs; screenshots in `docs/screenshots/`.
+
+| Variant | Fps (spread) | Median | p95 | Picture |
+|---|---|---|---|---|
+| `light` before any change | 15.9 (15.5–17.4) | 66.6 ms | 83.3 ms | – |
+| a. thin: no paths, service roads, "other" roads | 11.0 (9.4–13.4) | 83.4 ms | 116.7 ms | – (the loop still runs) |
+| b. simplify: no casings | 28.3 (28.0–31.0) | 33.3 ms | 65.7 ms | – (the loop still runs) |
+| c. dashed lines drawn solid with terrain on (`light`) | 47.6 (46.7–48.3) | 16.7 ms | 50.0 ms | `m-lines-light.png` |
+| c + a | 50.8 (50.7–51.0) | 16.7 ms | 34.6 ms | `m-lines-a-thin.png` |
+| c + b, minor casings dropped | 52.5 (51.9–53.5) | 16.7 ms | 33.3 ms | `m-lines-b-major-casings-only.png` |
+| c + b, all casings dropped | 57.1 (56.6–57.5) | 16.7 ms | 18.6 ms | `m-lines-b-no-casings.png` |
+| c + a + b (minor casings dropped) | 52.6 (52.4–53.0) | 16.7 ms | 33.3 ms | – |
+| **d. `light-terrain`: c + casings from zoom 15** | **57.1 (57.0–57.2)** | 16.7 ms | 18.5 ms | `m-lines-d-light-terrain.png` |
+| `light`, terrain off (for reference) | 57.4 (57.3–57.8) | 16.7 ms | 18.4 ms | – |
+
+Reading the pictures at the benchmark view: `light` (`m-lines-light.png`), the c + a variant and the "minor casings dropped" variant cannot be told apart by eye; with all casings dropped, and in `light-terrain`, minor roads lose a faint grey outline and look a little lighter, but every road, rail line and label is still there.
+
+### The fix, and what it gives up
+
+- **c, in the app (every style).** With terrain on, `web/src/lineDashes.ts` removes `line-dasharray` from the style before tangram.gl sees it, so dashed lines (tunnels, rail, boundaries, bridge roads, and the same in `muted` and any style you write) draw solid while terrain is on. Flat maps keep their dashes. This alone takes `light` from 15.9 to 47.6 fps. It had to be done in our code because the loop is inside deck.gl.
+- **d, the `light-terrain` preset** (in the dropdown next to `light`, generated from the same source): `light` with road casings only from zoom 15, and the two casing layers that end at zoom 12 removed. With terrain on it measures 57.1 fps, the flat map's rate. `light` and the other presets are unchanged. With terrain off it gives up the thin grey outline of roads below zoom 15; at zoom 14.5 flat, the roads are a little lighter but unmistakable. The zoom is `TERRAIN_CASING_MINZOOM` in `web/scripts/style.ts`.
+
+At other zooms (same method, terrain on, 3 runs):
+
+| View | `light` | `light-terrain` | no casings at all | no line layers |
+|---|---|---|---|---|
+| zoom 12 | 34.6 fps (p95 131.6 ms) | 35.8 (p95 116.8 ms) | 39.8 | 38.9 |
+| zoom 14 | 47.6 | 57.1 | 57.1 | 57.8 |
+| zoom 16 | 44.6 | 43.3 | 52.8 | 53.8 |
+
+At zoom 12, even with no lines, the rate is 39 fps with slow frames, so lines are not what limits it there (the cause was not looked into). At zoom 16 `light-terrain` draws its casings, so it equals `light` (44 fps); raising `TERRAIN_CASING_MINZOOM` to 17 would give the 53 fps of the no-casing row. Roads stay readable in the zoom 12, 14 and 16 pictures of both styles (`m-lines-light-z12.png`, `m-lines-light-terrain-z12.png`, `m-lines-light-z16.png`, `m-lines-light-terrain-z16.png`): at zoom 12 the thin roads are faint grey in both, at zoom 16 the two pictures are identical.
+
+`pnpm count-draws --terrain` counts draw calls per frame (still and rotating) for a style file.
+
 ## Styles
 
-`styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them.
+`styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").
 
 ```
 cd web && npx pnpm@11.24.0 gen:style

@@ -15,3 +15,10 @@ export function frameStats(timestamps: number[]): FrameStats {
   const seconds = (timestamps.at(-1)! - timestamps[0]) / 1000;
   return { frames: gaps.length, fps: gaps.length / seconds, medianMs: at(0.5), p95Ms: at(0.95) };
 }
+
+/** The run with the median fps (the upper one for an even count) and the lowest and highest fps seen. */
+export function summarizeRuns(runs: FrameStats[]): { median: FrameStats; minFps: number; maxFps: number } {
+  if (runs.length === 0) throw new Error("need at least one run");
+  const byFps = [...runs].sort((a, b) => a.fps - b.fps);
+  return { median: byFps[Math.floor(byFps.length / 2)], minFps: byFps[0].fps, maxFps: byFps.at(-1)!.fps };
+}
