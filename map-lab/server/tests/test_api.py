@@ -3,7 +3,7 @@ import gzip
 import pytest
 from fastapi.testclient import TestClient
 
-from server.config import Config, Source
+from server.config import Config, Source, load_config
 from server.main import create_app
 from server.tests.archive import build_archive
 
@@ -97,3 +97,10 @@ def test_source_whose_file_is_missing_is_502_with_its_hint(client):
         response = client.get(path)
         assert response.status_code == 502
         assert response.json()["detail"].endswith("Run the pipeline.")
+
+
+def test_contours_are_a_local_source_with_a_build_hint():
+    source = load_config().sources["contours"]
+    assert source.location.endswith("data/contours.pmtiles")
+    assert "pipeline.contours" in source.hint
+    assert not source.location.startswith("http")

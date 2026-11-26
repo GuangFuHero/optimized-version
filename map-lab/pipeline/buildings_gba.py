@@ -100,7 +100,16 @@ def lonlat_e7(value: float) -> int:
     return round(value * 1e7)
 
 
-def write_archive(tiles: Iterator[tuple[int, bytes]], path: Path, description: str) -> int:
+def write_archive(
+    tiles: Iterator[tuple[int, bytes]],
+    path: Path,
+    description: str,
+    *,
+    name: str = "GlobalBuildingAtlas LoD1, Taiwan",
+    attribution: str = ATTRIBUTION,
+    vector_layers: list[dict] | None = None,
+    zoom: int = ZOOM,
+) -> int:
     """Writes gzip-compressed tiles (in ascending tile id order) to `path`; returns the tile count."""
     west, south, east, north = BOUNDS
     header = {
@@ -110,17 +119,16 @@ def write_archive(tiles: Iterator[tuple[int, bytes]], path: Path, description: s
         "min_lat_e7": lonlat_e7(south),
         "max_lon_e7": lonlat_e7(east),
         "max_lat_e7": lonlat_e7(north),
-        "center_zoom": ZOOM,
+        "center_zoom": zoom,
         "center_lon_e7": lonlat_e7((west + east) / 2),
         "center_lat_e7": lonlat_e7((south + north) / 2),
     }
     metadata = {
-        "name": "GlobalBuildingAtlas LoD1, Taiwan",
+        "name": name,
         "description": description,
-        "attribution": ATTRIBUTION,
-        "vector_layers": [
-            {"id": LAYER, "fields": {"height": "Number"}, "minzoom": ZOOM, "maxzoom": ZOOM},
-        ],
+        "attribution": attribution,
+        "vector_layers": vector_layers
+        or [{"id": LAYER, "fields": {"height": "Number"}, "minzoom": ZOOM, "maxzoom": ZOOM}],
     }
     count = 0
     path.parent.mkdir(parents=True, exist_ok=True)
