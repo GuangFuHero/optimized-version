@@ -7998,27 +7998,6 @@
             [
               "literal",
               [
-                "beach",
-                "forest",
-                "marina",
-                "park",
-                "peak",
-                "zoo",
-                "garden",
-                "bench"
-              ]
-            ]
-          ],
-          "#20834D",
-          [
-            "in",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "literal",
-              [
                 "aerodrome",
                 "station",
                 "bus_stop",
@@ -8050,59 +8029,6 @@
             ]
           ],
           "#6A5B8F",
-          [
-            "in",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "literal",
-              [
-                "supermarket",
-                "convenience",
-                "books",
-                "beauty",
-                "electronics",
-                "clothes"
-              ]
-            ]
-          ],
-          "#1A8CBD",
-          [
-            "in",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "literal",
-              [
-                "restaurant",
-                "fast_food",
-                "cafe",
-                "bar"
-              ]
-            ]
-          ],
-          "#CB6704",
-          [
-            "in",
-            [
-              "get",
-              "kind"
-            ],
-            [
-              "literal",
-              [
-                "attraction",
-                "museum",
-                "theatre",
-                "artwork"
-              ]
-            ]
-          ],
-          "#EF56BA",
           "#6A5B8F"
         ],
         "text-halo-color": "#ffffff",

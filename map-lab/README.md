@@ -355,6 +355,17 @@ Pictures: `docs/screenshots/m-contours-g12.png`, `-g13`, `-g14`, `-g15` (Guangfu
 - **Contour colors:** `rgba(168, 145, 111, a)` in `light` (a = 0.35 thin, 0.65 from 100 m up) and a grey in `muted`; the widths still tell the 100 / 500 / 1000 m lines apart. "A" was read as alpha.
 - **County borders (縣市):** `data/counties.pmtiles` (not committed) holds the 33 land borders between Taiwan's 22 縣市 (6 直轄市: 臺北, 新北, 桃園, 臺中, 臺南, 高雄; 13 縣: 宜蘭, 新竹, 苗栗, 彰化, 南投, 雲林, 嘉義, 屏東, 臺東, 花蓮, 澎湖, 金門, 連江; 3 市: 基隆, 新竹, 嘉義), from Overture's `division_boundary` records (`subtype` `region`, `class` `land`, release 2026-11-18.0, the same release as the buildings) with `division_ids` naming the two sides. Overture has all 22 as `region`, `admin_level` 1, and one line per shared border, so nothing is drawn twice and the coast is left out. Build: `uv run --project server --group pipeline python -m pipeline.counties` (DuckDB reads the 515 MB GeoParquet by bounding box: 16.5 MiB downloaded; 364 tiles for zoom 7–12, 147 KB; about 3 s). Licence: ODbL 1.0 (the divisions are mostly OpenStreetMap), credited as "© OpenStreetMap contributors, Overture Maps Foundation" while the layer shows, from zoom 7 up to and including 15 (`maxzoom` 16 in the style; the z12 tiles are overzoomed above 12, which still looks right next to roads and contours at zoom 14–15). All 33 records' `sources` list only OpenStreetMap (ODbL-1.0), checked per record, so Overture's other divisions credits (geoBoundaries, Esri Community Maps, LINZ) do not apply to these lines. The layer `boundaries_county` (dashed, the flavor's boundary grey, from zoom 7) replaces the Protomaps `boundaries` layer, whose county lines miss the inland borders; the country line is unchanged. There are no township or village lines (Protomaps has too few, and the official village data cannot be fetched by script).
 
+## Basemap rules for overlays
+
+Labels and markers for disaster tickets will be drawn on top of this basemap, so it keeps out of their way:
+
+1. Saturated reds, oranges and yellows are reserved for ticket overlays; no basemap color in any preset uses them. Pale tints, such as the highway color `#f4d2c5`, are fine.
+2. Overlay labels are darker, bolder and larger than any basemap label, and have a white halo.
+3. The contour lines stay switchable (the 「等高線」 checkbox), and a ticket screen may start with them off.
+4. `muted` is the style for screens with many tickets.
+
+`web/scripts/style.test.ts` checks rule 1 for every preset: every color in every paint property (including each output of a `match` or `case` expression, each stop of an `interpolate`, and rgba or hex-with-alpha values) must not have a hue from 0° to 60° or from 330° to 360° together with an HSL saturation of 0.5 or more and a lightness from 0.25 to 0.8. That catches `#cb6704` (hue 30°, saturation 0.96, lightness 0.41) and `#ff0000`, and passes `#f4d2c5` (hue 17°, saturation 0.68, lightness 0.86), greens, greys and the pink `#ef56ba`. To keep the check true, the landmark layer keeps only the color branches of the kinds it shows (stations and civic places).
+
 ## Styles
 
 `styles/*.json` are generated from the Protomaps flavors in `web/scripts/style.ts`; the sidebar can also edit and save them. `light-terrain` is `light` with fewer road casings, for 3D terrain (see "Terrain and line layers").

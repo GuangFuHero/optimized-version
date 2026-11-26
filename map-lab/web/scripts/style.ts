@@ -150,14 +150,16 @@ export function buildStyle(name: PresetName = "light") {
       // The flavor's own landmark layer, kept to the kinds above, as text without the flavor's icon and the offset that made room for it.
       if (layer.id === "pois") {
         const { "icon-image": _icon, "text-offset": _offset, "text-variable-anchor": _anchor, ...layout } = layer.layout as Record<string, unknown>;
-        // The flavor's color list has no hospital, police, fire station, courthouse or bus station, and its fallback is white: use the color of the other civic places (schools, town halls) for them.
+        // The flavor's color list has no hospital, police, fire station, courthouse or bus station, and its fallback is white: those take the color of the other civic places
+        // (schools, town halls). Branches for kinds we do not show (shops, food, parks) are dropped, so the style holds no orange, pink or green landmark colors.
         const colors = (layer.paint as { "text-color": unknown[] })["text-color"];
         const civic = colors[colors.findIndex((x) => JSON.stringify(x).includes('"school"')) + 1];
+        const branches = colors.slice(1, -1).flatMap((x, i, all) => (i % 2 === 0 && LANDMARK_KINDS.some((kind) => JSON.stringify(x).includes(`"${kind}"`)) ? [x, all[i + 1]] : []));
         return {
           ...layer,
           layout,
           filter: ["all", ["in", ["get", "kind"], ["literal", LANDMARK_KINDS]], (layer as unknown as { filter: unknown[] }).filter.at(-1)],
-          paint: { ...layer.paint, "text-color": [...colors.slice(0, -1), civic], "text-halo-color": "#ffffff" },
+          paint: { ...layer.paint, "text-color": [colors[0], ...branches, civic], "text-halo-color": "#ffffff" },
         };
       }
       // The extrusions below replace the flat footprints from this zoom on.

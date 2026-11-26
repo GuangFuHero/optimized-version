@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parseColor } from "../src/layers.ts";
 import { evaluate } from "../src/problems.ts";
 import { buildStyle, PRESETS, type PresetName } from "./style.ts";
 
@@ -177,6 +178,37 @@ describe("generated light style", () => {
       const alpha = (color: string) => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(color)![1]);
       expect(alpha(minor)).toBeLessThan(alpha(index));
       expect(alpha(index)).toBeLessThan(1);
+    });
+  });
+
+  describe("colors kept for overlays", () => {
+    /** Hue in degrees, saturation and lightness of `#rrggbb`. */
+    function hsl(hex: string) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const d = max - min;
+      const l = (max + min) / 2;
+      if (d === 0) return { h: 0, s: 0, l };
+      const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return { h: h * 60, s: d / (1 - Math.abs(2 * l - 1)), l };
+    }
+    /** Warm (red to yellow, 0-60° and 330-360°), saturated (HSL saturation 0.5 or more) and neither dark nor pale (lightness 0.25 to 0.8): the colors ticket overlays keep. */
+    const reserved = (hex: string) => {
+      const { h, s, l } = hsl(hex);
+      return (h < 60 || h >= 330) && s >= 0.5 && l >= 0.25 && l <= 0.8;
+    };
+    const colorsIn = (value: unknown): string[] =>
+      typeof value === "string" ? (parseColor(value) ? [value] : []) : Array.isArray(value) ? value.flatMap(colorsIn) : value && typeof value === "object" ? Object.values(value).flatMap(colorsIn) : [];
+
+    it("catches saturated warm colors and lets pale tints, near-whites, greens and greys through", () => {
+      for (const hex of ["#ff0000", "#cb6704", "#e8a317", "#d94f4f", "#ffb066"]) expect(reserved(hex)).toBe(true);
+      for (const hex of ["#f4d2c5", "#ffffff", "#e6f3d6", "#20834d", "#a8916f", "#7d8589", "#ef56ba", "#fff3d7"]) expect(reserved(hex)).toBe(false);
+    });
+
+    it.each(Object.keys(PRESETS) as PresetName[])("%s has no warm saturated color in any paint property", (name) => {
+      const found = (buildStyle(name).layers as any[]).flatMap((l) => colorsIn(l.paint).filter((c) => reserved(parseColor(c)!.hex)).map((c) => `${l.id}: ${c}`));
+      expect(found).toEqual([]);
     });
   });
 
