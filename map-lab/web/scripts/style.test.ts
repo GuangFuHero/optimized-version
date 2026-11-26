@@ -132,7 +132,7 @@ describe("generated light style", () => {
     expect(layer("background").paint["background-color"]).toBe("#f2f2f2");
     expect(layer("earth").paint["fill-color"]).toBe("#ffffff");
     expect(layer("water").paint["fill-color"]).toBe("#eaf6f8");
-    expect(layer("landuse_urban_green").paint["fill-color"]).toBe("#e6f3d6");
+    expect(layer("landuse_urban_green").paint["fill-color"]).toBe("rgba(230, 243, 214, 0.25)");
     expect(JSON.stringify(layer("landuse_park").paint["fill-color"])).toContain("#e6f3d6");
     expect(layer("roads_highway").paint["line-color"]).toBe("#f4d2c5");
     expect(layer("roads_major").paint["line-color"]).toBe("#f4f4f4");

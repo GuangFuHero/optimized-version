@@ -1,4 +1,5 @@
 import { layers, namedFlavor, type Flavor } from "@protomaps/basemaps";
+import { formatColor, parseColor } from "../src/layers.ts";
 
 const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundaries"]);
 
@@ -24,7 +25,21 @@ type Preset = {
   hillshadeAboveForest?: boolean;
   /** Draw road casings (the outline under each road line) only from this zoom on; the map draws each of them as a separate pass, which is what makes terrain slow. */
   casingMinzoom?: number;
+  /** Alpha of the landuse fills with one literal color (zoo, school, hospital, ...). */
+  landuseAlpha?: number;
+  /** Alpha of single colors inside the park fill's `case`, by the flavor's color. */
+  landuseParkAlpha?: Record<string, number>;
+  /** `layout.visibility` set on a layer: the layer toggles of the sidebar leave "visible" entries behind, and "none" hides the layer. */
+  visibility?: Record<string, "visible" | "none">;
 };
+
+const withAlpha = (color: string, alpha: number) => {
+  const parsed = parseColor(color);
+  return parsed ? formatColor(parsed.hex, alpha) : color;
+};
+
+const mapStrings = (value: unknown, fn: (text: string) => string): unknown =>
+  typeof value === "string" ? fn(value) : Array.isArray(value) ? value.map((x) => mapStrings(x, fn)) : value;
 
 function withHighways(flavor: Flavor, highway: string): Flavor {
   return {
@@ -50,6 +65,26 @@ function withPlaceLabels(flavor: Flavor, color: string): Flavor {
 }
 
 const light: Preset = {
+  // HC's edits of light.json in the editor: fainter landuse fills, two translucent park colors, and the layers the sidebar toggled.
+  landuseAlpha: 0.25,
+  landuseParkAlpha: { "#99d2bb": 0.35, "#c6dcdc": 0.45 },
+  visibility: {
+    roads_runway: "visible",
+    roads_taxiway: "none",
+    landuse_park: "visible",
+    landuse_urban_green: "visible",
+    landuse_hospital: "visible",
+    landuse_industrial: "visible",
+    landuse_school: "visible",
+    landuse_zoo: "visible",
+    landuse_aerodrome: "visible",
+    landuse_runway: "visible",
+    pois: "visible",
+    places_subplace: "visible",
+    places_region: "visible",
+    places_locality: "visible",
+    places_country: "none",
+  },
   contourColor: "rgba(168, 145, 111, 0.35)",
   contourIndexColor: "rgba(168, 145, 111, 0.65)",
   highwayLabel: HIGHWAY_LABEL,
@@ -124,7 +159,7 @@ export type PresetName = keyof typeof PRESETS;
 const isCasing = (layer: { id: string; type: string }) => layer.type === "line" && layer.id.includes("casing");
 
 export function buildStyle(name: PresetName = "light") {
-  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor } = PRESETS[name] as Preset;
+  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor, landuseAlpha, landuseParkAlpha, visibility } = PRESETS[name] as Preset;
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
     // A casing that ends below the new minzoom is never drawn, so it goes.
@@ -165,6 +200,19 @@ export function buildStyle(name: PresetName = "light") {
       // The extrusions below replace the flat footprints from this zoom on.
       if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };
       return layer;
+    })
+    .map((layer) => {
+      let edited = layer as Record<string, any>;
+      const paint = edited.paint as Record<string, unknown> | undefined;
+      if (landuseAlpha !== undefined && edited.id.startsWith("landuse_") && typeof paint?.["fill-color"] === "string") {
+        edited = { ...edited, paint: { ...paint, "fill-color": withAlpha(paint["fill-color"], landuseAlpha) } };
+      }
+      if (landuseParkAlpha && edited.id === "landuse_park") {
+        edited = { ...edited, paint: { ...paint, "fill-color": mapStrings(paint!["fill-color"], (c) => (c in landuseParkAlpha ? withAlpha(c, landuseParkAlpha[c]) : c)) } };
+      }
+      const hidden = visibility?.[edited.id];
+      if (hidden) edited = { ...edited, layout: { ...edited.layout, visibility: hidden } };
+      return edited as typeof layer;
     });
 
   const hillshade = {

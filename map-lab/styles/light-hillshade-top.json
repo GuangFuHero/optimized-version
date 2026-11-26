@@ -206,7 +206,7 @@
               ]
             ]
           ],
-          "#99d2bb",
+          "rgba(153, 210, 187, 0.35)",
           [
             "==",
             [
@@ -240,9 +240,12 @@
               ]
             ]
           ],
-          "#c6dcdc",
+          "rgba(198, 220, 220, 0.45)",
           "#ffffff"
         ]
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -258,8 +261,11 @@
         "playground"
       ],
       "paint": {
-        "fill-color": "#e6f3d6",
+        "fill-color": "rgba(230, 243, 214, 0.25)",
         "fill-opacity": 0.7
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -369,7 +375,10 @@
         "hospital"
       ],
       "paint": {
-        "fill-color": "#e4dad9"
+        "fill-color": "rgba(228, 218, 217, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -383,7 +392,10 @@
         "industrial"
       ],
       "paint": {
-        "fill-color": "#d1dde1"
+        "fill-color": "rgba(209, 221, 225, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -399,7 +411,10 @@
         "college"
       ],
       "paint": {
-        "fill-color": "#e4ded7"
+        "fill-color": "rgba(228, 222, 215, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -413,7 +428,7 @@
         "beach"
       ],
       "paint": {
-        "fill-color": "#e8e4d0"
+        "fill-color": "rgba(232, 228, 208, 0.25)"
       }
     },
     {
@@ -427,7 +442,10 @@
         "zoo"
       ],
       "paint": {
-        "fill-color": "#c6dcdc"
+        "fill-color": "rgba(198, 220, 220, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -441,7 +459,10 @@
         "aerodrome"
       ],
       "paint": {
-        "fill-color": "#dadbdf"
+        "fill-color": "rgba(218, 219, 223, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -472,6 +493,9 @@
           18,
           30
         ]
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -503,6 +527,9 @@
           15,
           6
         ]
+      },
+      "layout": {
+        "visibility": "none"
       }
     },
     {
@@ -520,7 +547,10 @@
         ]
       ],
       "paint": {
-        "fill-color": "#e9e9ed"
+        "fill-color": "rgba(233, 233, 237, 0.25)"
+      },
+      "layout": {
+        "visibility": "visible"
       }
     },
     {
@@ -596,7 +626,7 @@
         "dam"
       ],
       "paint": {
-        "fill-color": "#e3e0d4"
+        "fill-color": "rgba(227, 224, 212, 0.25)"
       }
     },
     {
@@ -610,7 +640,7 @@
         "pier"
       ],
       "paint": {
-        "fill-color": "#e0e0e0"
+        "fill-color": "rgba(224, 224, 224, 0.25)"
       }
     },
     {
@@ -8092,7 +8122,8 @@
           19,
           16
         ],
-        "text-max-width": 8
+        "text-max-width": 8,
+        "visibility": "visible"
       },
       "paint": {
         "text-color": [
@@ -9114,7 +9145,8 @@
           18,
           24
         ],
-        "text-transform": "uppercase"
+        "text-transform": "uppercase",
+        "visibility": "visible"
       },
       "paint": {
         "text-color": "#6195a0",
@@ -10079,7 +10111,8 @@
         ],
         "text-radial-offset": 0.2,
         "text-anchor": "center",
-        "text-transform": "uppercase"
+        "text-transform": "uppercase",
+        "visibility": "visible"
       },
       "paint": {
         "text-color": "#6195a0",
@@ -11268,7 +11301,8 @@
             ]
           ]
         ],
-        "text-radial-offset": 0.3
+        "text-radial-offset": 0.3,
+        "visibility": "visible"
       },
       "paint": {
         "text-color": "#6195a0",
@@ -11417,7 +11451,8 @@
           22,
           2
         ],
-        "text-transform": "uppercase"
+        "text-transform": "uppercase",
+        "visibility": "none"
       },
       "paint": {
         "text-color": "#6195a0",
