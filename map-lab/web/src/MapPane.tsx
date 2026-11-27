@@ -13,7 +13,7 @@ import { areaEditLayers } from "./overlays/areaEditing.ts";
 import { closeRing } from "./overlays/geometry.ts";
 import { gridCells, guestResolution } from "./overlays/h3.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
-import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportFor, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
+import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
 import { planAfterDeviceFailure, planGpu, probeWebGpu, reportGpu, type GpuChoice, type GpuPlan, type GpuReport } from "./gpu.ts";
 import { ShareView } from "./ShareView.tsx";
@@ -89,7 +89,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   const grid = useMemo(() => {
     const canvas = deckRef.current?.deck?.getCanvas();
     if (!h3Grid || !canvas) return null;
-    const [west, south, east, north] = viewportFor(gridView, { width: canvas.clientWidth, height: canvas.clientHeight }).getBounds();
+    const [west, south, east, north] = viewportOf(gridView, { width: canvas.clientWidth, height: canvas.clientHeight }).getBounds();
     return gridCells({ west, south, east, north }, resolution);
   }, [h3Grid, gridView, resolution]);
   const layers = useMemo(() => {
@@ -110,7 +110,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   // Pointer positions are pixels from the canvas's top left; the position is where the (flat) map has that pixel.
   const viewportNow = () => {
     const canvas = deckRef.current!.deck!.getCanvas()!;
-    return viewportFor(viewState, { width: canvas.clientWidth, height: canvas.clientHeight });
+    return viewportOf(viewState, { width: canvas.clientWidth, height: canvas.clientHeight });
   };
   // The map does not pan while the pointer is over a placed item: a drag then moves the item.
   const [overItem, setOverItem] = useState(false);

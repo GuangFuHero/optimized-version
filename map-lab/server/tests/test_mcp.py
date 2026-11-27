@@ -348,6 +348,23 @@ async def test_overlay_style_is_set_with_history_and_undone(session):
 
 
 @pytest.mark.anyio
+async def test_a_scene_name_that_the_server_would_refuse_is_refused_up_front(session):
+    for tool in ("save_scene", "load_scene"):
+        result = await call(session, tool, name="Bad Name")
+        assert result.isError and "lowercase" in text_of(result)
+
+
+def test_the_component_lists_of_the_mcp_server_and_the_web_app_agree():
+    import re
+    from pathlib import Path
+
+    from server.mcp_server import COMPONENTS
+
+    source = (Path(__file__).resolve().parents[2] / "web" / "src" / "overlays" / "scene.ts").read_text()
+    assert re.findall(r'\{ key: "([a-z-]+)"', source) == list(COMPONENTS)
+
+
+@pytest.mark.anyio
 async def test_a_scene_is_saved_from_the_pages_state_and_loaded_back(session):
     drained = events(session)
     assert (await call(session, "save_scene", name="demo")).isError  # no page has reported yet
@@ -381,6 +398,10 @@ async def test_an_area_is_drawn_from_its_corners_and_a_crossing_outline_is_refus
     refused = await call(session, "draw_area", kind="hazard", points=bowtie)
     assert refused.isError and "crosses itself" in text_of(refused)
     assert (await call(session, "draw_area", kind="hazard", points=SQUARE[:2])).isError
+    # repeated corners count once: a, b, a is two corners; a, a, b, c, c is three
+    assert (await call(session, "draw_area", kind="hazard", points=[SQUARE[0], SQUARE[1], SQUARE[0]])).isError
+    assert not (await call(session, "draw_area", kind="hazard", points=[SQUARE[0], SQUARE[0], SQUARE[1], SQUARE[2], SQUARE[2], SQUARE[0]])).isError
+    assert drained()[0][1]["ops"][0]["item"]["polygon"] == [SQUARE[0], SQUARE[1], SQUARE[2], SQUARE[0]]
     assert (await call(session, "draw_area", kind="nope", points=SQUARE)).isError
     assert drained() == []
 

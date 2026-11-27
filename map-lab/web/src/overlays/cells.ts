@@ -1,6 +1,6 @@
 import { TextLayer } from "@deck.gl/layers";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
-import { cellToLatLng } from "h3-js";
+import { centreOf } from "./scene.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
 export interface CellItem {
@@ -17,10 +17,7 @@ export interface CellItem {
 export function cellLayers(items: CellItem[], style: OverlayStyle) {
   const c = style.cell;
   const tone = (i: CellItem) => (i.urgent ? c.urgent : c.normal);
-  const centre = (i: CellItem): [number, number] => {
-    const [lat, lng] = cellToLatLng(i.cell);
-    return [lng, lat];
-  };
+  const centre = (i: CellItem) => centreOf(i.cell);
   const scale = (i: CellItem) => (i.selected ? c.selected.textScale : 1);
   const text = (id: string, content: (i: CellItem) => string, size: number, anchor: "end" | "start") =>
     new TextLayer<CellItem>({

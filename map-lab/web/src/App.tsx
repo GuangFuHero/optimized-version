@@ -122,7 +122,8 @@ export function App() {
   // A corner of the picked area moved: red while the outline crosses itself, and back to the last good outline on release.
   const reshape = (ring: [number, number][], final: boolean) => {
     if (!selected) return;
-    lastValid.current ??= { id: selected.id, ring: closeRing(selected.polygon ?? []) };
+    // A drag that ended without its release (the area deleted, another picked) leaves the last area's ring behind.
+    if (lastValid.current?.id !== selected.id) lastValid.current = { id: selected.id, ring: closeRing(selected.polygon ?? []) };
     const invalid = crossesItself(ring);
     if (final && invalid) {
       apply([{ op: "shape", id: selected.id, polygon: lastValid.current.ring }]);

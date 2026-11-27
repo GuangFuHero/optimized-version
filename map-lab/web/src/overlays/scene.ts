@@ -77,7 +77,7 @@ export type SceneOp =
 /** The size of a placed area on screen, in pixels. */
 const AREA_BOX = { width: 240, height: 170 };
 
-const viewportOf = (view: SceneView, size = { width: 1000, height: 1000 }) => new WebMercatorViewport({ ...view, ...size });
+export const viewportOf = (view: SceneView, size = { width: 1000, height: 1000 }) => new WebMercatorViewport({ ...view, ...size });
 
 /** The ring of a box AREA_BOX big on screen around `position`. */
 function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
@@ -87,7 +87,7 @@ function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
   return [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2]].map((p) => vp.unproject(p) as LngLat);
 }
 
-const centreOf = (cell: string): LngLat => {
+export const centreOf = (cell: string): LngLat => {
   const [lat, lng] = cellToLatLng(cell);
   return [lng, lat];
 };
@@ -198,7 +198,6 @@ interface Projection {
   project(p: number[]): number[];
   unproject(p: number[]): number[];
 }
-export const viewportFor = (view: SceneView, size: { width: number; height: number }) => viewportOf(view, size);
 /** Where a dropped component lands: the point under the pointer. */
 export const pointerPosition = (vp: Projection, x: number, y: number) => vp.unproject([x, y]) as LngLat;
 /** How far (in pixels) an item's point lies from the pointer when it is grabbed, so that it does not jump to the pointer. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOp, clusterPoints, draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportFor, type SceneItem } from "./scene.ts";
+import { applyOp, clusterPoints, draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type SceneItem } from "./scene.ts";
 
 const GUANGFU = { longitude: 121.4099, latitude: 23.6446, zoom: 16.5 };
 const item = (id: string, component: SceneItem["component"], dx = 0, dy = 0): SceneItem => ({ id, component, position: [GUANGFU.longitude + dx, GUANGFU.latitude + dy] });
@@ -62,7 +62,7 @@ describe("clustering (80 px radius, tone by majority, selected and standalone ki
 
 describe("pointer to position", () => {
   const size = { width: 960, height: 540 };
-  const vp = viewportFor({ ...GUANGFU, bearing: 0, pitch: 0 }, size);
+  const vp = viewportOf({ ...GUANGFU, bearing: 0, pitch: 0 }, size);
   it("the middle of the canvas is the view's centre, and the north-east is up and right", () => {
     const [lng, lat] = pointerPosition(vp, 480, 270);
     expect(lng).toBeCloseTo(GUANGFU.longitude, 9);

@@ -1,4 +1,4 @@
-import { cellToLatLng, getHexagonAreaAvg, latLngToCell, polygonToCells } from "h3-js";
+import { getHexagonAreaAvg, latLngToCell, polygonToCells } from "h3-js";
 import type { CellItem } from "./cells.ts";
 import type { SceneItem } from "./scene.ts";
 
@@ -29,11 +29,6 @@ export const isTicket = (item: SceneItem) => item.component === "pin-ticket-urge
  */
 export const isUrgent = (item: SceneItem) => item.component === "pin-ticket-urgent" || (item.component === "teardrop-dot" && !/priority\.(low|medium)$/.test(item.color ?? ""));
 
-const centre = (cell: string): [number, number] => {
-  const [lat, lng] = cellToLatLng(cell);
-  return [lng, lat];
-};
-
 /** The tickets as a guest sees them: one 「N 求助」 cell per H3 cell at the zoom's resolution, red when any ticket in it is urgent. */
 export function guestCells(items: SceneItem[], zoom: number): CellItem[] {
   const resolution = guestResolution(zoom);
@@ -56,5 +51,3 @@ export function gridCells(bounds: { west: number; south: number; east: number; n
   const { west, south, east, north } = bounds;
   return polygonToCells([[[west, south], [east, south], [east, north], [west, north], [west, south]]], resolution, true);
 }
-
-export { centre as cellCentre };

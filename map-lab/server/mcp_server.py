@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -61,6 +62,11 @@ def crosses_itself(points: list[list[float]]) -> bool:
             elif _meet(*edges[i], *edges[j]):
                 return True
     return False
+
+
+def check_scene_name(name: str) -> None:
+    if not re.fullmatch(r"[a-z0-9-]+", name):
+        raise ToolError("a scene name is lowercase letters, digits and hyphens")
 
 
 def same_json(a: str, b: str) -> bool:
@@ -341,11 +347,17 @@ def create_mcp(lab: MapLab) -> FastMCP:
     @mcp.tool(name="maplab_draw_area")
     async def draw_area(kind: Literal["hazard", "team", "mark", "mark-hidden"], points: list[list[float]], label: str | None = None) -> str:
         """Draws an area on HC's map from its corners and returns its id. DRAWS AN AREA in every open tab. `kind` is hazard (危險區, stripes), team (責任區), mark (標示區) or mark-hidden (標示區 only an admin sees, dashed); `points` are at least three [longitude, latitude] corners in order (the outline closes itself). An outline that crosses itself (two edges meet, touching included) is refused with an error and nothing is drawn."""
-        if len(points) < 3 or any(len(p) != 2 for p in points):
-            raise ToolError("an area needs at least three [longitude, latitude] corners")
-        if crosses_itself(points):
+        if any(len(p) != 2 for p in points):
+            raise ToolError("a corner is [longitude, latitude]")
+        # A corner repeated in a row, or the first again at the end, is one corner (as the web editor reads an outline).
+        corners = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
+        if len(corners) > 1 and corners[0] == corners[-1]:
+            corners.pop()
+        if len(corners) < 3:
+            raise ToolError("an area needs at least three different [longitude, latitude] corners")
+        if crosses_itself(corners):
             raise ToolError("the outline crosses itself: two of its edges meet; reorder the corners so that it does not")
-        ring = [*points, points[0]] if points[0] != points[-1] else list(points)
+        ring = [*corners, corners[0]]
         xs, ys = [p[0] for p in ring], [p[1] for p in ring]
         item = {"id": uuid.uuid4().hex[:8], "component": f"area-{kind}", "position": [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2], "polygon": ring}
         if label is not None:
@@ -409,6 +421,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
     @mcp.tool(name="maplab_save_scene")
     async def save_scene(name: str) -> str:
         """Saves what HC's map shows now (the placed items, the view and the basemap style) as the scene `name` (lowercase letters, digits and hyphens) in data/live/scenes. An existing scene is overwritten, the old file kept in its history."""
+        check_scene_name(name)
         state = await lab.state_or_none()
         if state is None:
             raise ToolError("no browser has reported its state yet: open the app")
@@ -428,6 +441,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
     @mcp.tool(name="maplab_load_scene")
     async def load_scene(name: str) -> str:
         """Loads a saved scene into HC's map: its items replace the placed ones, and the map flies to its view and switches to its basemap style. CHANGES HC'S MAP in every open tab."""
+        check_scene_name(name)
         scene = (await lab.request("GET", f"/scenes/{name}")).json()
         await lab.scene_ops([{"op": "load", "scene": scene}])
         return f"loaded {name} ({len(scene.get('items', []))} item(s))"
