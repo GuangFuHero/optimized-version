@@ -59,11 +59,12 @@ describe("clustering (80 px radius, tone by majority, selected and standalone ki
     expect(clusterPoints(items, 21).clusters).toEqual([]);
   });
   it("keeps buildings, cells and the picked pin out of the clusters", () => {
-    const data = itemsToOverlayData([...items, item("bld", "building", 0.0001)], { selectedId: "b", zoom: 16 });
+    const data = itemsToOverlayData([...items, item("bld", "building", 0.0001), { ...item("cell", "cell", 0.0001), cell: "884ba35859fffff", count: 3 }], { selectedId: "b", zoom: 16 });
     expect(data.clusters).toHaveLength(1);
     expect(data.clusters![0].count).toBe(2);
     expect(data.pins!.find((p) => p.selected)).toBeTruthy();
     expect(data.buildings).toHaveLength(1);
+    expect(data.cells).toHaveLength(1);
   });
 });
 

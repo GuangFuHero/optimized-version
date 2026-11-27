@@ -52,7 +52,8 @@ describe("the controls change the built layers", () => {
   it("width and dash: the zones' edge width and the hidden zone's dash", () => {
     const style = setIn(setIn(BUNDLED_STYLE, "area.team.edgeWidth", 6), "area.hidden.dash", [3, 3]);
     const props = layerNamed(createOverlayLayers(SAMPLES.areas(at), style), "overlay-zones");
-    const [team, , hiddenMark] = props.data.filter((i: Props) => i.kind === "team").concat(props.data.filter((i: Props) => i.hidden));
+    const team = props.data.find((i: Props) => i.kind === "team");
+    const hiddenMark = props.data.find((i: Props) => i.hidden);
     expect(props.getLineWidth(team)).toBe(6);
     expect(props.getDashArray(hiddenMark)).toEqual([3, 3]);
     expect(props.getDashArray(team)).toEqual([0, 0]);

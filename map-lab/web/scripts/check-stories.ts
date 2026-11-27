@@ -27,10 +27,15 @@ try {
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.goto(new URL(`iframe.html?id=${id}&viewMode=story&globals=backdrop:${values.backdrop}`, values.url).href);
     const stage = page.locator("[data-stage]");
-    await stage.waitFor({ timeout: 30000 });
-    // Layers load their icons asynchronously; give them time to be drawn.
-    await page.waitForTimeout(3000);
-    if (shots.has(id)) await stage.screenshot({ path: resolve(shots.get(id)!) });
+    // A story that crashes before it draws fails with what the page reported, and the next story is still checked.
+    try {
+      await stage.waitFor({ timeout: 30000 });
+      // Layers load their icons asynchronously; give them time to be drawn.
+      await page.waitForTimeout(3000);
+      if (shots.has(id)) await stage.screenshot({ path: resolve(shots.get(id)!) });
+    } catch (error) {
+      errors.push(`the story did not draw: ${(error as Error).message.split("\n")[0]}`);
+    }
     console.log(`${errors.length ? "FAIL" : "ok  "} ${id}${errors.length ? `\n  ${errors.join("\n  ")}` : ""}`);
     failed ||= errors.length > 0;
     await page.close();

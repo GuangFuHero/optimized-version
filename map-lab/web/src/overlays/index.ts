@@ -5,7 +5,6 @@ import { buildingLayers, draftPointLayers, pinLayers, teardropLayers, type Build
 import type { OverlayStyle } from "./style.ts";
 
 export type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, PinItem, TeardropItem };
-export { areaLayers, buildingLayers, cellLayers, clusterLayers, draftPointLayers, pinLayers, teardropLayers };
 export { BUNDLED_STYLE, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type OverlayStyle } from "./style.ts";
 
 /** What the overlays draw; each part is optional. */
