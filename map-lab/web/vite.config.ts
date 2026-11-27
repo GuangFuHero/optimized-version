@@ -29,6 +29,7 @@ export default defineConfig({
     proxy: {
       "/tiles": server,
       "/style": server,
+      "/overlays": server,
       "/assets": server,
       "/live": server,
     },

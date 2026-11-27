@@ -25,6 +25,7 @@ class Config:
     live_dir: Path
     upstream_concurrency: int
     user_agent: str
+    overlays_dir: Path | None = None  # the map overlays' style file; beside `styles_dir` when unset
 
 
 def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
@@ -52,4 +53,5 @@ def load_config(path: Path = LAB_ROOT / "server" / "config.toml") -> Config:
         live_dir=LAB_ROOT / raw["live_dir"],
         upstream_concurrency=raw["upstream_concurrency"],
         user_agent=raw["user_agent"],
+        overlays_dir=LAB_ROOT / raw["overlays_dir"],
     )

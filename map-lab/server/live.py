@@ -64,12 +64,12 @@ class StyleWatcher:
         return changed
 
 
-async def watch_styles(directory: Path, hub: Hub, interval: float = 1.0) -> None:
+async def watch_styles(directory: Path, hub: Hub, interval: float = 1.0, event: str = "style") -> None:
     watcher = StyleWatcher(directory)
     while True:
         await asyncio.sleep(interval)
         for name in watcher.poll():
-            hub.broadcast("style", {"name": name})
+            hub.broadcast(event, {"name": name})
 
 
 async def read_capped(request: Request, limit: int) -> bytes:
