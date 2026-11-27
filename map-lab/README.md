@@ -422,6 +422,37 @@ No pair is flagged. Light's water and land are the closest (0.03 to 0.04) and th
 cd web && npx pnpm@11.24.0 gen:style
 ```
 
+## Map overlays and Storybook
+
+The markers, clusters, areas and H3 cells of the main app's map, drawn as deck.gl layers by one shared code (`web/src/overlays/`) from one saved style file (`overlays/app.json`). Storybook and map-lab both go through `createOverlayLayers(data, style)`, so what is designed in a story is what appears on the map.
+
+| Component | Drawn as |
+| --- | --- |
+| Round pin (ticket urgent / in progress, station with its type glyph) | `IconLayer`, one SVG per pin (`points.ts`; the app's own glyph paths, Lucide for station types) |
+| Label pill | `TextLayer` with `background`, border and rounded corners (an opaque surface, as in the app) |
+| Building card | `IconLayer` of an SVG (rounded square, glyph, count text) plus the same pill |
+| Teardrop, square, dot, station pin, dimmed, selected | `IconLayer` of an SVG per shape and state |
+| Draft-point crosshair | `IconLayer` of an SVG |
+| Clusters (ticket and station gradients, 3 sizes, admin `solid`) | `IconLayer` of an SVG with a gradient and the count |
+| 危險區 stripes | `PolygonLayer` with `FillStyleExtension` (procedural hatch, kept in screen pixels) |
+| 責任區, 標示區, hidden 標示區 | `PolygonLayer`; the dash is `PathStyleExtension` |
+| Area label | `TextLayer` with background at the middle of the area's box |
+| H3 「N 求助」 cell | `H3HexagonLayer` (`h3-js`) plus two `TextLayer`s, count and unit |
+
+`overlays/app.json` has one entry per component: `font`, `shadow`, `pin` (with `ticket`, `station`, `selected`, `label`), `building`, `teardrop` (sizes per shape and the colour tables for priority and station type), `draftPoint`, `cluster`, `area` (`hazard`, `team`, `mark`, `hidden`, `label`) and `cell`. Values are the app's (design tokens resolved to hex; text sizes are the site's tablet step, `displayTextSize`).
+
+The server serves it at `GET/PUT /overlays/app` (the same save, history and undo code as `/style/{name}`; history under `data/live/overlays-history/`, `POST /overlays/app/undo`) and sends an `overlays` event when the file changes. map-lab draws a made-up sample of every component when opened with `?overlays` (the six sample boards sit side by side, one screen apart, around Guangfu 23.6446/121.4099 at zoom 16.5) and reads the file again on each event. Not draped on terrain yet.
+
+Storybook (v10, Vite 8, React 19) runs on 16795 with one story per component group, a Backdrop toolbar (crops of the light, dark and satellite basemaps in `web/src/overlays/stories/backdrops/`, made with `render.ts` at 960×540) and controls for colour, alpha, size, width, dash and sample text and counts. **Save** writes the edited values to `overlays/app.json` through the server:
+
+```
+MAPLAB_API=http://localhost:18795 npx pnpm@11.24.0 storybook     # needs the tile server running
+npx pnpm@11.24.0 build-storybook
+npx pnpm@11.24.0 check-stories [--shot <story id>=<file>]          # every story, console errors fail
+```
+
+Pictures: `docs/screenshots/m-overlays-storybook-pins.png` and `m-overlays-storybook-areas.png`.
+
 ## Screenshots
 
 With both servers running:

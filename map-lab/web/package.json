@@ -5,11 +5,13 @@
   "type": "module",
   "devDependencies": {
     "@protomaps/basemaps": "^5.7.2",
+    "@storybook/react-vite": "10.6.9",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "playwright": "1.57.0",
+    "storybook": "10.6.9",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
@@ -31,6 +33,7 @@
     "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@tangram.gl/basemap-layers": "file:../data/tangram.gl/modules/basemap-layers",
     "codemirror": "^6.0.2",
+    "h3-js": "^4.5.0",
     "jsonc-parser": "^3.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -38,11 +41,14 @@
   "scripts": {
     "dev": "vite",
     "dev:lan": "vite --host",
+    "storybook": "storybook dev -p 16795 --no-open",
+    "build-storybook": "storybook build",
     "build": "vite build",
     "gen:style": "node scripts/generate-style.ts",
     "screenshot": "node scripts/screenshot.ts",
     "render": "node scripts/render.ts",
     "measure-fps": "node scripts/measure-fps.ts",
+    "check-stories": "node scripts/check-stories.ts",
     "check-webgpu": "node scripts/check-webgpu.ts",
     "count-draws": "node scripts/count-draws.ts",
     "test": "vitest run",

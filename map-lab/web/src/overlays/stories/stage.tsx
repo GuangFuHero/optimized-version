@@ -1,0 +1,74 @@
+import type { ArgTypes } from "@storybook/react-vite";
+import { MapView } from "@deck.gl/core";
+import DeckGL from "@deck.gl/react";
+import { useEffect, useMemo, useState } from "react";
+import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type OverlayData, type OverlayStyle } from "../index.ts";
+import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At } from "../samples.ts";
+import dark from "./backdrops/dark.jpg";
+import light from "./backdrops/light.jpg";
+import satellite from "./backdrops/satellite.jpg";
+
+const BACKDROPS: Record<string, string | undefined> = { light, dark, satellite, none: undefined };
+const view = new MapView({ id: "stage" });
+
+/** A control is a style value (`pin.size`) or, with the `sample.` prefix, a word or number in the sample data. Storybook args cannot carry dots, so they are written with `__`. */
+export const argName = (path: string) => path.replace(/\./g, "__");
+export const argPath = (name: string) => name.replace(/__/g, ".");
+
+export const color = (path: string): ArgTypes => ({ [argName(path)]: { control: "color", name: path } });
+export const number = (path: string, min = 0, max = 100, step = 1): ArgTypes => ({ [argName(path)]: { control: { type: "number", min, max, step }, name: path } });
+export const alpha = (path: string) => number(path, 0, 1, 0.01);
+export const text = (path: string): ArgTypes => ({ [argName(path)]: { control: "text", name: path } });
+export const object = (path: string): ArgTypes => ({ [argName(path)]: { control: "object", name: path } });
+
+/** The args a story starts with: the bundled value of every control (`sample.` ones from `samples`). */
+export function defaultArgs(controls: ArgTypes, samples: Record<string, unknown> = {}) {
+  return Object.fromEntries(Object.keys(controls).map((name) => [name, argPath(name).startsWith("sample.") ? samples[argPath(name)] : getIn(BUNDLED_STYLE, argPath(name))]));
+}
+
+/** The saved style with the controls the person has moved (args that differ from the initial ones) applied. */
+function withControls(saved: OverlayStyle, args: Record<string, unknown>, initial: Record<string, unknown>): OverlayStyle {
+  let style = saved;
+  for (const [name, value] of Object.entries(args)) {
+    const path = argPath(name);
+    if (!path.startsWith("sample.") && JSON.stringify(value) !== JSON.stringify(initial[name])) style = setIn(style, path, value);
+  }
+  return style;
+}
+
+interface Props {
+  args: Record<string, unknown>;
+  initialArgs: Record<string, unknown>;
+  backdrop: string;
+  data: (at: At, samples: Record<string, unknown>) => OverlayData;
+}
+
+/** The overlays drawn by the shared code in a deck.gl view over a basemap crop, with the controls' edits applied and a Save button. */
+export function Stage({ args, initialArgs, backdrop, data }: Props) {
+  const [saved, setSaved] = useState<OverlayStyle>(BUNDLED_STYLE);
+  const [status, setStatus] = useState("");
+  useEffect(() => void loadOverlayStyle().then(setSaved), []);
+  const style = useMemo(() => withControls(saved, args, initialArgs), [saved, args, initialArgs]);
+  const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
+  const layers = useMemo(() => createOverlayLayers(data(sampleProjector(), samples), style), [style, JSON.stringify(samples)]);
+  const image = BACKDROPS[backdrop];
+  const save = async () => {
+    try {
+      await saveOverlayStyle(style);
+      setSaved(style);
+      setStatus("Saved to overlays/app.json; map-lab reloads it.");
+    } catch (error) {
+      setStatus(String(error));
+    }
+  };
+  return (
+    <div>
+      <div data-stage style={{ position: "relative", width: SAMPLE_SIZE.width, height: SAMPLE_SIZE.height, background: image ? `url(${image}) center/cover` : "#e5e5e5" }}>
+        <DeckGL views={view} viewState={{ ...SAMPLE_VIEW }} controller={false} layers={layers} style={{ position: "absolute", inset: "0" }} />
+      </div>
+      <p style={{ font: "13px sans-serif" }}>
+        <button onClick={save}>Save to overlays/app.json</button> {status}
+      </p>
+    </div>
+  );
+}
