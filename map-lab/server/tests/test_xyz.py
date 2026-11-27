@@ -81,7 +81,7 @@ def test_tls_keeps_verification_and_clears_only_the_strict_flag():
 
 def test_the_photo_source_is_configured_with_y_before_x_and_the_relaxed_tls():
     photo = load_config().sources["photo"]
-    assert photo.location.endswith("/EPSG:3857/{z}/{y}/{x}") and photo.maxzoom == 20
+    assert photo.location.endswith("/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}") and photo.maxzoom == 20
     assert photo.relax_x509_strict and len(photo.blank) == 2
 
 
