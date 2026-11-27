@@ -100,16 +100,15 @@ export function pinLayers(items: PinItem[], style: OverlayStyle) {
     const outline = item.selected ? `<circle cx="${half}" cy="${half}" r="${half + 3.5}" fill="none" stroke="${pin.selected.outline}" stroke-width="${pin.selected.outlineWidth}"/>` : "";
     const scale = item.selected ? pin.selected.scale : 1;
     const body = `<circle cx="${half}" cy="${half}" r="${half - pin.ringWidth / 2}" fill="${tone.fill}" stroke="${pin.ringColor}" stroke-width="${pin.ringWidth}"/>${inner}${outline}`;
-    return sprite(`<g opacity="${pin.alpha}" transform="translate(${half} ${half}) scale(${scale}) translate(${-half} ${-half})">${body}</g>`, pin.size, pin.size, half, half, style.shadow);
+    return sprite(`<g opacity="${pin.alpha}" transform="translate(${half} ${half}) scale(${scale}) translate(${-half} ${-half})">${body}</g>`, pin.size, pin.size, half, pin.anchorY, style.shadow);
   };
-  const labels = items.map((item) => ({ position: item.position, text: fit(item.label, style), border: item.kind === "station" ? pin.label.borderStation : pin.label.borderTicket, top: pin.size + pin.label.gap - half }));
+  const labels = items.map((item) => ({ position: item.position, text: fit(item.label, style), border: item.kind === "station" ? pin.label.borderStation : pin.label.borderTicket, top: pin.size + pin.label.gap - pin.anchorY }));
   return [icons("overlay-pins", items, spriteOf), pills("overlay-pin-labels", labels, style)];
 }
 
 /** An open building's card (「N 件」 or 「看各樓層」) with its label pill: square-cornered, apart from the round pin. */
 export function buildingLayers(items: BuildingItem[], style: OverlayStyle) {
   const { building: b, pin } = style;
-  const pillHeight = Math.round(pin.label.textSize * 1.35) + 2 * (pin.label.paddingY + pin.label.borderWidth);
   const cardOf = (item: BuildingItem) => {
     const counted = item.tickets > 0;
     const text = counted ? `${item.tickets} ${b.countUnit}` : b.emptyText;
@@ -122,8 +121,8 @@ export function buildingLayers(items: BuildingItem[], style: OverlayStyle) {
       `<rect x="${half}" y="${half}" width="${width - b.borderWidth}" height="${height - b.borderWidth}" rx="${b.radius}" fill="${b.background}" stroke="${b.borderColor}" stroke-width="${b.borderWidth}"/>` +
       glyph("building", b.borderWidth + b.paddingX, b.borderWidth + b.paddingY, b.glyphSize, b.textColor) +
       `<text x="${b.borderWidth + b.paddingX + b.glyphSize + b.gap}" y="${height / 2}" dominant-baseline="central" font-family="${escapeXml(style.font.family)}" font-size="${size}" font-weight="${weight}" fill="${b.textColor}">${escapeXml(text)}</text>`;
-    // With a count the card is centred on its point, so the count reads as the point's; without one the whole card and its pill stand above it.
-    const anchorY = counted ? height / 2 : height + pin.label.gap + pillHeight + 6;
+    // Where the app's icon puts the point: below a card with a count, below the whole card and pill without one.
+    const anchorY = counted ? b.anchorYCounted : b.anchorYEmpty;
     return { item, anchorY, height, sprite: sprite(body, width, height, width / 2, anchorY, style.shadow) };
   };
   const cards = items.map(cardOf);
@@ -142,14 +141,11 @@ export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
     const ink = t.inkColor;
     const fill = (getIn(t.colors, item.color) as string | undefined) ?? item.color;
     let body: string;
-    let anchorY = c;
     if (item.shape === "drop") {
       const r = t.drop.size / 2;
       const outline = item.selected ? `<path d="${dropPath(r + 5)}" fill="none" stroke="${t.ringColor}" stroke-width="3"/>` : "";
       const border = item.selected ? ` stroke="${ink}" stroke-width="2"` : "";
       body = `<g transform="translate(${c} ${c}) rotate(-45)">${outline}<path d="${dropPath(r)}" fill="${fill}"${border}/></g>`;
-      // The point of the drop, where the pin stands on the map.
-      anchorY = c + r * Math.SQRT2;
     } else if (item.shape === "dot") {
       const r = t.dot.size / 2;
       body =
@@ -170,7 +166,7 @@ export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
     const scale = item.selected ? t.selectedScale : 1;
     const opacity = (item.dimmed ? t.dimmedAlpha : 1) * t.alpha;
     const shadow = { color: ink, alpha: item.selected ? 0.34 : 0.3, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
-    return sprite(`<g opacity="${opacity}" transform="translate(${c} ${c}) scale(${scale}) translate(${-c} ${-c})">${body}</g>`, 42, 42, c, anchorY, shadow);
+    return sprite(`<g opacity="${opacity}" transform="translate(${c} ${c}) scale(${scale}) translate(${-c} ${-c})">${body}</g>`, 42, 42, c, t.anchorY, shadow);
   };
   return [icons("overlay-teardrops", items, spriteOf)];
 }

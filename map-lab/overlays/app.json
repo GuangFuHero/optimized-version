@@ -43,7 +43,8 @@
       "paddingY": 3,
       "maxWidth": 168,
       "gap": 4
-    }
+    },
+    "anchorY": 35
   },
   "building": {
     "background": "#FFFFFF",
@@ -60,7 +61,9 @@
     "countWeight": 700,
     "textWeight": 600,
     "emptyText": "看各樓層",
-    "countUnit": "件"
+    "countUnit": "件",
+    "anchorYCounted": 40,
+    "anchorYEmpty": 72
   },
   "teardrop": {
     "alpha": 1,
@@ -105,7 +108,8 @@
         "other": "#64748B"
       },
       "spaceEmpty": "#64748B"
-    }
+    },
+    "anchorY": 36
   },
   "draftPoint": {
     "size": 44,
