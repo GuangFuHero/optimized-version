@@ -96,6 +96,10 @@ export function App() {
         setGuestView(op.scene.guestView ?? false);
         setH3Grid(op.scene.h3Grid ?? false);
         setSelectedId(null);
+        // A scene loaded mid-draw or mid-drag ends the drawing and the drag.
+        setDrawing(null);
+        setInvalidId(null);
+        lastValid.current = null;
       }
       if (op.op === "view") {
         if (op.guestView !== undefined) setGuestView(op.guestView);
@@ -146,11 +150,11 @@ export function App() {
   const deletePicked = () => selectedId && apply([{ op: "delete", id: selectedId }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "Delete" || e.key === "Backspace") && !(e.target as HTMLElement).closest("input, textarea, select, button, [contenteditable]")) deletePicked();
+      if (!drawing && (e.key === "Delete" || e.key === "Backspace") && !(e.target as HTMLElement).closest("input, textarea, select, button, [contenteditable]")) deletePicked();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId]);
+  }, [selectedId, drawing]);
   const saveScene = (name: string) => {
     const state = getState();
     if (!state) return Promise.reject(new Error("the map is not ready"));

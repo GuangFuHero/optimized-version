@@ -54,8 +54,10 @@ export function Stage({ args, initialArgs, backdrop, data }: Props) {
   const image = BACKDROPS[backdrop];
   const save = async () => {
     try {
-      await saveOverlayStyle(style);
-      setSaved(style);
+      // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edits go onto what is there now.
+      const latest = withControls(await loadOverlayStyle(), args, initialArgs);
+      await saveOverlayStyle(latest);
+      setSaved(latest);
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));

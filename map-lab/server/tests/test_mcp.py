@@ -331,7 +331,8 @@ async def test_items_are_placed_moved_and_deleted_through_the_open_page(session)
     assert ops[0] == {"op": "place", "item": {"id": item_id, "component": "pin-station", "position": [121.4, 23.6], "label": "供水站", "stationType": "water"}}
     assert ops[1:] == [{"op": "move", "id": item_id, "position": [121.5, 23.7]}, {"op": "delete", "id": item_id}]
     assert (await call(session, "place_item", component="nope", longitude=1, latitude=1)).isError
-    assert "polygon" not in (await session.list_tools()).tools[[t.name for t in (await session.list_tools()).tools].index("maplab_place_item")].inputSchema["properties"]
+    tools = {t.name: t for t in (await session.list_tools()).tools}
+    assert "polygon" not in tools["maplab_place_item"].inputSchema["properties"]
 
 
 @pytest.mark.anyio
@@ -434,7 +435,7 @@ async def test_the_guest_view_and_the_grid_are_switched_and_a_cell_is_placed(ses
         ([[0, 0], [4, 4]], False),  # two corners: no area, no crossing (the web rule agrees)
     ],
 )
-def test_crossing_detection_matches_the_web_rule(points, crosses):
+def test_crossing_detection_on_the_same_cases_as_the_web_rule(points, crosses):
     from server.mcp_server import crosses_itself
 
     assert crosses_itself(points) is crosses
