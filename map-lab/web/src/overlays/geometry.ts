@@ -19,7 +19,10 @@ export function corners(ring: LngLat[]): LngLat[] {
 }
 
 /** The ring closed: the corners and the first one again, as GeoJSON wants it. */
-export const closeRing = (points: LngLat[]): LngLat[] => (points.length ? [...corners(points), corners(points)[0]] : []);
+export const closeRing = (points: LngLat[]): LngLat[] => {
+  const p = corners(points);
+  return p.length ? [...p, p[0]] : [];
+};
 
 /**
  * Whether the outline crosses itself: two edges that are not neighbours meet (touching counts), or two neighbours fold back

@@ -1,4 +1,4 @@
-import { getHexagonAreaAvg, getHexagonEdgeLengthAvg, latLngToCell, polygonToCells } from "h3-js";
+import { cellToLatLng, getHexagonAreaAvg, getHexagonEdgeLengthAvg, latLngToCell, polygonToCells } from "h3-js";
 import type { CellItem } from "./cells.ts";
 import type { SceneItem } from "./scene.ts";
 
@@ -18,6 +18,12 @@ export const coarseResolution = (zoom: number) => Math.min(zoomToH3Resolution(zo
  * 512 px, so the same view has a deck.gl zoom one lower.
  */
 export const guestResolution = (deckZoom: number) => coarseResolution(deckZoom + 1);
+
+/** The centre of an H3 cell as [longitude, latitude]. */
+export const centreOf = (cell: string): [number, number] => {
+  const [lat, lng] = cellToLatLng(cell);
+  return [lng, lat];
+};
 
 /** A ticket as the site draws it: a ticket pin or the admin map's dot. */
 export const isTicket = (item: SceneItem) => item.component === "pin-ticket-urgent" || item.component === "pin-ticket-in-progress" || item.component === "teardrop-dot";

@@ -1,6 +1,6 @@
 import { TextLayer } from "@deck.gl/layers";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
-import { centreOf } from "./scene.ts";
+import { centreOf } from "./h3.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
 export interface CellItem {

@@ -1,7 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
-import { cellToLatLng, latLngToCell } from "h3-js";
+import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
-import { guestCells, guestResolution, isTicket } from "./h3.ts";
+import { centreOf, guestCells, guestResolution, isTicket } from "./h3.ts";
 import Supercluster from "supercluster";
 import type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, OverlayData, PinItem, TeardropItem } from "./index.ts";
 
@@ -86,11 +86,6 @@ function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
   const { width: w, height: h } = AREA_BOX;
   return [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2]].map((p) => vp.unproject(p) as LngLat);
 }
-
-export const centreOf = (cell: string): LngLat => {
-  const [lat, lng] = cellToLatLng(cell);
-  return [lng, lat];
-};
 
 /** A placed item with what its component needs and the caller left out. */
 export function completeItem(item: SceneItem, zoom: number): SceneItem {

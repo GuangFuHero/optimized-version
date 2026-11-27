@@ -346,7 +346,7 @@ async def test_overlay_style_is_set_with_history_and_undone(session):
     assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["size"] == 36
     assert not (await call(session, "set_overlay_style", path="pin.label.textSize", value=16)).isError
     assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 16
-    for path, value in (("pin.nope", 1), ("pin.size", "big"), ("pin.label.background", 3)):
+    for path, value in (("pin.nope", 1), ("pin.size", "big"), ("pin.label.background", 3), ("pin.label", {}), ("pin", {"size": 1})):
         assert (await call(session, "set_overlay_style", path=path, value=value)).isError
     assert not (await call(session, "undo_overlay_style")).isError
     assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 13

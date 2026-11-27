@@ -404,6 +404,8 @@ def create_mcp(lab: MapLab) -> FastMCP:
         if not isinstance(node, dict) or last not in node:
             raise ToolError(f"the overlay style has no value {path!r}")
         old = node[last]
+        if isinstance(old, dict):
+            raise ToolError(f"{path} is a group of values, not a value: set one of those (such as {path}.<name>)")
         kind = lambda v: "number" if isinstance(v, (int, float)) and not isinstance(v, bool) else type(v).__name__
         if kind(old) != kind(value):
             raise ToolError(f"{path} is a {kind(old)}, not a {kind(value)}")

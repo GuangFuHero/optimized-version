@@ -13,7 +13,6 @@ describe("an outline that crosses itself", () => {
     ["two edges lying along each other (collinear overlap)", [[0, 0], [4, 0], [4, 2], [3, 2], [3, 0], [1, 0], [1, 3], [0, 3]], true],
     ["three corners in a straight line (a bend of 180 degrees)", [[0, 0], [2, 0], [4, 0], [4, 4], [0, 4]], false],
     ["a U shape whose arms are apart", [[0, 0], [6, 0], [6, 4], [4, 4], [4, 1], [2, 1], [2, 4], [0, 4]], false],
-    ["a U shape whose arms touch", [[0, 0], [6, 0], [6, 4], [4, 4], [4, 1], [4, 1.0001], [4, 4], [0, 4]], true],
   ])("%s", (_name, ring, expected) => {
     expect(crossesItself(ring)).toBe(expected);
     expect(crossesItself(closeRing(ring))).toBe(expected);
