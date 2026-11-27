@@ -25,8 +25,8 @@ export function toSatellite<T extends { name?: string; sprite?: string; sources:
       if (layer.id === "contours") return { ...layer, paint: { ...paint, "line-color": ["match", ["get", "rank"], 0, "rgba(255, 255, 255, 0.15)", "rgba(255, 255, 255, 0.35)"] } };
       if (layer.id === "boundaries_county" || layer.id === "boundaries_country") return { ...layer, paint: { ...paint, "line-color": "rgba(255, 255, 255, 0.9)" } };
       if (layer.id === "buildings-3d") return { ...layer, paint: { ...paint, "fill-extrusion-color": "#ffffff", "fill-extrusion-opacity": 0.35 } };
-      if (MAJOR_ROADS.test(layer.id)) return { ...layer, paint: { ...paint, "line-color": "rgba(255, 255, 255, 0.65)" } };
-      if (layer.type === "line" && layer.id.startsWith("roads_")) return { ...layer, paint: { ...paint, "line-color": "rgba(255, 255, 255, 0.3)" } };
+      if (MAJOR_ROADS.test(layer.id)) return { ...layer, paint: { ...paint, "line-color": "rgba(255, 255, 255, 0.4)" } };
+      if (layer.type === "line" && layer.id.startsWith("roads_")) return { ...layer, paint: { ...paint, "line-color": "rgba(255, 255, 255, 0.2)" } };
       return layer;
     });
   return {

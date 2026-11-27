@@ -263,8 +263,8 @@ describe("generated light style", () => {
     it("keeps light's label, county, country, contour and 3D building layers, and the major roads as translucent white lines", () => {
       const lightIds = light.layers.map((l: any) => l.id);
       for (const id of lightIds.filter((id: string) => /label|^pois$|^places_|^contours|^boundaries_|^buildings-3d$|^roads_(highway|major)$/.test(id))) expect(ids).toContain(id);
-      expect((satellite.layers.find((l: any) => l.id === "roads_major") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.65)");
-      expect((satellite.layers.find((l: any) => l.id === "roads_minor") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.3)");
+      expect((satellite.layers.find((l: any) => l.id === "roads_major") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.4)");
+      expect((satellite.layers.find((l: any) => l.id === "roads_minor") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.2)");
     });
 
     it("shows the NLSC credit while the photo layer is on", () => {

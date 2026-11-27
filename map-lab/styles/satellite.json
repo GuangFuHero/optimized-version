@@ -176,7 +176,7 @@
         "is_link"
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
@@ -222,7 +222,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.3)",
+        "line-color": "rgba(255, 255, 255, 0.2)",
         "line-width": [
           "interpolate",
           [
@@ -265,7 +265,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
@@ -312,7 +312,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
@@ -390,7 +390,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.3)",
+        "line-color": "rgba(255, 255, 255, 0.2)",
         "line-width": [
           "interpolate",
           [
@@ -429,7 +429,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
@@ -467,7 +467,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
@@ -510,7 +510,7 @@
         ]
       ],
       "paint": {
-        "line-color": "rgba(255, 255, 255, 0.65)",
+        "line-color": "rgba(255, 255, 255, 0.4)",
         "line-width": [
           "interpolate",
           [
