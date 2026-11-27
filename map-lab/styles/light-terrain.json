@@ -534,12 +534,13 @@
           ],
           " m"
         ],
-        "text-size": 10
+        "text-size": 11,
+        "text-max-angle": 90
       },
       "paint": {
         "text-color": "rgba(168, 145, 111, 0.65)",
         "text-halo-color": "#ffffff",
-        "text-halo-width": 1
+        "text-halo-width": 1.5
       }
     },
     {

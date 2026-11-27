@@ -282,9 +282,10 @@ function buildLight(name: keyof typeof PRESETS) {
       "symbol-placement": "line",
       "text-font": ["Noto Sans Regular"],
       "text-field": ["concat", ["to-string", ["get", "ele"]], " m"],
-      "text-size": 10,
+      "text-size": 11,
+      "text-max-angle": 90,
     },
-    paint: { "text-color": contourIndexColor, "text-halo-color": "#ffffff", "text-halo-width": 1 },
+    paint: { "text-color": contourIndexColor, "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
   } as never, {
     id: "boundaries_county",
     type: "line",

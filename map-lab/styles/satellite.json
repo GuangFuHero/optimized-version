@@ -148,7 +148,8 @@
           ],
           " m"
         ],
-        "text-size": 10
+        "text-size": 11,
+        "text-max-angle": 90
       },
       "paint": {
         "text-color": "rgba(255, 255, 255, 0.8)",

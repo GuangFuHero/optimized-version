@@ -329,6 +329,8 @@ describe("generated light style", () => {
       const labels = layer("contours_labels");
       expect(labels).toMatchObject({ filter: [">=", ["get", "rank"], 1] });
       expect(labels.minzoom).toBeUndefined();
+      expect(labels.layout["text-max-angle"]).toBe(90);
+      expect(labels.layout["text-size"]).toBe(11);
       expect(labels.layout["text-field"]).toEqual(["concat", ["to-string", ["get", "ele"]], " m"]);
       expect(labels.layout["symbol-placement"]).toBe("line");
     });
