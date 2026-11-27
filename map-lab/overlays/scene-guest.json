@@ -1,0 +1,404 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.4099,
+  "latitude": 23.6446,
+  "zoom": 13,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "style": "light",
+ "clusterAppearance": "gradient",
+ "guestView": true,
+ "h3Grid": true,
+ "items": [
+  {
+   "id": "g01",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.409732,
+    23.644795
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g02",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.411398,
+    23.644488
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g03",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.409928,
+    23.644885
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g04",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.408787,
+    23.644639
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g05",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.410359,
+    23.645554
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g06",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.408467,
+    23.64396
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g07",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.408455,
+    23.645608
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g08",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.410583,
+    23.643108
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g09",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.418467,
+    23.647922
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g10",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.417308,
+    23.646785
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g11",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.415555,
+    23.64483
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g12",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.416865,
+    23.644975
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g13",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.415671,
+    23.645569
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g14",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.399415,
+    23.641769
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g15",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.400864,
+    23.643002
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g16",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.401142,
+    23.642344
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g17",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.401073,
+    23.642416
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g18",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.400924,
+    23.641165
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g19",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.402831,
+    23.643501
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g20",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.425811,
+    23.63985
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g21",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.423957,
+    23.638294
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g22",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.423865,
+    23.637775
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g23",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.42555,
+    23.638849
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g24",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.393472,
+    23.648752
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g25",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.393866,
+    23.650253
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g26",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.390485,
+    23.648177
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g27",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.393697,
+    23.649024
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g28",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.393944,
+    23.648788
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g29",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.437812,
+    23.652256
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g30",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.440302,
+    23.651085
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g31",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.437862,
+    23.65129
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g32",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.440957,
+    23.652675
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g33",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.43797,
+    23.651009
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g34",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.437911,
+    23.650402
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g35",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.440368,
+    23.650786
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g36",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.375787,
+    23.633576
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g37",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.374486,
+    23.634503
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g38",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.374275,
+    23.634215
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g39",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.374224,
+    23.63349
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g40",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.477531,
+    23.66646
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g41",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.480207,
+    23.668197
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "g42",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.477853,
+    23.668462
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "st1",
+   "component": "pin-station",
+   "stationType": "shelter",
+   "label": "光復國小收容所",
+   "position": [
+    121.411077,
+    23.643877
+   ]
+  }
+ ]
+}

@@ -1,0 +1,137 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.844,
+  "latitude": 25.109,
+  "zoom": 16,
+  "bearing": 0,
+  "pitch": 60
+ },
+ "style": "light-terrain",
+ "clusterAppearance": "gradient",
+ "items": [
+  {
+   "id": "j01",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.84281,
+    25.109543
+   ],
+   "label": "三樓需要協助"
+  },
+  {
+   "id": "j02",
+   "component": "pin-station",
+   "position": [
+    121.844397,
+    25.110085
+   ],
+   "label": "供水站",
+   "stationType": "water"
+  },
+  {
+   "id": "j03",
+   "component": "building",
+   "position": [
+    121.845488,
+    25.109181
+   ],
+   "label": "老街 5 號",
+   "tickets": 2
+  },
+  {
+   "id": "j04",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.843336,
+    25.108434
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j05",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.843489,
+    25.108488
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j06",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.84331,
+    25.108564
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j07",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.843336,
+    25.108405
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j08",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.84347,
+    25.10842
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j09",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.843356,
+    25.108365
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "j10",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.843307,
+    25.108475
+   ],
+   "label": "任務單"
+  },
+  {
+   "id": "ja1",
+   "component": "area-team",
+   "label": "責任區 A 組",
+   "position": [
+    121.844397,
+    25.107734
+   ],
+   "polygon": [
+    [
+     121.843206,
+     25.107282
+    ],
+    [
+     121.845587,
+     25.107282
+    ],
+    [
+     121.845587,
+     25.108186
+    ],
+    [
+     121.843206,
+     25.108186
+    ],
+    [
+     121.843206,
+     25.107282
+    ]
+   ]
+  }
+ ]
+}
