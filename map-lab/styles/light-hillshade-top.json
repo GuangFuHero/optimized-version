@@ -319,7 +319,6 @@
       "type": "symbol",
       "source": "contours",
       "source-layer": "contour",
-      "minzoom": 14,
       "filter": [
         ">=",
         [
@@ -334,11 +333,15 @@
           "Noto Sans Regular"
         ],
         "text-field": [
-          "to-string",
+          "concat",
           [
-            "get",
-            "ele"
-          ]
+            "to-string",
+            [
+              "get",
+              "ele"
+            ]
+          ],
+          " m"
         ],
         "text-size": 10
       },

@@ -327,7 +327,9 @@ describe("generated light style", () => {
       expect(lines.paint["line-color"][0]).toBe("match");
       expect(lines.minzoom).toBeUndefined();
       const labels = layer("contours_labels");
-      expect(labels).toMatchObject({ minzoom: 14, filter: [">=", ["get", "rank"], 1] });
+      expect(labels).toMatchObject({ filter: [">=", ["get", "rank"], 1] });
+      expect(labels.minzoom).toBeUndefined();
+      expect(labels.layout["text-field"]).toEqual(["concat", ["to-string", ["get", "ele"]], " m"]);
       expect(labels.layout["symbol-placement"]).toBe("line");
     });
 

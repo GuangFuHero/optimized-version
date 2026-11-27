@@ -79,7 +79,10 @@
     {
       "id": "photo",
       "type": "raster",
-      "source": "photo"
+      "source": "photo",
+      "paint": {
+        "raster-saturation": -0.4
+      }
     },
     {
       "id": "contours",
@@ -121,7 +124,6 @@
       "type": "symbol",
       "source": "contours",
       "source-layer": "contour",
-      "minzoom": 14,
       "filter": [
         ">=",
         [
@@ -136,11 +138,15 @@
           "Noto Sans Regular"
         ],
         "text-field": [
-          "to-string",
+          "concat",
           [
-            "get",
-            "ele"
-          ]
+            "to-string",
+            [
+              "get",
+              "ele"
+            ]
+          ],
+          " m"
         ],
         "text-size": 10
       },

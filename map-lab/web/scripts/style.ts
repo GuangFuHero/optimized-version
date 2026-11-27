@@ -277,12 +277,11 @@ function buildLight(name: keyof typeof PRESETS) {
     type: "symbol",
     source: "contours",
     "source-layer": "contour",
-    minzoom: 14,
     filter: [">=", ["get", "rank"], 1],
     layout: {
       "symbol-placement": "line",
       "text-font": ["Noto Sans Regular"],
-      "text-field": ["to-string", ["get", "ele"]],
+      "text-field": ["concat", ["to-string", ["get", "ele"]], " m"],
       "text-size": 10,
     },
     paint: { "text-color": contourIndexColor, "text-halo-color": "#ffffff", "text-halo-width": 1 },
