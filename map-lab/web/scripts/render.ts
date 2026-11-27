@@ -10,7 +10,7 @@ import { causeLine, describeRenderFailure, looksLikeCause } from "../src/renderF
 import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setContours, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
-// The components panel beside the map (not shown on a phone).
+// The components panel beside the map (not shown on a phone); the same 240 px as `.panel` in src/app.css.
 const PANEL_WIDTH = 240;
 const PHONE_SIDEBAR_SHARE = 0.45;
 
