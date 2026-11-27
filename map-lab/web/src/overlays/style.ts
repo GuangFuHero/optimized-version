@@ -6,12 +6,15 @@ export type OverlayStyle = typeof bundled;
 /** The file as it was when this was built, for when the server cannot be reached (a static Storybook build). */
 export const BUNDLED_STYLE: OverlayStyle = bundled;
 
-export async function loadOverlayStyle(): Promise<OverlayStyle> {
+/** The saved file; `strict` throws when it cannot be read instead of answering with the bundled copy (what a save must not build on). */
+export async function loadOverlayStyle(strict = false): Promise<OverlayStyle> {
   try {
     // The file can change on disk at any time, so the browser must not answer from its cache.
     const response = await fetch("/overlays/app", { cache: "no-store" });
     if (response.ok) return await response.json();
-  } catch {
+    throw new Error(`reading the overlay style failed: ${response.status}`);
+  } catch (error) {
+    if (strict) throw error;
     // fall through to the bundled copy
   }
   return BUNDLED_STYLE;
