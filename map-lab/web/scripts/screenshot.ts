@@ -16,6 +16,8 @@ const { values } = parseArgs({
     height: { type: "string", default: "800" },
     // "layer label=#rrggbb@alpha": sets a color swatch of the sidebar's layer list through its controls (e.g. "contours 0=#ff0000@0.8"), after any --replace.
     swatch: { type: "string", multiple: true },
+    // "layer=value": sets a raster layer's saturation slider in the layer list (e.g. "photo=-0.5"), after the swatches.
+    saturation: { type: "string", multiple: true },
     // The label of a sidebar radio button to choose (e.g. "GlobalBuildingAtlas"), after the edits.
     radio: { type: "string" },
     // Draw with 3D terrain, through the sidebar's checkbox, at this vertical exaggeration (1 to 3).
@@ -98,6 +100,12 @@ try {
     await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
     await page.getByLabel(name, { exact: true }).fill(hex);
     await page.getByLabel(`${name} alpha`, { exact: true }).fill(alpha);
+    await reportReload(JSON.stringify(spec));
+  }
+  for (const spec of values.saturation ?? []) {
+    const [name, value] = spec.split("=");
+    await page.evaluate(() => ((globalThis as any).__editedAt = performance.now()));
+    await page.getByLabel(`${name} saturation`, { exact: true }).fill(value);
     await reportReload(JSON.stringify(spec));
   }
   if (values.radio) {

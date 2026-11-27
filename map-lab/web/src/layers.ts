@@ -22,6 +22,8 @@ export interface LayerRow {
   visible: boolean;
   /** The layer's literal colors: one for a plain color, one per output of a `match` or `case` expression. */
   swatches: Swatch[];
+  /** A raster layer's `raster-saturation` (-1 grey, 0 as the image is, 1 vivid; missing is 0); undefined for other layers. */
+  saturation?: number;
 }
 
 const COLOR_PROPERTY: Record<string, string> = {
@@ -93,6 +95,7 @@ export function listLayers(style: StyleSpecification): LayerRow[] {
       id: layer.id,
       visible: layer.layout?.visibility !== "none",
       swatches: property ? swatchesOf(property, paint?.[property]) : [],
+      ...(layer.type === "raster" ? { saturation: typeof paint?.["raster-saturation"] === "number" ? (paint["raster-saturation"] as number) : 0 } : {}),
     };
   });
 }
@@ -109,4 +112,8 @@ export function setVisibility(text: string, index: number, visible: boolean): Te
 
 export function setColor(text: string, index: number, path: (string | number)[], color: string): TextEdit[] {
   return toTextEdits(modify(text, ["layers", index, "paint", ...path], color, FORMAT));
+}
+
+export function setSaturation(text: string, index: number, saturation: number): TextEdit[] {
+  return toTextEdits(modify(text, ["layers", index, "paint", "raster-saturation"], saturation, FORMAT));
 }

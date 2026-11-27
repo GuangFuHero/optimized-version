@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatColor, listLayers, parseColor, setColor, setVisibility, type TextEdit } from "./layers.ts";
+import { formatColor, listLayers, parseColor, setColor, setSaturation, setVisibility, type TextEdit } from "./layers.ts";
 
 function apply(text: string, edits: TextEdit[]): string {
   return [...edits].sort((a, b) => b.from - a.from).reduce((t, e) => t.slice(0, e.from) + e.insert + t.slice(e.to), text);
@@ -105,5 +105,22 @@ describe("edits", () => {
   it("keeps the rest of the text byte for byte when hiding a layer that has a layout", () => {
     const edited = apply(text, setVisibility(text, 1, true));
     expect(edited).toBe(text.replace('"none"', '"visible"'));
+  });
+});
+
+describe("raster saturation", () => {
+  const raster = { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#123456" } }, { id: "photo", type: "raster", source: "photo" }, { id: "tinted", type: "raster", source: "photo", paint: { "raster-saturation": -0.5 } }] };
+  const rasterText = JSON.stringify(raster, null, 2);
+
+  it("reads raster-saturation from raster layers only, missing as 0", () => {
+    expect(listLayers(raster as never).map((row) => row.saturation)).toEqual([undefined, 0, -0.5]);
+  });
+
+  it("writes raster-saturation and changes nothing else", () => {
+    const edited = apply(rasterText, setSaturation(rasterText, 2, -1));
+    expect(edited).toBe(rasterText.replace("-0.5", "-1"));
+    const added = JSON.parse(apply(rasterText, setSaturation(rasterText, 1, 0.5)));
+    expect(added.layers[1].paint).toEqual({ "raster-saturation": 0.5 });
+    expect({ ...added, layers: [added.layers[0], { id: "photo", type: "raster", source: "photo" }, added.layers[2]] }).toEqual(raster);
   });
 });

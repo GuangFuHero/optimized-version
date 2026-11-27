@@ -13,7 +13,7 @@ import type { GpuChoice, GpuReport } from "./gpu.ts";
 import { readBuildingsSource, setBuildingsSource } from "./buildingsSource.ts";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 import { LayerList } from "./LayerList.tsx";
-import { listLayers, setColor, setVisibility } from "./layers.ts";
+import { listLayers, setColor, setSaturation, setVisibility } from "./layers.ts";
 import { evaluate, type Evaluation } from "./problems.ts";
 
 // How long typing must pause before the text is validated (problem list, Save, layer list).
@@ -216,6 +216,7 @@ export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sa
         disabled={problems.length > 0 || !settled}
         onVisibility={(index, visible) => editor.current?.applyEdits(setVisibility(text, index, visible))}
         onColor={(index, path, color) => editor.current?.applyEdits(setColor(text, index, path, color))}
+        onSaturation={(index, saturation) => editor.current?.applyEdits(setSaturation(text, index, saturation))}
       />
     </aside>
   );
