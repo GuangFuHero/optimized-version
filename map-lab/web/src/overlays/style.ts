@@ -1,0 +1,40 @@
+import bundled from "../../../overlays/app.json" with { type: "json" };
+
+/** The saved overlay style (`map-lab/overlays/app.json`): what every overlay component reads its look from. */
+export type OverlayStyle = typeof bundled;
+
+/** The file as it was when this was built, for when the server cannot be reached (a static Storybook build). */
+export const BUNDLED_STYLE: OverlayStyle = bundled;
+
+export async function loadOverlayStyle(): Promise<OverlayStyle> {
+  try {
+    // The file can change on disk at any time, so the browser must not answer from its cache.
+    const response = await fetch("/overlays/app", { cache: "no-store" });
+    if (response.ok) return await response.json();
+  } catch {
+    // fall through to the bundled copy
+  }
+  return BUNDLED_STYLE;
+}
+
+export async function saveOverlayStyle(style: OverlayStyle): Promise<void> {
+  const response = await fetch("/overlays/app", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(style) });
+  if (!response.ok) throw new Error(`saving the overlay style failed: ${response.status}`);
+}
+
+/** A copy of `style` with the value at a dotted path (`pin.label.textSize`) replaced. */
+export function setIn<T>(style: T, path: string, value: unknown): T {
+  const [head, ...rest] = path.split(".");
+  const current = style as Record<string, unknown>;
+  return { ...current, [head]: rest.length ? setIn(current[head], rest.join("."), value) : value } as T;
+}
+
+export function getIn(style: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], style);
+}
+
+/** `#RRGGBB` and an alpha between 0 and 1 as a deck.gl colour. */
+export function rgba(hex: string, alpha = 1): [number, number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, Math.round(alpha * 255)];
+}

@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "font": {
+    "family": "Noto Sans TC, Nunito, PingFang TC, sans-serif",
+    "dataFamily": "Inter, Noto Sans TC, sans-serif"
+  },
+  "shadow": {
+    "color": "#E3791E",
+    "alpha": 0.15,
+    "blur": 8,
+    "dy": 4
+  },
+  "pin": {
+    "size": 36,
+    "ringWidth": 2,
+    "ringColor": "#FFFFFF",
+    "alpha": 1,
+    "glyphSize": 19,
+    "ticket": {
+      "fill": "#E3791E",
+      "glyph": "#111111"
+    },
+    "station": {
+      "fill": "#2592B9",
+      "glyph": "#FFFFFF"
+    },
+    "selected": {
+      "scale": 1.18,
+      "outline": "#2592B9",
+      "outlineWidth": 3
+    },
+    "label": {
+      "textSize": 13,
+      "weight": 700,
+      "textColor": "#0F172A",
+      "background": "#FFFFFF",
+      "alpha": 1,
+      "borderWidth": 1,
+      "borderDefault": "#CBD5E1",
+      "borderTicket": "#F5C08B",
+      "borderStation": "#2592B9",
+      "paddingX": 10,
+      "paddingY": 3,
+      "maxWidth": 168,
+      "gap": 4
+    }
+  },
+  "building": {
+    "background": "#FFFFFF",
+    "borderColor": "#E3791E",
+    "borderWidth": 2,
+    "radius": 6,
+    "paddingX": 10,
+    "paddingY": 6,
+    "glyphSize": 18,
+    "gap": 6,
+    "textColor": "#0F172A",
+    "countSize": 15,
+    "textSize": 14,
+    "countWeight": 700,
+    "textWeight": 600,
+    "emptyText": "看各樓層",
+    "countUnit": "件"
+  },
+  "teardrop": {
+    "alpha": 1,
+    "dimmedAlpha": 0.45,
+    "ringColor": "#FFFFFF",
+    "inkColor": "#0F172A",
+    "glyphColor": "#FFFFFF",
+    "drop": {
+      "size": 22
+    },
+    "square": {
+      "size": 26,
+      "radius": 6
+    },
+    "dot": {
+      "size": 14
+    },
+    "station": {
+      "size": 24,
+      "radius": 7
+    },
+    "selectedScale": 1.18,
+    "colors": {
+      "priority": {
+        "critical": "#D32F2F",
+        "high": "#F57C00",
+        "medium": "#2592B9",
+        "low": "#2592B9"
+      },
+      "stationType": {
+        "shelter": "#7B5EA7",
+        "supply": "#E3791E",
+        "medical": "#D32F2F",
+        "water": "#2592B9",
+        "charge": "#F57C00",
+        "shower": "#18627E",
+        "toilet": "#475569",
+        "transport": "#2E7D32",
+        "gas_station": "#E65100",
+        "power": "#9D4F11",
+        "cellular": "#0C3240",
+        "other": "#64748B"
+      },
+      "spaceEmpty": "#64748B"
+    }
+  },
+  "draftPoint": {
+    "size": 44,
+    "stroke": "#E3791E",
+    "halo": "#FFFFFF",
+    "ringRadius": 13,
+    "strokeWidth": 2,
+    "haloWidth": 4
+  },
+  "cluster": {
+    "ringWidth": 3,
+    "ringColor": "#FFFFFF",
+    "weight": 800,
+    "sizes": {
+      "small": {
+        "diameter": 42,
+        "textSize": 15
+      },
+      "medium": {
+        "diameter": 50,
+        "textSize": 16
+      },
+      "large": {
+        "diameter": 58,
+        "textSize": 17
+      }
+    },
+    "ticket": {
+      "from": "#F5C08B",
+      "to": "#E3791E",
+      "text": "#111111"
+    },
+    "station": {
+      "from": "#A1D6EA",
+      "to": "#2592B9",
+      "text": "#111111"
+    },
+    "solid": {
+      "fill": "#E3791E",
+      "text": "#111111",
+      "textSize": 15,
+      "denseTextSize": 13,
+      "sizes": {
+        "small": 40,
+        "medium": 46,
+        "large": 52
+      }
+    }
+  },
+  "area": {
+    "hazard": {
+      "stripe": "#F57C00",
+      "stripeBackground": "#FFFFFF",
+      "stripeWidth": 8,
+      "stripeGap": 8,
+      "stripeAngle": 135,
+      "fillAlpha": 0.6,
+      "edge": "#E65100",
+      "edgeWidth": 2.5,
+      "edgeAlpha": 1,
+      "highlightedWidth": 5,
+      "dimmedAlpha": 0.3
+    },
+    "team": {
+      "color": "#4338CA",
+      "fillAlpha": 0.14,
+      "edgeWidth": 2.5,
+      "edgeAlpha": 0.95,
+      "highlightedWidth": 5,
+      "dimmedFillAlpha": 0.03,
+      "dimmedEdgeAlpha": 0.45
+    },
+    "mark": {
+      "color": "#15803D",
+      "fillAlpha": 0.14,
+      "edgeWidth": 2.5,
+      "edgeAlpha": 0.95,
+      "highlightedWidth": 5,
+      "dimmedFillAlpha": 0.03,
+      "dimmedEdgeAlpha": 0.45
+    },
+    "hidden": {
+      "fillAlpha": 0.06,
+      "dash": [
+        8,
+        6
+      ]
+    },
+    "label": {
+      "textSize": 14,
+      "weight": 700,
+      "textColor": "#0F172A",
+      "background": "#FFFFFF",
+      "border": "#CBD5E1",
+      "borderHazard": "#E65100",
+      "borderWidth": 1,
+      "radius": 6,
+      "paddingX": 8,
+      "paddingY": 3
+    }
+  },
+  "cell": {
+    "normal": {
+      "fill": "#E3791E",
+      "edge": "#C46416"
+    },
+    "urgent": {
+      "fill": "#D32F2F",
+      "edge": "#B71C1C"
+    },
+    "fillAlpha": 0.28,
+    "edgeWidth": 2,
+    "selected": {
+      "fillAlpha": 0.4,
+      "edgeWidth": 4,
+      "textScale": 1.12
+    },
+    "text": {
+      "color": "#0F172A",
+      "countSize": 25,
+      "unitSize": 16,
+      "weight": 800,
+      "unit": "求助"
+    }
+  }
+}

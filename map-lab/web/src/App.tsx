@@ -30,6 +30,7 @@ export function App() {
   const [sampleAreas, setSampleAreas] = useState(true);
   const [contours, setContours] = useState(true);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
+  const [overlaysSeq, setOverlaysSeq] = useState(0);
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
   const mapState = useRef<MapState | null>(null);
@@ -57,6 +58,7 @@ export function App() {
 
   useLiveEvents({
     onStyle: (name) => setChangedStyle((previous) => ({ name, seq: (previous?.seq ?? 0) + 1 })),
+    onOverlays: () => setOverlaysSeq((n) => n + 1),
     onGoto: (view) => setGoto((previous) => ({ view, seq: (previous?.seq ?? 0) + 1 })),
   });
 
@@ -86,6 +88,7 @@ export function App() {
         gpuRequested={gpuRequested}
         onGpu={setGpu}
         goto={goto}
+        overlaysSeq={overlaysSeq}
         getState={getState}
         onState={(state) => {
           mapState.current = state;

@@ -7,6 +7,7 @@ import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
 import { createMapLayers } from "./mapLayers.ts";
+import { allSamples, createOverlayLayers, loadOverlayStyle, sampleProjector, type OverlayStyle } from "./overlays/index.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
 import { planAfterDeviceFailure, planGpu, probeWebGpu, reportGpu, type GpuChoice, type GpuPlan, type GpuReport } from "./gpu.ts";
 import { ShareView } from "./ShareView.tsx";
@@ -34,6 +35,8 @@ interface Props {
   onGpu(report: GpuReport): void;
   /** A view the supervisor asked to fly to; `seq` tells repeated requests for the same view apart. */
   goto: { view: View; seq: number } | null;
+  /** Counts the server's reports that the overlay style file changed. */
+  overlaysSeq: number;
   getState(): LiveState | null;
   onState(state: MapState): void;
 }
@@ -42,7 +45,7 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlaysSeq, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
   const [plan, setPlan] = useState<GpuPlan | null>(null);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
@@ -54,10 +57,17 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   // The ground height under the view centre, in meters; the camera orbits that point when terrain is on.
   const [groundHeight, setGroundHeight] = useState(0);
   const elevationPending = useRef(false);
+  // Temporary: `?overlays` draws the app's map overlays (made-up samples, see overlays/samples.ts) from the overlay style file, which is read again whenever it changes.
+  const showOverlays = new URLSearchParams(window.location.search).has("overlays");
+  const [overlayStyle, setOverlayStyle] = useState<OverlayStyle | null>(null);
+  useEffect(() => {
+    if (showOverlays) loadOverlayStyle().then(setOverlayStyle);
+  }, [showOverlays, overlaysSeq]);
   const layers = useMemo(() => {
     if (!style) return [];
-    return createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
-  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours]);
+    const basemap = createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
+    return overlayStyle ? [...basemap, ...createOverlayLayers(allSamples(sampleProjector()), overlayStyle)] : basemap;
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle]);
 
   useEffect(() => {
     probeWebGpu(navigator, window.isSecureContext).then((probe) => setPlan(planGpu(gpuRequested, probe)));
