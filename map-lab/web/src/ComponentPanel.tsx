@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { listScenes } from "./api.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
-import { COMPONENTS, completeItem, itemsToOverlayData, type ComponentKey } from "./overlays/scene.ts";
+import { COMPONENTS, completeItem, itemsToOverlayData, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 
 export const DRAG_TYPE = "application/x-maplab-component";
 
@@ -22,13 +22,25 @@ interface Props {
   onDelete(): void;
   clusterAppearance: "gradient" | "solid";
   onClusterAppearance(value: "gradient" | "solid"): void;
+  guestView: boolean;
+  onGuestView(on: boolean): void;
+  h3Grid: boolean;
+  onH3Grid(on: boolean): void;
+  /** The kind of area being drawn, or null. */
+  drawing: ComponentKey | null;
+  onDrawing(kind: ComponentKey | null): void;
+  cellCount: number;
+  cellUrgent: boolean;
+  onCell(fields: { count?: number; urgent?: boolean }): void;
+  selected: SceneItem | undefined;
   onSaveScene(name: string): Promise<void>;
   onLoadScene(name: string): Promise<void>;
 }
 
 /** The components to drag onto the map, a Delete button for the picked item, and saving and loading scenes. */
-export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, onSaveScene, onLoadScene }: Props) {
+export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene }: Props) {
   const previews = useMemo(() => (style ? Object.fromEntries(COMPONENTS.map((c) => [c.key, previewUrl(c.key, style)])) : {}), [style]);
+  const [areaKind, setAreaKind] = useState<ComponentKey>("area-hazard");
   const [scenes, setScenes] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState("");
@@ -65,6 +77,40 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
           <option value="solid">admin (solid)</option>
         </select>
       </label>
+      <h2>Areas</h2>
+      <div className="panel-row">
+        <select value={areaKind} onChange={(e) => {
+            setAreaKind(e.target.value as ComponentKey);
+            if (drawing) onDrawing(e.target.value as ComponentKey);
+          }}>
+          {COMPONENTS.filter((c) => c.key.startsWith("area-")).map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <button onClick={() => onDrawing(drawing ? null : areaKind)}>{drawing ? "Cancel" : "Draw"}</button>
+      </div>
+      <p className="panel-hint">
+        Click corners; click the first corner or double-click to finish. Pick an area to edit it: drag a corner, click a corner to remove it, click a + to add one, drag the area to move it. Esc cancels.
+      </p>
+      <h2>Guest view</h2>
+      <label className="panel-row">
+        <input type="checkbox" checked={guestView} onChange={(e) => onGuestView(e.target.checked)} />
+        Tickets as 「N 求助」 cells
+      </label>
+      <label className="panel-row">
+        <input type="checkbox" checked={h3Grid} onChange={(e) => onH3Grid(e.target.checked)} />
+        H3 grid
+      </label>
+      <div className="panel-row">
+        Cell
+        <input type="number" min={0} value={selected?.component === "cell" ? (selected.count ?? 0) : cellCount} onChange={(e) => onCell({ count: Number(e.target.value) })} />
+        <label>
+          <input type="checkbox" checked={selected?.component === "cell" ? !!selected.urgent : cellUrgent} onChange={(e) => onCell({ urgent: e.target.checked })} />
+          urgent
+        </label>
+      </div>
       <h2>Scenes</h2>
       <div className="panel-row">
         <input value={name} placeholder="name" onChange={(e) => setName(e.target.value.toLowerCase())} />

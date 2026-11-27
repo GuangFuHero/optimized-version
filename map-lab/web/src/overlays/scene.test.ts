@@ -21,8 +21,8 @@ describe("operations on the placed items", () => {
   });
   it("a cell snaps to the H3 cell at its point and moves to the cell at the new one", () => {
     const [cell] = applyOp([], { op: "place", item: { ...item("c", "cell"), count: 7 } }, 16.5);
-    expect(cell.cell).toMatch(/^8a/);
-    const [moved] = applyOp([cell], { op: "move", id: "c", position: [cell.position[0] + 0.01, cell.position[1]] }, 16.5);
+    expect(cell.cell).toBe("884ba35859fffff"); // resolution 8 at this zoom (see h3.test.ts)
+    const [moved] = applyOp([cell], { op: "move", id: "c", position: [cell.position[0] + 0.1, cell.position[1]] }, 16.5);
     expect(moved.cell).not.toBe(cell.cell);
     expect(moved.count).toBe(7);
   });

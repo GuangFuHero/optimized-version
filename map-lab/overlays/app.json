@@ -233,6 +233,39 @@
       "unitSize": 16,
       "weight": 800,
       "unit": "求助"
+    },
+    "grid": {
+      "color": "#475569",
+      "alpha": 0.55,
+      "width": 1
+    }
+  },
+  "areaEdit": {
+    "stroke": "#0F172A",
+    "invalid": "#D32F2F",
+    "width": 2.5,
+    "dash": [
+      6,
+      6
+    ],
+    "fillAlpha": 0.18,
+    "vertex": {
+      "radius": 6,
+      "width": 3,
+      "fill": "#FFFFFF"
+    },
+    "corner": {
+      "size": 16,
+      "border": 3,
+      "fill": "#FFFFFF"
+    },
+    "midpoint": {
+      "size": 14,
+      "border": 1.5,
+      "color": "#64748B",
+      "fill": "#FFFFFF",
+      "glyph": "+",
+      "glyphSize": 11
     }
   }
 }

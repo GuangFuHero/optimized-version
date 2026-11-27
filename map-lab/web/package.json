@@ -21,6 +21,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@deck.gl-community/editable-layers": "10.0.0-alpha.1",
     "@deck.gl-community/geo-layers": "10.0.0-alpha.1",
     "@deck.gl/core": "10.0.0-alpha.1",
     "@deck.gl/extensions": "10.0.0-alpha.1",

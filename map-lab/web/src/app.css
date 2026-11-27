@@ -50,5 +50,5 @@
 .components li { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border: 1px solid #ddd; border-radius: 4px; cursor: grab; user-select: none; }
 .components img, .components .no-preview { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .panel-row { display: flex; gap: 6px; align-items: center; }
-.panel-row input, .panel-row select { flex: 1; min-width: 0; }
+.panel-row input:not([type="checkbox"]), .panel-row select { flex: 1; min-width: 0; }
 @media (max-width: 700px) { .panel { display: none; } }

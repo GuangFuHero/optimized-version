@@ -8,6 +8,9 @@ import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
 import { createMapLayers } from "./mapLayers.ts";
 import { DRAG_TYPE } from "./ComponentPanel.tsx";
+import { areaEditLayers } from "./overlays/areaEditing.ts";
+import { closeRing } from "./overlays/geometry.ts";
+import { gridCells, guestResolution } from "./overlays/h3.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
 import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportFor, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
@@ -41,6 +44,16 @@ interface Props {
   items: SceneItem[];
   selectedId: string | null;
   clusterAppearance: "gradient" | "solid";
+  guestView: boolean;
+  h3Grid: boolean;
+  /** The kind of area being drawn, or null. */
+  drawing: ComponentKey | null;
+  /** The area whose outline crosses itself (drawn red). */
+  invalidId: string | null;
+  onDrawn(ring: [number, number][]): void;
+  onReshape(ring: [number, number][], final: boolean): void;
+  onAddCorner(index: number): void;
+  onCancelDrawing(): void;
   onSelect(id: string | null): void;
   onMove(id: string, position: [number, number]): void;
   onPlace(component: ComponentKey, position: [number, number]): void;
@@ -52,7 +65,7 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlayStyle, items, selectedId, clusterAppearance, onSelect, onMove, onPlace, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlayStyle, items, selectedId, clusterAppearance, guestView, h3Grid, drawing, invalidId, onDrawn, onReshape, onAddCorner, onCancelDrawing, onSelect, onMove, onPlace, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
   const [plan, setPlan] = useState<GpuPlan | null>(null);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
@@ -65,12 +78,32 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   const [groundHeight, setGroundHeight] = useState(0);
   const elevationPending = useRef(false);
   const clusterZoom = Math.floor(viewState.zoom);
+  const resolution = guestResolution(viewState.zoom);
+  // The H3 grid follows the view once it has rested for a moment.
+  const [gridView, setGridView] = useState(viewState);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setGridView(viewState), 150);
+    return () => window.clearTimeout(timer);
+  }, [viewState]);
+  const grid = useMemo(() => {
+    const canvas = deckRef.current?.deck?.getCanvas();
+    if (!h3Grid || !canvas) return null;
+    const [west, south, east, north] = viewportFor(gridView, { width: canvas.clientWidth, height: canvas.clientHeight }).getBounds();
+    return gridCells({ west, south, east, north }, resolution);
+  }, [h3Grid, gridView, resolution]);
   const layers = useMemo(() => {
     if (!style) return [];
     const basemap = createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
     if (!overlayStyle) return basemap;
-    return [...basemap, ...createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: clusterZoom, clusterAppearance }), overlayStyle)];
-  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, items, selectedId, clusterZoom, clusterAppearance]);
+    return [...basemap, ...createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }), overlayStyle)];
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid]);
+  // Drawing a new area, or editing the picked one: handles over everything else.
+  const picked = items.find((i) => i.id === selectedId);
+  const editing = drawing ? "draw" : picked?.polygon ? "edit" : null;
+  const editLayers = useMemo(
+    () => (editing && overlayStyle ? areaEditLayers({ style: overlayStyle, mode: editing, ring: closeRing(picked?.polygon ?? []), invalid: invalidId === picked?.id, onDrawn, onReshape, onCancel: onCancelDrawing }) : []),
+    [editing, overlayStyle, picked?.polygon, picked?.id, invalidId, onDrawn, onReshape, onCancelDrawing],
+  );
 
   // Pointer positions are pixels from the canvas's top left; the position is where the (flat) map has that pixel.
   const viewportNow = () => {
@@ -79,7 +112,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   };
   // The map does not pan while the pointer is over a placed item: a drag then moves the item.
   const [overItem, setOverItem] = useState(false);
-  const views = useMemo(() => [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true, dragPan: !overItem } })], [overItem]);
+  const views = useMemo(() => [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true, dragPan: !overItem, doubleClickZoom: !drawing } })], [overItem, drawing]);
   const dragging = useRef<{ id: string; grab: [number, number] } | null>(null);
   const drop = (event: React.DragEvent) => {
     const component = event.dataTransfer.getData(DRAG_TYPE) as ComponentKey;
@@ -192,7 +225,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
           // deck.gl's picking pass fails on draped layers, and the app never picks.
           _pickable={!terrain.on}
           viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
-          layers={layers}
+          layers={[...layers, ...editLayers]}
           onDeviceInitialized={(device) => {
             const report = reportGpu(plan, device.type);
             setGpu(report);
@@ -207,10 +240,16 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
             markLoading();
           }}
           onAfterRender={afterRender}
-          onHover={(info) => setOverItem(pickedId(info.object) !== null)}
-          onClick={(info) => void onSelect(pickedId(info.object))}
+          onHover={(info) => setOverItem(!drawing && pickedId(info.object) !== null)}
+          onClick={(info) => {
+            if (drawing) return;
+            if (info.layer?.id === "overlay-area-midpoints") return onAddCorner(info.index);
+            // A click on a corner handle is for the area editor, not a pick.
+            if ((info as { isGuide?: boolean }).isGuide || info.layer?.id.startsWith("overlay-area-edit")) return;
+            onSelect(pickedId(info.object));
+          }}
           onDragStart={(info, event) => {
-            const id = pickedId(info.object);
+            const id = drawing ? null : pickedId(info.object);
             const item = items.find((i) => i.id === id);
             if (!item) return false;
             dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };

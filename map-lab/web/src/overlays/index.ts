@@ -1,5 +1,5 @@
 import { areaLayers, type AreaItem } from "./areas.ts";
-import { cellLayers, type CellItem } from "./cells.ts";
+import { cellLayers, gridLayers, type CellItem } from "./cells.ts";
 import { clusterLayers, type ClusterItem } from "./clusters.ts";
 import { buildingLayers, draftPointLayers, pinLayers, teardropLayers, type BuildingItem, type DraftPointItem, type PinItem, type TeardropItem } from "./points.ts";
 import type { OverlayStyle } from "./style.ts";
@@ -13,6 +13,8 @@ export { BUNDLED_STYLE, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type O
 export interface OverlayData {
   areas?: AreaItem[];
   cells?: CellItem[];
+  /** H3 cells to outline as a grid. */
+  grid?: string[];
   clusters?: ClusterItem[];
   pins?: PinItem[];
   buildings?: BuildingItem[];
@@ -24,6 +26,7 @@ export interface OverlayData {
 export function createOverlayLayers(data: OverlayData, style: OverlayStyle) {
   return [
     ...areaLayers(data.areas ?? [], style),
+    ...gridLayers(data.grid ?? [], style),
     ...cellLayers(data.cells ?? [], style),
     ...teardropLayers(data.teardrops ?? [], style),
     ...buildingLayers(data.buildings ?? [], style),

@@ -1,5 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { cellToLatLng, latLngToCell } from "h3-js";
+import { ringCentre } from "./geometry.ts";
+import { guestCells, guestResolution, isTicket } from "./h3.ts";
 import Supercluster from "supercluster";
 import type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, OverlayData, PinItem, TeardropItem } from "./index.ts";
 
@@ -56,6 +58,10 @@ export interface Scene {
   /** The basemap style's name. */
   style?: string | null;
   clusterAppearance?: "gradient" | "solid";
+  /** Tickets shown as a guest sees them, in H3 cells. */
+  guestView?: boolean;
+  /** The H3 grid over the view. */
+  h3Grid?: boolean;
   items: SceneItem[];
 }
 
@@ -63,10 +69,11 @@ export type SceneOp =
   | { op: "place"; item: SceneItem }
   | { op: "move"; id: string; position: LngLat }
   | { op: "delete"; id: string }
+  | { op: "shape"; id: string; polygon: LngLat[] }
+  | { op: "set"; id: string; fields: Partial<Omit<SceneItem, "id" | "component">> }
+  | { op: "view"; guestView?: boolean; h3Grid?: boolean }
   | { op: "load"; scene: Scene };
 
-/** H3 resolution of a placed cell; how a guest's zoom picks one is for the guest view. */
-export const CELL_RESOLUTION = 10;
 /** The size of a placed area on screen, in pixels. */
 const AREA_BOX = { width: 240, height: 170 };
 
@@ -90,7 +97,7 @@ export function completeItem(item: SceneItem, zoom: number): SceneItem {
   const done = { ...item };
   if (done.component.startsWith("area-")) done.polygon ??= defaultPolygon(done.position, zoom);
   if (done.component === "cell") {
-    done.cell = latLngToCell(done.position[1], done.position[0], CELL_RESOLUTION);
+    done.cell = latLngToCell(done.position[1], done.position[0], guestResolution(zoom));
     done.position = centreOf(done.cell);
     done.count ??= 5;
   }
@@ -111,6 +118,12 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
       return items.filter((i) => i.id !== op.id);
     case "load":
       return op.scene.items;
+    case "view":
+      return items;
+    case "shape":
+      return items.map((item) => (item.id === op.id && item.polygon ? { ...item, polygon: op.polygon, position: ringCentre(op.polygon) } : item));
+    case "set":
+      return items.map((item) => (item.id === op.id ? { ...item, ...op.fields } : item));
     case "move":
       return items.map((item) => {
         if (item.id !== op.id) return item;
@@ -154,23 +167,29 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
 }
 
 /** What the overlay components draw for the placed items. */
-export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid" }): OverlayData {
+export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid"; guestView?: boolean; invalidId?: string | null; grid?: string[] | null }): OverlayData {
   const { selectedId, zoom } = options;
+  // A guest is not shown exact tickets: they are counted in cells instead.
+  const shown = options.guestView ? items.filter((i) => !isTicket(i)) : items;
   const picked = (i: SceneItem) => i.id === selectedId;
   // The picked pin leaves its cluster, as in the app.
-  const { clusters, single } = clusterPoints(items.filter((i) => isPoint(i.component) && !picked(i)), zoom, options.clusterAppearance);
-  const points = [...single, ...items.filter((i) => isPoint(i.component) && picked(i))];
+  const { clusters, single } = clusterPoints(shown.filter((i) => isPoint(i.component) && !picked(i)), zoom, options.clusterAppearance);
+  const points = [...single, ...shown.filter((i) => isPoint(i.component) && picked(i))];
   const of = (prefix: string) => points.filter((i) => i.component.startsWith(prefix));
   return {
     clusters,
     pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, label: i.label ?? "", kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
     teardrops: of("teardrop-").map((i): TeardropItem => ({ id: i.id, position: i.position, shape: i.component.slice(9) as TeardropItem["shape"], color: i.color ?? "", stationType: i.stationType, selected: picked(i) })),
-    buildings: items.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, label: i.label ?? "", tickets: i.tickets ?? 0 })),
-    draftPoints: items.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
+    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, label: i.label ?? "", tickets: i.tickets ?? 0 })),
+    draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))
-      .map((i): AreaItem => ({ id: i.id, polygon: i.polygon ?? [], kind: i.component === "area-hazard" ? "hazard" : i.component === "area-team" ? "team" : "mark", label: i.label ?? "", hidden: i.component === "area-mark-hidden", highlighted: picked(i) })),
-    cells: items.filter((i) => i.component === "cell").map((i): CellItem => ({ id: i.id, cell: i.cell!, count: i.count ?? 0, urgent: i.urgent, selected: picked(i) })),
+      .map((i): AreaItem => ({ id: i.id, polygon: i.polygon ?? [], kind: i.component === "area-hazard" ? "hazard" : i.component === "area-team" ? "team" : "mark", label: i.label ?? "", hidden: i.component === "area-mark-hidden", highlighted: picked(i), invalid: i.id === options.invalidId })),
+    cells: [
+      ...items.filter((i) => i.component === "cell").map((i): CellItem => ({ id: i.id, cell: i.cell!, count: i.count ?? 0, urgent: i.urgent, selected: picked(i) })),
+      ...(options.guestView ? guestCells(items, zoom) : []),
+    ],
+    grid: options.grid ?? undefined,
   };
 }
 

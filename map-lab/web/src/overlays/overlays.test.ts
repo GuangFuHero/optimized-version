@@ -10,7 +10,7 @@ const spritesOf = (layers: { id: string; props: unknown }[], id: string): Props[
 
 describe("the overlay style file", () => {
   it("has an entry for every component", () => {
-    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "shadow", "pin", "building", "teardrop", "draftPoint", "cluster", "area", "cell"]);
+    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "shadow", "pin", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit"]);
   });
   it("reads and replaces a value by its path without touching the original", () => {
     const changed = setIn(BUNDLED_STYLE, "pin.label.textSize", 20);

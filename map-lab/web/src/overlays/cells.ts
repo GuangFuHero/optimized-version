@@ -56,3 +56,9 @@ export function cellLayers(items: CellItem[], style: OverlayStyle) {
     text("overlay-cell-unit", () => c.text.unit, c.text.unitSize, "start"),
   ];
 }
+
+/** The grid of H3 cells over the view: outlines only (a lab aid; the app draws no grid). */
+export function gridLayers(cells: string[], style: OverlayStyle) {
+  const g = style.cell.grid;
+  return [new H3HexagonLayer<string>({ id: "overlay-h3-grid", data: cells, getHexagon: (c) => c, filled: false, stroked: true, extruded: false, lineWidthUnits: "pixels", getLineColor: rgba(g.color, g.alpha), getLineWidth: g.width })];
+}

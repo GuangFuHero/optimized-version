@@ -17,6 +17,8 @@ export interface AreaItem {
   highlighted?: boolean;
   /** The others while one is picked: faded. */
   dimmed?: boolean;
+  /** The outline crosses itself (while being edited): drawn red. */
+  invalid?: boolean;
 }
 
 /** The middle of the ring's bounding box, where the area's label sits (the app searches for a free spot; a story has no need). */
@@ -50,7 +52,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       },
       getLineColor: (i) => {
         const z = zoneStyle(i);
-        return rgba(z.color, i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
+        return i.invalid ? rgba(style.areaEdit.invalid) : rgba(z.color, i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
       },
       getLineWidth: (i) => (i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
       extensions: [new PathStyleExtension({ dash: true })],
@@ -66,7 +68,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       lineWidthUnits: "pixels",
       pickable: true,
       getFillColor: (i) => rgba(a.hazard.stripe, i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha),
-      getLineColor: rgba(a.hazard.edge, a.hazard.edgeAlpha),
+      getLineColor: (i) => (i.invalid ? rgba(style.areaEdit.invalid) : rgba(a.hazard.edge, a.hazard.edgeAlpha)),
       getLineWidth: (i) => (i.highlighted ? a.hazard.highlightedWidth : a.hazard.edgeWidth),
       extensions: [new FillStyleExtension({ pattern: true, proceduralPattern: true })],
       // Props of the pattern extension, which the layer's type does not list.

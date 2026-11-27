@@ -40,7 +40,7 @@ export interface Environment {
 export type LiveState = SidebarState &
   MapState & {
     /** The overlay items placed on the map (see overlays/scene.ts). */
-    scene?: { items: SceneItem[]; selectedId: string | null; clusterAppearance: "gradient" | "solid" };
+    scene?: { items: SceneItem[]; selectedId: string | null; clusterAppearance: "gradient" | "solid"; guestView: boolean; h3Grid: boolean };
     canvas: Environment["canvas"];
     device: "phone" | "desktop";
     clientId: string;

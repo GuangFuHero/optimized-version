@@ -4,6 +4,8 @@ import { TERRAIN_OFF, type TerrainState } from "./elevation.ts";
 import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
 import { loadOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
+import { addAtMidpoint } from "./overlays/areaEditing.ts";
+import { closeRing, crossesItself, ringCentre } from "./overlays/geometry.ts";
 import { applyOp, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
@@ -40,14 +42,24 @@ export function App() {
   const [items, setItems] = useState<SceneItem[]>(initialScene?.items ?? []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [clusterAppearance, setClusterAppearance] = useState<"gradient" | "solid">(initialScene?.clusterAppearance ?? "gradient");
+  const [guestView, setGuestView] = useState(initialScene?.guestView ?? false);
+  const [h3Grid, setH3Grid] = useState(initialScene?.h3Grid ?? false);
+  // The kind of area being drawn (a click on the map adds a corner), when drawing.
+  const [drawing, setDrawing] = useState<ComponentKey | null>(null);
+  // The area whose outline now crosses itself, while a corner is dragged; on release it goes back to `lastValid`.
+  const [invalidId, setInvalidId] = useState<string | null>(null);
+  const lastValid = useRef<{ id: string; ring: [number, number][] } | null>(null);
+  // What the next hand-placed cell says (and what a picked cell is set to when these change).
+  const [cellCount, setCellCount] = useState(5);
+  const [cellUrgent, setCellUrgent] = useState(false);
   const [requestedStyle, setRequestedStyle] = useState<{ name: string; seq: number } | null>(null);
   const [goto, setGoto] = useState<{ view: View; seq: number } | null>(null);
   const sidebarState = useRef<SidebarState | null>(null);
   const mapState = useRef<MapState | null>(null);
   const sendDelay = useRef(createDebouncer(SEND_DELAY_MS, SEND_MAX_WAIT_MS)).current;
 
-  const sceneState = useRef({ items, selectedId, clusterAppearance });
-  sceneState.current = { items, selectedId, clusterAppearance };
+  const sceneState = useRef({ items, selectedId, clusterAppearance, guestView, h3Grid });
+  sceneState.current = { items, selectedId, clusterAppearance, guestView, h3Grid };
   const getState = useCallback(() => {
     if (!sidebarState.current || !mapState.current) return null;
     return {
@@ -70,7 +82,7 @@ export function App() {
     [sendDelay, getState],
   );
   useEffect(() => sendDelay.cancel, [sendDelay]);
-  useEffect(() => void scheduleSend(), [items, selectedId, clusterAppearance]);
+  useEffect(() => void scheduleSend(), [items, selectedId, clusterAppearance, guestView, h3Grid]);
 
   useEffect(() => void loadOverlayStyle().then(setOverlayStyle), [overlaysSeq]);
 
@@ -82,7 +94,13 @@ export function App() {
         setGoto((previous) => ({ view: { bearing: 0, pitch: 0, ...view }, seq: (previous?.seq ?? 0) + 1 }));
         if (name) setRequestedStyle((previous) => ({ name, seq: (previous?.seq ?? 0) + 1 }));
         setClusterAppearance(appearance ?? "gradient");
+        setGuestView(op.scene.guestView ?? false);
+        setH3Grid(op.scene.h3Grid ?? false);
         setSelectedId(null);
+      }
+      if (op.op === "view") {
+        if (op.guestView !== undefined) setGuestView(op.guestView);
+        if (op.h3Grid !== undefined) setH3Grid(op.h3Grid);
       }
       if (op.op === "delete") setSelectedId((id) => (id === op.id ? null : id));
     }
@@ -90,8 +108,36 @@ export function App() {
   }, []);
   const place = (component: ComponentKey, position: [number, number]) => {
     const id = Math.random().toString(16).slice(2, 10);
-    apply([{ op: "place", item: { id, component, position } }]);
+    apply([{ op: "place", item: { id, component, position, ...(component === "cell" ? { count: cellCount, urgent: cellUrgent } : {}) } }]);
     setSelectedId(id);
+  };
+  const selected = items.find((i) => i.id === selectedId);
+  // A drawn outline becomes a new area of the kind chosen in the panel.
+  const drawn = (ring: [number, number][]) => {
+    const id = Math.random().toString(16).slice(2, 10);
+    apply([{ op: "place", item: { id, component: drawing!, position: ringCentre(ring), polygon: ring } }]);
+    setSelectedId(id);
+    setDrawing(null);
+  };
+  // A corner of the picked area moved: red while the outline crosses itself, and back to the last good outline on release.
+  const reshape = (ring: [number, number][], final: boolean) => {
+    if (!selected) return;
+    lastValid.current ??= { id: selected.id, ring: closeRing(selected.polygon ?? []) };
+    const invalid = crossesItself(ring);
+    if (final && invalid) {
+      apply([{ op: "shape", id: selected.id, polygon: lastValid.current.ring }]);
+      setInvalidId(null);
+    } else {
+      apply([{ op: "shape", id: selected.id, polygon: closeRing(ring) }]);
+      setInvalidId(invalid ? selected.id : null);
+    }
+    if (final) lastValid.current = null;
+  };
+  const addCorner = (index: number) => selected?.polygon && apply([{ op: "shape", id: selected.id, polygon: addAtMidpoint(closeRing(selected.polygon), index) }]);
+  const setCell = (fields: { count?: number; urgent?: boolean }) => {
+    if (fields.count !== undefined) setCellCount(fields.count);
+    if (fields.urgent !== undefined) setCellUrgent(fields.urgent);
+    if (selected?.component === "cell") apply([{ op: "set", id: selected.id, fields }]);
   };
   const deletePicked = () => selectedId && apply([{ op: "delete", id: selectedId }]);
   useEffect(() => {
@@ -104,7 +150,7 @@ export function App() {
   const saveScene = (name: string) => {
     const state = getState();
     if (!state) return Promise.reject(new Error("the map is not ready"));
-    return saveSceneFile(name, { version: 1, view: state.view, style: state.style, clusterAppearance, items });
+    return saveSceneFile(name, { version: 1, view: state.view, style: state.style, clusterAppearance, guestView, h3Grid, items });
   };
   const loadScene = (name: string) => loadSceneFile(name).then((scene) => apply([{ op: "load", scene }]));
 
@@ -146,6 +192,14 @@ export function App() {
         items={items}
         selectedId={selectedId}
         clusterAppearance={clusterAppearance}
+        guestView={guestView}
+        h3Grid={h3Grid}
+        drawing={drawing}
+        invalidId={invalidId}
+        onDrawn={drawn}
+        onReshape={reshape}
+        onAddCorner={addCorner}
+        onCancelDrawing={() => setDrawing(null)}
         onSelect={setSelectedId}
         onMove={(id, position) => apply([{ op: "move", id, position }])}
         onPlace={place}
@@ -161,6 +215,16 @@ export function App() {
         onDelete={deletePicked}
         clusterAppearance={clusterAppearance}
         onClusterAppearance={setClusterAppearance}
+        guestView={guestView}
+        onGuestView={setGuestView}
+        h3Grid={h3Grid}
+        onH3Grid={setH3Grid}
+        drawing={drawing}
+        onDrawing={setDrawing}
+        cellCount={cellCount}
+        cellUrgent={cellUrgent}
+        onCell={setCell}
+        selected={selected}
         onSaveScene={saveScene}
         onLoadScene={loadScene}
       />
