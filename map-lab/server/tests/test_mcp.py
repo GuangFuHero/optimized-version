@@ -87,6 +87,7 @@ async def test_every_tool_is_listed_with_a_description(session):
         "set_layer_property", "put_style", "undo_style", "goto", "render",
         "list_items", "place_item", "move_item", "delete_item", "get_overlay_style", "set_overlay_style",
         "undo_overlay_style", "list_scenes", "save_scene", "load_scene",
+        "draw_area", "place_cell", "set_guest_view", "set_h3_grid",
     )}
     for name in ("set_layer_property", "put_style", "undo_style"):
         assert "CHANGES A STYLE FILE" in tools[f"maplab_{name}"].description
@@ -352,13 +353,60 @@ async def test_a_scene_is_saved_from_the_pages_state_and_loaded_back(session):
     state = {
         "view": {"zoom": 16.5, "latitude": 23.6, "longitude": 121.4, "bearing": 0, "pitch": 0},
         "style": "dark",
-        "scene": {"items": [{"id": "a", "component": "building", "position": [121.4, 23.6], "tickets": 2}], "clusterAppearance": "solid"},
+        "scene": {"items": [{"id": "a", "component": "building", "position": [121.4, 23.6], "tickets": 2}], "clusterAppearance": "solid", "guestView": True},
     }
     await session.api.put("/live/state", json=state)
     assert not (await call(session, "save_scene", name="demo")).isError
     assert data_of(await call(session, "list_scenes")) == ["demo"]
     on_disk = json.loads((session.root / "live" / "scenes" / "demo.json").read_text())
-    assert on_disk == {"version": 1, "view": state["view"], "style": "dark", "clusterAppearance": "solid", "items": state["scene"]["items"]}
+    assert on_disk == {"version": 1, "view": state["view"], "style": "dark", "clusterAppearance": "solid", "guestView": True, "h3Grid": False, "items": state["scene"]["items"]}
     assert not (await call(session, "load_scene", name="demo")).isError
     assert [d for e, d in drained() if e == "scene"] == [{"ops": [{"op": "load", "scene": on_disk}]}]
     assert (await call(session, "load_scene", name="missing")).isError
+
+
+SQUARE = [[121.40, 23.60], [121.41, 23.60], [121.41, 23.61], [121.40, 23.61]]
+
+
+@pytest.mark.anyio
+async def test_an_area_is_drawn_from_its_corners_and_a_crossing_outline_is_refused(session):
+    drained = events(session)
+    result = await call(session, "draw_area", kind="team", points=SQUARE, label="責任區 A")
+    assert not result.isError
+    op = next(data["ops"][0] for event, data in drained() if event == "scene")
+    assert op["item"]["component"] == "area-team" and op["item"]["label"] == "責任區 A"
+    assert op["item"]["polygon"] == [*SQUARE, SQUARE[0]] and op["item"]["position"] == [121.405, 23.605]
+    bowtie = [SQUARE[0], SQUARE[2], SQUARE[1], SQUARE[3]]
+    refused = await call(session, "draw_area", kind="hazard", points=bowtie)
+    assert refused.isError and "crosses itself" in text_of(refused)
+    assert (await call(session, "draw_area", kind="hazard", points=SQUARE[:2])).isError
+    assert (await call(session, "draw_area", kind="nope", points=SQUARE)).isError
+    assert drained() == []
+
+
+@pytest.mark.anyio
+async def test_the_guest_view_and_the_grid_are_switched_and_a_cell_is_placed(session):
+    drained = events(session)
+    await call(session, "set_guest_view", on=True)
+    await call(session, "set_h3_grid", on=False)
+    cell_id = text_of(await call(session, "place_cell", longitude=121.4, latitude=23.6, count=9, urgent=True))
+    ops = [data["ops"][0] for event, data in drained() if event == "scene"]
+    assert ops[0] == {"op": "view", "guestView": True} and ops[1] == {"op": "view", "h3Grid": False}
+    assert ops[2] == {"op": "place", "item": {"id": cell_id, "component": "cell", "position": [121.4, 23.6], "count": 9, "urgent": True}}
+
+
+@pytest.mark.parametrize(
+    "points, crosses",
+    [
+        (SQUARE, False),
+        ([SQUARE[0], SQUARE[2], SQUARE[1], SQUARE[3]], True),  # a bow tie
+        ([[0, 0], [2, 0], [2, 2], [1, 0], [0, 2]], True),  # a corner touching an edge
+        ([[0, 0], [2, 0], [1, 0], [1, 1]], True),  # an edge folded back along its neighbour
+        ([[0, 0], [1, 0], [2, 0], [2, 2], [0, 2]], False),  # three corners in a line, as a bend of 180 degrees
+        ([[0, 0], [4, 0], [4, 4], [2, 4], [2, 1], [1, 1], [1, 4], [0, 4]], False),  # a U shape
+    ],
+)
+def test_crossing_detection_matches_the_web_rule(points, crosses):
+    from server.mcp_server import crosses_itself
+
+    assert crosses_itself(points) is crosses

@@ -26,6 +26,41 @@ COMPONENTS = (
 )
 
 
+def _side(a, b, c) -> int:
+    value = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    return (value > 0) - (value < 0)
+
+
+def _within(a, b, c) -> bool:
+    return min(a[0], b[0]) <= c[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
+
+
+def _meet(a, b, c, d) -> bool:
+    o1, o2, o3, o4 = _side(a, b, c), _side(a, b, d), _side(c, d, a), _side(c, d, b)
+    if o1 != o2 and o3 != o4:
+        return True
+    return (o1 == 0 and _within(a, b, c)) or (o2 == 0 and _within(a, b, d)) or (o3 == 0 and _within(c, d, a)) or (o4 == 0 and _within(c, d, b))
+
+
+def crosses_itself(points: list[list[float]]) -> bool:
+    """Whether a closed outline crosses itself: two edges that are not neighbours meet (touching counts), or two neighbours run back along each other. The same rule as `crossesItself` in web/src/overlays/geometry.ts."""
+    corners = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
+    if len(corners) > 1 and corners[0] == corners[-1]:
+        corners = corners[:-1]
+    n = len(corners)
+    edges = [(corners[i], corners[(i + 1) % n]) for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j == i + 1 or (i == 0 and j == n - 1):
+                far1, shared, far2 = (edges[i][0], edges[i][1], edges[j][1]) if j == i + 1 else (edges[i][1], edges[i][0], edges[j][0])
+                dot = (far1[0] - shared[0]) * (far2[0] - shared[0]) + (far1[1] - shared[1]) * (far2[1] - shared[1])
+                if _side(far1, shared, far2) == 0 and dot > 0:
+                    return True
+            elif _meet(*edges[i], *edges[j]):
+                return True
+    return False
+
+
 def same_json(a: str, b: str) -> bool:
     try:
         return json.loads(a) == json.loads(b)
@@ -302,6 +337,40 @@ def create_mcp(lab: MapLab) -> FastMCP:
         await lab.scene_ops([{"op": "delete", "id": id}])
         return f"deleted {id}"
 
+    @mcp.tool(name="maplab_draw_area")
+    async def draw_area(kind: Literal["hazard", "team", "mark", "mark-hidden"], points: list[list[float]], label: str | None = None) -> str:
+        """Draws an area on HC's map from its corners and returns its id. DRAWS AN AREA in every open tab. `kind` is hazard (危險區, stripes), team (責任區), mark (標示區) or mark-hidden (標示區 only an admin sees, dashed); `points` are at least three [longitude, latitude] corners in order (the outline closes itself). An outline that crosses itself (two edges meet, touching included) is refused with an error and nothing is drawn."""
+        if len(points) < 3 or any(len(p) != 2 for p in points):
+            raise ToolError("an area needs at least three [longitude, latitude] corners")
+        if crosses_itself(points):
+            raise ToolError("the outline crosses itself: two of its edges meet; reorder the corners so that it does not")
+        ring = [*points, points[0]] if points[0] != points[-1] else list(points)
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        item = {"id": uuid.uuid4().hex[:8], "component": f"area-{kind}", "position": [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2], "polygon": ring}
+        if label is not None:
+            item["label"] = label
+        await lab.scene_ops([{"op": "place", "item": item}])
+        return item["id"]
+
+    @mcp.tool(name="maplab_place_cell")
+    async def place_cell(longitude: float, latitude: float, count: int = 5, urgent: bool = False) -> str:
+        """Places a 「N 求助」 H3 cell on HC's map and returns its id. PLACES A CELL in every open tab. The point is snapped, in the browser, to the H3 cell under it at the resolution the backend uses for the map's current zoom (resolution 8 at the site's default zoom, coarser zoomed out); `count` is the number written in it and `urgent` makes it red."""
+        item = {"id": uuid.uuid4().hex[:8], "component": "cell", "position": [longitude, latitude], "count": count, "urgent": urgent}
+        await lab.scene_ops([{"op": "place", "item": item}])
+        return item["id"]
+
+    @mcp.tool(name="maplab_set_guest_view")
+    async def set_guest_view(on: bool) -> str:
+        """Shows the placed tickets as a guest sees them (counted in 「N 求助」 H3 cells at the zoom's resolution, red when one is urgent) or as exact pins. CHANGES HC'S MAP in every open tab."""
+        await lab.scene_ops([{"op": "view", "guestView": on}])
+        return f"guest view {'on' if on else 'off'}"
+
+    @mcp.tool(name="maplab_set_h3_grid")
+    async def set_h3_grid(on: bool) -> str:
+        """Shows or hides the H3 grid over the map view at the current resolution (not drawn when the view would hold more than 1500 cells). CHANGES HC'S MAP in every open tab."""
+        await lab.scene_ops([{"op": "view", "h3Grid": on}])
+        return f"H3 grid {'on' if on else 'off'}"
+
     @mcp.tool(name="maplab_get_overlay_style")
     async def get_overlay_style() -> dict:
         """The overlay style file (overlays/app.json: colours, alphas, sizes, widths, dashes and fonts of every overlay component) as JSON. Read-only."""
@@ -348,6 +417,8 @@ def create_mcp(lab: MapLab) -> FastMCP:
             "view": state["view"],
             "style": state.get("style"),
             "clusterAppearance": scene.get("clusterAppearance", "gradient"),
+            "guestView": scene.get("guestView", False),
+            "h3Grid": scene.get("h3Grid", False),
             "items": scene.get("items", []),
         }
         await lab.request("PUT", f"/scenes/{name}", json=record)
