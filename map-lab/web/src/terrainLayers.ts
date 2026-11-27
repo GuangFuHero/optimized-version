@@ -32,6 +32,9 @@ export function withTerrain<T>(layers: T, extension: unknown, zRange: [number, n
   return layer.clone({ extensions: extended(layer.props.extensions ?? NO_EXTENSIONS, extension), zRange }) as T;
 }
 
+/** `layers` (the overlays) draped on the terrain as the basemap is. */
+export const drapeOnTerrain = <T>(layers: T, exaggeration: number) => withTerrain(layers, TERRAIN_EXTENSION, terrainZRange(exaggeration));
+
 /**
  * tangram builds its sublayers with its own function, so an `extensions` prop on `BasemapLayer`
  * never reaches them; this adds the terrain extension to the layers it renders, and to those it holds under its labels, instead.

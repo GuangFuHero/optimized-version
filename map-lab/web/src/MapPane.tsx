@@ -7,6 +7,7 @@ import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
 import { createMapLayers } from "./mapLayers.ts";
+import { drapeOnTerrain } from "./terrainLayers.ts";
 import { DRAG_TYPE } from "./ComponentPanel.tsx";
 import { areaEditLayers } from "./overlays/areaEditing.ts";
 import { closeRing } from "./overlays/geometry.ts";
@@ -95,7 +96,8 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
     if (!style) return [];
     const basemap = createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
     if (!overlayStyle) return basemap;
-    return [...basemap, ...createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }), overlayStyle)];
+    const overlays = createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }), overlayStyle);
+    return [...basemap, ...(terrain.on ? drapeOnTerrain(overlays, terrain.exaggeration) : overlays)];
   }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid]);
   // Drawing a new area, or editing the picked one: handles over everything else.
   const picked = items.find((i) => i.id === selectedId);
@@ -225,7 +227,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
           // deck.gl's picking pass fails on draped layers, and the app never picks.
           _pickable={!terrain.on}
           viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
-          layers={[...layers, ...editLayers]}
+          layers={[...layers, ...(terrain.on ? drapeOnTerrain(editLayers, terrain.exaggeration) : editLayers)]}
           onDeviceInitialized={(device) => {
             const report = reportGpu(plan, device.type);
             setGpu(report);
