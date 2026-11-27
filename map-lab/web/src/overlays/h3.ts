@@ -7,7 +7,7 @@ import type { SceneItem } from "./scene.ts";
 // may not see exact points never gets a finer cell than the cap.
 const ZOOM_TO_RES_SLOPE = 2 / Math.log2(7);
 const ANCHOR_ZOOM = 13;
-export const COARSE_MAX_H3_RESOLUTION = 8;
+const COARSE_MAX_H3_RESOLUTION = 8;
 
 /** The backend's `zoom_to_h3_resolution`: a (possibly fractional) zoom to a resolution in [0, 15]. */
 export const zoomToH3Resolution = (zoom: number) => Math.max(0, Math.min(15, Math.round(ZOOM_TO_RES_SLOPE * (zoom - ANCHOR_ZOOM) + COARSE_MAX_H3_RESOLUTION)));

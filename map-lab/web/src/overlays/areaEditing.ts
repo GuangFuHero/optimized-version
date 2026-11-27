@@ -1,6 +1,6 @@
 import { DrawPolygonMode, EditableGeoJsonLayer, getPickedEditHandle, ModifyMode } from "@deck.gl-community/editable-layers";
 import { ScatterplotLayer, TextLayer } from "@deck.gl/layers";
-import { addCorner, closeRing, crossesItself, midpoints } from "./geometry.ts";
+import { closeRing, crossesItself, midpoints } from "./geometry.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
 type LngLat = [number, number];
@@ -104,6 +104,3 @@ export function areaEditLayers({ style, mode, ring, invalid, onDrawn, onReshape,
   }
   return layers as never[];
 }
-
-/** The outline with a corner added at the midpoint after corner `index` (a click on that 「+」). */
-export const addAtMidpoint = (ring: LngLat[], index: number) => addCorner(ring, index, midpoints(ring)[index].position);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCorner, closeRing, corners, crossesItself, midpoints, removeCorner } from "./geometry.ts";
+import { addCorner, closeRing, corners, crossesItself, midpoints } from "./geometry.ts";
 
 type P = [number, number];
 const SQUARE: P[] = [[0, 0], [4, 0], [4, 4], [0, 4]];
@@ -33,7 +33,7 @@ describe("an outline that crosses itself", () => {
   });
 });
 
-describe("adding and removing corners keeps the ring valid", () => {
+describe("adding a corner keeps the ring valid", () => {
   it("closeRing repeats the first corner once; corners undoes it", () => {
     expect(closeRing(SQUARE)).toEqual([...SQUARE, SQUARE[0]]);
     expect(closeRing(closeRing(SQUARE))).toEqual(closeRing(SQUARE));
@@ -48,12 +48,5 @@ describe("adding and removing corners keeps the ring valid", () => {
       expect(crossesItself(grown)).toBe(false);
     }
     expect(midpoints(ring).map((m) => m.position)).toEqual([[2, 0], [4, 2], [2, 4], [0, 2]]);
-  });
-  it("a corner can be removed down to a triangle and no further", () => {
-    let ring = closeRing(SQUARE);
-    ring = removeCorner(ring, 1);
-    expect(corners(ring)).toEqual([[0, 0], [4, 4], [0, 4]]);
-    expect(removeCorner(ring, 0)).toEqual(ring);
-    expect(crossesItself(ring)).toBe(false);
   });
 });

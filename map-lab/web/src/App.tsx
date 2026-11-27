@@ -4,8 +4,7 @@ import { TERRAIN_OFF, type TerrainState } from "./elevation.ts";
 import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
 import { loadOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
-import { addAtMidpoint } from "./overlays/areaEditing.ts";
-import { closeRing, crossesItself, ringCentre } from "./overlays/geometry.ts";
+import { addCorner as insertCorner, closeRing, crossesItself, midpoints, ringCentre } from "./overlays/geometry.ts";
 import { applyOp, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
@@ -134,7 +133,11 @@ export function App() {
     }
     if (final) lastValid.current = null;
   };
-  const addCorner = (index: number) => selected?.polygon && apply([{ op: "shape", id: selected.id, polygon: addAtMidpoint(closeRing(selected.polygon), index) }]);
+  const addCorner = (index: number) => {
+    if (!selected?.polygon) return;
+    const ring = closeRing(selected.polygon);
+    apply([{ op: "shape", id: selected.id, polygon: insertCorner(ring, index, midpoints(ring)[index].position) }]);
+  };
   const setCell = (fields: { count?: number; urgent?: boolean }) => {
     if (fields.count !== undefined) setCellCount(fields.count);
     if (fields.urgent !== undefined) setCellUrgent(fields.urgent);
@@ -143,7 +146,7 @@ export function App() {
   const deletePicked = () => selectedId && apply([{ op: "delete", id: selectedId }]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "Delete" || e.key === "Backspace") && !(e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) deletePicked();
+      if ((e.key === "Delete" || e.key === "Backspace") && !(e.target as HTMLElement).closest("input, textarea, select, button, [contenteditable]")) deletePicked();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
