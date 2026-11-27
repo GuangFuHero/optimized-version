@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { attributions } from "../src/attribution.ts";
 import { parseColor } from "../src/layers.ts";
 import { darkColor } from "./dark.ts";
 import { evaluate } from "../src/problems.ts";
@@ -162,7 +163,7 @@ describe("generated light style", () => {
       expect(pois.filter[0]).toBe("all");
       expect(pois.filter[1]).toEqual(["in", ["get", "kind"], ["literal", ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"]]]);
       expect(pois.filter[2]).toEqual([">=", ["zoom"], ["+", ["get", "min_zoom"], 0]]);
-      expect(pois.paint["text-halo-color"]).toBe(name === "dark" ? darkColor("#ffffff") : "#ffffff");
+      expect(pois.paint["text-halo-color"]).toBe(name === "dark" ? darkColor("#ffffff") : name === "satellite" ? "#14181c" : "#ffffff");
     });
 
     it("hides the labels of minor roads, service roads and paths and keeps the major ones", () => {
@@ -208,7 +209,8 @@ describe("generated light style", () => {
     });
 
     it.each(PRESET_NAMES as PresetName[])("%s has no warm saturated color in any paint property", (name) => {
-      const found = (buildStyle(name).layers as any[]).flatMap((l) => colorsIn(l.paint).filter((c) => reserved(parseColor(c)!.hex)).map((c) => `${l.id}: ${c}`));
+      // The photo is exempt: a raster layer has no colors of its own to check.
+      const found = (buildStyle(name).layers as any[]).filter((l) => l.type !== "raster").flatMap((l) => colorsIn(l.paint).filter((c) => reserved(parseColor(c)!.hex)).map((c) => `${l.id}: ${c}`));
       expect(found).toEqual([]);
     });
   });
@@ -243,6 +245,51 @@ describe("generated light style", () => {
     });
   });
 
+  describe("satellite", () => {
+    const light = buildStyle("light");
+    const satellite = buildStyle("satellite");
+    const ids = satellite.layers.map((l: any) => l.id);
+
+    it("has the NLSC photo as a raster source and the layer right above the sea-colored background", () => {
+      expect((satellite.sources as any).photo).toMatchObject({ type: "raster", tiles: ["/tiles/photo/{z}/{x}/{y}"], tileSize: 256, maxzoom: 20, attribution: "© 內政部國土測繪中心" });
+      expect(satellite.layers.slice(0, 2)).toMatchObject([{ id: "background", type: "background" }, { id: "photo", type: "raster", source: "photo" }]);
+    });
+
+    it("draws none of what the photo shows: ground, land use, water, hillshade, flat buildings, casings, rail, paths and tunnels", () => {
+      for (const id of ["earth", "landcover", "landuse_park", "water", "water_river", "hillshade", "buildings", "roads_rail", "roads_minor_service", "roads_tunnels_major", "roads_major_casing_late"]) expect(ids).not.toContain(id);
+      expect(satellite.layers.some((l: any) => l.type === "fill" || l.type === "hillshade")).toBe(false);
+    });
+
+    it("keeps light's label, county, country, contour and 3D building layers, and the major roads as translucent white lines", () => {
+      const lightIds = light.layers.map((l: any) => l.id);
+      for (const id of lightIds.filter((id: string) => /label|^pois$|^places_|^contours|^boundaries_|^buildings-3d$|^roads_(highway|major)$/.test(id))) expect(ids).toContain(id);
+      expect((satellite.layers.find((l: any) => l.id === "roads_major") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.65)");
+      expect((satellite.layers.find((l: any) => l.id === "roads_minor") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.3)");
+    });
+
+    it("shows the NLSC credit while the photo layer is on", () => {
+      expect(attributions(satellite as never)).toContain("© 內政部國土測繪中心");
+      expect(attributions(light as never)).not.toContain("© 內政部國土測繪中心");
+    });
+
+    it("has white text with a dark halo on every symbol layer", () => {
+      for (const layer of satellite.layers.filter((l: any) => l.type === "symbol") as any[]) {
+        expect(layer.paint["text-halo-color"]).toBe("#14181c");
+        expect(layer.paint["text-color"]).toMatch(/^(#ffffff|rgba\(255, 255, 255, [\d.]+\))$/);
+      }
+    });
+
+    it("has light county and country lines, and contours the sidebar swatches can edit", () => {
+      expect((satellite.layers.find((l: any) => l.id === "boundaries_county") as any).paint["line-color"]).toBe("rgba(255, 255, 255, 0.9)");
+      expect((satellite.layers.find((l: any) => l.id === "contours") as any).paint["line-color"].slice(0, 3)).toEqual(["match", ["get", "rank"], 0]);
+    });
+
+    it("leaves every other layer of light unchanged in id order", () => {
+      const kept = light.layers.map((l: any) => l.id).filter((id: string) => ids.includes(id) && id !== "background");
+      expect(ids.filter((id: string) => id !== "photo" && id !== "background")).toEqual(kept);
+    });
+  });
+
   describe("county borders", () => {
     it.each(PRESET_NAMES as PresetName[])("%s draws the county lines from zoom 7 and leaves out the Protomaps ones, keeping the country line", (name) => {
       const built = buildStyle(name);
@@ -260,7 +307,7 @@ describe("generated light style", () => {
   });
 
   describe("contours", () => {
-    it.each(PRESET_NAMES as PresetName[])("%s draws them right above the hillshade, below the roads and water", (name) => {
+    it.each((PRESET_NAMES as PresetName[]).filter((name) => name !== "satellite"))("%s draws them right above the hillshade, below the roads and water", (name) => {
       const built = buildStyle(name);
       const ids = built.layers.map((l) => l.id);
       expect(ids.slice(ids.indexOf("hillshade") + 1, ids.indexOf("hillshade") + 3)).toEqual(["contours", "contours_labels"]);
