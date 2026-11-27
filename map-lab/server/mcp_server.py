@@ -43,11 +43,15 @@ def _meet(a, b, c, d) -> bool:
     return (o1 == 0 and _within(a, b, c)) or (o2 == 0 and _within(a, b, d)) or (o3 == 0 and _within(c, d, a)) or (o4 == 0 and _within(c, d, b))
 
 
+def distinct_corners(points: list[list[float]]) -> list[list[float]]:
+    """The corners of an outline: a corner repeated in a row, or the first again at the end, is one corner (as `corners` in web/src/overlays/geometry.ts reads it)."""
+    corners = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
+    return corners[:-1] if len(corners) > 1 and corners[0] == corners[-1] else corners
+
+
 def crosses_itself(points: list[list[float]]) -> bool:
     """Whether a closed outline crosses itself: two edges that are not neighbours meet (touching counts), or two neighbours run back along each other. The same rule as `crossesItself` in web/src/overlays/geometry.ts."""
-    corners = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
-    if len(corners) > 1 and corners[0] == corners[-1]:
-        corners = corners[:-1]
+    corners = distinct_corners(points)
     n = len(corners)
     if n < 3:
         return False
@@ -359,10 +363,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
         """Draws an area on HC's map from its corners and returns its id. DRAWS AN AREA in every open tab. `kind` is hazard (危險區, stripes), team (責任區), mark (標示區) or mark-hidden (標示區 only an admin sees, dashed); `points` are at least three [longitude, latitude] corners in order (the outline closes itself). An outline that crosses itself (two edges meet, touching included) is refused with an error and nothing is drawn."""
         if any(len(p) != 2 for p in points):
             raise ToolError("a corner is [longitude, latitude]")
-        # A corner repeated in a row, or the first again at the end, is one corner (as the web editor reads an outline).
-        corners = [p for i, p in enumerate(points) if i == 0 or p != points[i - 1]]
-        if len(corners) > 1 and corners[0] == corners[-1]:
-            corners.pop()
+        corners = distinct_corners(points)
         if len(corners) < 3:
             raise ToolError("an area needs at least three different [longitude, latitude] corners")
         if crosses_itself(corners):

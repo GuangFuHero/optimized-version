@@ -121,7 +121,8 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
     case "delete":
       return items.filter((i) => i.id !== op.id);
     case "load":
-      return completeLoaded(op.scene.items, zoom);
+      // The zoom of the scene's own view: the map has not flown there yet.
+      return completeLoaded(op.scene.items, op.scene.view.zoom);
     case "view":
       return items;
     case "shape":
