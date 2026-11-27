@@ -73,6 +73,14 @@ describe("the H3 grid over the view", () => {
     expect(cells.length).toBeLessThan(GRID_CELL_CAP);
     expect(cells).toContain("884ba35859fffff");
   });
+  it("leaves no gap at the view's edges: every point on the box lies in a returned cell", () => {
+    const box = around(0.03);
+    const cells = new Set(gridCells(box, 8)!);
+    for (let i = 0; i <= 100; i++) {
+      const [x, y] = [box.west + ((box.east - box.west) * i) / 100, box.south + ((box.north - box.south) * i) / 100];
+      for (const [lng, lat] of [[x, box.south], [x, box.north], [box.west, y], [box.east, y]]) expect(cells.has(latLngToCell(lat, lng, 8))).toBe(true);
+    }
+  });
   it("is not drawn when the view would hold more cells than the cap", () => {
     expect(gridCells(around(0.5), 8)).toBeNull();
     expect(gridCells(around(2), 5)).not.toBeNull();

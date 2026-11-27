@@ -5,7 +5,7 @@ import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
 import { loadOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
 import { addCorner as insertCorner, closeRing, crossesItself, midpoints, ringCentre } from "./overlays/geometry.ts";
-import { applyOp, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
+import { applyOp, completeLoaded, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
 import { useLiveEvents } from "./liveEvents.ts";
@@ -38,7 +38,7 @@ export function App() {
   const [overlayStyle, setOverlayStyle] = useState<OverlayStyle | null>(null);
   // A render run hands its scene over before the page starts (scripts/render.ts --scene).
   const initialScene = (window as unknown as { __initialScene?: Scene }).__initialScene;
-  const [items, setItems] = useState<SceneItem[]>(initialScene?.items ?? []);
+  const [items, setItems] = useState<SceneItem[]>(() => completeLoaded(initialScene?.items ?? [], initialScene?.view.zoom ?? 16));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [clusterAppearance, setClusterAppearance] = useState<"gradient" | "solid">(initialScene?.clusterAppearance ?? "gradient");
   const [guestView, setGuestView] = useState(initialScene?.guestView ?? false);

@@ -5,9 +5,6 @@ import { rgba, type OverlayStyle } from "./style.ts";
 
 type LngLat = [number, number];
 
-/** How close (pixels) a click must be to the first corner to close the outline. */
-const CLOSE_PIXELS = 12;
-
 /**
  * `DrawPolygonMode` that refuses what would make the outline cross itself: a corner that crosses an earlier edge is not added,
  * and the outline is not finished (click on the first corner, double-click, Enter) while its closing edge crosses another.
@@ -17,9 +14,7 @@ export class DrawAreaMode extends DrawPolygonMode {
     const seq = this.getClickSequence() as LngLat[];
     const handle = getPickedEditHandle(event.picks);
     const index = handle?.properties?.positionIndexes?.[0];
-    const viewport = props.modeConfig?.viewport;
-    const near = seq.length > 2 && viewport && Math.hypot(...(viewport.project(seq[0]).map((v: number, i: number) => v - event.screenCoords[i]) as [number, number])) < CLOSE_PIXELS;
-    const closing = seq.length > 2 && (index === 0 || index === seq.length - 1 || near);
+    const closing = seq.length > 2 && (index === 0 || index === seq.length - 1);
     if (closing ? crossesItself(seq, true) : crossesItself([...seq, event.mapCoords], false)) return;
     super.handleClick(event, props);
   }

@@ -109,6 +109,10 @@ export function completeItem(item: SceneItem, zoom: number): SceneItem {
   return done;
 }
 
+/** The items of a loaded scene, with a cell's index and an area's outline filled in where a hand-edited file left them out. */
+export const completeLoaded = (items: SceneItem[], zoom: number): SceneItem[] =>
+  items.map((i) => ((i.component === "cell" && !i.cell) || (i.component.startsWith("area-") && !i.polygon) ? completeItem(i, zoom) : i));
+
 /** The items after one operation; an operation on an item that is not there changes nothing. */
 export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneItem[] {
   switch (op.op) {
@@ -117,7 +121,7 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
     case "delete":
       return items.filter((i) => i.id !== op.id);
     case "load":
-      return op.scene.items;
+      return completeLoaded(op.scene.items, zoom);
     case "view":
       return items;
     case "shape":

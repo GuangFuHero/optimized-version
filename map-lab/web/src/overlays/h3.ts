@@ -1,4 +1,4 @@
-import { getHexagonAreaAvg, latLngToCell, polygonToCells } from "h3-js";
+import { getHexagonAreaAvg, getHexagonEdgeLengthAvg, latLngToCell, polygonToCells } from "h3-js";
 import type { CellItem } from "./cells.ts";
 import type { SceneItem } from "./scene.ts";
 
@@ -48,6 +48,10 @@ export const GRID_CELL_CAP = 1500;
 export function gridCells(bounds: { west: number; south: number; east: number; north: number }, resolution: number): string[] | null {
   const km2 = Math.max(0, bounds.east - bounds.west) * 111.32 * Math.cos(((bounds.north + bounds.south) / 2) * (Math.PI / 180)) * Math.max(0, bounds.north - bounds.south) * 110.57;
   if (km2 / getHexagonAreaAvg(resolution, "km2") > GRID_CELL_CAP) return null;
-  const { west, south, east, north } = bounds;
+  // polygonToCells keeps the cells whose centre is inside, so the box grows by a cell edge to leave no gap at the view's edge.
+  const edge = getHexagonEdgeLengthAvg(resolution, "km");
+  const dLat = edge / 110.57;
+  const dLng = edge / (111.32 * Math.cos(((bounds.north + bounds.south) / 2) * (Math.PI / 180)));
+  const [west, south, east, north] = [bounds.west - dLng, bounds.south - dLat, bounds.east + dLng, bounds.north + dLat];
   return polygonToCells([[[west, south], [east, south], [east, north], [west, north], [west, south]]], resolution, true);
 }

@@ -30,6 +30,13 @@ describe("operations on the placed items", () => {
     const scene = { version: 1 as const, view: GUANGFU, items: [item("z", "draft-point")] };
     expect(applyOp([item("a", "building")], { op: "load", scene }, 16)).toEqual(scene.items);
   });
+  it("load fills in what a hand-edited scene left out: a cell's index, an area's outline", () => {
+    const scene = { version: 1 as const, view: GUANGFU, items: [item("c", "cell"), item("a", "area-team"), { ...item("k", "cell"), cell: "884ba35859fffff" }] };
+    const [cell, area, kept] = applyOp([], { op: "load", scene }, 16);
+    expect(cell.cell).toBe("884ba35859fffff");
+    expect(area.polygon).toHaveLength(5);
+    expect(kept.cell).toBe("884ba35859fffff");
+  });
 });
 
 describe("clustering (80 px radius, tone by majority, selected and standalone kinds stay out)", () => {
