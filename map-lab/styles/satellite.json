@@ -81,7 +81,7 @@
       "type": "raster",
       "source": "photo",
       "paint": {
-        "raster-saturation": -0.4
+        "raster-saturation": -0.6
       }
     },
     {

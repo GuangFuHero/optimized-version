@@ -34,6 +34,6 @@ export function toSatellite<T extends { name?: string; sprite?: string; sources:
     name: "map-lab satellite",
     sprite: "/assets/sprites/v4/dark",
     sources: { ...style.sources, photo: PHOTO_SOURCE },
-    layers: [{ id: "background", type: "background", paint: { "background-color": SEA } }, { id: "photo", type: "raster", source: "photo", paint: { "raster-saturation": -0.4 } }, ...layers],
+    layers: [{ id: "background", type: "background", paint: { "background-color": SEA } }, { id: "photo", type: "raster", source: "photo", paint: { "raster-saturation": -0.6 } }, ...layers],
   };
 }
