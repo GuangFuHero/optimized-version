@@ -6,6 +6,7 @@ import { rgba, type OverlayStyle } from "./style.ts";
 const HATCH_SCALE = 2;
 
 export interface AreaItem {
+  id?: string;
   /** Outer ring, closed or not. */
   polygon: [number, number][];
   kind: "hazard" | "team" | "mark";
@@ -42,6 +43,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       stroked: true,
       filled: true,
       lineWidthUnits: "pixels",
+      pickable: true,
       getFillColor: (i) => {
         const z = zoneStyle(i);
         return rgba(z.color, i.hidden ? a.hidden.fillAlpha : i.dimmed ? z.dimmedFillAlpha : z.fillAlpha);
@@ -62,6 +64,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       stroked: true,
       filled: true,
       lineWidthUnits: "pixels",
+      pickable: true,
       getFillColor: (i) => rgba(a.hazard.stripe, i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha),
       getLineColor: rgba(a.hazard.edge, a.hazard.edgeAlpha),
       getLineWidth: (i) => (i.highlighted ? a.hazard.highlightedWidth : a.hazard.edgeWidth),

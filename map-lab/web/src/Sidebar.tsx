@@ -27,6 +27,8 @@ interface Props {
   onStyle(style: StyleSpecification): void;
   /** A style file that changed on disk; `seq` tells repeated changes of the same file apart. */
   changedStyle: { name: string; seq: number } | null;
+  /** A basemap style to switch to (a scene was loaded); `seq` tells repeated requests apart. */
+  requestedStyle: { name: string; seq: number } | null;
   onState(state: SidebarState): void;
   terrain: TerrainState;
   onTerrain(terrain: TerrainState): void;
@@ -38,7 +40,7 @@ interface Props {
   gpu: GpuReport | null;
 }
 
-export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, contours, onContours, gpuRequested, gpu }: Props) {
+export function Sidebar({ onStyle, changedStyle, requestedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, contours, onContours, gpuRequested, gpu }: Props) {
   const editor = useRef<EditorHandle>(null);
   const [names, setNames] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -56,6 +58,10 @@ export function Sidebar({ onStyle, changedStyle, onState, terrain, onTerrain, sa
       setSelected(all.includes("light") ? "light" : (all[0] ?? null));
     });
   }, []);
+
+  useEffect(() => {
+    if (requestedStyle) setSelected(requestedStyle.name);
+  }, [requestedStyle]);
 
   // The text a preset load put in the editor: it is applied at once, unlike typed text.
   const loadedText = useRef<string | null>(null);

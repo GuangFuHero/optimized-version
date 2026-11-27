@@ -5,6 +5,8 @@ import { getIn, rgba, type OverlayStyle } from "./style.ts";
 type LngLat = [number, number];
 
 export interface PinItem {
+  /** The scene item it stands for, which picking gives back. */
+  id?: string;
   position: LngLat;
   label: string;
   kind: "ticket-urgent" | "ticket-in-progress" | "station";
@@ -13,12 +15,16 @@ export interface PinItem {
   selected?: boolean;
 }
 export interface BuildingItem {
+  /** The scene item it stands for, which picking gives back. */
+  id?: string;
   position: LngLat;
   label: string;
   /** Open tickets in the building; 0 shows 「看各樓層」. */
   tickets: number;
 }
 export interface TeardropItem {
+  /** The scene item it stands for, which picking gives back. */
+  id?: string;
   position: LngLat;
   shape: "drop" | "square" | "dot" | "station";
   /** A key of `teardrop.colors` (`priority.critical`, `stationType.shelter`, `spaceEmpty`), or a colour of its own. */
@@ -28,6 +34,8 @@ export interface TeardropItem {
   dimmed?: boolean;
 }
 export interface DraftPointItem {
+  /** The scene item it stands for, which picking gives back. */
+  id?: string;
   position: LngLat;
 }
 
@@ -46,6 +54,7 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
     getIcon: ({ sprite: s }) => ({ url: s.url, width: s.width, height: s.height, anchorX: s.anchorX, anchorY: s.anchorY }),
     getSize: (d) => d.sprite.size,
     sizeUnits: "pixels",
+    pickable: true,
   });
 }
 
@@ -127,7 +136,7 @@ export function buildingLayers(items: BuildingItem[], style: OverlayStyle) {
   };
   const cards = items.map(cardOf);
   const labels = cards.map((c) => ({ position: c.item.position, text: fit(c.item.label, style), border: pin.label.borderTicket, top: c.height + pin.label.gap - c.anchorY }));
-  return [icons("overlay-buildings", cards.map((c) => ({ ...c, position: c.item.position })), (c) => c.sprite), pills("overlay-building-labels", labels, style)];
+  return [icons("overlay-buildings", cards.map((c) => ({ ...c.item, card: c })), (b) => b.card.sprite), pills("overlay-building-labels", labels, style)];
 }
 
 /** The path of the teardrop: a circle with its lower-left corner square, to be rotated -45° so the point faces down. */

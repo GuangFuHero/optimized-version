@@ -2,6 +2,7 @@ import type { TerrainState } from "./elevation.ts";
 import type { GpuReport } from "./gpu.ts";
 import type { View } from "./hash.ts";
 import type { LayerRow } from "./layers.ts";
+import type { SceneItem } from "./overlays/scene.ts";
 import type { Problem } from "./problems.ts";
 
 // The layout switches to its phone form at this width; see the media query in app.css.
@@ -38,6 +39,8 @@ export interface Environment {
 
 export type LiveState = SidebarState &
   MapState & {
+    /** The overlay items placed on the map (see overlays/scene.ts). */
+    scene?: { items: SceneItem[]; selectedId: string | null; clusterAppearance: "gradient" | "solid" };
     canvas: Environment["canvas"];
     device: "phone" | "desktop";
     clientId: string;

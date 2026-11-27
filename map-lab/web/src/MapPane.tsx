@@ -7,7 +7,9 @@ import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
 import { createMapLayers } from "./mapLayers.ts";
-import { allSamples, createOverlayLayers, loadOverlayStyle, sampleProjector, type OverlayStyle } from "./overlays/index.ts";
+import { DRAG_TYPE } from "./ComponentPanel.tsx";
+import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
+import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportFor, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
 import { planAfterDeviceFailure, planGpu, probeWebGpu, reportGpu, type GpuChoice, type GpuPlan, type GpuReport } from "./gpu.ts";
 import { ShareView } from "./ShareView.tsx";
@@ -23,7 +25,6 @@ const SETTLE_MS = 50;
 // Duration of the animated 3D and reset-north moves.
 const TRANSITION_MS = 1000;
 
-const views = [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true } })];
 
 interface Props {
   style: StyleSpecification | null;
@@ -35,8 +36,14 @@ interface Props {
   onGpu(report: GpuReport): void;
   /** A view the supervisor asked to fly to; `seq` tells repeated requests for the same view apart. */
   goto: { view: View; seq: number } | null;
-  /** Counts the server's reports that the overlay style file changed. */
-  overlaysSeq: number;
+  overlayStyle: OverlayStyle | null;
+  /** The placed overlay items, which one is picked, and how clusters look. */
+  items: SceneItem[];
+  selectedId: string | null;
+  clusterAppearance: "gradient" | "solid";
+  onSelect(id: string | null): void;
+  onMove(id: string, position: [number, number]): void;
+  onPlace(component: ComponentKey, position: [number, number]): void;
   getState(): LiveState | null;
   onState(state: MapState): void;
 }
@@ -45,7 +52,7 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlaysSeq, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlayStyle, items, selectedId, clusterAppearance, onSelect, onMove, onPlace, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
   const [plan, setPlan] = useState<GpuPlan | null>(null);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
@@ -57,17 +64,29 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   // The ground height under the view centre, in meters; the camera orbits that point when terrain is on.
   const [groundHeight, setGroundHeight] = useState(0);
   const elevationPending = useRef(false);
-  // Temporary: `?overlays` draws the app's map overlays (made-up samples, see overlays/samples.ts) from the overlay style file, which is read again whenever it changes.
-  const showOverlays = new URLSearchParams(window.location.search).has("overlays");
-  const [overlayStyle, setOverlayStyle] = useState<OverlayStyle | null>(null);
-  useEffect(() => {
-    if (showOverlays) loadOverlayStyle().then(setOverlayStyle);
-  }, [showOverlays, overlaysSeq]);
+  const clusterZoom = Math.floor(viewState.zoom);
   const layers = useMemo(() => {
     if (!style) return [];
     const basemap = createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
-    return overlayStyle ? [...basemap, ...createOverlayLayers(allSamples(sampleProjector()), overlayStyle)] : basemap;
-  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle]);
+    if (!overlayStyle) return basemap;
+    return [...basemap, ...createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: clusterZoom, clusterAppearance }), overlayStyle)];
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, items, selectedId, clusterZoom, clusterAppearance]);
+
+  // Pointer positions are pixels from the canvas's top left; the position is where the (flat) map has that pixel.
+  const viewportNow = () => {
+    const canvas = deckRef.current!.deck!.getCanvas()!;
+    return viewportFor(viewState, { width: canvas.clientWidth, height: canvas.clientHeight });
+  };
+  // The map does not pan while the pointer is over a placed item: a drag then moves the item.
+  const [overItem, setOverItem] = useState(false);
+  const views = useMemo(() => [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true, dragPan: !overItem } })], [overItem]);
+  const dragging = useRef<{ id: string; grab: [number, number] } | null>(null);
+  const drop = (event: React.DragEvent) => {
+    const component = event.dataTransfer.getData(DRAG_TYPE) as ComponentKey;
+    if (!component) return;
+    const box = deckRef.current!.deck!.getCanvas()!.getBoundingClientRect();
+    onPlace(component, pointerPosition(viewportNow(), event.clientX - box.left, event.clientY - box.top));
+  };
 
   useEffect(() => {
     probeWebGpu(navigator, window.isSecureContext).then((probe) => setPlan(planGpu(gpuRequested, probe)));
@@ -158,7 +177,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   };
 
   return (
-    <div className="map">
+    <div className="map" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
       {plan && (
         <DeckGL
           key={plan.type}
@@ -188,6 +207,26 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
             markLoading();
           }}
           onAfterRender={afterRender}
+          onHover={(info) => setOverItem(pickedId(info.object) !== null)}
+          onClick={(info) => void onSelect(pickedId(info.object))}
+          onDragStart={(info, event) => {
+            const id = pickedId(info.object);
+            const item = items.find((i) => i.id === id);
+            if (!item) return false;
+            dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };
+            onSelect(item.id);
+            return true;
+          }}
+          onDrag={(info) => {
+            if (!dragging.current) return false;
+            onMove(dragging.current.id, draggedPosition(viewportNow(), dragging.current.grab, info.x, info.y));
+            return true;
+          }}
+          onDragEnd={() => {
+            const was = dragging.current;
+            dragging.current = null;
+            return !!was;
+          }}
         />
       )}
       <div className="map-overlay">

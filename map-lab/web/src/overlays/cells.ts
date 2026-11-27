@@ -4,6 +4,7 @@ import { cellToLatLng } from "h3-js";
 import { rgba, type OverlayStyle } from "./style.ts";
 
 export interface CellItem {
+  id?: string;
   /** The H3 index. */
   cell: string;
   count: number;
@@ -45,6 +46,7 @@ export function cellLayers(items: CellItem[], style: OverlayStyle) {
       filled: true,
       stroked: true,
       extruded: false,
+      pickable: true,
       lineWidthUnits: "pixels",
       getFillColor: (i) => rgba(tone(i).fill, i.selected ? c.selected.fillAlpha : c.fillAlpha),
       getLineColor: (i) => rgba(tone(i).edge),

@@ -10,6 +10,8 @@ import { causeLine, describeRenderFailure, looksLikeCause } from "../src/renderF
 import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setContours, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
+// The components panel beside the map (not shown on a phone).
+const PANEL_WIDTH = 240;
 const PHONE_SIDEBAR_SHARE = 0.45;
 
 const { values, positionals } = parseArgs({
@@ -20,6 +22,8 @@ const { values, positionals } = parseArgs({
     // A JSON file of {layer id: visible}, and a buildings source id, applied to the style text as the sidebar would.
     toggles: { type: "string" },
     "building-source": { type: "string" },
+    // A scene file (overlays placed on the map) to draw.
+    scene: { type: "string" },
     width: { type: "string" },
     height: { type: "string" },
     url: { type: "string", default: "http://localhost:15790/" },
@@ -33,7 +37,7 @@ const { values, positionals } = parseArgs({
 const backend = parseBackendOption(values.backend);
 const [statePath, outPath] = positionals;
 if (!statePath || !outPath) {
-  console.error("usage: render <state.json> <out.png> [--style <file>] [--width W --height H] [--url URL] [--gpu] [--backend webgpu|webgl] [--page]");
+  console.error("usage: render <state.json> <out.png> [--style <file>] [--scene <file>] [--width W --height H] [--url URL] [--gpu] [--backend webgpu|webgl] [--page]");
   process.exit(2);
 }
 
@@ -55,7 +59,7 @@ if (problems.length > 0) {
 // The state's canvas is the map alone; the viewport adds the sidebar, which sits beside the map or above it.
 const { canvas } = state;
 const phone = state.device === "phone";
-const width = Number(values.width ?? (phone ? canvas.width : canvas.width + SIDEBAR_WIDTH));
+const width = Number(values.width ?? (phone ? canvas.width : canvas.width + SIDEBAR_WIDTH + PANEL_WIDTH));
 const height = Number(values.height ?? (phone ? Math.round(canvas.height / (1 - PHONE_SIDEBAR_SHARE)) : canvas.height));
 
 const browser = await launchBrowser(values.gpu! || backend === "webgpu");
@@ -74,6 +78,10 @@ try {
     (url) => /^\/style\/[^/]+$/.test(url.pathname),
     (route) => (route.request().method() === "GET" ? route.fulfill({ body: styleText, contentType: "application/json" }) : route.continue()),
   );
+  if (values.scene) {
+    const scene = JSON.parse(readFileSync(values.scene, "utf8"));
+    await page.addInitScript((scene) => ((globalThis as any).__initialScene = scene), scene);
+  }
   await page.goto(appUrl(values.url!, backend, formatHash(state.view)));
   await waitForMap(page);
   await setSampleAreas(page, state.sampleAreas ?? true);
