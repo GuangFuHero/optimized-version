@@ -50,7 +50,7 @@ def create_app(config: Config) -> FastAPI:
                     app.state.readers[name] = XYZReader(source.location, xyz_client, limiter, source.maxzoom, source.blank)
                 watchers = [
                     asyncio.create_task(watch_styles(config.styles_dir, hub)),
-                    asyncio.create_task(watch_styles(overlays_dir, hub, event="overlays")),
+                    asyncio.create_task(watch_styles(config.overlays_dir, hub, event="overlays")),
                 ]
                 try:
                     yield
@@ -59,7 +59,6 @@ def create_app(config: Config) -> FastAPI:
                         watcher.cancel()
 
     hub = Hub()
-    overlays_dir = config.overlays_dir
     app = FastAPI(lifespan=lifespan)
     app.state.hub = hub
     app.include_router(create_live_router(config.live_dir, hub))
@@ -182,7 +181,7 @@ def create_app(config: Config) -> FastAPI:
             files[-1].unlink()
 
     add_json_files("style", config.styles_dir, config.live_dir / "style-history")
-    add_json_files("overlays", overlays_dir, config.live_dir / "overlays-history")
+    add_json_files("overlays", config.overlays_dir, config.live_dir / "overlays-history")
     add_json_files("scenes", config.live_dir / "scenes", config.live_dir / "scenes-history")
 
     @app.get("/assets/{path:path}")

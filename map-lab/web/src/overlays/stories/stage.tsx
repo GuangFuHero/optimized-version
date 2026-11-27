@@ -47,17 +47,20 @@ interface Props {
 export function Stage({ args, initialArgs, backdrop, data }: Props) {
   const [saved, setSaved] = useState<OverlayStyle>(BUNDLED_STYLE);
   const [status, setStatus] = useState("");
+  // The args the file already has: a control only counts as moved when it differs from these, and a save makes the saved args the new ones.
+  const [baseline, setBaseline] = useState(initialArgs);
   useEffect(() => void loadOverlayStyle().then(setSaved), []);
-  const style = useMemo(() => withControls(saved, args, initialArgs), [saved, args, initialArgs]);
+  const style = useMemo(() => withControls(saved, args, baseline), [saved, args, baseline]);
   const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
   const layers = useMemo(() => createOverlayLayers(data(sampleProjector(), samples), style), [style, JSON.stringify(samples)]);
   const image = BACKDROPS[backdrop];
   const save = async () => {
     try {
       // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edits go onto what is there now.
-      const latest = withControls(await loadOverlayStyle(), args, initialArgs);
+      const latest = withControls(await loadOverlayStyle(), args, baseline);
       await saveOverlayStyle(latest);
       setSaved(latest);
+      setBaseline(args);
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));
