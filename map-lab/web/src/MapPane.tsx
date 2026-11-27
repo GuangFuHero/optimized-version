@@ -102,10 +102,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   // Drawing a new area, or editing the picked one: handles over everything else.
   const picked = items.find((i) => i.id === selectedId);
   const editing = drawing ? "draw" : picked?.polygon ? "edit" : null;
-  const editLayers = useMemo(
-    () => (editing && overlayStyle ? areaEditLayers({ style: overlayStyle, mode: editing, ring: closeRing(picked?.polygon ?? []), invalid: invalidId === picked?.id, onDrawn, onReshape, onCancel: onCancelDrawing }) : []),
-    [editing, overlayStyle, picked?.polygon, picked?.id, invalidId, onDrawn, onReshape, onCancelDrawing],
-  );
+  const editLayers = editing && overlayStyle ? areaEditLayers({ style: overlayStyle, mode: editing, ring: closeRing(picked?.polygon ?? []), invalid: invalidId === picked?.id, onDrawn, onReshape, onCancel: onCancelDrawing }) : [];
 
   // Pointer positions are pixels from the canvas's top left; the position is where the (flat) map has that pixel.
   const viewportNow = () => {

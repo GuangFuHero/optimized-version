@@ -143,6 +143,14 @@ class MapLab:
     async def saved_text(self, name: str) -> str:
         return (await self.request("GET", f"/style/{name}")).text
 
+    async def require_item(self, id: str) -> None:
+        """Fails unless the open page reports an item with this id (it reports a moment after a change, so a just-placed item may not be there yet)."""
+        state = await self.state_or_none()
+        if state is None:
+            raise ToolError("no browser has reported its state yet: open the app")
+        if id not in [item["id"] for item in (state.get("scene") or {}).get("items", [])]:
+            raise ToolError(f"no placed item {id!r}: list_items shows the ids")
+
     async def scene_ops(self, ops: list[dict]) -> int:
         """Sends operations to the open map-lab pages, which apply them to the scene; fails when no page is open."""
         clients = (await self.request("PUT", "/live/scene-ops", json=ops)).json()["clients"]
@@ -335,12 +343,14 @@ def create_mcp(lab: MapLab) -> FastMCP:
     @mcp.tool(name="maplab_move_item")
     async def move_item(id: str, longitude: float, latitude: float) -> str:
         """Moves a placed item to a point (an area moves as a whole; a cell snaps to the cell there). MOVES AN ITEM in every open tab."""
+        await lab.require_item(id)
         await lab.scene_ops([{"op": "move", "id": id, "position": [longitude, latitude]}])
         return f"moved {id}"
 
     @mcp.tool(name="maplab_delete_item")
     async def delete_item(id: str) -> str:
         """Deletes a placed item. DELETES AN ITEM in every open tab."""
+        await lab.require_item(id)
         await lab.scene_ops([{"op": "delete", "id": id}])
         return f"deleted {id}"
 

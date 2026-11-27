@@ -320,6 +320,11 @@ async def test_items_are_placed_moved_and_deleted_through_the_open_page(session)
     drained = events(session)
     result = await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6, label="供水站", station_type="water")
     item_id = text_of(result)
+    assert (await call(session, "move_item", id=item_id, longitude=1, latitude=1)).isError  # the page has not reported it yet
+    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": item_id, "component": "pin-station"}]}})
+    for tool in ("move_item", "delete_item"):
+        refused = await call(session, tool, id="nope", **({"longitude": 1, "latitude": 1} if tool == "move_item" else {}))
+        assert refused.isError and "no placed item" in text_of(refused)
     await call(session, "move_item", id=item_id, longitude=121.5, latitude=23.7)
     await call(session, "delete_item", id=item_id)
     ops = [data["ops"][0] for event, data in drained() if event == "scene"]

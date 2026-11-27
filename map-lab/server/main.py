@@ -158,7 +158,7 @@ def create_app(config: Config) -> FastAPI:
             return FileResponse(path, media_type="application/json")
 
         @app.put(f"/{prefix}/{{name}}", status_code=204)
-        async def put_file(name: str, style: dict = Body(...)):
+        async def put_file(name: str, data: dict = Body(...)):
             path = file_path(name)
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.is_file():
@@ -169,7 +169,7 @@ def create_app(config: Config) -> FastAPI:
                     counter += 1
                     target = history_dir / f"{name}-{stamp()}-{counter}.json"
                 write_atomic(target, path.read_bytes())
-            text = json.dumps(style, indent=2, ensure_ascii=False) + "\n"
+            text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
             write_atomic(path, text.encode())
 
         @app.post(f"/{prefix}/{{name}}/undo", status_code=204)
