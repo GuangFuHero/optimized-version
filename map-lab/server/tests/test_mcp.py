@@ -87,7 +87,7 @@ async def test_every_tool_is_listed_with_a_description(session):
         "set_layer_property", "put_style", "undo_style", "goto", "render",
         "list_items", "place_item", "move_item", "delete_item", "get_overlay_style", "set_overlay_style",
         "undo_overlay_style", "list_scenes", "save_scene", "load_scene",
-        "draw_area", "place_cell", "set_guest_view", "set_h3_grid",
+        "draw_area", "set_guest_view", "set_h3_grid",
     )}
     for name in ("set_layer_property", "put_style", "undo_style"):
         assert "CHANGES A STYLE FILE" in tools[f"maplab_{name}"].description
@@ -411,7 +411,7 @@ async def test_the_guest_view_and_the_grid_are_switched_and_a_cell_is_placed(ses
     drained = events(session)
     await call(session, "set_guest_view", on=True)
     await call(session, "set_h3_grid", on=False)
-    cell_id = text_of(await call(session, "place_cell", longitude=121.4, latitude=23.6, count=9, urgent=True))
+    cell_id = text_of(await call(session, "place_item", component="cell", longitude=121.4, latitude=23.6, count=9, urgent=True))
     ops = [data["ops"][0] for event, data in drained() if event == "scene"]
     assert ops[0] == {"op": "view", "guestView": True} and ops[1] == {"op": "view", "h3Grid": False}
     assert ops[2] == {"op": "place", "item": {"id": cell_id, "component": "cell", "position": [121.4, 23.6], "count": 9, "urgent": True}}

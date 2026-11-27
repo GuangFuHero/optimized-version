@@ -323,7 +323,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
         urgent: bool | None = None,
         color: str | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour; `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is snapped, in the browser, to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color}
@@ -362,13 +362,6 @@ def create_mcp(lab: MapLab) -> FastMCP:
         item = {"id": uuid.uuid4().hex[:8], "component": f"area-{kind}", "position": [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2], "polygon": ring}
         if label is not None:
             item["label"] = label
-        await lab.scene_ops([{"op": "place", "item": item}])
-        return item["id"]
-
-    @mcp.tool(name="maplab_place_cell")
-    async def place_cell(longitude: float, latitude: float, count: int = 5, urgent: bool = False) -> str:
-        """Places a 「N 求助」 H3 cell on HC's map and returns its id. PLACES A CELL in every open tab. The point is snapped, in the browser, to the H3 cell under it at the resolution the backend uses for the map's current zoom (resolution 8 at the site's default zoom, coarser zoomed out); `count` is the number written in it and `urgent` makes it red."""
-        item = {"id": uuid.uuid4().hex[:8], "component": "cell", "position": [longitude, latitude], "count": count, "urgent": urgent}
         await lab.scene_ops([{"op": "place", "item": item}])
         return item["id"]
 

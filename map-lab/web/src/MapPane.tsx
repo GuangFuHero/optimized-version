@@ -224,7 +224,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
             else console.error(error);
           }}
           views={views}
-          // deck.gl's picking pass fails on draped layers, and the app never picks.
+          // deck.gl's picking pass fails on draped layers, so with terrain on nothing can be picked: placed items cannot be selected or dragged.
           _pickable={!terrain.on}
           viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
           layers={[...layers, ...(terrain.on ? drapeOnTerrain(editLayers, terrain.exaggeration) : editLayers)]}

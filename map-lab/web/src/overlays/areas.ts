@@ -1,5 +1,6 @@
 import { FillStyleExtension, PathStyleExtension } from "@deck.gl/extensions";
 import { PolygonLayer, TextLayer } from "@deck.gl/layers";
+import { ringCentre } from "./geometry.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
 /** deck.gl draws a hatch at half the pixel size it is given (measured against the app's 8 px stripes), so the style's px are doubled. */
@@ -19,13 +20,6 @@ export interface AreaItem {
   dimmed?: boolean;
   /** The outline crosses itself (while being edited): drawn red. */
   invalid?: boolean;
-}
-
-/** The middle of the ring's bounding box, where the area's label sits (the app searches for a free spot; a story has no need). */
-export function labelPoint(ring: [number, number][]): [number, number] {
-  const xs = ring.map((p) => p[0]);
-  const ys = ring.map((p) => p[1]);
-  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
 }
 
 /**
@@ -83,7 +77,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
     new TextLayer<AreaItem>({
       id: "overlay-area-labels",
       data: items,
-      getPosition: (i) => labelPoint(i.polygon),
+      getPosition: (i) => ringCentre(i.polygon),
       getText: (i) => i.label,
       getSize: label.textSize,
       getColor: rgba(label.textColor),
