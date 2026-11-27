@@ -29,7 +29,6 @@ const SETTLE_MS = 50;
 // Duration of the animated 3D and reset-north moves.
 const TRANSITION_MS = 1000;
 
-
 interface Props {
   style: StyleSpecification | null;
   terrain: TerrainState;

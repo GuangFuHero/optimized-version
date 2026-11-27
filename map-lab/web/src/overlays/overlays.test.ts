@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
-import { allSamples, SAMPLES, sampleProjector } from "./samples.ts";
+import { SAMPLES, sampleProjector } from "./samples.ts";
 
 const at = sampleProjector();
 const decoded = (url: string) => decodeURIComponent(url);
@@ -26,10 +26,6 @@ describe("every component builds layers from the style", () => {
     for (const layer of layers) expect(layer.props.data, layer.id).toBeDefined();
     const filled = layers.filter((l) => (l.props.data as unknown[]).length > 0);
     expect(filled.length).toBeGreaterThan(0);
-  });
-  it("all the groups together, each layer once", () => {
-    const ids = createOverlayLayers(allSamples(at), BUNDLED_STYLE).map((l) => l.id);
-    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

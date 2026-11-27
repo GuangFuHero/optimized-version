@@ -72,13 +72,3 @@ export const SAMPLES = {
     return { cells: [first, ...ring].map((cell, i) => ({ cell, count: counts[i], urgent: i === 2 || i === 5, selected: i === 1 })) };
   },
 };
-
-/** The six sample groups on a grid of boards one stage apart (3 wide), for map-lab's sample switch: the middle of the top row is the pins board, at `SAMPLE_VIEW`. */
-export function allSamples(at: At): OverlayData {
-  const merged: Record<string, unknown[]> = {};
-  Object.values(SAMPLES).forEach((make, i) => {
-    const part = make((dx, dy) => at(dx + ((i % 3) - 1) * SAMPLE_SIZE.width, dy + Math.floor(i / 3) * SAMPLE_SIZE.height));
-    for (const [key, list] of Object.entries(part)) merged[key] = [...(merged[key] ?? []), ...(list as unknown[])];
-  });
-  return merged as OverlayData;
-}
