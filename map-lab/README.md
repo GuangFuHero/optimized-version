@@ -441,7 +441,7 @@ The markers, clusters, areas and H3 cells of the main app's map, drawn as deck.g
 
 `overlays/app.json` has one entry per component: `font`, `shadow`, `pin` (with `ticket`, `station`, `selected`, `label`), `building`, `teardrop` (sizes per shape and the colour tables for priority and station type), `draftPoint`, `cluster`, `area` (`hazard`, `team`, `mark`, `hidden`, `label`) and `cell`. Values are the app's (design tokens resolved to hex; text sizes are the site's tablet step, `displayTextSize`).
 
-The server serves it at `GET/PUT /overlays/app` (the same save, history and undo code as `/style/{name}`; history under `data/live/overlays-history/`, `POST /overlays/app/undo`) and sends an `overlays` event when the file changes. map-lab draws a made-up sample of every component when opened with `?overlays` (the six sample boards sit side by side, one screen apart, around Guangfu 23.6446/121.4099 at zoom 16.5) and reads the file again on each event. Not draped on terrain yet.
+The server serves it at `GET/PUT /overlays/app` (the same save, history and undo code as `/style/{name}`; history under `data/live/overlays-history/`, `POST /overlays/app/undo`) and sends an `overlays` event when the file changes. map-lab draws the placed overlay items from it (see the next section) and reads the file again on each event. Not draped on terrain yet.
 
 Storybook (v10, Vite 8, React 19) runs on 16795 with one story per component group, a Backdrop toolbar (crops of the light, dark and satellite basemaps in `web/src/overlays/stories/backdrops/`, made with `render.ts` at 960×540) and controls for colour, alpha, size, width, dash and sample text and counts. **Save** writes the edited values to `overlays/app.json` through the server:
 
@@ -452,6 +452,18 @@ npx pnpm@11.24.0 check-stories [--shot <story id>=<file>]          # every story
 ```
 
 Pictures: `docs/screenshots/m-overlays-storybook-pins.png` and `m-overlays-storybook-areas.png`.
+
+### The test bed in map-lab: components panel, clusters, scenes
+
+The right panel lists the components with a preview each (the shared code's own icon). Drag one onto the map to place it where the pointer is; drag a placed item to move it (the map does not pan while the pointer is over an item), click it to pick it (the picked state of a pin, teardrop, cell or area is drawn), **Delete** key or the panel's button to delete it. Placing and moving use the flat map's pixel-to-position maths, so on tilted 3D terrain they land off the pointer (and picking is off while terrain is on).
+
+Clusters form from the placed pins and teardrops, as in the app: pins and teardrops cluster; buildings, cells, areas and the picked pin do not; a cluster joins members within 80 px (leaflet.markercluster's default radius, which `rescue-map-canvas` leaves unchanged; here `supercluster` with radius 80 at deck.gl's 512 px world) at every zoom (the app sets no `clusterMaxZoom`); the tone is `resolveClusterTone` (station when stations are at least half the members, else ticket), or the admin `solid` disc (the panel's Clusters select); the size is by count (under 10, under 100, more). `supercluster` groups hierarchically where markercluster groups on a grid, so the clusters are alike but not identical, and the spiderfy at the deepest zoom is not ported.
+
+A scene is `{version: 1, view: {longitude, latitude, zoom, bearing, pitch}, style: <basemap style name>, clusterAppearance: "gradient" | "solid", items: [...]}`; an item is `{id, component, position: [lng, lat], ...}` with `label`, `tickets`, `stationType`, `count`, `urgent`, `color`, `polygon` (an area's ring) and `cell` (an H3 index) as the component needs. The panel's Scenes box saves to and loads from `data/live/scenes/<name>.json` (`GET /scenes`, `GET/PUT /scenes/<name>`, with history and undo like the styles). `overlays/scene-sample.json` is a committed sample (every point, cluster and area component over Guangfu at zoom 16); draw it with `node scripts/render.ts <state.json> <out.png> --scene ../overlays/scene-sample.json`.
+
+The MCP server has `maplab_list_items`, `maplab_place_item`, `maplab_move_item`, `maplab_delete_item` (they send operations to the open page through `PUT /live/scene-ops`, which the page applies and reports back in its live state), `maplab_get_overlay_style`, `maplab_set_overlay_style`, `maplab_undo_overlay_style`, `maplab_list_scenes`, `maplab_save_scene` and `maplab_load_scene`.
+
+Pictures: `docs/screenshots/m-overlays-scene-{light,dark,satellite}.png`.
 
 ## Screenshots
 
