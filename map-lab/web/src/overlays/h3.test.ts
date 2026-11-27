@@ -12,7 +12,7 @@ describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => 
     expect(zoomToH3Resolution(zoom)).toBe(resolution);
     expect(coarseResolution(zoom)).toBe(coarse);
   });
-  it("a fractional zoom rounds, as Python's round does away from a tie", () => {
+  it("a fractional zoom rounds to the nearest resolution", () => {
     expect(zoomToH3Resolution(11.5)).toBe(7);
     expect(zoomToH3Resolution(12.5)).toBe(8);
     expect(zoomToH3Resolution(13.4)).toBe(8);

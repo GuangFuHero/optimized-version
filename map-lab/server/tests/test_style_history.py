@@ -12,7 +12,7 @@ def client(tmp_path):
     styles = tmp_path / "styles"
     styles.mkdir()
     (styles / "light.json").write_text('{"version": 8, "name": "one"}\n')
-    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
+    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test", tmp_path / "overlays")
     with TestClient(create_app(config)) as client:
         client.root = tmp_path
         yield client

@@ -93,6 +93,7 @@ def app_client(tmp_path):
         cache_dir=tmp_path / "cache",
         styles_dir=tmp_path / "styles",
         live_dir=tmp_path / "live",
+        overlays_dir=tmp_path / "overlays",
         upstream_concurrency=8,
         user_agent="test",
     )

@@ -47,7 +47,7 @@ async def session(tmp_path):
     (styles / "muted.json").write_text(json.dumps({**STYLE, "name": "muted"}, indent=2) + "\n")
     (tmp_path / "overlays").mkdir()
     (tmp_path / "overlays" / "app.json").write_text(json.dumps({"pin": {"size": 36, "label": {"textSize": 13, "background": "#FFFFFF"}}}) + "\n")
-    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
+    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test", tmp_path / "overlays")
     app = create_app(config)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         lab = FakeRenderLab(client, "http://web/")
@@ -326,6 +326,7 @@ async def test_items_are_placed_moved_and_deleted_through_the_open_page(session)
     assert ops[0] == {"op": "place", "item": {"id": item_id, "component": "pin-station", "position": [121.4, 23.6], "label": "供水站", "stationType": "water"}}
     assert ops[1:] == [{"op": "move", "id": item_id, "position": [121.5, 23.7]}, {"op": "delete", "id": item_id}]
     assert (await call(session, "place_item", component="nope", longitude=1, latitude=1)).isError
+    assert "polygon" not in (await session.list_tools()).tools[[t.name for t in (await session.list_tools()).tools].index("maplab_place_item")].inputSchema["properties"]
 
 
 @pytest.mark.anyio
@@ -404,6 +405,7 @@ async def test_the_guest_view_and_the_grid_are_switched_and_a_cell_is_placed(ses
         ([[0, 0], [2, 0], [1, 0], [1, 1]], True),  # an edge folded back along its neighbour
         ([[0, 0], [1, 0], [2, 0], [2, 2], [0, 2]], False),  # three corners in a line, as a bend of 180 degrees
         ([[0, 0], [4, 0], [4, 4], [2, 4], [2, 1], [1, 1], [1, 4], [0, 4]], False),  # a U shape
+        ([[0, 0], [4, 4]], False),  # two corners: no area, no crossing (the web rule agrees)
     ],
 )
 def test_crossing_detection_matches_the_web_rule(points, crosses):

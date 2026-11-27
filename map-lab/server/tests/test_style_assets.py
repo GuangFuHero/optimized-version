@@ -27,7 +27,7 @@ def client(tmp_path, monkeypatch):
     styles.mkdir()
     (styles / "light.json").write_text('{"version": 8}')
     (styles / "dark.json").write_text("{}")
-    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
+    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test", tmp_path / "overlays")
     with TestClient(create_app(config)) as client:
         client.calls = calls
         yield client

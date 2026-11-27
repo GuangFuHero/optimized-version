@@ -15,7 +15,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"data"
 def live(tmp_path):
     styles = tmp_path / "styles"
     styles.mkdir()
-    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
+    config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test", tmp_path / "overlays")
     with TestClient(create_app(config)) as client:
         client.live_dir = tmp_path / "live"
         yield client

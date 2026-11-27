@@ -32,8 +32,14 @@ export function withTerrain<T>(layers: T, extension: unknown, zRange: [number, n
   return layer.clone({ extensions: extended(layer.props.extensions ?? NO_EXTENSIONS, extension), zRange }) as T;
 }
 
-/** `layers` (the overlays) draped on the terrain as the basemap is. */
-export const drapeOnTerrain = <T>(layers: T, exaggeration: number) => withTerrain(layers, TERRAIN_EXTENSION, terrainZRange(exaggeration));
+// Polygons and cells follow the ground and keep their depth test; everything else (icons, text, handles) is drawn over the slopes in front of it, as map markers are.
+const KEEP_DEPTH = new Set(["PolygonLayer", "H3HexagonLayer"]);
+
+/** `layers` (the overlays) draped on the terrain as the basemap is, with the markers drawn on top of it. */
+export function drapeOnTerrain<T extends unknown[]>(layers: T, exaggeration: number): T {
+  const draped = withTerrain(layers, TERRAIN_EXTENSION, terrainZRange(exaggeration));
+  return draped.map((layer, i) => (KEEP_DEPTH.has((layers[i] as { constructor: { layerName?: string } }).constructor.layerName ?? "") ? layer : (layer as Cloneable).clone({ parameters: { depthCompare: "always" } }))) as T;
+}
 
 /**
  * tangram builds its sublayers with its own function, so an `extensions` prop on `BasemapLayer`

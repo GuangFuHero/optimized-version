@@ -59,7 +59,7 @@ def create_app(config: Config) -> FastAPI:
                         watcher.cancel()
 
     hub = Hub()
-    overlays_dir = config.overlays_dir or config.styles_dir.with_name("overlays")
+    overlays_dir = config.overlays_dir
     app = FastAPI(lifespan=lifespan)
     app.state.hub = hub
     app.include_router(create_live_router(config.live_dir, hub))

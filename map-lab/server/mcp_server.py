@@ -48,6 +48,8 @@ def crosses_itself(points: list[list[float]]) -> bool:
     if len(corners) > 1 and corners[0] == corners[-1]:
         corners = corners[:-1]
     n = len(corners)
+    if n < 3:
+        return False
     edges = [(corners[i], corners[(i + 1) % n]) for i in range(n)]
     for i in range(n):
         for j in range(i + 1, n):
@@ -314,12 +316,11 @@ def create_mcp(lab: MapLab) -> FastMCP:
         count: int | None = None,
         urgent: bool | None = None,
         color: str | None = None,
-        polygon: list[list[float]] | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour; `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); `polygon` an area's ring of [longitude, latitude] (without it the area is a box around the point). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour; `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
-        fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color, "polygon": polygon}
+        fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
         item.update({k: v for k, v in fields.items() if v is not None})
         await lab.scene_ops([{"op": "place", "item": item}])

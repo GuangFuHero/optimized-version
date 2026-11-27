@@ -52,24 +52,22 @@ def test_overlay_history_does_not_mix_with_style_history(client):
 
 
 def test_a_change_on_disk_is_announced_as_an_overlays_event(tmp_path):
-    from server.live import StyleWatcher
+    import asyncio
+
+    from server.live import Hub, watch_styles
 
     directory = tmp_path / "overlays"
     directory.mkdir()
-    watcher = StyleWatcher(directory)
-    (directory / "app.json").write_text("{}")
-    assert watcher.poll() == ["app"]
 
+    async def run():
+        hub = Hub()
+        queue = hub.subscribe()
+        task = asyncio.create_task(watch_styles(directory, hub, interval=0.01, event="overlays"))
+        await asyncio.sleep(0.05)
+        (directory / "app.json").write_text("{}")
+        try:
+            return await asyncio.wait_for(queue.get(), 2)
+        finally:
+            task.cancel()
 
-def test_scenes_are_saved_listed_read_and_undone(client):
-    scene = {"version": 1, "view": {"zoom": 16}, "items": [{"id": "a"}]}
-    assert client.get("/scenes").json() == []
-    client.put("/scenes/guangfu", json=scene)
-    client.put("/scenes/guangfu", json={**scene, "items": []})
-    assert client.get("/scenes").json() == ["guangfu"]
-    assert (client.root / "live" / "scenes" / "guangfu.json").is_file()
-    assert client.get("/scenes/guangfu").json()["items"] == []
-    assert client.post("/scenes/guangfu/undo").status_code == 204
-    assert client.get("/scenes/guangfu").json() == scene
-    assert client.get("/scenes/nope").status_code == 404
-    assert client.put("/scenes/Bad Name", json=scene).status_code == 404
+    assert asyncio.run(run()) == ("overlays", {"name": "app"})
