@@ -45,6 +45,8 @@ async def session(tmp_path):
     styles.mkdir()
     (styles / "light.json").write_text(json.dumps(STYLE, indent=2) + "\n")
     (styles / "muted.json").write_text(json.dumps({**STYLE, "name": "muted"}, indent=2) + "\n")
+    (tmp_path / "overlays").mkdir()
+    (tmp_path / "overlays" / "app.json").write_text(json.dumps({"pin": {"size": 36, "label": {"textSize": 13, "background": "#FFFFFF"}}}) + "\n")
     config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test")
     app = create_app(config)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -54,6 +56,8 @@ async def session(tmp_path):
             client_session.lab = lab
             client_session.api = client
             client_session.styles = styles
+            client_session.app = app
+            client_session.root = tmp_path
             yield client_session
 
 
@@ -81,6 +85,8 @@ async def test_every_tool_is_listed_with_a_description(session):
     assert set(tools) == {f"maplab_{n}" for n in (
         "get_state", "list_snapshots", "get_snapshot", "list_styles", "get_style",
         "set_layer_property", "put_style", "undo_style", "goto", "render",
+        "list_items", "place_item", "move_item", "delete_item", "get_overlay_style", "set_overlay_style",
+        "undo_overlay_style", "list_scenes", "save_scene", "load_scene",
     )}
     for name in ("set_layer_property", "put_style", "undo_style"):
         assert "CHANGES A STYLE FILE" in tools[f"maplab_{name}"].description
@@ -292,3 +298,67 @@ async def test_render_failure_reports_the_script_s_last_render_failed_line_not_t
     message = text_of(result)
     assert message.endswith("render failed: the page crashed on webgpu (first console error: Error while parsing WGSL: :762:1)")
     assert "node:internal" not in message and "Proxy.emit" not in message and len(message) < 300
+
+
+def events(session):
+    """What the open pages would receive from now on."""
+    queue = session.app.state.hub.subscribe()
+
+    def drained():
+        out = []
+        while not queue.empty():
+            out.append(queue.get_nowait())
+        return out
+
+    return drained
+
+
+@pytest.mark.anyio
+async def test_items_are_placed_moved_and_deleted_through_the_open_page(session):
+    assert (await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6)).isError
+    drained = events(session)
+    result = await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6, label="供水站", station_type="water")
+    item_id = text_of(result)
+    await call(session, "move_item", id=item_id, longitude=121.5, latitude=23.7)
+    await call(session, "delete_item", id=item_id)
+    ops = [data["ops"][0] for event, data in drained() if event == "scene"]
+    assert ops[0] == {"op": "place", "item": {"id": item_id, "component": "pin-station", "position": [121.4, 23.6], "label": "供水站", "stationType": "water"}}
+    assert ops[1:] == [{"op": "move", "id": item_id, "position": [121.5, 23.7]}, {"op": "delete", "id": item_id}]
+    assert (await call(session, "place_item", component="nope", longitude=1, latitude=1)).isError
+
+
+@pytest.mark.anyio
+async def test_items_are_listed_from_the_pages_state(session):
+    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": "a", "component": "building"}]}})
+    assert data_of(await call(session, "list_items")) == [{"id": "a", "component": "building"}]
+
+
+@pytest.mark.anyio
+async def test_overlay_style_is_set_with_history_and_undone(session):
+    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["size"] == 36
+    assert not (await call(session, "set_overlay_style", path="pin.label.textSize", value=16)).isError
+    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 16
+    for path, value in (("pin.nope", 1), ("pin.size", "big"), ("pin.label.background", 3)):
+        assert (await call(session, "set_overlay_style", path=path, value=value)).isError
+    assert not (await call(session, "undo_overlay_style")).isError
+    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 13
+    assert (await call(session, "undo_overlay_style")).isError
+
+
+@pytest.mark.anyio
+async def test_a_scene_is_saved_from_the_pages_state_and_loaded_back(session):
+    drained = events(session)
+    assert (await call(session, "save_scene", name="demo")).isError  # no page has reported yet
+    state = {
+        "view": {"zoom": 16.5, "latitude": 23.6, "longitude": 121.4, "bearing": 0, "pitch": 0},
+        "style": "dark",
+        "scene": {"items": [{"id": "a", "component": "building", "position": [121.4, 23.6], "tickets": 2}], "clusterAppearance": "solid"},
+    }
+    await session.api.put("/live/state", json=state)
+    assert not (await call(session, "save_scene", name="demo")).isError
+    assert data_of(await call(session, "list_scenes")) == ["demo"]
+    on_disk = json.loads((session.root / "live" / "scenes" / "demo.json").read_text())
+    assert on_disk == {"version": 1, "view": state["view"], "style": "dark", "clusterAppearance": "solid", "items": state["scene"]["items"]}
+    assert not (await call(session, "load_scene", name="demo")).isError
+    assert [d for e, d in drained() if e == "scene"] == [{"ops": [{"op": "load", "scene": on_disk}]}]
+    assert (await call(session, "load_scene", name="missing")).isError

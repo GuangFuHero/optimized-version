@@ -59,3 +59,17 @@ def test_a_change_on_disk_is_announced_as_an_overlays_event(tmp_path):
     watcher = StyleWatcher(directory)
     (directory / "app.json").write_text("{}")
     assert watcher.poll() == ["app"]
+
+
+def test_scenes_are_saved_listed_read_and_undone(client):
+    scene = {"version": 1, "view": {"zoom": 16}, "items": [{"id": "a"}]}
+    assert client.get("/scenes").json() == []
+    client.put("/scenes/guangfu", json=scene)
+    client.put("/scenes/guangfu", json={**scene, "items": []})
+    assert client.get("/scenes").json() == ["guangfu"]
+    assert (client.root / "live" / "scenes" / "guangfu.json").is_file()
+    assert client.get("/scenes/guangfu").json()["items"] == []
+    assert client.post("/scenes/guangfu/undo").status_code == 204
+    assert client.get("/scenes/guangfu").json() == scene
+    assert client.get("/scenes/nope").status_code == 404
+    assert client.put("/scenes/Bad Name", json=scene).status_code == 404

@@ -166,6 +166,10 @@ def create_live_router(live_dir: Path, hub: Hub) -> APIRouter:
         shutil.copyfile(snapshots / f"{stem}.json", live_dir / "latest.json")
         return {"name": f"{stem}.png"}
 
+    @router.put("/scene-ops")
+    async def put_scene_ops(ops: list[dict]):
+        return {"clients": hub.broadcast("scene", {"ops": ops})}
+
     @router.put("/goto")
     async def put_goto(view: View):
         return {"clients": hub.broadcast("goto", view.model_dump())}

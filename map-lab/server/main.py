@@ -183,6 +183,7 @@ def create_app(config: Config) -> FastAPI:
 
     add_json_files("style", config.styles_dir, config.live_dir / "style-history")
     add_json_files("overlays", overlays_dir, config.live_dir / "overlays-history")
+    add_json_files("scenes", config.live_dir / "scenes", config.live_dir / "scenes-history")
 
     @app.get("/assets/{path:path}")
     async def asset(path: str, request: Request):

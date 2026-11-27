@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any, Literal
 
@@ -17,6 +18,12 @@ from server.config import LAB_ROOT
 WEB_DIR = LAB_ROOT / "web"
 DEFAULT_VIEW = {"zoom": 13, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 0}
 RENDER_TIMEOUT_SECONDS = 240
+# The overlay components a scene can hold (web/src/overlays/scene.ts).
+COMPONENTS = (
+    "pin-ticket-urgent", "pin-ticket-in-progress", "pin-station", "building",
+    "teardrop-drop", "teardrop-square", "teardrop-dot", "teardrop-station",
+    "draft-point", "area-hazard", "area-team", "area-mark", "area-mark-hidden", "cell",
+)
 
 
 def same_json(a: str, b: str) -> bool:
@@ -92,6 +99,13 @@ class MapLab:
 
     async def saved_text(self, name: str) -> str:
         return (await self.request("GET", f"/style/{name}")).text
+
+    async def scene_ops(self, ops: list[dict]) -> int:
+        """Sends operations to the open map-lab pages, which apply them to the scene; fails when no page is open."""
+        clients = (await self.request("PUT", "/live/scene-ops", json=ops)).json()["clients"]
+        if clients == 0:
+            raise ToolError("no browser has map-lab open: open the app")
+        return clients
 
     async def state_or_none(self) -> dict | None:
         try:
@@ -245,6 +259,106 @@ def create_mcp(lab: MapLab) -> FastMCP:
         view = {"zoom": zoom, "latitude": latitude, "longitude": longitude, "bearing": bearing, "pitch": pitch}
         clients = (await lab.request("PUT", "/live/goto", json=view)).json()["clients"]
         return f"{clients} browser(s) received it"
+
+    @mcp.tool(name="maplab_list_items")
+    async def list_items() -> list[dict]:
+        """The overlay items placed on HC's map now (id, component, position [longitude, latitude] and the component's own fields), as the open page reports them. Read-only."""
+        state = await lab.state_or_none()
+        if state is None:
+            raise ToolError("no browser has reported its state yet: open the app")
+        return (state.get("scene") or {}).get("items", [])
+
+    @mcp.tool(name="maplab_place_item")
+    async def place_item(
+        component: str,
+        longitude: float,
+        latitude: float,
+        label: str | None = None,
+        tickets: int | None = None,
+        station_type: str | None = None,
+        count: int | None = None,
+        urgent: bool | None = None,
+        color: str | None = None,
+        polygon: list[list[float]] | None = None,
+    ) -> str:
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour; `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); `polygon` an area's ring of [longitude, latitude] (without it the area is a box around the point). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
+        if component not in COMPONENTS:
+            raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
+        fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color, "polygon": polygon}
+        item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
+        item.update({k: v for k, v in fields.items() if v is not None})
+        await lab.scene_ops([{"op": "place", "item": item}])
+        return item["id"]
+
+    @mcp.tool(name="maplab_move_item")
+    async def move_item(id: str, longitude: float, latitude: float) -> str:
+        """Moves a placed item to a point (an area moves as a whole; a cell snaps to the cell there). MOVES AN ITEM in every open tab."""
+        await lab.scene_ops([{"op": "move", "id": id, "position": [longitude, latitude]}])
+        return f"moved {id}"
+
+    @mcp.tool(name="maplab_delete_item")
+    async def delete_item(id: str) -> str:
+        """Deletes a placed item. DELETES AN ITEM in every open tab."""
+        await lab.scene_ops([{"op": "delete", "id": id}])
+        return f"deleted {id}"
+
+    @mcp.tool(name="maplab_get_overlay_style")
+    async def get_overlay_style() -> dict:
+        """The overlay style file (overlays/app.json: colours, alphas, sizes, widths, dashes and fonts of every overlay component) as JSON. Read-only."""
+        return (await lab.request("GET", "/overlays/app")).json()
+
+    @mcp.tool(name="maplab_set_overlay_style")
+    async def set_overlay_style(path: str, value: Any) -> str:
+        """Sets one value of the overlay style file by its dotted path, e.g. `pin.label.textSize` = 14 or `cluster.ticket.to` = "#FF8800". The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
+        data = (await lab.request("GET", "/overlays/app")).json()
+        node = data
+        *parents, last = path.split(".")
+        for key in parents:
+            node = node.get(key) if isinstance(node, dict) else None
+        if not isinstance(node, dict) or last not in node:
+            raise ToolError(f"the overlay style has no value {path!r}")
+        old = node[last]
+        kind = lambda v: "number" if isinstance(v, (int, float)) and not isinstance(v, bool) else type(v).__name__
+        if kind(old) != kind(value):
+            raise ToolError(f"{path} is a {kind(old)}, not a {kind(value)}")
+        node[last] = value
+        await lab.request("PUT", "/overlays/app", json=data)
+        return f"set {path} to {json.dumps(value, ensure_ascii=False)} (was {json.dumps(old, ensure_ascii=False)})"
+
+    @mcp.tool(name="maplab_undo_overlay_style")
+    async def undo_overlay_style() -> str:
+        """Restores the overlay style file as it was before its latest write (by anyone, including HC's Save in Storybook); repeating steps further back. Fails when there is nothing to undo. CHANGES THE STYLE FILE and HC's map."""
+        await lab.request("POST", "/overlays/app/undo")
+        return "restored the previous overlay style"
+
+    @mcp.tool(name="maplab_list_scenes")
+    async def list_scenes() -> list[str]:
+        """The names of the saved scenes. Read-only."""
+        return (await lab.request("GET", "/scenes")).json()
+
+    @mcp.tool(name="maplab_save_scene")
+    async def save_scene(name: str) -> str:
+        """Saves what HC's map shows now (the placed items, the view and the basemap style) as the scene `name` (lowercase letters, digits and hyphens) in data/live/scenes. An existing scene is overwritten, the old file kept in its history."""
+        state = await lab.state_or_none()
+        if state is None:
+            raise ToolError("no browser has reported its state yet: open the app")
+        scene = state.get("scene") or {}
+        record = {
+            "version": 1,
+            "view": state["view"],
+            "style": state.get("style"),
+            "clusterAppearance": scene.get("clusterAppearance", "gradient"),
+            "items": scene.get("items", []),
+        }
+        await lab.request("PUT", f"/scenes/{name}", json=record)
+        return f"saved {name} with {len(record['items'])} item(s)"
+
+    @mcp.tool(name="maplab_load_scene")
+    async def load_scene(name: str) -> str:
+        """Loads a saved scene into HC's map: its items replace the placed ones, and the map flies to its view and switches to its basemap style. CHANGES HC'S MAP in every open tab."""
+        scene = (await lab.request("GET", f"/scenes/{name}")).json()
+        await lab.scene_ops([{"op": "load", "scene": scene}])
+        return f"loaded {name} ({len(scene.get('items', []))} item(s))"
 
     @mcp.tool(name="maplab_render")
     async def render(
