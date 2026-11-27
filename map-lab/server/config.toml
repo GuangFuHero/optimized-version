@@ -37,3 +37,12 @@ hint = "Build it with: uv run --project server --group pipeline python -m pipeli
 path = "data/counties.pmtiles"
 version = "overture-2026-11-18.0"
 hint = "Build it with: uv run --project server --group pipeline python -m pipeline.counties"
+
+# The NLSC orthophoto, an XYZ raster service (its URL has y before x). Outside its coverage it sends one of two flat dark-blue JPEGs (listed by MD5) and, past
+# zoom 20, an empty image/gif. © 內政部國土測繪中心, terms: https://maps.nlsc.gov.tw/pro/use_clause.jsp
+[sources.photo]
+url = "https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/EPSG:3857/{z}/{y}/{x}"
+version = "photo-mix-1"
+maxzoom = 20
+blank = ["33914b1081d3c61e1a62ff4061c500bf", "f1007e0395f67945ccda31812dd75838"]
+relax_x509_strict = true

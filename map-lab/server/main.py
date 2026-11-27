@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 import re
 import time
@@ -12,6 +13,7 @@ from server.cache import AssetCache, TileCache, write_atomic
 from server.config import Config, load_config
 from server.live import Hub, create_live_router, watch_styles
 from server.reader import PMTilesReader, UpstreamError
+from server.xyz import XYZReader, relaxed_tls
 
 MAX_ZOOM = 30
 ASSETS_UPSTREAM = "https://protomaps.github.io/basemaps-assets/"
@@ -31,15 +33,26 @@ def create_app(config: Config) -> FastAPI:
         ) as client:
             app.state.client = client
             app.state.limiter = limiter
-            app.state.readers = {
-                name: PMTilesReader(source.location, client, limiter, source.etag)
-                for name, source in config.sources.items()
-            }
-            watcher = asyncio.create_task(watch_styles(config.styles_dir, hub))
-            try:
-                yield
-            finally:
-                watcher.cancel()
+            app.state.readers = {}
+            async with contextlib.AsyncExitStack() as clients:
+                for name, source in config.sources.items():
+                    if "{z}" not in source.location:
+                        app.state.readers[name] = PMTilesReader(source.location, client, limiter, source.etag)
+                        continue
+                    xyz_client = await clients.enter_async_context(
+                        httpx.AsyncClient(
+                            headers={"User-Agent": config.user_agent},
+                            follow_redirects=True,
+                            timeout=30,
+                            verify=relaxed_tls() if source.relax_x509_strict else True,
+                        )
+                    )
+                    app.state.readers[name] = XYZReader(source.location, xyz_client, limiter, source.maxzoom, source.blank)
+                watcher = asyncio.create_task(watch_styles(config.styles_dir, hub))
+                try:
+                    yield
+                finally:
+                    watcher.cancel()
 
     hub = Hub()
     app = FastAPI(lifespan=lifespan)
@@ -60,7 +73,7 @@ def create_app(config: Config) -> FastAPI:
     @app.get("/tiles/{source}.json")
     async def tilejson(source: str, request: Request):
         info = source_or_404(source)
-        reader: PMTilesReader = request.app.state.readers[source]
+        reader = request.app.state.readers[source]
         try:
             header = await reader.header()
             metadata = await reader.metadata()
@@ -92,7 +105,7 @@ def create_app(config: Config) -> FastAPI:
         if cached is not None:
             found, state = cached.tile, "HIT"
         else:
-            reader: PMTilesReader = request.app.state.readers[source]
+            reader = request.app.state.readers[source]
             try:
                 found = await reader.get_tile(z, x, y)
             except UpstreamError as exc:
