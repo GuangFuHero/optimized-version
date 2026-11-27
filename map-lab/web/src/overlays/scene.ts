@@ -1,7 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
-import { centreOf, guestCells, guestResolution, isTicket, isUrgent } from "./h3.ts";
+import { centreOf, guestResolution, isTicket, isUrgent } from "./h3.ts";
 import { clusterTip, stationTypeWord, TICKET_STATUS_WORD, TIP_MAX_TITLES, type Tip } from "./tooltip.ts";
 import Supercluster from "supercluster";
 import type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, OverlayData, PinItem, TeardropItem } from "./index.ts";
@@ -23,7 +23,7 @@ export const COMPONENTS = [
   { key: "area-team", label: "責任區", label_zh: "責任區" },
   { key: "area-mark", label: "標示區", label_zh: "標示區" },
   { key: "area-mark-hidden", label: "標示區, hidden (dashed)", label_zh: "未公開標示區" },
-  { key: "cell", label: "H3 cell 「N 求助」", label_zh: "求助格" },
+  { key: "cell", label: "H3 cell 「N 求助」 (not on the public site)", label_zh: "求助格" },
 ] as const;
 export type ComponentKey = (typeof COMPONENTS)[number]["key"];
 
@@ -148,7 +148,8 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const index = new Supercluster<{ id: string; station: number; urgent: number }, { stations: number; urgent: number }>({
     radius: 80,
     extent: 512,
-    maxZoom: 22,
+    // Past the deepest zoom a map shows, so that points on one spot (a guest's tickets of one cell) are never split apart.
+    maxZoom: 24,
     minPoints: 2,
     map: (p) => ({ stations: p.station, urgent: p.urgent }),
     reduce: (total, p) => {
@@ -160,7 +161,7 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const byId = new Map(items.map((i) => [i.id, i]));
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
-  for (const feature of index.getClusters([-180, -85, 180, 85], Math.floor(zoom))) {
+  for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
     const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; stations?: number; urgent?: number; id?: string };
     if (p.cluster) {
       const count = p.point_count!;
@@ -182,8 +183,8 @@ function tipFor(i: SceneItem): Tip {
 /** What the overlay components draw for the placed items. */
 export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid"; guestView?: boolean; invalidId?: string | null; grid?: string[] | null }): OverlayData {
   const { selectedId, zoom } = options;
-  // A guest is not shown exact tickets: they are counted in cells instead.
-  const shown = options.guestView ? items.filter((i) => !isTicket(i)) : items;
+  // A guest is not shown a ticket's point: its pin stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
+  const shown = options.guestView ? items.map((i) => (isTicket(i) ? { ...i, position: centreOf(latLngToCell(i.position[1], i.position[0], guestResolution(zoom))) } : i)) : items;
   const picked = (i: SceneItem) => i.id === selectedId;
   // The picked pin leaves its cluster, as in the app.
   const { clusters, single } = clusterPoints(shown.filter((i) => isPoint(i.component) && !picked(i)), zoom, options.clusterAppearance);
@@ -198,10 +199,7 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
     areas: items
       .filter((i) => i.component.startsWith("area-"))
       .map((i): AreaItem => ({ id: i.id, polygon: i.polygon ?? [], kind: i.component === "area-hazard" ? "hazard" : i.component === "area-team" ? "team" : "mark", label: i.label ?? "", hidden: i.component === "area-mark-hidden", highlighted: picked(i), invalid: i.id === options.invalidId })),
-    cells: [
-      ...items.filter((i) => i.component === "cell").map((i): CellItem => ({ id: i.id, cell: i.cell!, count: i.count ?? 0, urgent: i.urgent, selected: picked(i) })),
-      ...(options.guestView ? guestCells(items, zoom) : []),
-    ],
+    cells: items.filter((i) => i.component === "cell").map((i): CellItem => ({ id: i.id, cell: i.cell!, count: i.count ?? 0, urgent: i.urgent, selected: picked(i) })),
     grid: options.grid ?? undefined,
   };
 }

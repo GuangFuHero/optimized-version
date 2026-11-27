@@ -1,7 +1,8 @@
 import { latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
-import { coarseResolution, gridCells, GRID_CELL_CAP, guestCells, guestResolution, isUrgent, zoomToH3Resolution } from "./h3.ts";
-import { completeItem, type SceneItem } from "./scene.ts";
+import { centreOf, coarseResolution, gridCells, GRID_CELL_CAP, guestResolution, isUrgent, zoomToH3Resolution } from "./h3.ts";
+import { completeItem, itemsToOverlayData, type SceneItem } from "./scene.ts";
+import { TIP_MAX_TITLES } from "./tooltip.ts";
 
 describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => {
   // zoom: [zoom_to_h3_resolution, coarse_resolution]: zoom 13, the site's default, is the cap, and zooming out only coarsens.
@@ -25,34 +26,67 @@ describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => 
 });
 
 const GUANGFU = { lng: 121.4099, lat: 23.6446 };
-const ticket = (id: string, component: SceneItem["component"], dx = 0, dy = 0): SceneItem => ({ id, component, position: [GUANGFU.lng + dx, GUANGFU.lat + dy] });
+const ticket = (id: string, component: SceneItem["component"], dx = 0, dy = 0, label = id): SceneItem => ({ id, component, label, position: [GUANGFU.lng + dx, GUANGFU.lat + dy] });
 
-describe("tickets as a guest sees them", () => {
-  const items = [
-    ticket("a", "pin-ticket-in-progress"),
-    ticket("b", "pin-ticket-in-progress", 0.0001),
-    ticket("c", "pin-ticket-urgent", 0.0002),
-    ticket("far", "pin-ticket-in-progress", 0.05),
-    { ...ticket("s", "pin-station"), stationType: "water" },
-  ];
-  it("counts the tickets of a cell, red when one is urgent; a station is not a ticket", () => {
-    const cells = guestCells(items, 14);
-    expect(cells.map((c) => [c.cell, c.count, c.urgent])).toEqual([
-      ["884ba35859fffff", 3, true],
-      [latLngToCell(GUANGFU.lat, GUANGFU.lng + 0.05, 8), 1, false],
-    ]);
-  });
-  it("zoomed out the cells are coarser and hold more", () => {
-    const cells = guestCells(items, 6);
-    expect(cells).toHaveLength(1);
-    expect(cells[0]).toMatchObject({ count: 4, urgent: true });
-    expect(cells[0].cell).toBe(latLngToCell(GUANGFU.lat, GUANGFU.lng, guestResolution(6)));
-  });
-  it("urgent is the site's rule: an in-progress ticket and a calm priority are not", () => {
+describe("urgent", () => {
+  it("is the site's rule: an in-progress ticket and a calm priority are not", () => {
     expect(isUrgent(ticket("u", "pin-ticket-urgent"))).toBe(true);
     expect(isUrgent(ticket("p", "pin-ticket-in-progress"))).toBe(false);
     expect(isUrgent({ ...ticket("d", "teardrop-dot"), color: "priority.critical" })).toBe(true);
     expect(isUrgent({ ...ticket("d", "teardrop-dot"), color: "priority.medium" })).toBe(false);
+  });
+});
+
+describe("the guest view: pins at their cell's centre, clustered like any others", () => {
+  const items = [
+    ticket("a", "pin-ticket-in-progress", 0, 0, "甲"),
+    ticket("b", "pin-ticket-in-progress", 0.0001, 0, "乙"),
+    ticket("c", "pin-ticket-urgent", 0.0002, 0, "丙"),
+    ticket("far", "pin-ticket-in-progress", 0.05, 0, "遠"),
+    { ...ticket("s", "pin-station", 0.001), stationType: "water" },
+  ];
+  const view = (zoom: number, list = items) => itemsToOverlayData(list, { zoom, guestView: true });
+  const CENTRE = centreOf("884ba35859fffff");
+
+  it("draws no hexagon: the cells are not drawn", () => {
+    expect(view(14).cells).toEqual([]);
+  });
+  it("puts a ticket's pin at the centre of its cell at the backend's resolution, and leaves a station where it is", () => {
+    const { pins } = view(20, items.filter((i) => i.id !== "b" && i.id !== "c"));
+    expect(pins!.find((p) => p.id === "a")!.position).toEqual(CENTRE);
+    expect(pins!.find((p) => p.id === "s")!.position).toEqual(items[4].position);
+    expect(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng, guestResolution(13)))).toEqual(CENTRE);
+  });
+  it("is coarser zoomed out and never finer than resolution 8", () => {
+    const at = (zoom: number) => view(zoom, [items[0]]).pins![0].position;
+    expect(at(13)).toEqual(at(20));
+    expect(at(6)).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng, guestResolution(6))));
+    expect(at(6)).not.toEqual(at(13));
+  });
+  it("tickets of one cell share a point, so they stay one cluster at every zoom, up to the deepest", () => {
+    for (const zoom of [13, 16, 20, 22, 24, 26]) {
+      const { clusters, pins } = view(zoom, items.filter((i) => i.component !== "pin-station"));
+      const stack = clusters!.filter((c) => c.count >= 3);
+      expect(stack, `zoom ${zoom}`).toHaveLength(1);
+      expect(stack[0].count).toBe(3);
+      expect(pins!.filter((p) => ["a", "b", "c"].includes(p.id!))).toEqual([]);
+    }
+  });
+  it("the stack is urgent when a ticket in it is, and its tooltip lists the titles", () => {
+    const stack = view(22).clusters!.find((c) => c.count === 3)!;
+    expect(stack.urgent).toBe(true);
+    expect(stack.tip).toEqual({ title: "3 張", lines: ["甲", "乙", "丙"] });
+  });
+  it("a lone ticket of a cell is a normal pin with its own tooltip", () => {
+    const far = view(22).pins!.find((p) => p.id === "far")!;
+    expect(far.tip).toEqual({ title: "遠", lines: ["處理中"] });
+  });
+  it("a stack of many lists the first titles and counts the rest", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ticket(`t${i}`, "pin-ticket-in-progress", i * 0.00001, 0, `單${i}`));
+    const stack = view(22, many).clusters![0];
+    expect(stack.count).toBe(12);
+    expect(stack.tip!.lines).toHaveLength(TIP_MAX_TITLES + 1);
+    expect(stack.tip!.lines.at(-1)).toBe(`…還有 ${12 - TIP_MAX_TITLES} 張`);
   });
 });
 

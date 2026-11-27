@@ -1,5 +1,4 @@
 import { cellToLatLng, getHexagonAreaAvg, getHexagonEdgeLengthAvg, latLngToCell, polygonToCells } from "h3-js";
-import type { CellItem } from "./cells.ts";
 import type { SceneItem } from "./scene.ts";
 
 // The backend's zoom → resolution rule, from `zoom_to_h3_resolution` and `coarse_resolution` in Backend/app/db/h3.py.
@@ -34,18 +33,6 @@ export const isTicket = (item: SceneItem) => item.component === "pin-ticket-urge
  * urgent, the in-progress one is not, and a dot is urgent when its priority colour is not the calm one.
  */
 export const isUrgent = (item: SceneItem) => item.component === "pin-ticket-urgent" || (item.component === "teardrop-dot" && !/priority\.(low|medium)$/.test(item.color ?? ""));
-
-/** The tickets as a guest sees them: one 「N 求助」 cell per H3 cell at the zoom's resolution, red when any ticket in it is urgent. */
-export function guestCells(items: SceneItem[], zoom: number): CellItem[] {
-  const resolution = guestResolution(zoom);
-  const byCell = new Map<string, { count: number; urgent: boolean }>();
-  for (const item of items.filter(isTicket)) {
-    const cell = latLngToCell(item.position[1], item.position[0], resolution);
-    const found = byCell.get(cell) ?? { count: 0, urgent: false };
-    byCell.set(cell, { count: found.count + 1, urgent: found.urgent || isUrgent(item) });
-  }
-  return [...byCell].map(([cell, { count, urgent }]) => ({ cell, count, urgent }));
-}
 
 /** More cells than this are not drawn as a grid; a view of a whole county at the finest resolution would be tens of thousands. */
 export const GRID_CELL_CAP = 1500;

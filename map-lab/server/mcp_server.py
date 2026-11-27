@@ -335,7 +335,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
         urgent: bool | None = None,
         color: str | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is snapped, in the browser, to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 shows 看各樓層); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color}
@@ -378,13 +378,13 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_guest_view")
     async def set_guest_view(on: bool) -> str:
-        """Shows the placed tickets as a guest sees them (counted in 「N 求助」 H3 cells at the zoom's resolution, red when one is urgent) or as exact pins. CHANGES HC'S MAP in every open tab."""
+        """Shows the placed tickets as a guest sees them or as exact pins. A guest's ticket is a normal pin at the centre of its H3 cell (the resolution the backend picks for the zoom, never finer than 8), clustered like any other pins; tickets of one cell share a point, so they stay one cluster at every zoom, and hovering or tapping it lists their titles. CHANGES HC'S MAP in every open tab."""
         await lab.scene_ops([{"op": "view", "guestView": on}])
         return f"guest view {'on' if on else 'off'}"
 
     @mcp.tool(name="maplab_set_h3_grid")
     async def set_h3_grid(on: bool) -> str:
-        """Shows or hides the H3 grid over the map view at the current resolution (not drawn when the view would hold more than 1500 cells). CHANGES HC'S MAP in every open tab."""
+        """Shows or hides the H3 grid over the map view at the current resolution: a lab-only debug view (the public site draws no hexagons), not drawn when the view would hold more than 1500 cells. CHANGES HC'S MAP in every open tab."""
         await lab.scene_ops([{"op": "view", "h3Grid": on}])
         return f"H3 grid {'on' if on else 'off'}"
 

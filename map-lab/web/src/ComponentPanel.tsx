@@ -104,11 +104,11 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
       <h2>Guest view</h2>
       <label className="panel-row">
         <input type="checkbox" checked={guestView} onChange={(e) => onGuestView(e.target.checked)} />
-        Tickets as 「N 求助」 cells
+        Tickets as a guest sees them (pins at their H3 cell's centre)
       </label>
       <label className="panel-row">
         <input type="checkbox" checked={h3Grid} onChange={(e) => onH3Grid(e.target.checked)} />
-        H3 grid
+        H3 grid (debug)
       </label>
       <div className="panel-row">
         Cell

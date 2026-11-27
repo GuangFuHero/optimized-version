@@ -256,8 +256,8 @@
   },
   "glow": {
     "color": "#FF3B30",
-    "size": 12,
-    "strength": 0.6,
+    "size": 14,
+    "strength": 0.8,
     "pulse": false,
     "pulsePeriod": 2.5,
     "minOpacity": 0.3,
