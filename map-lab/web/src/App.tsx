@@ -42,6 +42,8 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [clusterAppearance, setClusterAppearance] = useState<"gradient" | "solid">(initialScene?.clusterAppearance ?? "gradient");
   const [guestView, setGuestView] = useState(initialScene?.guestView ?? false);
+  // Lab only: a click acts as a tap on a touch screen (tooltips show on tap, not on hover).
+  const [touchMode, setTouchMode] = useState(false);
   const [h3Grid, setH3Grid] = useState(initialScene?.h3Grid ?? false);
   // The kind of area being drawn (a click on the map adds a corner), when drawing.
   const [drawing, setDrawing] = useState<ComponentKey | null>(null);
@@ -202,6 +204,7 @@ export function App() {
         clusterAppearance={clusterAppearance}
         guestView={guestView}
         h3Grid={h3Grid}
+        touchMode={touchMode}
         drawing={drawing}
         invalidId={invalidId}
         onDrawn={drawn}
@@ -227,6 +230,8 @@ export function App() {
         onGuestView={setGuestView}
         h3Grid={h3Grid}
         onH3Grid={setH3Grid}
+        touchMode={touchMode}
+        onTouchMode={setTouchMode}
         drawing={drawing}
         onDrawing={setDrawing}
         cellCount={cellCount}

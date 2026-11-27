@@ -26,6 +26,8 @@ interface Props {
   onGuestView(on: boolean): void;
   h3Grid: boolean;
   onH3Grid(on: boolean): void;
+  touchMode: boolean;
+  onTouchMode(on: boolean): void;
   /** The kind of area being drawn, or null. */
   drawing: ComponentKey | null;
   onDrawing(kind: ComponentKey | null): void;
@@ -38,7 +40,7 @@ interface Props {
 }
 
 /** The components to drag onto the map, a Delete button for the picked item, and saving and loading scenes. */
-export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene }: Props) {
+export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, touchMode, onTouchMode, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene }: Props) {
   const previews = useMemo(() => (style ? Object.fromEntries(COMPONENTS.map((c) => [c.key, previewUrl(c.key, style)])) : {}), [style]);
   const [areaKind, setAreaKind] = useState<ComponentKey>("area-hazard");
   const [scenes, setScenes] = useState<string[]>([]);
@@ -94,6 +96,11 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
       <p className="panel-hint">
         Click corners; click the first corner or double-click to finish. Pick an area to edit it: drag a corner, click a corner to remove it, click a + to add one, drag the area to move it. Esc cancels.
       </p>
+      <h2>Tooltips</h2>
+      <label className="panel-row" title="A click acts as a tap on a touch screen: it shows the tooltip of the pin it hits, and a click elsewhere closes it">
+        <input type="checkbox" checked={touchMode} onChange={(e) => onTouchMode(e.target.checked)} />
+        Touch mode (click = tap)
+      </label>
       <h2>Guest view</h2>
       <label className="panel-row">
         <input type="checkbox" checked={guestView} onChange={(e) => onGuestView(e.target.checked)} />

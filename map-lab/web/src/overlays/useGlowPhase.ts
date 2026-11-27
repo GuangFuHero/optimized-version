@@ -1,0 +1,27 @@
+import { useEffect, useState } from "react";
+import type { OverlayStyle } from "./style.ts";
+
+/** How often the pulse is redrawn: eight times a second is smooth for a slow glow and light for the page. */
+const PULSE_TICK_MS = 125;
+
+/**
+ * Where the glow's pulse is, 0 to 1 around one period. With `glow.pulse` off there is no timer and the phase never changes, so nothing is
+ * redrawn; with it on the page redraws `1000 / PULSE_TICK_MS` times a second (and not at all while its tab is hidden), changing one layer's opacity each time.
+ */
+export function useGlowPhase(style: OverlayStyle | null): number {
+  const [phase, setPhase] = useState(0);
+  const pulse = !!style?.glow.pulse;
+  const period = style?.glow.pulsePeriod ?? 2.5;
+  useEffect(() => {
+    if (!pulse) {
+      setPhase(0);
+      return;
+    }
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setPhase((((performance.now() - start) / 1000) / period) % 1);
+    }, PULSE_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [pulse, period]);
+  return phase;
+}

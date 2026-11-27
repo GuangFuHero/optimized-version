@@ -1,12 +1,17 @@
 import { icons } from "./points.ts";
 import { escapeXml, sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
+import type { Tip } from "./tooltip.ts";
 
 export interface ClusterItem {
   position: [number, number];
   count: number;
   /** The site's gradient discs are `ticket` or `station` (the majority's); the admin station map's is `solid`. */
   tone: "ticket" | "station" | "solid";
+  /** An urgent ticket is among the members: the disc glows. */
+  urgent?: boolean;
+  /** What hovering or tapping the disc says: how many, and the titles of the first few. */
+  tip?: Tip;
 }
 
 /** Cluster discs with their count: a gradient in a white ring in three sizes, or the admin's flat one. */

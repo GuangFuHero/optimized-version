@@ -22,6 +22,9 @@ export interface AreaItem {
   invalid?: boolean;
 }
 
+/** An area has a boundary line only while it is picked (or crosses itself, being edited); a 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
+export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.invalid);
+
 /**
  * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill and an edge), with the label of each.
  */
@@ -48,7 +51,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
         const z = zoneStyle(i);
         return i.invalid ? rgba(style.areaEdit.invalid) : rgba(z.color, i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
       },
-      getLineWidth: (i) => (i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
+      getLineWidth: (i) => (!showsEdge(i) ? 0 : i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
       extensions: [new PathStyleExtension({ dash: true })],
       // Props of the dash extension, which the layer's type does not list; the dash is in screen pixels.
       ...({ getDashArray: (i: AreaItem) => (i.hidden ? a.hidden.dash : [0, 0]), dashUnits: "pixels" } as object),
@@ -63,7 +66,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       pickable: true,
       getFillColor: (i) => rgba(a.hazard.stripe, i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha),
       getLineColor: (i) => (i.invalid ? rgba(style.areaEdit.invalid) : rgba(a.hazard.edge, a.hazard.edgeAlpha)),
-      getLineWidth: (i) => (i.highlighted ? a.hazard.highlightedWidth : a.hazard.edgeWidth),
+      getLineWidth: (i) => (!showsEdge(i) ? 0 : i.highlighted ? a.hazard.highlightedWidth : a.hazard.edgeWidth),
       extensions: [new FillStyleExtension({ pattern: true, proceduralPattern: true })],
       // Props of the pattern extension, which the layer's type does not list.
       ...({

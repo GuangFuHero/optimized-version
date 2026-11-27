@@ -1,0 +1,142 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.4099,
+  "latitude": 23.6446,
+  "zoom": 16,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "style": "light",
+ "clusterAppearance": "gradient",
+ "items": [
+  {
+   "id": "g01",
+   "component": "pin-station",
+   "position": [
+    121.4063595,
+    23.6446
+   ],
+   "label": "光復國小收容所",
+   "stationType": "shelter"
+  },
+  {
+   "id": "g02",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4077542,
+    23.6446
+   ],
+   "label": "清運淤泥"
+  },
+  {
+   "id": "g03",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.409149,
+    23.6446
+   ],
+   "label": "三樓需要輪椅協助"
+  },
+  {
+   "id": "g04",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.4105437,
+    23.6446
+   ],
+   "label": "需要飲用水"
+  },
+  {
+   "id": "g05",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4122762,
+    23.6445715
+   ],
+   "label": "屋頂漏水"
+  },
+  {
+   "id": "g06",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4122983,
+    23.6445478
+   ],
+   "label": "清運淤泥"
+  },
+  {
+   "id": "g07",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4122912,
+    23.6445502
+   ],
+   "label": "需要發電機"
+  },
+  {
+   "id": "g08",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4121997,
+    23.6446041
+   ],
+   "label": "走失長者"
+  },
+  {
+   "id": "g09",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4123174,
+    23.6445824
+   ],
+   "label": "一樓進水"
+  },
+  {
+   "id": "g10",
+   "component": "pin-ticket-urgent",
+   "position": [
+    121.4122603,
+    23.6445705
+   ],
+   "label": "三樓需要輪椅協助"
+  },
+  {
+   "id": "g11",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4140286,
+    23.6446456
+   ],
+   "label": "清運淤泥"
+  },
+  {
+   "id": "g12",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.413973,
+    23.6446299
+   ],
+   "label": "屋頂漏水"
+  },
+  {
+   "id": "g13",
+   "component": "pin-ticket-in-progress",
+   "position": [
+    121.4139826,
+    23.6445913
+   ],
+   "label": "需要發電機"
+  },
+  {
+   "id": "g14",
+   "component": "building",
+   "position": [
+    121.4063595,
+    23.6434206
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 3
+  }
+ ]
+}

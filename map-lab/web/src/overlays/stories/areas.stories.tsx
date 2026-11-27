@@ -21,6 +21,9 @@ const controls: ArgTypes = {
   ...text("sample.label"),
 };
 
+const description = `Where it is used: the public site and the admin 互助地圖. 危險區 (orange and white stripes) is a closed or dangerous area; 責任區 and 標示區 are a team's area and a marked place; a 標示區 only an admin sees ("hidden", not public) is dashed.
+What decides the look: an area has a boundary line only while it is selected; a hidden 標示區 keeps its dashed line always. Fills, stripes and labels are always drawn. Dimmed is the admin 互助地圖's fade of the other areas while one is picked.`;
+
 const meta = { title: "Overlays/Areas", argTypes: controls } satisfies Meta;
 export default meta;
 
@@ -31,6 +34,7 @@ export const Areas: StoryObj = {
       args={args}
       initialArgs={initialArgs}
       backdrop={globals.backdrop}
+      description={description}
       data={(at, s) => {
         const data = SAMPLES.areas(at);
         data.areas![0].label = String(s["sample.label"]);

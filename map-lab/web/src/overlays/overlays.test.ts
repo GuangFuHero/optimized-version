@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { showsEdge } from "./areas.ts";
+import { glowOpacity } from "./glow.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector } from "./samples.ts";
 
@@ -10,12 +12,12 @@ const spritesOf = (layers: { id: string; props: unknown }[], id: string): Props[
 
 describe("the overlay style file", () => {
   it("has an entry for every component", () => {
-    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "shadow", "pin", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit"]);
+    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "shadow", "pin", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit", "glow", "tooltip"]);
   });
   it("reads and replaces a value by its path without touching the original", () => {
-    const changed = setIn(BUNDLED_STYLE, "pin.label.textSize", 20);
-    expect(getIn(changed, "pin.label.textSize")).toBe(20);
-    expect(getIn(BUNDLED_STYLE, "pin.label.textSize")).toBe(13);
+    const changed = setIn(BUNDLED_STYLE, "tooltip.titleSize", 20);
+    expect(getIn(changed, "tooltip.titleSize")).toBe(20);
+    expect(getIn(BUNDLED_STYLE, "tooltip.titleSize")).toBe(14);
     expect(changed.pin.size).toBe(BUNDLED_STYLE.pin.size);
   });
 });
@@ -49,25 +51,94 @@ describe("the controls change the built layers", () => {
     const { data, getFillColor } = layerNamed(layers, "overlay-cells");
     expect(getFillColor(data.find((c: Props) => !c.selected))[3]).toBe(128);
   });
-  it("width and dash: the zones' edge width and the hidden zone's dash", () => {
-    const style = setIn(setIn(BUNDLED_STYLE, "area.team.edgeWidth", 6), "area.hidden.dash", [3, 3]);
+  it("width and dash: the picked zone's edge width and the hidden zone's dash", () => {
+    const style = setIn(setIn(BUNDLED_STYLE, "area.team.highlightedWidth", 7), "area.hidden.dash", [3, 3]);
     const props = layerNamed(createOverlayLayers(SAMPLES.areas(at), style), "overlay-zones");
-    const team = props.data.find((i: Props) => i.kind === "team");
+    const picked = props.data.find((i: Props) => i.kind === "team" && i.highlighted);
     const hiddenMark = props.data.find((i: Props) => i.hidden);
-    expect(props.getLineWidth(team)).toBe(6);
+    expect(props.getLineWidth(picked)).toBe(7);
     expect(props.getDashArray(hiddenMark)).toEqual([3, 3]);
-    expect(props.getDashArray(team)).toEqual([0, 0]);
+    expect(props.getDashArray(picked)).toEqual([0, 0]);
   });
-  it("sample text and counts: a label and a count are in the drawn layers", () => {
+  it("sample text and counts: a title is in the pin's tooltip and a count in the building's card", () => {
     const data = SAMPLES.pins(at);
-    data.pins![0].label = "試試看";
+    data.pins![0].tip = { ...data.pins![0].tip!, title: "試試看" };
     data.buildings![0].tickets = 77;
     const layers = createOverlayLayers(data, BUNDLED_STYLE);
-    expect(layerNamed(layers, "overlay-pin-labels").data[0].text).toBe("試試看");
+    expect(layerNamed(layers, "overlay-pins").data[0].item.tip.title).toBe("試試看");
     expect(decoded(spritesOf(layers, "overlay-buildings")[0].url)).toContain("77 件");
   });
-  it("text size: the labels follow pin.label.textSize", () => {
-    const layers = createOverlayLayers(SAMPLES.pins(at), setIn(BUNDLED_STYLE, "pin.label.textSize", 20));
-    expect(layerNamed(layers, "overlay-pin-labels").getSize).toBe(20);
+});
+
+describe("no text on pins and building cards", () => {
+  it("draws no label layer at all", () => {
+    const ids = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE).map((l) => l.id);
+    expect(ids.filter((id) => /pin|building/.test(id) && id.includes("label"))).toEqual([]);
+  });
+  it("the building's count is shown or hidden by building.showCount", () => {
+    const withCount = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
+    expect(decoded(spritesOf(withCount, "overlay-buildings")[0].url)).toContain("3 件");
+    expect(decoded(spritesOf(withCount, "overlay-buildings")[1].url)).toContain("看各樓層");
+    const without = createOverlayLayers(SAMPLES.pins(at), setIn(BUNDLED_STYLE, "building.showCount", false));
+    for (const sprite of spritesOf(without, "overlay-buildings")) expect(decoded(sprite.url)).not.toMatch(/件|看各樓層|<text/);
+  });
+  it("the tooltip of a pin is its name and status or station type, a building's its count", () => {
+    const layers = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
+    const tips = layerNamed(layers, "overlay-pins").data.map((d: Props) => d.item.tip);
+    expect(tips[0]).toEqual({ title: "三樓需要輪椅協助", lines: ["待處理"] });
+    expect(tips[1]).toEqual({ title: "清運淤泥", lines: ["處理中"] });
+    expect(tips[2]).toEqual({ title: "光復國小收容所", lines: ["避難"] });
+    expect(layerNamed(layers, "overlay-buildings").data[0].item.tip).toEqual({ title: "大馬路 12 號", lines: ["3 件"] });
+  });
+});
+
+describe("area boundary lines", () => {
+  it("shows a line only for a picked area, a self-crossing one and a hidden 標示區", () => {
+    expect(showsEdge({ polygon: [], kind: "team", label: "" })).toBe(false);
+    expect(showsEdge({ polygon: [], kind: "hazard", label: "", dimmed: true })).toBe(false);
+    expect(showsEdge({ polygon: [], kind: "team", label: "", highlighted: true })).toBe(true);
+    expect(showsEdge({ polygon: [], kind: "mark", label: "", hidden: true })).toBe(true);
+    expect(showsEdge({ polygon: [], kind: "hazard", label: "", invalid: true })).toBe(true);
+  });
+  it("the layers draw width 0 for the others", () => {
+    const layers = createOverlayLayers(SAMPLES.areas(at), BUNDLED_STYLE);
+    const zones = layerNamed(layers, "overlay-zones");
+    const hazard = layerNamed(layers, "overlay-hazard");
+    for (const item of [...zones.data, ...hazard.data]) {
+      const layer = item.kind === "hazard" ? hazard : zones;
+      expect(layer.getLineWidth(item) > 0).toBe(!!(item.highlighted || item.hidden));
+    }
+  });
+});
+
+describe("the urgent glow", () => {
+  const glowData = (layers: { id: string; props: unknown }[]) => layerNamed(layers, "overlay-glow").data as Props[];
+  it("is behind an urgent ticket's pin and no other", () => {
+    const layers = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
+    const urgent = layerNamed(layers, "overlay-pins").data.filter((d: Props) => d.item.kind === "ticket-urgent");
+    expect(glowData(layers)).toHaveLength(urgent.length);
+    expect(layers.findIndex((l) => l.id === "overlay-glow")).toBeLessThan(layers.findIndex((l) => l.id === "overlay-pins"));
+  });
+  it("is behind a cluster that holds an urgent ticket, when glow.clusters is on", () => {
+    const sample = SAMPLES.clusters(at);
+    const urgentClusters = sample.clusters!.filter((c) => c.urgent).length;
+    expect(urgentClusters).toBeGreaterThan(0);
+    expect(glowData(createOverlayLayers(sample, BUNDLED_STYLE))).toHaveLength(urgentClusters);
+    expect(glowData(createOverlayLayers(sample, setIn(BUNDLED_STYLE, "glow.clusters", false)))).toHaveLength(0);
+  });
+  it("takes its colour and size from the style", () => {
+    const small = glowData(createOverlayLayers(SAMPLES.pins(at), setIn(BUNDLED_STYLE, "glow.size", 4)))[0].sprite;
+    const big = glowData(createOverlayLayers(SAMPLES.pins(at), setIn(setIn(BUNDLED_STYLE, "glow.size", 20), "glow.color", "#00FF00")))[0].sprite;
+    expect(big.size).toBeGreaterThan(small.size);
+    expect(decoded(big.url)).toContain("#00FF00");
+  });
+  it("is steady without the pulse and between glow.minOpacity and 1 with it", () => {
+    expect(glowOpacity(BUNDLED_STYLE, 0.3)).toBe(1);
+    const pulsing = setIn(BUNDLED_STYLE, "glow.pulse", true);
+    const seen = [0, 0.25, 0.5, 0.75].map((phase) => glowOpacity(pulsing, phase));
+    expect(Math.max(...seen)).toBeCloseTo(1);
+    expect(Math.min(...seen)).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    const layers = createOverlayLayers(SAMPLES.pins(at), pulsing, { glowPhase: 0.5 });
+    expect(layers.find((l) => l.id === "overlay-glow")!.props.opacity).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
   });
 });

@@ -29,21 +29,6 @@
       "outline": "#2592B9",
       "outlineWidth": 3
     },
-    "label": {
-      "textSize": 13,
-      "weight": 700,
-      "textColor": "#0F172A",
-      "background": "#FFFFFF",
-      "alpha": 1,
-      "borderWidth": 1,
-      "borderDefault": "#CBD5E1",
-      "borderTicket": "#F5C08B",
-      "borderStation": "#2592B9",
-      "paddingX": 10,
-      "paddingY": 3,
-      "maxWidth": 168,
-      "gap": 4
-    },
     "anchorY": 35
   },
   "building": {
@@ -62,8 +47,8 @@
     "textWeight": 600,
     "emptyText": "看各樓層",
     "countUnit": "件",
-    "anchorYCounted": 40,
-    "anchorYEmpty": 72
+    "anchorY": 40,
+    "showCount": true
   },
   "teardrop": {
     "alpha": 1,
@@ -107,7 +92,8 @@
         "cellular": "#0C3240",
         "other": "#64748B"
       },
-      "spaceEmpty": "#64748B"
+      "spaceEmpty": "#64748B",
+      "stationSquare": "#0F172A"
     },
     "anchorY": 36
   },
@@ -267,5 +253,30 @@
       "glyph": "+",
       "glyphSize": 11
     }
+  },
+  "glow": {
+    "color": "#FF3B30",
+    "size": 12,
+    "strength": 0.6,
+    "pulse": false,
+    "pulsePeriod": 2.5,
+    "minOpacity": 0.3,
+    "clusters": true
+  },
+  "tooltip": {
+    "background": "#FFFFFF",
+    "border": "#CBD5E1",
+    "borderWidth": 1,
+    "radius": 12,
+    "paddingX": 10,
+    "paddingY": 8,
+    "minWidth": 170,
+    "maxWidth": 260,
+    "titleSize": 14,
+    "titleWeight": 700,
+    "titleColor": "#0F172A",
+    "subtitleSize": 13,
+    "subtitleColor": "#334155",
+    "shadow": "0 4px 16px rgba(227, 121, 30, 0.15)"
   }
 }

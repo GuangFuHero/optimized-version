@@ -1,7 +1,8 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
-import { centreOf, guestCells, guestResolution, isTicket } from "./h3.ts";
+import { centreOf, guestCells, guestResolution, isTicket, isUrgent } from "./h3.ts";
+import { clusterTip, stationTypeWord, TICKET_STATUS_WORD, TIP_MAX_TITLES, type Tip } from "./tooltip.ts";
 import Supercluster from "supercluster";
 import type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, OverlayData, PinItem, TeardropItem } from "./index.ts";
 
@@ -97,9 +98,9 @@ export function completeItem(item: SceneItem, zoom: number): SceneItem {
     done.count ??= 5;
   }
   if (done.component === "building") done.tickets ??= 3;
-  if (done.component.startsWith("pin-") || done.component === "building" || done.component.startsWith("area-")) done.label ??= COMPONENTS.find((c) => c.key === done.component)!.label_zh;
+  if (done.component !== "draft-point" && done.component !== "cell") done.label ??= COMPONENTS.find((c) => c.key === done.component)!.label_zh;
   if (done.component === "pin-station" || done.component === "teardrop-station" || done.component === "teardrop-drop") done.stationType ??= "shelter";
-  done.color ??= { "teardrop-drop": "stationType.shelter", "teardrop-square": "priority.high", "teardrop-dot": "priority.critical", "teardrop-station": "stationType.water" }[done.component as string];
+  done.color ??= { "teardrop-drop": "stationType.shelter", "teardrop-square": "priority.high", "teardrop-dot": "priority.critical", "teardrop-station": "stationSquare" }[done.component as string];
   if (!done.component.startsWith("teardrop-")) delete done.color;
   return done;
 }
@@ -144,26 +145,38 @@ const isPoint = (c: ComponentKey) => c.startsWith("pin-") || c.startsWith("teard
  * least half its members and the ticket tone otherwise (`resolveClusterTone`), or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
  */
 export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gradient" | "solid" = "gradient") {
-  const index = new Supercluster<{ id: string; station: number }, { stations: number }>({
+  const index = new Supercluster<{ id: string; station: number; urgent: number }, { stations: number; urgent: number }>({
     radius: 80,
     extent: 512,
     maxZoom: 22,
     minPoints: 2,
-    map: (p) => ({ stations: p.station }),
-    reduce: (total, p) => void (total.stations += p.stations),
+    map: (p) => ({ stations: p.station, urgent: p.urgent }),
+    reduce: (total, p) => {
+      total.stations += p.stations;
+      total.urgent += p.urgent;
+    },
   });
-  index.load(items.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, station: isStation(i.component) ? 1 : 0 } })));
+  index.load(items.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, station: isStation(i.component) ? 1 : 0, urgent: isUrgent(i) ? 1 : 0 } })));
   const byId = new Map(items.map((i) => [i.id, i]));
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
   for (const feature of index.getClusters([-180, -85, 180, 85], Math.floor(zoom))) {
-    const p = feature.properties as { cluster?: boolean; point_count?: number; stations?: number; id?: string };
+    const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; stations?: number; urgent?: number; id?: string };
     if (p.cluster) {
       const count = p.point_count!;
-      clusters.push({ position: feature.geometry.coordinates as LngLat, count, tone: appearance === "solid" ? "solid" : p.stations! * 2 >= count ? "station" : "ticket" });
+      const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
+      clusters.push({ position: feature.geometry.coordinates as LngLat, count, tone: appearance === "solid" ? "solid" : p.stations! * 2 >= count ? "station" : "ticket", urgent: p.urgent! > 0, tip: clusterTip(count, titles) });
     } else single.push(byId.get(p.id!)!);
   }
   return { clusters, single };
+}
+
+/** What hovering or tapping an item says: its name, and its status, station type or count. */
+function tipFor(i: SceneItem): Tip {
+  const title = i.label ?? "";
+  if (i.component === "pin-ticket-urgent" || i.component === "pin-ticket-in-progress") return { title, lines: [TICKET_STATUS_WORD[i.component.slice(4) as keyof typeof TICKET_STATUS_WORD]] };
+  if (i.component === "building") return { title, lines: [i.tickets ? `${i.tickets} 件` : "看各樓層"] };
+  return { title, lines: i.component === "pin-station" || i.component === "teardrop-station" || i.component === "teardrop-drop" ? [stationTypeWord(i.stationType)] : [] };
 }
 
 /** What the overlay components draw for the placed items. */
@@ -178,9 +191,9 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   const of = (prefix: string) => points.filter((i) => i.component.startsWith(prefix));
   return {
     clusters,
-    pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, label: i.label ?? "", kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
-    teardrops: of("teardrop-").map((i): TeardropItem => ({ id: i.id, position: i.position, shape: i.component.slice(9) as TeardropItem["shape"], color: i.color ?? "", stationType: i.stationType, selected: picked(i) })),
-    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, label: i.label ?? "", tickets: i.tickets ?? 0 })),
+    pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, label: i.label ?? "", tip: tipFor(i), kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
+    teardrops: of("teardrop-").map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), shape: i.component.slice(9) as TeardropItem["shape"], color: i.color ?? "", stationType: i.stationType, selected: picked(i) })),
+    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, label: i.label ?? "", tip: tipFor(i), tickets: i.tickets ?? 0 })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))
