@@ -73,6 +73,16 @@ describe("the controls change the built layers", () => {
     expect(icon()).toContain("M16.8 25V20.8");
     for (const type of types) expect(icon(type)).not.toContain("M16.8 25V20.8");
   });
+  it("a ticket's type icon scales with the drop: 14 px at the default size, and in proportion at others", () => {
+    const iconSize = (size: number) => {
+      const style = setIn(BUNDLED_STYLE, "teardrop.drop.size", size);
+      const svg = decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "ticket-urgent", taskType: "rescue" }] }, style))[0].url);
+      return Number(/<svg x="[^"]*" y="[^"]*" width="([^"]*)"/.exec(svg)![1]);
+    };
+    expect(iconSize(BUNDLED_STYLE.teardrop.drop.size)).toBeCloseTo(14);
+    expect(iconSize(44)).toBeCloseTo((14 * 44) / 26);
+    expect(iconSize(16)).toBeCloseTo((14 * 16) / 26);
+  });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
     const item = { position: [0, 0] as [number, number], kind: "ticket-urgent" as const };
     const reach = (style: typeof BUNDLED_STYLE, selected = false) => teardropGeometry({ ...item, selected }, style).reach;

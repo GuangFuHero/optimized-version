@@ -92,11 +92,13 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
   if (kind === "ticket") {
     const r = t.drop.size / 2;
     const k = r / 15;
+    // The type icon is 14 px in the default 26 px drop and grows and shrinks with it, as the burst does.
+    const iconSize = (14 * t.drop.size) / 26;
     // Waiting (not yet in progress): a drop filled with the ticket colour and a light icon; in progress: a light drop outlined in the ticket colour, with the icon in it.
     const waiting = name === "ticket-urgent";
     const [dropFill, inkColour] = waiting ? [fill, onFill] : [onFill, fill];
     const edge = waiting ? ring : `stroke="${fill}" stroke-width="${t.outlineWidth}"`;
-    const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - 7, centreY - 7, 14, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
+    const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - iconSize / 2, centreY - iconSize / 2, iconSize, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
     body = `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${dropFill}" ${edge}/></g>${icon}`;
   } else {
     const { size, radius } = kind === "station" ? t.station : t.square;
