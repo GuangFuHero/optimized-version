@@ -450,7 +450,11 @@ async def test_the_component_list_is_exactly_what_place_item_accepts(session):
     assert names == list(COMPONENTS)
     assert {c["kind"] for c in table["components"]} == {"ticket", "station", "building", "draft point", "area", "cell"}
     assert "station_type" in next(c for c in table["components"] if c["name"] == "teardrop-station")["fields"]
-    assert {c["draw_kind"] for c in table["components"] if c["kind"] == "area"} == {"hazard", "team", "mark", "mark-hidden"}
+    # draw_area's `kind` enum (in the tool's schema) is the list's draw_kinds, and each is the area component's name without "area-".
+    draw_kinds = [c["draw_kind"] for c in table["components"] if c["kind"] == "area"]
+    tools = {t.name: t for t in (await session.list_tools()).tools}
+    assert sorted(tools["maplab_draw_area"].inputSchema["properties"]["kind"]["enum"]) == sorted(draw_kinds)
+    assert [f"area-{k}" for k in draw_kinds] == [c["name"] for c in table["components"] if c["kind"] == "area"]
     assert "water" in table["station_types"]
     # Every listed name is accepted by place_item (it gets as far as asking the page); a name that is not listed is refused first.
     for name in names:
