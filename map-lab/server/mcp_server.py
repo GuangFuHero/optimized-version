@@ -19,11 +19,9 @@ from server.config import LAB_ROOT
 WEB_DIR = LAB_ROOT / "web"
 DEFAULT_VIEW = {"zoom": 13, "latitude": 23.98, "longitude": 121.6, "bearing": 0, "pitch": 0}
 RENDER_TIMEOUT_SECONDS = 240
-# The overlay components a scene can hold (web/src/overlays/scene.ts).
-COMPONENTS = (
-    "teardrop-ticket-urgent", "teardrop-ticket-in-progress", "teardrop-station", "teardrop-building",
-    "draft-point", "area-hazard", "area-team", "area-mark", "area-mark-hidden", "cell",
-)
+# The overlay components a scene can hold, with their kinds and options: overlays/components.json, which the page's own list (web/src/overlays/scene.ts) is tested against.
+COMPONENT_TABLE = json.loads((LAB_ROOT / "overlays" / "components.json").read_text())
+COMPONENTS = tuple(c["name"] for c in COMPONENT_TABLE["components"])
 
 
 def _side(a, b, c) -> int:
@@ -322,6 +320,11 @@ def create_mcp(lab: MapLab) -> FastMCP:
             raise ToolError("no browser has reported its state yet: open the app")
         return (state.get("scene") or {}).get("items", [])
 
+    @mcp.tool(name="maplab_list_components")
+    async def list_components() -> dict[str, Any]:
+        """Every component `maplab_place_item` and `maplab_draw_area` accept: its `name` (what `component` is), its `kind` (ticket, station, building, draft point, area or cell), the `state` it stands for where it has one (the two tickets), the `fields` of place_item it takes (label, station_type, tickets, count, urgent), and for an area the `draw_kind` that `maplab_draw_area` names it by; and the `station_types` a station can have. Read-only."""
+        return COMPONENT_TABLE
+
     @mcp.tool(name="maplab_place_item")
     async def place_item(
         component: str,
@@ -333,7 +336,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
         count: int | None = None,
         urgent: bool | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `maplab_list_components` lists every component with its kind and fields. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
@@ -358,7 +361,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_draw_area")
     async def draw_area(kind: Literal["hazard", "team", "mark", "mark-hidden"], points: list[list[float]], label: str | None = None) -> str:
-        """Draws an area on HC's map from its corners and returns its id. DRAWS AN AREA in every open tab. `kind` is hazard (危險區, stripes), team (責任區), mark (標示區) or mark-hidden (標示區 only an admin sees, dashed); `points` are at least three [longitude, latitude] corners in order (the outline closes itself). An outline that crosses itself (two edges meet, touching included) is refused with an error and nothing is drawn."""
+        """Draws an area on HC's map from its corners and returns its id. DRAWS AN AREA in every open tab. (`maplab_list_components` lists the area kinds with the other components.) `kind` is hazard (危險區, stripes), team (責任區), mark (標示區) or mark-hidden (標示區 only an admin sees, dashed); `points` are at least three [longitude, latitude] corners in order (the outline closes itself). An outline that crosses itself (two edges meet, touching included) is refused with an error and nothing is drawn."""
         if any(len(p) != 2 for p in points):
             raise ToolError("a corner is [longitude, latitude]")
         corners = distinct_corners(points)

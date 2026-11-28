@@ -1,5 +1,8 @@
+import table from "../../../overlays/components.json" with { type: "json" };
+import { GLYPHS } from "./glyphs.ts";
+import { STATION_TYPE_WORD } from "./tooltip.ts";
 import { describe, expect, it } from "vitest";
-import { applyOp, clusterPoints, draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type SceneItem } from "./scene.ts";
+import { applyOp, clusterPoints, COMPONENTS, draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type SceneItem } from "./scene.ts";
 
 const GUANGFU = { longitude: 121.4099, latitude: 23.6446, zoom: 16.5 };
 const item = (id: string, component: SceneItem["component"], dx = 0, dy = 0): SceneItem => ({ id, component, position: [GUANGFU.longitude + dx, GUANGFU.latitude + dy] });
@@ -129,5 +132,16 @@ describe("picking", () => {
     expect(pickedId({ id: "a", polygon: [] })).toBe("a");
     expect(pickedId(null)).toBeNull();
     expect(pickedId({ position: [0, 0] })).toBeNull();
+  });
+});
+
+describe("overlays/components.json, which the MCP tool lists", () => {
+  it("names exactly the components the page has, and station types it can draw", () => {
+    expect(table.components.map((c) => c.name)).toEqual(COMPONENTS.map((c) => c.key));
+    expect(table.station_types.slice().sort()).toEqual(Object.keys(GLYPHS).filter((k) => k !== "building").sort());
+    for (const type of Object.keys(STATION_TYPE_WORD)) expect(table.station_types).toContain(type);
+  });
+  it("gives an area the kind that draw_area names it by", () => {
+    for (const c of table.components.filter((c) => c.kind === "area")) expect(c.name).toBe(`area-${c.draw_kind}`);
   });
 });

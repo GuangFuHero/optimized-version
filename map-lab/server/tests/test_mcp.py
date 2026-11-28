@@ -6,7 +6,7 @@ from mcp.shared.memory import create_connected_server_and_client_session
 
 from server.config import Config
 from server.main import create_app
-from server.mcp_server import MapLab, create_mcp
+from server.mcp_server import COMPONENTS, MapLab, create_mcp
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"data"
 STYLE = {
@@ -85,7 +85,7 @@ async def test_every_tool_is_listed_with_a_description(session):
     assert set(tools) == {f"maplab_{n}" for n in (
         "get_state", "list_snapshots", "get_snapshot", "list_styles", "get_style",
         "set_layer_property", "put_style", "undo_style", "goto", "render",
-        "list_items", "place_item", "move_item", "delete_item", "get_overlay_style", "set_overlay_style",
+        "list_items", "list_components", "place_item", "move_item", "delete_item", "get_overlay_style", "set_overlay_style",
         "undo_overlay_style", "list_scenes", "save_scene", "load_scene",
         "draw_area", "set_guest_view", "set_h3_grid",
     )}
@@ -441,3 +441,20 @@ def test_crossing_detection_on_the_same_cases_as_the_web_rule(points, crosses):
     from server.mcp_server import crosses_itself
 
     assert crosses_itself(points) is crosses
+
+
+@pytest.mark.anyio
+async def test_the_component_list_is_exactly_what_place_item_accepts(session):
+    table = data_of(await call(session, "list_components"))
+    names = [c["name"] for c in table["components"]]
+    assert names == list(COMPONENTS)
+    assert {c["kind"] for c in table["components"]} == {"ticket", "station", "building", "draft point", "area", "cell"}
+    assert "station_type" in next(c for c in table["components"] if c["name"] == "teardrop-station")["fields"]
+    assert {c["draw_kind"] for c in table["components"] if c["kind"] == "area"} == {"hazard", "team", "mark", "mark-hidden"}
+    assert "water" in table["station_types"]
+    # Every listed name is accepted by place_item (it gets as far as asking the page); a name that is not listed is refused first.
+    for name in names:
+        assert "must be one of" not in text_of(await call(session, "place_item", component=name, longitude=121.4, latitude=23.6))
+    assert "must be one of" in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
+    tools = {t.name: t for t in (await session.list_tools()).tools}
+    assert "maplab_list_components" in tools["maplab_place_item"].description and "maplab_list_components" in tools["maplab_draw_area"].description

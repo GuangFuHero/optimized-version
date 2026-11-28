@@ -16,7 +16,7 @@ export interface Tip {
 }
 
 /** A station type's word, as the app lists it (`STATION_TYPE_OPTIONS` in the Frontend's station/type-options.ts); a type outside the list is itself, no type is 「站點」. */
-const STATION_TYPE_WORD: Record<string, string> = {
+export const STATION_TYPE_WORD: Record<string, string> = {
   water: "加水", shelter: "避難", shower: "洗澡", toilet: "廁所", transport: "交通", medical: "醫療", supply: "物資", gas_station: "加油", charge: "充電", power: "發電", cellular: "通訊",
 };
 export const stationTypeWord = (type?: string | null) => (type ? (STATION_TYPE_WORD[type] ?? type) : "站點");

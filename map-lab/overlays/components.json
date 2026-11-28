@@ -1,0 +1,95 @@
+{
+  "components": [
+    {
+      "name": "teardrop-ticket-urgent",
+      "kind": "ticket",
+      "state": "urgent: the burst, and it glows",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "teardrop-ticket-in-progress",
+      "kind": "ticket",
+      "state": "in progress: the hammer",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "teardrop-station",
+      "kind": "station",
+      "fields": [
+        "label",
+        "station_type"
+      ]
+    },
+    {
+      "name": "teardrop-building",
+      "kind": "building",
+      "fields": [
+        "label",
+        "tickets"
+      ]
+    },
+    {
+      "name": "draft-point",
+      "kind": "draft point",
+      "fields": []
+    },
+    {
+      "name": "area-hazard",
+      "kind": "area",
+      "draw_kind": "hazard",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "area-team",
+      "kind": "area",
+      "draw_kind": "team",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "area-mark",
+      "kind": "area",
+      "draw_kind": "mark",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "area-mark-hidden",
+      "kind": "area",
+      "draw_kind": "mark-hidden",
+      "fields": [
+        "label"
+      ]
+    },
+    {
+      "name": "cell",
+      "kind": "cell",
+      "fields": [
+        "count",
+        "urgent"
+      ]
+    }
+  ],
+  "station_types": [
+    "water",
+    "shelter",
+    "shower",
+    "toilet",
+    "transport",
+    "medical",
+    "supply",
+    "gas_station",
+    "charge",
+    "power",
+    "cellular",
+    "other"
+  ]
+}
