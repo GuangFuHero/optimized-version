@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
-import { TICKET_GLYPHS } from "./glyphs.ts";
+import { GLYPHS } from "./glyphs.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
 import { isDarkBasemap, mix, rgba, withDark } from "./style.ts";
@@ -68,7 +68,7 @@ describe("the controls change the built layers", () => {
   it("a ticket carries its type's icon, each different, and the burst when it has no type", () => {
     const icon = (taskType?: string) => decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "ticket-urgent", taskType }] }, BUNDLED_STYLE))[0].url);
     const types = ["rescue", "supply", "medical", "hr"];
-    for (const type of types) expect(icon(type), type).toContain(TICKET_GLYPHS[`ticket-${type}`]);
+    for (const type of types) expect(icon(type), type).toContain(GLYPHS[`ticket-${type}`]);
     expect(new Set(types.map(icon)).size).toBe(4);
     expect(icon()).toContain("M16.8 25V20.8");
     for (const type of types) expect(icon(type)).not.toContain("M16.8 25V20.8");
@@ -384,6 +384,6 @@ describe("the dark map's look", () => {
     const [light, dark] = [svg(BUNDLED_STYLE), svg(withDark(BUNDLED_STYLE))];
     expect(light).not.toBe(dark);
     expect(dark).toContain(BUNDLED_STYLE.dark.tokens.kind.ticket);
-    expect(dark).toContain(TICKET_GLYPHS["ticket-rescue"]);
+    expect(dark).toContain(GLYPHS["ticket-rescue"]);
   });
 });

@@ -7,11 +7,11 @@ import { COMPONENTS, completeItem, itemsToOverlayData, type ComponentKey, type S
 export const DRAG_TYPE = "application/x-maplab-component";
 
 /** The component as the shared code draws it, as an image; none for the components drawn on the ground (areas, cells). */
-function previewUrl(component: ComponentKey, style: OverlayStyle): string | null {
+export function previewUrl(component: ComponentKey, style: OverlayStyle): string | null {
   const item = completeItem({ id: "preview", component, position: [0, 0] }, 16);
   const layers = createOverlayLayers(itemsToOverlayData([item], { zoom: 16 }), style);
   // The glow under a waiting ticket is a sprite too, but the preview is the icon.
-  for (const layer of layers.filter((l) => l.id !== "overlay-glow")) {
+  for (const layer of layers.filter((l) => !l.id.startsWith("overlay-glow"))) {
     const first = (layer.props.data as { sprite?: { url: string } }[])[0];
     if (first?.sprite) return first.sprite.url;
   }

@@ -1,5 +1,5 @@
 import { IconLayer } from "@deck.gl/layers";
-import { TICKET_GLYPHS } from "./glyphs.ts";
+import { GLYPHS } from "./glyphs.ts";
 import type { GlowLevel } from "./h3.ts";
 import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
@@ -96,7 +96,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     const waiting = name === "ticket-urgent";
     const [dropFill, inkColour] = waiting ? [fill, onFill] : [onFill, fill];
     const edge = waiting ? ring : `stroke="${fill}" stroke-width="${t.outlineWidth}"`;
-    const icon = `ticket-${item.taskType}` in TICKET_GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - 7, centreY - 7, 14, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
+    const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - 7, centreY - 7, 14, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
     body = `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${dropFill}" ${edge}/></g>${icon}`;
   } else {
     const { size, radius } = kind === "station" ? t.station : t.square;

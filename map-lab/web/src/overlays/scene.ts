@@ -1,7 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
-import { centreOf, glowLevel, GLOW_LEVELS, guestResolution, isTicket, type GlowLevel } from "./h3.ts";
+import { centreOf, glowLevel, guestResolution, isTicket, type GlowLevel } from "./h3.ts";
 import { clusterDiameter } from "./clusters.ts";
 import { separateClusters } from "./separate.ts";
 import { BUNDLED_STYLE, type OverlayStyle } from "./style.ts";
@@ -159,8 +159,8 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
   }
 }
 
-/** A glow level as a number to take the most urgent of (critical 2, high 1, none 0). */
-const rankOf = (level?: GlowLevel) => (level ? GLOW_LEVELS.length - GLOW_LEVELS.indexOf(level) : 0);
+/** The more urgent of two glows: critical over high over none. */
+const worse = (a?: GlowLevel, b?: GlowLevel) => (a === "critical" || b === "critical" ? "critical" : (a ?? b));
 
 /** What a teardrop clusters with: tickets with tickets, stations with stations. A building (and anything else) never clusters. */
 const clusterKind = (i: SceneItem): ClusterItem["kind"] | null => (isTicket(i) ? "ticket" : i.component === "teardrop-station" ? "station" : null);
@@ -175,24 +175,24 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const single: SceneItem[] = [];
   for (const kind of ["ticket", "station"] as const) {
     const members = items.filter((i) => clusterKind(i) === kind);
-    const index = new Supercluster<{ id: string; glow: number }, { glow: number }>({
+    const index = new Supercluster<{ id: string; glow?: GlowLevel }, { glow?: GlowLevel }>({
       radius: 80,
       extent: 512,
       // Past the deepest zoom a map shows, so that points on one spot (a guest's tickets of one cell) are never split apart.
       maxZoom: 24,
       minPoints: 2,
       map: (p) => ({ glow: p.glow }),
-      reduce: (total, p) => void (total.glow = Math.max(total.glow, p.glow)),
+      reduce: (total, p) => void (total.glow = worse(total.glow, p.glow)),
     });
-    index.load(members.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, glow: rankOf(glowLevel(i)) } })));
+    index.load(members.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, glow: glowLevel(i) } })));
     const byId = new Map(members.map((i) => [i.id, i]));
     // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
     for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
-      const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; glow?: number; id?: string };
+      const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; glow?: GlowLevel; id?: string };
       if (p.cluster) {
         const count = p.point_count!;
         const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
-        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", glow: GLOW_LEVELS[GLOW_LEVELS.length - p.glow!], tip: clusterTip(count, titles, kind) });
+        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", glow: p.glow, tip: clusterTip(count, titles, kind) });
       } else single.push(byId.get(p.id!)!);
     }
   }

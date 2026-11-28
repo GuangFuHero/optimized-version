@@ -1,4 +1,4 @@
-import { GLYPHS, TICKET_GLYPHS } from "./glyphs.ts";
+import { GLYPHS } from "./glyphs.ts";
 
 /** An icon image deck.gl's IconLayer can draw, from SVG made by the functions in this folder. */
 export interface Sprite {
@@ -53,5 +53,5 @@ export function sprite(content: string, width: number, height: number, ax: numbe
 
 /** A Lucide glyph (24×24 shapes) as a `size`-pixel `<svg>` at (x, y) in the drawing around it, stroked in `color`. */
 export function glyph(name: string, x: number, y: number, size: number, color: string) {
-  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? TICKET_GLYPHS[name] ?? ""}</svg>`;
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? ""}</svg>`;
 }

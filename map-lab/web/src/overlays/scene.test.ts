@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import table from "../../../overlays/components.json" with { type: "json" };
-import { GLYPHS, TICKET_GLYPHS } from "./glyphs.ts";
+import { GLYPHS } from "./glyphs.ts";
 import { STATION_TYPE_WORD } from "./tooltip.ts";
 import { describe, expect, it } from "vitest";
 import { applyOp, clusterPoints, COMPONENTS, draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type SceneItem } from "./scene.ts";
@@ -154,11 +154,13 @@ describe("picking", () => {
 describe("overlays/components.json, which the MCP tool lists", () => {
   it("names exactly the components the page has, and station types it can draw", () => {
     expect(table.components.map((c) => c.name)).toEqual(COMPONENTS.map((c) => c.key));
-    expect(table.station_types.slice().sort()).toEqual(Object.keys(GLYPHS).filter((k) => k !== "building").sort());
+    expect(table.station_types.slice().sort()).toEqual(Object.keys(GLYPHS).filter((k) => k !== "building" && !k.startsWith("ticket-")).sort());
     for (const type of Object.keys(STATION_TYPE_WORD)) expect(table.station_types).toContain(type);
     // Each ticket type has an icon, and none is a station icon's shape.
-    expect(table.task_types.map((t) => `ticket-${t}`).sort()).toEqual(Object.keys(TICKET_GLYPHS).sort());
-    for (const glyph of Object.values(TICKET_GLYPHS)) expect(Object.values(GLYPHS)).not.toContain(glyph);
+    const ticketKeys = Object.keys(GLYPHS).filter((k) => k.startsWith("ticket-"));
+    expect(table.task_types.map((t) => `ticket-${t}`).sort()).toEqual(ticketKeys.sort());
+    const stationShapes = Object.entries(GLYPHS).filter(([k]) => !k.startsWith("ticket-")).map(([, shape]) => shape);
+    for (const key of ticketKeys) expect(stationShapes).not.toContain(GLYPHS[key]);
   });
   it("gives an area the kind that draw_area names it by", () => {
     for (const c of table.components.filter((c) => c.kind === "area")) expect(c.name).toBe(`area-${c.draw_kind}`);

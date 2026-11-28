@@ -59,6 +59,8 @@ function Cell({ value, onChange }: { value: string | number; onChange(value: str
 function Tokens() {
   const [style, setStyle] = useState<OverlayStyle | null>(null);
   const [status, setStatus] = useState("");
+  // The dark cells the person edited: only those are written as `dark.` settings (a dark cell with no dark value of its own follows the light one and stays unwritten).
+  const [darkEdited, setDarkEdited] = useState<string[]>([]);
   // The values as they were when loaded or last saved: a save writes only the ones changed since.
   const [base, setBase] = useState<{ light: Leaf[]; dark: Leaf[] }>({ light: [], dark: [] });
   const remember = (loaded: OverlayStyle) => (setStyle(loaded), setBase({ light: tokensOf(loaded), dark: tokensOf(withDark(loaded)) }));
@@ -71,10 +73,11 @@ function Tokens() {
     try {
       // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edited tokens go onto what is there now.
       const changed = (now: Leaf[], was: Leaf[], prefix: string) => now.filter((l) => l.value !== was.find((b) => b.path === l.path)?.value).map((l) => ({ path: prefix + l.path, value: l.value }));
-      const edits = [...changed(light, base.light, ""), ...changed(dark, base.dark, "dark.")];
+      const edits = [...changed(light, base.light, ""), ...changed(dark.filter((l) => darkEdited.includes(l.path)), base.dark, "dark.")];
       const latest = edits.reduce((current, l) => setIn(current, l.path, l.value), await loadOverlayStyle(true));
       await saveOverlayStyle(latest);
       remember(latest);
+      setDarkEdited([]);
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));
@@ -98,7 +101,7 @@ function Tokens() {
               <b>light</b>
               <b>dark</b>
               {mine.map((l) => (
-                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => edit(`dark.${l.path}`, v)} />
+                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => (edit(`dark.${l.path}`, v), setDarkEdited((now) => [...now, l.path]))} />
               ))}
             </div>
           </section>
