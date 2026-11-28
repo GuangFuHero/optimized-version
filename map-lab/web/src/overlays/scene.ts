@@ -186,9 +186,10 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   // A guest is not shown a ticket's point: its pin stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
   const shown = options.guestView ? items.map((i) => (isTicket(i) ? { ...i, position: centreOf(latLngToCell(i.position[1], i.position[0], guestResolution(zoom))) } : i)) : items;
   const picked = (i: SceneItem) => i.id === selectedId;
-  // The picked pin leaves its cluster, as in the app.
-  const { clusters, single } = clusterPoints(shown.filter((i) => isPoint(i.component) && !picked(i)), zoom, options.clusterAppearance);
-  const points = [...single, ...shown.filter((i) => isPoint(i.component) && picked(i))];
+  // The picked pin leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
+  const apart = (i: SceneItem) => picked(i) && !(options.guestView && isTicket(i));
+  const { clusters, single } = clusterPoints(shown.filter((i) => isPoint(i.component) && !apart(i)), zoom, options.clusterAppearance);
+  const points = [...single, ...shown.filter((i) => isPoint(i.component) && apart(i))];
   const of = (prefix: string) => points.filter((i) => i.component.startsWith(prefix));
   return {
     clusters,

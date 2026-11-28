@@ -6,7 +6,7 @@ const PULSE_TICK_MS = 125;
 
 /**
  * Where the glow's pulse is, 0 to 1 around one period. With `glow.pulse` off there is no timer and the phase never changes, so nothing is
- * redrawn; with it on the page redraws `1000 / PULSE_TICK_MS` times a second (and not at all while its tab is hidden), changing one layer's opacity each time.
+ * redrawn. With it on, the page re-renders `1000 / PULSE_TICK_MS` times a second (not while its tab is hidden); `withGlowPhase` then clones only the glow layer with a new opacity, and the scene's data and layers are not rebuilt.
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);

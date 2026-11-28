@@ -1,7 +1,7 @@
 import type { Tip } from "./tooltip.ts";
 import type { OverlayStyle } from "./style.ts";
 
-/** The tooltip box at a point of the map (pixels from its top left), drawn above the point; its look is `tooltip` in overlays/app.json. */
+/** The tooltip box at a point of the map (pixels from its top left), drawn just above the point; its look is `tooltip` in overlays/app.json. */
 export function OverlayTooltip({ tip, x, y, style }: { tip: Tip; x: number; y: number; style: OverlayStyle }) {
   const t = style.tooltip;
   return (
@@ -11,7 +11,7 @@ export function OverlayTooltip({ tip, x, y, style }: { tip: Tip; x: number; y: n
         position: "absolute",
         left: x,
         top: y,
-        transform: "translate(-50%, calc(-100% - 12px))",
+        transform: "translate(-50%, calc(-100% - 6px))",
         pointerEvents: "none",
         minWidth: t.minWidth,
         maxWidth: t.maxWidth,

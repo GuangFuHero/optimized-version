@@ -2,7 +2,7 @@ import { latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 import { centreOf, coarseResolution, gridCells, GRID_CELL_CAP, guestResolution, isUrgent, zoomToH3Resolution } from "./h3.ts";
 import { completeItem, itemsToOverlayData, type SceneItem } from "./scene.ts";
-import { TIP_MAX_TITLES } from "./tooltip.ts";
+import { findTip, tipTargetOf, TIP_MAX_TITLES } from "./tooltip.ts";
 
 describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => {
   // zoom: [zoom_to_h3_resolution, coarse_resolution]: zoom 13, the site's default, is the cap, and zooming out only coarsens.
@@ -77,6 +77,17 @@ describe("the guest view: pins at their cell's centre, clustered like any others
     expect(stack.urgent).toBe(true);
     expect(stack.tip).toEqual({ title: "3 張", lines: ["甲", "乙", "丙"] });
   });
+  it("a picked ticket stays inside its stack, which is not split", () => {
+    const stack = itemsToOverlayData(items.filter((i) => i.component !== "pin-station"), { zoom: 22, guestView: true, selectedId: "b" });
+    expect(stack.clusters!.map((c) => c.count)).toContain(3);
+    expect(stack.pins!.map((p) => p.id)).not.toContain("b");
+    // Outside the guest view it leaves its cluster, as in the app.
+    const app = itemsToOverlayData(items.filter((i) => i.component !== "pin-station"), { zoom: 22, selectedId: "b" });
+    expect(app.pins!.map((p) => p.id)).toContain("b");
+  });
+  it("a lone picked ticket is a selected pin", () => {
+    expect(itemsToOverlayData(items, { zoom: 22, guestView: true, selectedId: "far" }).pins!.find((p) => p.id === "far")!.selected).toBe(true);
+  });
   it("a lone ticket of a cell is a normal pin with its own tooltip", () => {
     const far = view(22).pins!.find((p) => p.id === "far")!;
     expect(far.tip).toEqual({ title: "遠", lines: ["處理中"] });
@@ -118,5 +129,26 @@ describe("the H3 grid over the view", () => {
   it("is not drawn when the view would hold more cells than the cap", () => {
     expect(gridCells(around(0.5), 8)).toBeNull();
     expect(gridCells(around(2), 5)).not.toBeNull();
+  });
+});
+
+describe("the tooltip is looked up in the current data", () => {
+  const list = [ticket("a", "pin-ticket-urgent", 0, 0, "甲"), ticket("far", "pin-ticket-in-progress", 0.05, 0, "遠")];
+  const target = (data: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: data.pins!.find((p) => p.id === id), sprite: { anchorY: 100, size: 1 } });
+  it("follows the item when it moves and is gone when the item is deleted", () => {
+    const before = itemsToOverlayData(list, { zoom: 18 });
+    const t = target(before, "far");
+    expect(findTip(before, t)!.tip.title).toBe("遠");
+    const moved = itemsToOverlayData([list[0], { ...list[1], position: [GUANGFU.lng + 0.1, GUANGFU.lat] }], { zoom: 18 });
+    expect(findTip(moved, t)!.position).toEqual([GUANGFU.lng + 0.1, GUANGFU.lat]);
+    expect(findTip(itemsToOverlayData([list[0]], { zoom: 18 }), t)).toBeNull();
+  });
+  it("follows a guest pin to the centre of another cell when the zoom changes, and is gone once it joins a cluster", () => {
+    const t = target(itemsToOverlayData(list, { zoom: 22, guestView: true }), "far");
+    expect(findTip(itemsToOverlayData(list, { zoom: 6, guestView: true }), t)).toBeNull();
+    expect(findTip(itemsToOverlayData(list, { zoom: 14, guestView: true }), t)!.position).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng + 0.05, guestResolution(14))));
+  });
+  it("sits above the drawing: a sprite's lift is its anchor above the point, less the room around it", () => {
+    expect(target(itemsToOverlayData(list, { zoom: 18 }), "a")!.lift).toBe(40);
   });
 });

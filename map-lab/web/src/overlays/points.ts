@@ -24,7 +24,7 @@ export interface BuildingItem {
   position: LngLat;
   label: string;
   tip?: Tip;
-  /** Open tickets in the building; 0 shows 「看各樓層」. */
+  /** Open tickets in the building; the card shows the count only when it is above 0. */
   tickets: number;
 }
 export interface TeardropItem {
@@ -82,21 +82,19 @@ export function pinLayers(items: PinItem[], style: OverlayStyle) {
   return [icons("overlay-pins", items, spriteOf)];
 }
 
-/** An open building's card (the building and, when `building.showCount` is on, 「N 件」 or 「看各樓層」): square-cornered, apart from the round pin. Its name is in its tooltip. */
+/** An open building's card (the building icon and, when `building.showCount` is on and it has open tickets, 「N 件」): square-cornered, apart from the round pin. Its name is in its tooltip. */
 export function buildingLayers(items: BuildingItem[], style: OverlayStyle) {
   const { building: b } = style;
   const cardOf = (item: BuildingItem) => {
     const counted = item.tickets > 0;
-    const text = !b.showCount ? "" : counted ? `${item.tickets} ${b.countUnit}` : b.emptyText;
-    const size = counted ? b.countSize : b.textSize;
-    const weight = counted ? b.countWeight : b.textWeight;
-    const width = 2 * (b.borderWidth + b.paddingX) + b.glyphSize + (text ? b.gap + textWidth(text, size, weight) : 0);
+    const text = b.showCount && counted ? `${item.tickets} ${b.countUnit}` : "";
+    const width = 2 * (b.borderWidth + b.paddingX) + b.glyphSize + (text ? b.gap + textWidth(text, b.countSize, b.countWeight) : 0);
     const height = 2 * (b.borderWidth + b.paddingY) + b.glyphSize;
     const half = b.borderWidth / 2;
     const body =
       `<rect x="${half}" y="${half}" width="${width - b.borderWidth}" height="${height - b.borderWidth}" rx="${b.radius}" fill="${b.background}" stroke="${b.borderColor}" stroke-width="${b.borderWidth}"/>` +
       glyph("building", b.borderWidth + b.paddingX, b.borderWidth + b.paddingY, b.glyphSize, b.textColor) +
-      (text ? `<text x="${b.borderWidth + b.paddingX + b.glyphSize + b.gap}" y="${height / 2}" dominant-baseline="central" font-family="${escapeXml(style.font.family)}" font-size="${size}" font-weight="${weight}" fill="${b.textColor}">${escapeXml(text)}</text>` : "");
+      (text ? `<text x="${b.borderWidth + b.paddingX + b.glyphSize + b.gap}" y="${height / 2}" dominant-baseline="central" font-family="${escapeXml(style.font.family)}" font-size="${b.countSize}" font-weight="${b.countWeight}" fill="${b.textColor}">${escapeXml(text)}</text>` : "");
     return { item, sprite: sprite(body, width, height, width / 2, b.anchorY, style.shadow) };
   };
   const cards = items.map(cardOf);

@@ -5,9 +5,9 @@ import DeckGL from "@deck.gl/react";
 import { useEffect, useMemo, useState } from "react";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type OverlayStyle } from "../index.ts";
 import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At, type SampleData } from "../samples.ts";
-import { OverlayTooltip } from "../Tooltip.tsx";
-import { tipOf, type Tip } from "../tooltip.ts";
+import { withGlowPhase } from "../glow.ts";
 import { useGlowPhase } from "../useGlowPhase.ts";
+import { useTooltip } from "../useTooltip.tsx";
 import dark from "./backdrops/dark.jpg";
 import light from "./backdrops/light.jpg";
 import satellite from "./backdrops/satellite.jpg";
@@ -61,22 +61,19 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
   const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
   const sample = useMemo(() => data(sampleProjector(), samples), [JSON.stringify(samples)]);
   const glowPhase = useGlowPhase(style);
-  const layers = useMemo(
+  const built = useMemo(
     () => [
-      ...createOverlayLayers(sample, style, { glowPhase }),
+      ...createOverlayLayers(sample, style),
       // The caption under each sample names its state; the stories draw them, the app does not.
       new TextLayer({ id: "captions", data: sample.captions ?? [], getPosition: (c) => c.position, getText: (c) => c.text, getSize: 11, getColor: [51, 65, 85], getTextAnchor: "middle", getAlignmentBaseline: "top", fontFamily: style.font.family, characterSet: "auto", background: true, getBackgroundColor: [255, 255, 255, 215], backgroundPadding: [4, 2] }),
     ],
-    [sample, style, glowPhase],
+    [sample, style],
   );
+  const layers = useMemo(() => withGlowPhase(built, style, glowPhase), [built, style, glowPhase]);
   // The tooltip of what the pointer is over, or with touch mode on of what was tapped: the same box as in map-lab.
   const [touch, setTouch] = useState(false);
-  const [shown, setShown] = useState<{ tip: Tip; position: [number, number] } | null>(null);
   const viewport = useMemo(() => new WebMercatorViewport({ ...SAMPLE_VIEW, ...SAMPLE_SIZE }), []);
-  const pick = (object: unknown) => {
-    const tip = tipOf(object);
-    return tip ? { tip, position: (object as { item: { position: [number, number] } }).item.position } : null;
-  };
+  const tooltip = useTooltip({ data: sample, style, project: (position) => viewport.project(position), touchMode: touch });
   const image = BACKDROPS[backdrop];
   const save = async () => {
     try {
@@ -99,22 +96,15 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
           controller={false}
           layers={layers}
           style={{ position: "absolute", inset: "0" }}
-          onHover={(info) => {
-            if (touch) return;
-            const next = pick(info.object);
-            setShown((current) => (current?.tip === next?.tip ? current : next));
-          }}
-          onClick={(info) => touch && setShown(pick(info.object))}
+          onHover={tooltip.onHover}
+          onClick={tooltip.onClick}
         />
-        {shown && (() => {
-          const [x, y] = viewport.project(shown.position);
-          return <OverlayTooltip tip={shown.tip} x={x} y={y - 36} style={style} />;
-        })()}
+        {tooltip.element}
       </div>
       <p style={{ font: "13px sans-serif" }}>
         <button onClick={save}>Save to overlays/app.json</button> {status}{" "}
         <label style={{ marginLeft: 12 }}>
-          <input type="checkbox" checked={touch} onChange={(e) => { setTouch(e.target.checked); setShown(null); }} /> touch mode (a click is a tap)
+          <input type="checkbox" checked={touch} onChange={(e) => { setTouch(e.target.checked); tooltip.clear(); }} /> touch mode (a click is a tap)
         </label>
       </p>
       {description && <p data-description style={{ font: "13px/1.5 sans-serif", maxWidth: SAMPLE_SIZE.width, whiteSpace: "pre-line" }}>{description}</p>}

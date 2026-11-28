@@ -26,13 +26,8 @@ export function textWidth(text: string, size: number, weight = 400) {
   return Math.ceil(width);
 }
 
-/** `text` cut to fit `max` pixels, ending in an ellipsis (the app's labels do the same with CSS). */
-export function ellipsize(text: string, max: number, size: number, weight = 400) {
-  if (textWidth(text, size, weight) <= max) return text;
-  let cut = text;
-  while (cut.length > 1 && textWidth(`${cut}…`, size, weight) > max) cut = cut.slice(0, -1);
-  return `${cut}…`;
-}
+/** How many pixels the drawing of `sprite` reaches above the point it stands on (its anchor, less the room around the drawing). */
+export const spriteLift = (s: Sprite) => s.anchorY / RASTER - PAD;
 
 /**
  * Wraps drawing `content` (in a `width` × `height` box, origin top left) as an icon whose anchor is the box point (`ax`, `ay`).

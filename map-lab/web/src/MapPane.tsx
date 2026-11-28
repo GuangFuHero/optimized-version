@@ -8,9 +8,9 @@ import { formatHash, parseHash, type View } from "./hash.ts";
 import { createElevationSampler, loadDemTile, type TerrainState } from "./elevation.ts";
 import { createMapLayers } from "./mapLayers.ts";
 import { drapeOnTerrain } from "./terrainLayers.ts";
-import { OverlayTooltip } from "./overlays/Tooltip.tsx";
-import { tipOf, type Tip } from "./overlays/tooltip.ts";
+import { withGlowPhase } from "./overlays/glow.ts";
 import { useGlowPhase } from "./overlays/useGlowPhase.ts";
+import { useTooltip } from "./overlays/useTooltip.tsx";
 import { DRAG_TYPE } from "./ComponentPanel.tsx";
 import { areaEditLayers } from "./overlays/areaEditing.ts";
 import { closeRing } from "./overlays/geometry.ts";
@@ -97,13 +97,19 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
     const [west, south, east, north] = viewportOf(gridView, { width: canvas.clientWidth, height: canvas.clientHeight }).getBounds();
     return gridCells({ west, south, east, north }, resolution);
   }, [h3Grid, gridView, resolution]);
-  const layers = useMemo(() => {
+  const data = useMemo(
+    () => itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }),
+    [items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid],
+  );
+  const built = useMemo(() => {
     if (!style) return [];
     const basemap = createMapLayers({ id: "basemap", style, loadOptions: LOAD_OPTIONS }, terrain, sampleAreas, contours);
     if (!overlayStyle) return basemap;
-    const overlays = createOverlayLayers(itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }), overlayStyle, { glowPhase });
+    const overlays = createOverlayLayers(data, overlayStyle);
     return [...basemap, ...(terrain.on ? drapeOnTerrain(overlays, terrain.exaggeration) : overlays)];
-  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid, glowPhase]);
+  }, [style, terrain.on, terrain.exaggeration, sampleAreas, contours, overlayStyle, data]);
+  // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
+  const layers = useMemo(() => (overlayStyle ? withGlowPhase(built, overlayStyle, glowPhase) : built), [built, overlayStyle, glowPhase]);
   // Drawing a new area, or editing the picked one: handles over everything else.
   const picked = items.find((i) => i.id === selectedId);
   const editing = drawing ? "draw" : picked?.polygon ? "edit" : null;
@@ -117,13 +123,9 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   // The map does not pan while the pointer is over a placed item: a drag then moves the item.
   const [overItem, setOverItem] = useState(false);
   const views = useMemo(() => [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true, dragPan: !overItem, doubleClickZoom: !drawing } })], [overItem, drawing]);
-  // The tooltip of what the pointer is over (or, in touch mode, of what was last tapped), kept with the item's position so that it follows it as the map moves.
-  const [tooltip, setTooltip] = useState<{ tip: Tip; position: [number, number] } | null>(null);
-  const tooltipOf = (object: unknown) => {
-    const tip = tipOf(object);
-    return tip ? { tip, position: (object as { item: { position: [number, number] } }).item.position } : null;
-  };
-  useEffect(() => setTooltip(null), [touchMode, drawing]);
+  // The tooltip of what the pointer is over, or of what was tapped.
+  const tooltip = useTooltip({ data: overlayStyle ? data : null, style: overlayStyle, project: (position) => (deckRef.current?.deck ? viewportNow().project(position) : null), touchMode, paused: !!drawing });
+  useEffect(tooltip.clear, [touchMode, drawing]);
   const dragging = useRef<{ id: string; grab: [number, number] } | null>(null);
   const drop = (event: React.DragEvent) => {
     const component = event.dataTransfer.getData(DRAG_TYPE) as ComponentKey;
@@ -251,15 +253,13 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
             markLoading();
           }}
           onAfterRender={afterRender}
-          onHover={(info) => {
+          onHover={(info, event) => {
             setOverItem(!drawing && pickedId(info.object) !== null);
-            if (touchMode) return;
-            const next = drawing ? null : tooltipOf(info.object);
-            setTooltip((current) => (current?.tip === next?.tip ? current : next));
+            tooltip.onHover(info, event);
           }}
-          onClick={(info) => {
+          onClick={(info, event) => {
             if (drawing) return;
-            if (touchMode) setTooltip(tooltipOf(info.object));
+            tooltip.onClick(info, event);
             if (info.layer?.id === "overlay-area-midpoints") return onAddCorner(info.index);
             // A click on a corner handle is for the area editor, not a pick.
             if ((info as { isGuide?: boolean }).isGuide || info.layer?.id.startsWith("overlay-area-edit")) return;
@@ -285,11 +285,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
           }}
         />
       )}
-      {tooltip && overlayStyle && deckRef.current?.deck && (() => {
-        const [x, y] = viewportNow().project(tooltip.position);
-        // The marker stands up to 36 px above its point; the tooltip sits above that.
-        return <OverlayTooltip tip={tooltip.tip} x={x} y={y - 36} style={overlayStyle} />;
-      })()}
+      {tooltip.element}
       <div className="map-overlay">
         <div className="controls">
           <span className="readout">{formatReadout(viewState, gpu)}</span>

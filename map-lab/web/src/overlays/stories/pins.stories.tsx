@@ -26,7 +26,7 @@ const controls: ArgTypes = {
 };
 const samples = { "sample.label": "三樓需要輪椅協助", "sample.tickets": 3 };
 
-const description = `Where it is used: the public site's map (and the admin 互助地圖 draws the same ticket and station pins' data as dots and squares, see the teardrop story). A round pin is a ticket (orange) or a station (blue, with its type's icon); a building card is an open building (開啟空間) on the site, with its open tickets or 看各樓層.
+const description = `Where it is used: the public site's map (and the admin 互助地圖 draws the same ticket and station pins' data as dots and squares, see the teardrop story). A round pin is a ticket (orange) or a station (blue, with its type's icon); a building card is an open building (開啟空間) on the site, with its count of open tickets.
 What decides the look: a ticket is urgent when it is not yet assigned, accepted or in progress and its priority is not low or medium (the Frontend's resolveTicketVariant; otherwise it is "in progress", the hammer). An urgent pin glows (glow.*; the pulse is off by default). The picked pin is ringed and larger. Pins carry no text: hover a pin (tap it on a touch screen; try touch mode below) for its name and its status or station type; a building card shows its count when building.showCount is on.
 The admin ticket board colours its own pins by priority instead (critical or high is "urgent" there, whatever the status).`;
 

@@ -42,10 +42,7 @@
     "gap": 6,
     "textColor": "#0F172A",
     "countSize": 15,
-    "textSize": 14,
     "countWeight": 700,
-    "textWeight": 600,
-    "emptyText": "看各樓層",
     "countUnit": "件",
     "anchorY": 40,
     "showCount": true

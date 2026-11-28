@@ -18,11 +18,8 @@ export function glowOpacity(style: OverlayStyle, phase: number) {
   return g.pulse ? g.minOpacity + (1 - g.minOpacity) * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) : 1;
 }
 
-/**
- * The glows, drawn under the pins and clusters they belong to. One layer with an `opacity`, so a pulse changes one number a frame and
- * nothing is drawn again from scratch; with the pulse off the layer never changes.
- */
-export function glowLayers(pins: PinItem[], clusters: ClusterItem[], style: OverlayStyle, phase = 0) {
+/** The glows, drawn under the pins and clusters they belong to, in one layer that is not pickable. */
+export function glowLayer(pins: PinItem[], clusters: ClusterItem[], style: OverlayStyle) {
   const { pin, cluster, glow } = style;
   const pinGlows = pins.filter((p) => p.kind === "ticket-urgent").map((p) => ({ position: p.position, radius: pin.size / 2, above: pin.anchorY - pin.size / 2 }));
   const clusterGlows = glow.clusters
@@ -33,6 +30,15 @@ export function glowLayers(pins: PinItem[], clusters: ClusterItem[], style: Over
           return { position: c.position, radius: (c.tone === "solid" ? cluster.solid.sizes[size] : cluster.sizes[size].diameter) / 2, above: 0 };
         })
     : [];
-  const layer = icons("overlay-glow", [...pinGlows, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);
-  return [layer.clone({ opacity: glowOpacity(style, phase) })];
+  return icons("overlay-glow", [...pinGlows, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);
+}
+
+/**
+ * `layers` with the glow layer's opacity set for `phase`. Only that layer is cloned (its data and sprites are reused), so a pulse changes one
+ * number a frame; with the pulse off the same array comes back and nothing changes.
+ */
+export function withGlowPhase<L extends { id: string; clone(props: { opacity: number }): L }>(layers: L[], style: OverlayStyle, phase: number): L[] {
+  if (!style.glow.pulse) return layers;
+  const opacity = glowOpacity(style, phase);
+  return layers.map((l) => (l.id === "overlay-glow" ? l.clone({ opacity }) : l));
 }

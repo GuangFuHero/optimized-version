@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { showsEdge } from "./areas.ts";
-import { glowOpacity } from "./glow.ts";
+import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector } from "./samples.ts";
 
@@ -78,7 +78,7 @@ describe("no text on pins and building cards", () => {
   it("the building's count is shown or hidden by building.showCount", () => {
     const withCount = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
     expect(decoded(spritesOf(withCount, "overlay-buildings")[0].url)).toContain("3 件");
-    expect(decoded(spritesOf(withCount, "overlay-buildings")[1].url)).toContain("看各樓層");
+    expect(decoded(spritesOf(withCount, "overlay-buildings")[1].url)).not.toContain("<text");
     const without = createOverlayLayers(SAMPLES.pins(at), setIn(BUNDLED_STYLE, "building.showCount", false));
     for (const sprite of spritesOf(without, "overlay-buildings")) expect(decoded(sprite.url)).not.toMatch(/件|看各樓層|<text/);
   });
@@ -138,7 +138,11 @@ describe("the urgent glow", () => {
     const seen = [0, 0.25, 0.5, 0.75].map((phase) => glowOpacity(pulsing, phase));
     expect(Math.max(...seen)).toBeCloseTo(1);
     expect(Math.min(...seen)).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
-    const layers = createOverlayLayers(SAMPLES.pins(at), pulsing, { glowPhase: 0.5 });
-    expect(layers.find((l) => l.id === "overlay-glow")!.props.opacity).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    const layers = createOverlayLayers(SAMPLES.pins(at), pulsing);
+    expect(withGlowPhase(layers, pulsing, 0.5).find((l) => l.id === "overlay-glow")!.props.opacity).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    // Only the glow layer is cloned; with the pulse off nothing is.
+    expect(withGlowPhase(layers, pulsing, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-glow"]);
+    const steady = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
+    expect(withGlowPhase(steady, BUNDLED_STYLE, 0.5)).toBe(steady);
   });
 });
