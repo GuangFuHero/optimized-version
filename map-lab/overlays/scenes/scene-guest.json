@@ -19,7 +19,9 @@
     121.409732,
     23.644795
    ],
-   "label": "任務單 01"
+   "label": "任務單 01",
+   "taskType": "medical",
+   "priority": "low"
   },
   {
    "id": "g02",
@@ -28,7 +30,9 @@
     121.411398,
     23.644488
    ],
-   "label": "任務單 02"
+   "label": "任務單 02",
+   "taskType": "hr",
+   "priority": "critical"
   },
   {
    "id": "g03",
@@ -37,7 +41,8 @@
     121.409928,
     23.644885
    ],
-   "label": "任務單 03"
+   "label": "任務單 03",
+   "priority": "medium"
   },
   {
    "id": "g04",
@@ -46,7 +51,9 @@
     121.408787,
     23.644639
    ],
-   "label": "任務單 04"
+   "label": "任務單 04",
+   "taskType": "rescue",
+   "priority": "high"
   },
   {
    "id": "g05",
@@ -55,7 +62,9 @@
     121.410359,
     23.645554
    ],
-   "label": "任務單 05"
+   "label": "任務單 05",
+   "taskType": "supply",
+   "priority": "low"
   },
   {
    "id": "g06",
@@ -64,7 +73,9 @@
     121.408467,
     23.64396
    ],
-   "label": "任務單 06"
+   "label": "任務單 06",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "g07",
@@ -73,7 +84,9 @@
     121.408455,
     23.645608
    ],
-   "label": "任務單 07"
+   "label": "任務單 07",
+   "taskType": "hr",
+   "priority": "medium"
   },
   {
    "id": "g08",
@@ -82,7 +95,8 @@
     121.410583,
     23.643108
    ],
-   "label": "任務單 08"
+   "label": "任務單 08",
+   "priority": "high"
   },
   {
    "id": "g09",
@@ -91,7 +105,9 @@
     121.418467,
     23.647922
    ],
-   "label": "任務單 09"
+   "label": "任務單 09",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "g10",
@@ -100,7 +116,9 @@
     121.417308,
     23.646785
    ],
-   "label": "任務單 10"
+   "label": "任務單 10",
+   "taskType": "rescue",
+   "priority": "low"
   },
   {
    "id": "g11",
@@ -109,7 +127,9 @@
     121.415555,
     23.64483
    ],
-   "label": "任務單 11"
+   "label": "任務單 11",
+   "taskType": "supply",
+   "priority": "critical"
   },
   {
    "id": "g12",
@@ -118,7 +138,9 @@
     121.416865,
     23.644975
    ],
-   "label": "任務單 12"
+   "label": "任務單 12",
+   "taskType": "medical",
+   "priority": "medium"
   },
   {
    "id": "g13",
@@ -127,7 +149,9 @@
     121.415671,
     23.645569
    ],
-   "label": "任務單 13"
+   "label": "任務單 13",
+   "taskType": "hr",
+   "priority": "high"
   },
   {
    "id": "g14",
@@ -136,7 +160,8 @@
     121.399415,
     23.641769
    ],
-   "label": "任務單 14"
+   "label": "任務單 14",
+   "priority": "low"
   },
   {
    "id": "g15",
@@ -145,7 +170,9 @@
     121.400864,
     23.643002
    ],
-   "label": "任務單 15"
+   "label": "任務單 15",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "g16",
@@ -154,7 +181,9 @@
     121.401142,
     23.642344
    ],
-   "label": "任務單 16"
+   "label": "任務單 16",
+   "taskType": "supply",
+   "priority": "medium"
   },
   {
    "id": "g17",
@@ -163,7 +192,9 @@
     121.401073,
     23.642416
    ],
-   "label": "任務單 17"
+   "label": "任務單 17",
+   "taskType": "medical",
+   "priority": "high"
   },
   {
    "id": "g18",
@@ -172,7 +203,9 @@
     121.400924,
     23.641165
    ],
-   "label": "任務單 18"
+   "label": "任務單 18",
+   "taskType": "hr",
+   "priority": "low"
   },
   {
    "id": "g19",
@@ -181,7 +214,8 @@
     121.402831,
     23.643501
    ],
-   "label": "任務單 19"
+   "label": "任務單 19",
+   "priority": "critical"
   },
   {
    "id": "g20",
@@ -190,7 +224,9 @@
     121.425811,
     23.63985
    ],
-   "label": "任務單 20"
+   "label": "任務單 20",
+   "taskType": "rescue",
+   "priority": "medium"
   },
   {
    "id": "g21",
@@ -199,7 +235,9 @@
     121.423957,
     23.638294
    ],
-   "label": "任務單 21"
+   "label": "任務單 21",
+   "taskType": "supply",
+   "priority": "high"
   },
   {
    "id": "g22",
@@ -208,7 +246,9 @@
     121.423865,
     23.637775
    ],
-   "label": "任務單 22"
+   "label": "任務單 22",
+   "taskType": "medical",
+   "priority": "low"
   },
   {
    "id": "g23",
@@ -217,7 +257,9 @@
     121.42555,
     23.638849
    ],
-   "label": "任務單 23"
+   "label": "任務單 23",
+   "taskType": "hr",
+   "priority": "critical"
   },
   {
    "id": "g24",
@@ -226,7 +268,8 @@
     121.393472,
     23.648752
    ],
-   "label": "任務單 24"
+   "label": "任務單 24",
+   "priority": "medium"
   },
   {
    "id": "g25",
@@ -235,7 +278,9 @@
     121.393866,
     23.650253
    ],
-   "label": "任務單 25"
+   "label": "任務單 25",
+   "taskType": "rescue",
+   "priority": "high"
   },
   {
    "id": "g26",
@@ -244,7 +289,9 @@
     121.390485,
     23.648177
    ],
-   "label": "任務單 26"
+   "label": "任務單 26",
+   "taskType": "supply",
+   "priority": "low"
   },
   {
    "id": "g27",
@@ -253,7 +300,9 @@
     121.393697,
     23.649024
    ],
-   "label": "任務單 27"
+   "label": "任務單 27",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "g28",
@@ -262,7 +311,9 @@
     121.393944,
     23.648788
    ],
-   "label": "任務單 28"
+   "label": "任務單 28",
+   "taskType": "hr",
+   "priority": "medium"
   },
   {
    "id": "g29",
@@ -271,7 +322,9 @@
     121.437812,
     23.652256
    ],
-   "label": "任務單 29"
+   "label": "任務單 29",
+   "taskType": "supply",
+   "priority": "high"
   },
   {
    "id": "g30",
@@ -280,7 +333,8 @@
     121.440302,
     23.651085
    ],
-   "label": "任務單 30"
+   "label": "任務單 30",
+   "priority": "high"
   },
   {
    "id": "g31",
@@ -289,7 +343,9 @@
     121.437862,
     23.65129
    ],
-   "label": "任務單 31"
+   "label": "任務單 31",
+   "taskType": "rescue",
+   "priority": "low"
   },
   {
    "id": "g32",
@@ -298,7 +354,9 @@
     121.440957,
     23.652675
    ],
-   "label": "任務單 32"
+   "label": "任務單 32",
+   "taskType": "supply",
+   "priority": "critical"
   },
   {
    "id": "g33",
@@ -307,7 +365,9 @@
     121.43797,
     23.651009
    ],
-   "label": "任務單 33"
+   "label": "任務單 33",
+   "taskType": "medical",
+   "priority": "medium"
   },
   {
    "id": "g34",
@@ -316,7 +376,9 @@
     121.437911,
     23.650402
    ],
-   "label": "任務單 34"
+   "label": "任務單 34",
+   "taskType": "hr",
+   "priority": "high"
   },
   {
    "id": "g35",
@@ -325,7 +387,8 @@
     121.440368,
     23.650786
    ],
-   "label": "任務單 35"
+   "label": "任務單 35",
+   "priority": "low"
   },
   {
    "id": "g36",
@@ -334,7 +397,9 @@
     121.375787,
     23.633576
    ],
-   "label": "任務單 36"
+   "label": "任務單 36",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "g37",
@@ -343,7 +408,9 @@
     121.374486,
     23.634503
    ],
-   "label": "任務單 37"
+   "label": "任務單 37",
+   "taskType": "supply",
+   "priority": "medium"
   },
   {
    "id": "g38",
@@ -352,7 +419,9 @@
     121.374275,
     23.634215
    ],
-   "label": "任務單 38"
+   "label": "任務單 38",
+   "taskType": "medical",
+   "priority": "high"
   },
   {
    "id": "g39",
@@ -361,7 +430,9 @@
     121.374224,
     23.63349
    ],
-   "label": "任務單 39"
+   "label": "任務單 39",
+   "taskType": "hr",
+   "priority": "low"
   },
   {
    "id": "g40",
@@ -370,7 +441,8 @@
     121.477531,
     23.66646
    ],
-   "label": "任務單 40"
+   "label": "任務單 40",
+   "priority": "critical"
   },
   {
    "id": "g41",
@@ -379,7 +451,9 @@
     121.480207,
     23.668197
    ],
-   "label": "任務單 41"
+   "label": "任務單 41",
+   "taskType": "rescue",
+   "priority": "medium"
   },
   {
    "id": "g42",
@@ -388,7 +462,9 @@
     121.477853,
     23.668462
    ],
-   "label": "任務單 42"
+   "label": "任務單 42",
+   "taskType": "supply",
+   "priority": "high"
   },
   {
    "id": "st1",

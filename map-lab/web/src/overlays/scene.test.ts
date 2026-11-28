@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import table from "../../../overlays/components.json" with { type: "json" };
 import { GLYPHS, TICKET_GLYPHS } from "./glyphs.ts";
 import { STATION_TYPE_WORD } from "./tooltip.ts";
@@ -161,5 +162,26 @@ describe("overlays/components.json, which the MCP tool lists", () => {
   });
   it("gives an area the kind that draw_area names it by", () => {
     for (const c of table.components.filter((c) => c.kind === "area")) expect(c.name).toBe(`area-${c.draw_kind}`);
+  });
+});
+
+describe("the committed scenes", () => {
+  const dir = new URL("../../../overlays/scenes/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+  it.each(files)("%s loads: known components, listed types and priorities, a mix on its tickets", (file) => {
+    const scene = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
+    const items = applyOp([], { op: "load", scene }, scene.view.zoom);
+    expect(items.length).toBeGreaterThan(0);
+    const names = COMPONENTS.map((c) => c.key) as string[];
+    for (const i of items) expect(names, i.id).toContain(i.component);
+    const tickets = items.filter((i) => i.component.startsWith("teardrop-ticket"));
+    for (const i of tickets) {
+      if (i.taskType) expect(table.task_types).toContain(i.taskType);
+      expect(table.priorities).toContain(i.priority);
+    }
+    if (tickets.length >= 10) {
+      expect(new Set(tickets.map((i) => i.taskType)).size).toBeGreaterThanOrEqual(4);
+      expect(new Set(tickets.map((i) => i.priority)).size).toBe(4);
+    }
   });
 });

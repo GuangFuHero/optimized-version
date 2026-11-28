@@ -17,7 +17,9 @@
     121.4058718,
     23.6445441
    ],
-   "label": "三樓需要輪椅協助"
+   "label": "三樓需要輪椅協助",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "c02",
@@ -26,7 +28,9 @@
     121.4059241,
     23.6445316
    ],
-   "label": "清運淤泥"
+   "label": "清運淤泥",
+   "taskType": "medical",
+   "priority": "low"
   },
   {
    "id": "c03",
@@ -35,7 +39,9 @@
     121.4059057,
     23.6445785
    ],
-   "label": "屋頂漏水"
+   "label": "屋頂漏水",
+   "taskType": "hr",
+   "priority": "critical"
   },
   {
    "id": "c04",
@@ -44,7 +50,8 @@
     121.4058293,
     23.6446012
    ],
-   "label": "需要發電機"
+   "label": "需要發電機",
+   "priority": "medium"
   },
   {
    "id": "c05",
@@ -53,7 +60,9 @@
     121.405826,
     23.6445894
    ],
-   "label": "一樓進水"
+   "label": "一樓進水",
+   "taskType": "rescue",
+   "priority": "high"
   },
   {
    "id": "c06",
@@ -102,7 +111,9 @@
     121.4099123,
     23.6450835
    ],
-   "label": "需要發電機"
+   "label": "需要發電機",
+   "taskType": "supply",
+   "priority": "high"
   },
   {
    "id": "c11",
@@ -111,7 +122,9 @@
     121.4099762,
     23.6450275
    ],
-   "label": "一樓進水"
+   "label": "一樓進水",
+   "taskType": "supply",
+   "priority": "low"
   },
   {
    "id": "c12",
@@ -120,7 +133,9 @@
     121.4099574,
     23.6450663
    ],
-   "label": "走失長者"
+   "label": "走失長者",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "c13",
@@ -129,7 +144,9 @@
     121.4098431,
     23.6450388
    ],
-   "label": "缺水"
+   "label": "缺水",
+   "taskType": "hr",
+   "priority": "medium"
   },
   {
    "id": "c14",
@@ -138,7 +155,8 @@
     121.4098694,
     23.6451506
    ],
-   "label": "道路阻斷"
+   "label": "道路阻斷",
+   "priority": "high"
   },
   {
    "id": "c15",
@@ -187,7 +205,9 @@
     121.4139289,
     23.6442884
    ],
-   "label": "缺水"
+   "label": "缺水",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "c20",
@@ -196,7 +216,9 @@
     121.4138703,
     23.6443137
    ],
-   "label": "道路阻斷"
+   "label": "道路阻斷",
+   "taskType": "rescue",
+   "priority": "low"
   },
   {
    "id": "c21",
@@ -205,7 +227,9 @@
     121.4138925,
     23.644268
    ],
-   "label": "三樓需要輪椅協助"
+   "label": "三樓需要輪椅協助",
+   "taskType": "supply",
+   "priority": "critical"
   },
   {
    "id": "c22",

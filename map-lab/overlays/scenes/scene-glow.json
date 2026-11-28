@@ -27,7 +27,9 @@
     121.4077542,
     23.6446
    ],
-   "label": "清運淤泥"
+   "label": "清運淤泥",
+   "taskType": "medical",
+   "priority": "low"
   },
   {
    "id": "g03",
@@ -36,7 +38,9 @@
     121.409149,
     23.6446
    ],
-   "label": "三樓需要輪椅協助"
+   "label": "三樓需要輪椅協助",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "g04",
@@ -45,7 +49,9 @@
     121.4105437,
     23.6446
    ],
-   "label": "需要飲用水"
+   "label": "需要飲用水",
+   "taskType": "supply",
+   "priority": "high"
   },
   {
    "id": "g05",
@@ -54,7 +60,9 @@
     121.4122762,
     23.6445715
    ],
-   "label": "屋頂漏水"
+   "label": "屋頂漏水",
+   "taskType": "hr",
+   "priority": "critical"
   },
   {
    "id": "g06",
@@ -63,7 +71,8 @@
     121.4122983,
     23.6445478
    ],
-   "label": "清運淤泥"
+   "label": "清運淤泥",
+   "priority": "medium"
   },
   {
    "id": "g07",
@@ -72,7 +81,9 @@
     121.4122912,
     23.6445502
    ],
-   "label": "需要發電機"
+   "label": "需要發電機",
+   "taskType": "rescue",
+   "priority": "high"
   },
   {
    "id": "g08",
@@ -81,7 +92,9 @@
     121.4121997,
     23.6446041
    ],
-   "label": "走失長者"
+   "label": "走失長者",
+   "taskType": "supply",
+   "priority": "low"
   },
   {
    "id": "g09",
@@ -90,7 +103,9 @@
     121.4123174,
     23.6445824
    ],
-   "label": "一樓進水"
+   "label": "一樓進水",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "g10",
@@ -99,7 +114,9 @@
     121.4122603,
     23.6445705
    ],
-   "label": "三樓需要輪椅協助"
+   "label": "三樓需要輪椅協助",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "g11",
@@ -108,7 +125,9 @@
     121.4140286,
     23.6446456
    ],
-   "label": "清運淤泥"
+   "label": "清運淤泥",
+   "taskType": "hr",
+   "priority": "medium"
   },
   {
    "id": "g12",
@@ -117,7 +136,8 @@
     121.413973,
     23.6446299
    ],
-   "label": "屋頂漏水"
+   "label": "屋頂漏水",
+   "priority": "high"
   },
   {
    "id": "g13",
@@ -126,7 +146,9 @@
     121.4139826,
     23.6445913
    ],
-   "label": "需要發電機"
+   "label": "需要發電機",
+   "taskType": "rescue",
+   "priority": "low"
   },
   {
    "id": "g14",

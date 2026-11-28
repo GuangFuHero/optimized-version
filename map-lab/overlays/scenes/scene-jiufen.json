@@ -17,7 +17,9 @@
     121.84281,
     25.109543
    ],
-   "label": "三樓需要協助"
+   "label": "三樓需要協助",
+   "taskType": "rescue",
+   "priority": "critical"
   },
   {
    "id": "j02",
@@ -46,7 +48,9 @@
     121.843336,
     25.108434
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "medical",
+   "priority": "low"
   },
   {
    "id": "j05",
@@ -55,7 +59,9 @@
     121.843489,
     25.108488
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "critical"
   },
   {
    "id": "j06",
@@ -64,7 +70,8 @@
     121.84331,
     25.108564
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "priority": "medium"
   },
   {
    "id": "j07",
@@ -73,7 +80,9 @@
     121.843336,
     25.108405
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "rescue",
+   "priority": "high"
   },
   {
    "id": "j08",
@@ -82,7 +91,9 @@
     121.84347,
     25.10842
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "supply",
+   "priority": "low"
   },
   {
    "id": "j09",
@@ -91,7 +102,9 @@
     121.843356,
     25.108365
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "medical",
+   "priority": "critical"
   },
   {
    "id": "j10",
@@ -100,7 +113,9 @@
     121.843307,
     25.108475
    ],
-   "label": "任務單"
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "medium"
   },
   {
    "id": "ja1",
