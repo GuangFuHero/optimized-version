@@ -7,6 +7,8 @@ import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverla
 import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At, type SampleData } from "../samples.ts";
 import { withGlowPhase } from "../glow.ts";
 import { useGlowPhase } from "../useGlowPhase.ts";
+import { OverlayTooltip } from "../Tooltip.tsx";
+import { findTip } from "../tooltip.ts";
 import { useTooltip } from "../useTooltip.tsx";
 import dark from "./backdrops/dark.jpg";
 import light from "./backdrops/light.jpg";
@@ -100,6 +102,12 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
           onClick={tooltip.onClick}
         />
         {tooltip.element}
+        {(sample.tipKeys ?? []).map((key) => {
+          // The tooltips a story shows all the time, to name the hover state.
+          const found = findTip(sample, key, style);
+          const xy = found && viewport.project(found.position);
+          return found && xy ? <OverlayTooltip key={key} tip={found.tip} x={xy[0]} y={xy[1] - found.lift} style={style} /> : null;
+        })}
       </div>
       <p style={{ font: "13px sans-serif" }}>
         <button onClick={save}>Save to overlays/app.json</button> {status}{" "}

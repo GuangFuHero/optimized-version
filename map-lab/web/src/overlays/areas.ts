@@ -33,6 +33,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const hazard = items.filter((i) => i.kind === "hazard");
   const zones = items.filter((i) => i.kind !== "hazard");
   const zoneStyle = (i: AreaItem) => (i.kind === "team" ? a.team : a.mark);
+  const zoneColor = (i: AreaItem) => (i.kind === "team" ? style.tokens.area.team : style.tokens.area.mark);
   const label = a.label;
   return [
     new PolygonLayer<AreaItem>({
@@ -45,11 +46,11 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       pickable: true,
       getFillColor: (i) => {
         const z = zoneStyle(i);
-        return rgba(z.color, i.hidden ? a.hidden.fillAlpha : i.dimmed ? z.dimmedFillAlpha : z.fillAlpha);
+        return rgba(zoneColor(i), i.hidden ? a.hidden.fillAlpha : i.dimmed ? z.dimmedFillAlpha : z.fillAlpha);
       },
       getLineColor: (i) => {
         const z = zoneStyle(i);
-        return i.invalid ? rgba(style.areaEdit.invalid) : rgba(z.color, i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
+        return i.invalid ? rgba(style.areaEdit.invalid) : rgba(zoneColor(i), i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
       },
       getLineWidth: (i) => (!showsEdge(i) ? 0 : i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
       extensions: [new PathStyleExtension({ dash: true })],
@@ -64,8 +65,8 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       filled: true,
       lineWidthUnits: "pixels",
       pickable: true,
-      getFillColor: (i) => rgba(a.hazard.stripe, i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha),
-      getLineColor: (i) => (i.invalid ? rgba(style.areaEdit.invalid) : rgba(a.hazard.edge, a.hazard.edgeAlpha)),
+      getFillColor: (i) => rgba(style.tokens.area.hazardStripe, i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha),
+      getLineColor: (i) => (i.invalid ? rgba(style.areaEdit.invalid) : rgba(style.tokens.area.hazardEdge, a.hazard.edgeAlpha)),
       getLineWidth: (i) => (!showsEdge(i) ? 0 : i.highlighted ? a.hazard.highlightedWidth : a.hazard.edgeWidth),
       extensions: [new FillStyleExtension({ pattern: true, proceduralPattern: true })],
       // Props of the pattern extension, which the layer's type does not list.

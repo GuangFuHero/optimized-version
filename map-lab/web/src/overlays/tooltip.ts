@@ -1,6 +1,6 @@
 import type { OverlayData } from "./index.ts";
 import { clusterDiameter } from "./clusters.ts";
-import { pinReach } from "./points.ts";
+import { teardropGeometry } from "./points.ts";
 import { textWidth } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
 
@@ -61,12 +61,11 @@ export const tipTargetOf = (object: unknown): string | null => {
 /** The tip and position of the item `key` names in the current `data`, and how far above its point its drawing reaches in `style`; null when it is no longer there (moved away, deleted, merged into a cluster). */
 export function findTip(data: OverlayData, key: string | null, style: OverlayStyle): { tip: Tip; position: [number, number]; lift: number } | null {
   if (!key) return null;
-  const pin = (data.pins ?? []).find((i) => keyOf(i) === key);
-  if (pin?.tip) return { tip: pin.tip, position: pin.position, lift: pin.selected ? style.pin.anchorY - style.pin.size / 2 + pinReach(pin, style) : style.pin.anchorY };
-  const tear = (data.teardrops ?? []).find((i) => keyOf(i) === key);
-  if (tear?.tip) return { tip: tear.tip, position: tear.position, lift: style.teardrop.anchorY };
-  const card = (data.buildings ?? []).find((i) => keyOf(i) === key);
-  if (card?.tip) return { tip: card.tip, position: card.position, lift: style.building.anchorY };
+  const drop = (data.teardrops ?? []).find((i) => keyOf(i) === key);
+  if (drop?.tip) {
+    const { centre, reach } = teardropGeometry(drop, style);
+    return { tip: drop.tip, position: drop.position, lift: centre + reach };
+  }
   const cluster = (data.clusters ?? []).find((i) => keyOf(i) === key);
   return cluster?.tip ? { tip: cluster.tip, position: cluster.position, lift: clusterDiameter(cluster, style) / 2 } : null;
 }

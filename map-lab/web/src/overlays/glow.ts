@@ -1,13 +1,14 @@
-import { icons, pinReach, type PinItem } from "./points.ts";
+import { icons, teardropGeometry, type TeardropItem } from "./points.ts";
 import { sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
 import { clusterDiameter, type ClusterItem } from "./clusters.ts";
 
-/** A halo behind an urgent ticket's pin (and a cluster holding an urgent ticket): a soft ring of `glow.color`, `glow.size` px wide around the disc, fading out. */
+/** A halo behind an urgent ticket (and a cluster holding one): a soft ring of the urgent token, `glow.size` px wide around the disc, fading out. */
 function halo(radius: number, centreAboveAnchor: number, style: OverlayStyle) {
   const g = style.glow;
+  const colour = style.tokens.urgent;
   const r = radius + g.size;
-  const fade = `<defs><radialGradient id="h"><stop offset="${radius / r}" stop-color="${g.color}" stop-opacity="${g.strength}"/><stop offset="1" stop-color="${g.color}" stop-opacity="0"/></radialGradient></defs>`;
+  const fade = `<defs><radialGradient id="h"><stop offset="${radius / r}" stop-color="${colour}" stop-opacity="${g.strength}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs>`;
   // The halo is centred on the disc, which is `centreAboveAnchor` px above the point the item stands on.
   return sprite(`${fade}<circle cx="${r}" cy="${r}" r="${r}" fill="url(#h)"/>`, 2 * r, 2 * r, r, r + centreAboveAnchor);
 }
@@ -18,16 +19,14 @@ export function glowOpacity(style: OverlayStyle, phase: number) {
   return g.pulse ? g.minOpacity + (1 - g.minOpacity) * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)) : 1;
 }
 
-/** The glows, drawn under the pins and clusters they belong to, in one layer that is not pickable. */
-export function glowLayer(pins: PinItem[], clusters: ClusterItem[], style: OverlayStyle) {
-  const { pin, glow } = style;
-  const pinGlows = pins.filter((p) => p.kind === "ticket-urgent").map((p) => ({ position: p.position, radius: pinReach(p, style), above: pin.anchorY - pin.size / 2 }));
-  const clusterGlows = glow.clusters
-    ? clusters
-        .filter((c) => c.urgent)
-        .map((c) => ({ position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 }))
-    : [];
-  return icons("overlay-glow", [...pinGlows, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);
+/** The glows, drawn under the teardrops and clusters they belong to, in one layer that is not pickable. */
+export function glowLayer(teardrops: TeardropItem[], clusters: ClusterItem[], style: OverlayStyle) {
+  const urgent = teardrops.filter((t) => t.kind === "ticket-urgent").map((t) => {
+    const { centre, reach } = teardropGeometry(t, style);
+    return { position: t.position, radius: reach, above: centre };
+  });
+  const clusterGlows = style.glow.clusters ? clusters.filter((c) => c.urgent).map((c) => ({ position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 })) : [];
+  return icons("overlay-glow", [...urgent, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);
 }
 
 /**

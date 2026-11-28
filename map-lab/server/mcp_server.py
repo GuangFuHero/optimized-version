@@ -21,10 +21,11 @@ DEFAULT_VIEW = {"zoom": 13, "latitude": 23.98, "longitude": 121.6, "bearing": 0,
 RENDER_TIMEOUT_SECONDS = 240
 # The overlay components a scene can hold (web/src/overlays/scene.ts).
 COMPONENTS = (
-    "pin-ticket-urgent", "pin-ticket-in-progress", "pin-station", "building",
-    "teardrop-drop", "teardrop-square", "teardrop-dot", "teardrop-station",
+    "teardrop-ticket-urgent", "teardrop-ticket-in-progress", "teardrop-station", "teardrop-building",
     "draft-point", "area-hazard", "area-team", "area-mark", "area-mark-hidden", "cell",
 )
+# The names of earlier versions (the round pins, the building card, the dot, the square and the drop): the page loads each as its teardrop.
+LEGACY_COMPONENTS = ("pin-ticket-urgent", "pin-ticket-in-progress", "pin-station", "building", "teardrop-drop", "teardrop-square", "teardrop-dot")
 
 
 def _side(a, b, c) -> int:
@@ -333,12 +334,11 @@ def create_mcp(lab: MapLab) -> FastMCP:
         station_type: str | None = None,
         count: int | None = None,
         urgent: bool | None = None,
-        color: str | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot, teardrop-station, draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the text of a pin, building or area; `tickets` a building's open tickets (0 means no count: the card is the icon alone); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); `color` a teardrop's colour (a hex, or a key of the style's colour table such as priority.critical); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Pins of the clustering kinds join clusters at low zoom, so a placed pin may be drawn as a cluster."""
-        if component not in COMPONENTS:
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster. The earlier names (pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot) are still accepted and become the matching teardrop."""
+        if component not in COMPONENTS + LEGACY_COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
-        fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent, "color": color}
+        fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
         item.update({k: v for k, v in fields.items() if v is not None})
         await lab.scene_ops([{"op": "place", "item": item}])
@@ -378,7 +378,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_guest_view")
     async def set_guest_view(on: bool) -> str:
-        """Shows the placed tickets as a guest sees them or as exact pins. A guest's ticket is a normal pin at the centre of its H3 cell (the resolution the backend picks for the zoom, never finer than 8), clustered like any other pins; tickets of one cell share a point, so they stay one cluster at every zoom, and hovering or tapping it lists their titles. CHANGES HC'S MAP in every open tab."""
+        """Shows the placed tickets as a guest sees them or as exact pins. A guest's ticket is a normal ticket teardrop at the centre of its H3 cell (the resolution the backend picks for the zoom, never finer than 8), clustered like any other pins; tickets of one cell share a point, so they stay one cluster at every zoom, and hovering or tapping it lists their titles. CHANGES HC'S MAP in every open tab."""
         await lab.scene_ops([{"op": "view", "guestView": on}])
         return f"guest view {'on' if on else 'off'}"
 
@@ -395,7 +395,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_overlay_style")
     async def set_overlay_style(path: str, value: Any) -> str:
-        """Sets one value of the overlay style file by its dotted path, e.g. `pin.size` = 40 or `cluster.ticket.to` = "#FF8800". The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
+        """Sets one value of the overlay style file by its dotted path, e.g. `teardrop.drop.size` = 30 or `tokens.kind.ticket` = "#FF8800" (the colour of the ticket icon and of its clusters). The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
         data = (await lab.request("GET", "/overlays/app")).json()
         node = data
         *parents, last = path.split(".")

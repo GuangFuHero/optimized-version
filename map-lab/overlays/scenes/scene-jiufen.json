@@ -12,7 +12,7 @@
  "items": [
   {
    "id": "j01",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.84281,
     25.109543
@@ -21,7 +21,7 @@
   },
   {
    "id": "j02",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.844397,
     25.110085
@@ -31,7 +31,7 @@
   },
   {
    "id": "j03",
-   "component": "building",
+   "component": "teardrop-building",
    "position": [
     121.845488,
     25.109181
@@ -41,7 +41,7 @@
   },
   {
    "id": "j04",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.843336,
     25.108434
@@ -50,7 +50,7 @@
   },
   {
    "id": "j05",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.843489,
     25.108488
@@ -59,7 +59,7 @@
   },
   {
    "id": "j06",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.84331,
     25.108564
@@ -68,7 +68,7 @@
   },
   {
    "id": "j07",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.843336,
     25.108405
@@ -77,7 +77,7 @@
   },
   {
    "id": "j08",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.84347,
     25.10842
@@ -86,7 +86,7 @@
   },
   {
    "id": "j09",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.843356,
     25.108365
@@ -95,7 +95,7 @@
   },
   {
    "id": "j10",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.843307,
     25.108475

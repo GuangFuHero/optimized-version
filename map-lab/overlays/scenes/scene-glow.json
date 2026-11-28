@@ -12,7 +12,7 @@
  "items": [
   {
    "id": "g01",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4063595,
     23.6446
@@ -22,7 +22,7 @@
   },
   {
    "id": "g02",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4077542,
     23.6446
@@ -31,7 +31,7 @@
   },
   {
    "id": "g03",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.409149,
     23.6446
@@ -40,7 +40,7 @@
   },
   {
    "id": "g04",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4105437,
     23.6446
@@ -49,7 +49,7 @@
   },
   {
    "id": "g05",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4122762,
     23.6445715
@@ -58,7 +58,7 @@
   },
   {
    "id": "g06",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4122983,
     23.6445478
@@ -67,7 +67,7 @@
   },
   {
    "id": "g07",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4122912,
     23.6445502
@@ -76,7 +76,7 @@
   },
   {
    "id": "g08",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4121997,
     23.6446041
@@ -85,7 +85,7 @@
   },
   {
    "id": "g09",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4123174,
     23.6445824
@@ -94,7 +94,7 @@
   },
   {
    "id": "g10",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4122603,
     23.6445705
@@ -103,7 +103,7 @@
   },
   {
    "id": "g11",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4140286,
     23.6446456
@@ -112,7 +112,7 @@
   },
   {
    "id": "g12",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.413973,
     23.6446299
@@ -121,7 +121,7 @@
   },
   {
    "id": "g13",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4139826,
     23.6445913
@@ -130,7 +130,7 @@
   },
   {
    "id": "g14",
-   "component": "building",
+   "component": "teardrop-building",
    "position": [
     121.4063595,
     23.6434206

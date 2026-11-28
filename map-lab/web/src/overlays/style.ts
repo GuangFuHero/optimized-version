@@ -41,3 +41,10 @@ export function rgba(hex: string, alpha = 1): [number, number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255, Math.round(alpha * 255)];
 }
+
+/** `hex` mixed toward white by `amount` (0 is the colour itself, 1 white): the light end of a cluster's gradient, from the same token as the pin. */
+export function tint(hex: string, amount: number): string {
+  const [r, g, b] = rgba(hex);
+  const mix = (v: number) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, "0");
+  return `#${mix(r)}${mix(g)}${mix(b)}`.toUpperCase();
+}

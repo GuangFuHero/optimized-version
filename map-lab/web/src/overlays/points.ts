@@ -1,38 +1,22 @@
 import { IconLayer } from "@deck.gl/layers";
-import { escapeXml, glyph, sprite, textWidth, type Sprite } from "./sprite.ts";
-import { getIn, type OverlayStyle } from "./style.ts";
+import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
+import type { OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
 
 type LngLat = [number, number];
 
-export interface PinItem {
-  /** The scene item it stands for, which picking gives back. */
-  id?: string;
-  position: LngLat;
-  /** What hovering or tapping the pin says. */
-  tip?: Tip;
-  kind: "ticket-urgent" | "ticket-in-progress" | "station";
-  /** A station's type, which picks its glyph. */
-  stationType?: string;
-  selected?: boolean;
-}
-export interface BuildingItem {
-  /** The scene item it stands for, which picking gives back. */
-  id?: string;
-  position: LngLat;
-  tip?: Tip;
-  /** Open tickets in the building; the card shows the count only when it is above 0. */
-  tickets: number;
-}
+/** The one icon set of the map (the admin's teardrops, on every page): a ticket's drop, a station's square with its type's icon, a building's square with the Building icon. */
 export interface TeardropItem {
   /** The scene item it stands for, which picking gives back. */
   id?: string;
   position: LngLat;
+  /** What hovering or tapping it says. */
   tip?: Tip;
-  shape: "drop" | "square" | "dot" | "station";
-  /** A key of `teardrop.colors` (`priority.critical`, `stationType.shelter`, `spaceEmpty`), or a colour of its own. */
-  color: string;
+  kind: "ticket-urgent" | "ticket-in-progress" | "station" | "building";
+  /** A station's type, which picks its icon. */
   stationType?: string;
+  /** A building's open tickets: its count badge. */
+  count?: number;
   selected?: boolean;
   dimmed?: boolean;
 }
@@ -61,88 +45,73 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
   });
 }
 
-/** How far a round pin's drawing reaches from its centre: its radius, or with the selection ring (scaled up with the pin) the ring's outer edge. */
-export const pinReach = (item: { selected?: boolean }, style: OverlayStyle) => {
-  const { size, selected } = style.pin;
-  return item.selected ? (size / 2 + 3.5 + selected.outlineWidth / 2) * selected.scale : size / 2;
-};
+const BOX = 42;
+const MIDDLE = BOX / 2;
 
-/** Round pin (a ticket's or a station's): the site's marker. It carries no text; its name and status are in its tooltip. */
-export function pinLayers(items: PinItem[], style: OverlayStyle) {
-  const { pin } = style;
-  const half = pin.size / 2;
-  const spriteOf = (item: PinItem) => {
-    const tone = item.kind === "station" ? pin.station : pin.ticket;
-    const inner =
-      item.kind === "station"
-        ? glyph(item.stationType ?? "other", 8.5, 8.5, pin.glyphSize, tone.glyph)
-        : `<path d="${item.kind === "ticket-urgent" ? URGENT_GLYPH : IN_PROGRESS_GLYPH}" fill="${tone.glyph}"/>`;
-    const outline = item.selected ? `<circle cx="${half}" cy="${half}" r="${half + 3.5}" fill="none" stroke="${pin.selected.outline}" stroke-width="${pin.selected.outlineWidth}"/>` : "";
-    const scale = item.selected ? pin.selected.scale : 1;
-    const body = `<circle cx="${half}" cy="${half}" r="${half - pin.ringWidth / 2}" fill="${tone.fill}" stroke="${pin.ringColor}" stroke-width="${pin.ringWidth}"/>${inner}${outline}`;
-    return sprite(`<g opacity="${pin.alpha}" transform="translate(${half} ${half}) scale(${scale}) translate(${-half} ${-half})">${body}</g>`, pin.size, pin.size, half, pin.anchorY, style.shadow);
-  };
-  return [icons("overlay-pins", items, spriteOf)];
+/**
+ * Where a teardrop's drawing is: `centre` is how many pixels above the point it stands on the middle of its body is, and `reach` how far the body (with the selection ring and the
+ * badge) reaches from that middle. The glow, the tooltip and the sprite all read it.
+ */
+export function teardropGeometry(item: TeardropItem, style: OverlayStyle) {
+  const t = style.teardrop;
+  const scale = item.selected ? t.selectedScale : 1;
+  if (item.kind === "ticket-urgent" || item.kind === "ticket-in-progress") {
+    const r = t.drop.size / 2;
+    return { centre: r * Math.SQRT2, reach: (item.selected ? r + 5.5 : r) * scale };
+  }
+  const half = (item.kind === "station" ? t.station.size : t.square.size) / 2;
+  const badge = item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0 ? t.badge.height / 2 : 0;
+  return { centre: t.anchorY - MIDDLE, reach: (item.selected ? half + 6 : half) * scale + badge };
 }
 
-/** An open building's card (the building icon and, when `building.showCount` is on and it has open tickets, 「N 件」): square-cornered, apart from the round pin. Its name is in its tooltip. */
-export function buildingLayers(items: BuildingItem[], style: OverlayStyle) {
-  const { building: b } = style;
-  const cardOf = (item: BuildingItem) => {
-    const counted = item.tickets > 0;
-    const text = b.showCount && counted ? `${item.tickets} ${b.countUnit}` : "";
-    const width = 2 * (b.borderWidth + b.paddingX) + b.glyphSize + (text ? b.gap + textWidth(text, b.countSize, b.countWeight) : 0);
-    const height = 2 * (b.borderWidth + b.paddingY) + b.glyphSize;
-    const half = b.borderWidth / 2;
-    const body =
-      `<rect x="${half}" y="${half}" width="${width - b.borderWidth}" height="${height - b.borderWidth}" rx="${b.radius}" fill="${b.background}" stroke="${b.borderColor}" stroke-width="${b.borderWidth}"/>` +
-      glyph("building", b.borderWidth + b.paddingX, b.borderWidth + b.paddingY, b.glyphSize, b.textColor) +
-      (text ? `<text x="${b.borderWidth + b.paddingX + b.glyphSize + b.gap}" y="${height / 2}" dominant-baseline="central" font-family="${escapeXml(style.font.family)}" font-size="${b.countSize}" font-weight="${b.countWeight}" fill="${b.textColor}">${escapeXml(text)}</text>` : "");
-    return { item, sprite: sprite(body, width, height, width / 2, b.anchorY, style.shadow) };
-  };
-  const cards = items.map(cardOf);
-  return [icons("overlay-buildings", cards.map((c) => ({ ...c.item, card: c })), (b) => b.card.sprite)];
+/** The sprite of one teardrop. */
+function teardropSprite(item: TeardropItem, style: OverlayStyle) {
+  const t = style.teardrop;
+  const { kind: name } = item;
+  const kind = name === "station" || name === "building" ? name : "ticket";
+  const fill = style.tokens.kind[kind];
+  const onFill = style.tokens.onKind[kind];
+  const centreY = t.anchorY - teardropGeometry({ ...item, selected: false }, style).centre;
+  const scale = item.selected ? t.selectedScale : 1;
+  const ring = `stroke="${t.ringColor}" stroke-width="${t.ringWidth}"`;
+  const selection = (shape: string) => (item.selected ? shape : "");
+  let body: string;
+  if (kind === "ticket") {
+    const r = t.drop.size / 2;
+    const k = r / 15;
+    const path = name === "ticket-urgent" ? URGENT_GLYPH : IN_PROGRESS_GLYPH;
+    body =
+      `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${fill}" ${ring}/></g>` +
+      `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${path}" fill="${onFill}"/>`;
+  } else {
+    const { size, radius } = kind === "station" ? t.station : t.square;
+    const x = MIDDLE - size / 2;
+    const y = centreY - size / 2;
+    const inner = kind === "station" ? glyph(item.stationType ?? "other", MIDDLE - 6.5, centreY - 6.5, 13, onFill) : glyph("building", MIDDLE - 7.5, centreY - 7.5, 15, onFill);
+    const outline = selection(`<rect x="${x - 4.5}" y="${y - 4.5}" width="${size + 9}" height="${size + 9}" rx="${radius + 4.5}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`);
+    const count = item.count ?? 0;
+    let badge = "";
+    if (kind === "building" && style.building.showCount && count > 0) {
+      const b = t.badge;
+      const w = Math.max(b.height, textWidth(String(count), b.textSize, b.weight) + 8);
+      const [bx, by] = [x + size - w / 2 - 2, y - b.height / 2 + 2];
+      badge =
+        `<rect x="${bx - w / 2}" y="${by - b.height / 2}" width="${w}" height="${b.height}" rx="${b.height / 2}" fill="${b.background}" stroke="${fill}" stroke-width="1.5"/>` +
+        `<text x="${bx}" y="${by + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${b.textSize}" font-weight="${b.weight}" fill="${b.textColor}">${count}</text>`;
+    }
+    body = `${outline}<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" ${ring}/>${inner}${badge}`;
+  }
+  const opacity = (item.dimmed ? style.tokens.dimmedAlpha : 1) * t.alpha;
+  const shadow = { color: t.inkColor, alpha: item.selected ? 0.34 : 0.3, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
+  return sprite(`<g opacity="${opacity}" transform="translate(${MIDDLE} ${centreY}) scale(${scale}) translate(${-MIDDLE} ${-centreY})">${body}</g>`, BOX, BOX, MIDDLE, t.anchorY, shadow);
 }
 
 /** The path of the teardrop: a circle with its lower-left corner square, to be rotated -45° so the point faces down. */
 const dropPath = (r: number) => `M ${-r} ${r} L ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0 A ${r} ${r} 0 0 1 0 ${r} Z`;
 
-/** Teardrop, square, dot and station pins of the admin maps, with the dimmed and selected states. */
+/** Tickets, stations and buildings, with the dimmed and selected states. A ticket carries its icon (a burst when urgent, a hammer and wrench when in progress), a building its count when `building.showCount` is on. */
 export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
-  const t = style.teardrop;
-  const c = 21;
-  const spriteOf = (item: TeardropItem) => {
-    const ink = t.inkColor;
-    const fill = (getIn(t.colors, item.color) as string | undefined) ?? item.color;
-    let body: string;
-    if (item.shape === "drop") {
-      const r = t.drop.size / 2;
-      const outline = item.selected ? `<path d="${dropPath(r + 5)}" fill="none" stroke="${t.ringColor}" stroke-width="3"/>` : "";
-      const border = item.selected ? ` stroke="${ink}" stroke-width="2"` : "";
-      body = `<g transform="translate(${c} ${c}) rotate(-45)">${outline}<path d="${dropPath(r)}" fill="${fill}"${border}/></g>`;
-    } else if (item.shape === "dot") {
-      const r = t.dot.size / 2;
-      body =
-        (item.selected ? `<circle cx="${c}" cy="${c}" r="${r + 4}" fill="${ink}"/>` : "") +
-        `<circle cx="${c}" cy="${c}" r="${r + 2}" fill="${t.ringColor}"/><circle cx="${c}" cy="${c}" r="${r}" fill="${fill}"/>`;
-    } else {
-      const station = item.shape === "station";
-      const { size, radius } = station ? t.station : t.square;
-      const bordered = station || item.selected;
-      const total = size + (station ? 4 : 0);
-      const x = c - total / 2;
-      const inner = station ? glyph(item.stationType ?? "other", c - 6.5, c - 6.5, 13, t.glyphColor) : glyph("building", c - 7.5, c - 7.5, 15, t.glyphColor);
-      const outline = item.selected ? `<rect x="${x - 4.5}" y="${x - 4.5}" width="${total + 9}" height="${total + 9}" rx="${radius + 4.5}" fill="none" stroke="${t.ringColor}" stroke-width="3"/>` : "";
-      const edge = bordered ? ` stroke="${item.selected ? ink : t.ringColor}" stroke-width="2"` : "";
-      const inset = bordered ? 1 : 0;
-      body = `${outline}<rect x="${x + inset}" y="${x + inset}" width="${total - 2 * inset}" height="${total - 2 * inset}" rx="${radius}" fill="${fill}"${edge}/>${inner}`;
-    }
-    const scale = item.selected ? t.selectedScale : 1;
-    const opacity = (item.dimmed ? t.dimmedAlpha : 1) * t.alpha;
-    const shadow = { color: ink, alpha: item.selected ? 0.34 : 0.3, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
-    return sprite(`<g opacity="${opacity}" transform="translate(${c} ${c}) scale(${scale}) translate(${-c} ${-c})">${body}</g>`, 42, 42, c, t.anchorY, shadow);
-  };
-  return [icons("overlay-teardrops", items, spriteOf)];
+  return [icons("overlay-teardrops", items, (item) => teardropSprite(item, style))];
 }
 
 /** The crosshair of a point being picked: a ring and four ticks, halo under stroke so it reads on any basemap. */

@@ -12,7 +12,7 @@
  "items": [
   {
    "id": "s001",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4056085,
     23.6465656
@@ -21,7 +21,7 @@
   },
   {
    "id": "s002",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4070032,
     23.6465656
@@ -30,7 +30,7 @@
   },
   {
    "id": "s003",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408398,
     23.6465656
@@ -40,7 +40,7 @@
   },
   {
    "id": "s004",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4097927,
     23.6465656
@@ -50,7 +50,7 @@
   },
   {
    "id": "s005",
-   "component": "building",
+   "component": "teardrop-building",
    "position": [
     121.4056085,
     23.6453371
@@ -60,7 +60,7 @@
   },
   {
    "id": "s006",
-   "component": "building",
+   "component": "teardrop-building",
    "position": [
     121.4072178,
     23.644944
@@ -70,31 +70,28 @@
   },
   {
    "id": "s007",
-   "component": "teardrop-drop",
+   "component": "teardrop-station",
    "position": [
     121.4089344,
     23.645288
    ],
-   "color": "stationType.shelter",
    "stationType": "shelter"
   },
   {
    "id": "s008",
-   "component": "teardrop-square",
+   "component": "teardrop-building",
    "position": [
     121.4100073,
     23.645288
-   ],
-   "color": "priority.high"
+   ]
   },
   {
    "id": "s009",
-   "component": "teardrop-dot",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4110802,
     23.645288
-   ],
-   "color": "priority.critical"
+   ]
   },
   {
    "id": "s010",
@@ -103,7 +100,6 @@
     121.4121531,
     23.645288
    ],
-   "color": "stationType.water",
    "stationType": "water"
   },
   {
@@ -116,7 +112,7 @@
   },
   {
    "id": "s012",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4055782,
     23.6437704
@@ -125,7 +121,7 @@
   },
   {
    "id": "s013",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4056344,
     23.6437827
@@ -134,7 +130,7 @@
   },
   {
    "id": "s014",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4056146,
     23.6437366
@@ -143,7 +139,7 @@
   },
   {
    "id": "s015",
-   "component": "pin-ticket-urgent",
+   "component": "teardrop-ticket-urgent",
    "position": [
     121.4055326,
     23.6437143
@@ -152,7 +148,7 @@
   },
   {
    "id": "s016",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4070789,
     23.6437337
@@ -161,7 +157,7 @@
   },
   {
    "id": "s017",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4070886,
     23.6438281
@@ -170,7 +166,7 @@
   },
   {
    "id": "s018",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4071951,
     23.6436255
@@ -179,7 +175,7 @@
   },
   {
    "id": "s019",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4071048,
     23.6437916
@@ -188,7 +184,7 @@
   },
   {
    "id": "s020",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4072561,
     23.6435923
@@ -197,7 +193,7 @@
   },
   {
    "id": "s021",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.407241,
     23.6437439
@@ -206,7 +202,7 @@
   },
   {
    "id": "s022",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4073609,
     23.6438402
@@ -215,7 +211,7 @@
   },
   {
    "id": "s023",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4073255,
     23.6437734
@@ -224,7 +220,7 @@
   },
   {
    "id": "s024",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4071109,
     23.6438206
@@ -233,7 +229,7 @@
   },
   {
    "id": "s025",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4071603,
     23.6436285
@@ -242,7 +238,7 @@
   },
   {
    "id": "s026",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4071219,
     23.643693
@@ -251,7 +247,7 @@
   },
   {
    "id": "s027",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4072595,
     23.6437506
@@ -260,7 +256,7 @@
   },
   {
    "id": "s028",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4072321,
     23.6438358
@@ -269,7 +265,7 @@
   },
   {
    "id": "s029",
-   "component": "pin-ticket-in-progress",
+   "component": "teardrop-ticket-in-progress",
    "position": [
     121.4070855,
     23.6437964
@@ -278,7 +274,7 @@
   },
   {
    "id": "s030",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090196,
     23.6437468
@@ -288,7 +284,7 @@
   },
   {
    "id": "s031",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088467,
     23.6436785
@@ -298,7 +294,7 @@
   },
   {
    "id": "s032",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089123,
     23.6438021
@@ -308,7 +304,7 @@
   },
   {
    "id": "s033",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090734,
     23.6436294
@@ -318,7 +314,7 @@
   },
   {
    "id": "s034",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088136,
     23.6436833
@@ -328,7 +324,7 @@
   },
   {
    "id": "s035",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089463,
     23.6435532
@@ -338,7 +334,7 @@
   },
   {
    "id": "s036",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090427,
     23.6438072
@@ -348,7 +344,7 @@
   },
   {
    "id": "s037",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091611,
     23.6438806
@@ -358,7 +354,7 @@
   },
   {
    "id": "s038",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088958,
     23.6436043
@@ -368,7 +364,7 @@
   },
   {
    "id": "s039",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087701,
     23.6437202
@@ -378,7 +374,7 @@
   },
   {
    "id": "s040",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087169,
     23.6436427
@@ -388,7 +384,7 @@
   },
   {
    "id": "s041",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090593,
     23.6436839
@@ -398,7 +394,7 @@
   },
   {
    "id": "s042",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091117,
     23.643796
@@ -408,7 +404,7 @@
   },
   {
    "id": "s043",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090266,
     23.6436747
@@ -418,7 +414,7 @@
   },
   {
    "id": "s044",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089721,
     23.6437344
@@ -428,7 +424,7 @@
   },
   {
    "id": "s045",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090949,
     23.6435232
@@ -438,7 +434,7 @@
   },
   {
    "id": "s046",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089222,
     23.6436445
@@ -448,7 +444,7 @@
   },
   {
    "id": "s047",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408727,
     23.6436283
@@ -458,7 +454,7 @@
   },
   {
    "id": "s048",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090039,
     23.6435022
@@ -468,7 +464,7 @@
   },
   {
    "id": "s049",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090864,
     23.6438086
@@ -478,7 +474,7 @@
   },
   {
    "id": "s050",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088805,
     23.6436425
@@ -488,7 +484,7 @@
   },
   {
    "id": "s051",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408709,
     23.643732
@@ -498,7 +494,7 @@
   },
   {
    "id": "s052",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087777,
     23.643881
@@ -508,7 +504,7 @@
   },
   {
    "id": "s053",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087262,
     23.6435995
@@ -518,7 +514,7 @@
   },
   {
    "id": "s054",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087594,
     23.6438246
@@ -528,7 +524,7 @@
   },
   {
    "id": "s055",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088829,
     23.6435548
@@ -538,7 +534,7 @@
   },
   {
    "id": "s056",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087364,
     23.6437374
@@ -548,7 +544,7 @@
   },
   {
    "id": "s057",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089577,
     23.6435497
@@ -558,7 +554,7 @@
   },
   {
    "id": "s058",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090851,
     23.6435581
@@ -568,7 +564,7 @@
   },
   {
    "id": "s059",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088298,
     23.6437521
@@ -578,7 +574,7 @@
   },
   {
    "id": "s060",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088677,
     23.6435493
@@ -588,7 +584,7 @@
   },
   {
    "id": "s061",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091505,
     23.6438664
@@ -598,7 +594,7 @@
   },
   {
    "id": "s062",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087816,
     23.6438314
@@ -608,7 +604,7 @@
   },
   {
    "id": "s063",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088085,
     23.643722
@@ -618,7 +614,7 @@
   },
   {
    "id": "s064",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089765,
     23.6438181
@@ -628,7 +624,7 @@
   },
   {
    "id": "s065",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087003,
     23.6437505
@@ -638,7 +634,7 @@
   },
   {
    "id": "s066",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088727,
     23.6436868
@@ -648,7 +644,7 @@
   },
   {
    "id": "s067",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091483,
     23.6436331
@@ -658,7 +654,7 @@
   },
   {
    "id": "s068",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089417,
     23.6436646
@@ -668,7 +664,7 @@
   },
   {
    "id": "s069",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090176,
     23.6439083
@@ -678,7 +674,7 @@
   },
   {
    "id": "s070",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.409123,
     23.6435944
@@ -688,7 +684,7 @@
   },
   {
    "id": "s071",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091112,
     23.6435866
@@ -698,7 +694,7 @@
   },
   {
    "id": "s072",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088836,
     23.6437591
@@ -708,7 +704,7 @@
   },
   {
    "id": "s073",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087472,
     23.6436574
@@ -718,7 +714,7 @@
   },
   {
    "id": "s074",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087278,
     23.6439026
@@ -728,7 +724,7 @@
   },
   {
    "id": "s075",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087969,
     23.6438615
@@ -738,7 +734,7 @@
   },
   {
    "id": "s076",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088589,
     23.6439089
@@ -748,7 +744,7 @@
   },
   {
    "id": "s077",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4086985,
     23.6438663
@@ -758,7 +754,7 @@
   },
   {
    "id": "s078",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087463,
     23.6437744
@@ -768,7 +764,7 @@
   },
   {
    "id": "s079",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087104,
     23.6435536
@@ -778,7 +774,7 @@
   },
   {
    "id": "s080",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089883,
     23.6438674
@@ -788,7 +784,7 @@
   },
   {
    "id": "s081",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088175,
     23.6437815
@@ -798,7 +794,7 @@
   },
   {
    "id": "s082",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088703,
     23.6438786
@@ -808,7 +804,7 @@
   },
   {
    "id": "s083",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090991,
     23.6435022
@@ -818,7 +814,7 @@
   },
   {
    "id": "s084",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089183,
     23.6437225
@@ -828,7 +824,7 @@
   },
   {
    "id": "s085",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087389,
     23.6438875
@@ -838,7 +834,7 @@
   },
   {
    "id": "s086",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088601,
     23.6438172
@@ -848,7 +844,7 @@
   },
   {
    "id": "s087",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090896,
     23.6438619
@@ -858,7 +854,7 @@
   },
   {
    "id": "s088",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087093,
     23.6435204
@@ -868,7 +864,7 @@
   },
   {
    "id": "s089",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089477,
     23.6438683
@@ -878,7 +874,7 @@
   },
   {
    "id": "s090",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089548,
     23.64392
@@ -888,7 +884,7 @@
   },
   {
    "id": "s091",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089477,
     23.6435085
@@ -898,7 +894,7 @@
   },
   {
    "id": "s092",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091059,
     23.6436306
@@ -908,7 +904,7 @@
   },
   {
    "id": "s093",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088216,
     23.6437731
@@ -918,7 +914,7 @@
   },
   {
    "id": "s094",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087772,
     23.6435979
@@ -928,7 +924,7 @@
   },
   {
    "id": "s095",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089498,
     23.6435948
@@ -938,7 +934,7 @@
   },
   {
    "id": "s096",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408854,
     23.6438352
@@ -948,7 +944,7 @@
   },
   {
    "id": "s097",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090815,
     23.6435058
@@ -958,7 +954,7 @@
   },
   {
    "id": "s098",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091009,
     23.6435831
@@ -968,7 +964,7 @@
   },
   {
    "id": "s099",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090847,
     23.6436117
@@ -978,7 +974,7 @@
   },
   {
    "id": "s100",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088054,
     23.6437078
@@ -988,7 +984,7 @@
   },
   {
    "id": "s101",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088662,
     23.6439192
@@ -998,7 +994,7 @@
   },
   {
    "id": "s102",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087116,
     23.6438109
@@ -1008,7 +1004,7 @@
   },
   {
    "id": "s103",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088207,
     23.6436322
@@ -1018,7 +1014,7 @@
   },
   {
    "id": "s104",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091499,
     23.6437383
@@ -1028,7 +1024,7 @@
   },
   {
    "id": "s105",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091407,
     23.6435044
@@ -1038,7 +1034,7 @@
   },
   {
    "id": "s106",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091492,
     23.643774
@@ -1048,7 +1044,7 @@
   },
   {
    "id": "s107",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088024,
     23.6438336
@@ -1058,7 +1054,7 @@
   },
   {
    "id": "s108",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087912,
     23.6438433
@@ -1068,7 +1064,7 @@
   },
   {
    "id": "s109",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408993,
     23.6435424
@@ -1078,7 +1074,7 @@
   },
   {
    "id": "s110",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090951,
     23.6437243
@@ -1088,7 +1084,7 @@
   },
   {
    "id": "s111",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090066,
     23.6435859
@@ -1098,7 +1094,7 @@
   },
   {
    "id": "s112",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087384,
     23.643646
@@ -1108,7 +1104,7 @@
   },
   {
    "id": "s113",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091278,
     23.6435934
@@ -1118,7 +1114,7 @@
   },
   {
    "id": "s114",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090525,
     23.643725
@@ -1128,7 +1124,7 @@
   },
   {
    "id": "s115",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087826,
     23.6435904
@@ -1138,7 +1134,7 @@
   },
   {
    "id": "s116",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088553,
     23.6435854
@@ -1148,7 +1144,7 @@
   },
   {
    "id": "s117",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091571,
     23.6437605
@@ -1158,7 +1154,7 @@
   },
   {
    "id": "s118",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088879,
     23.6435222
@@ -1168,7 +1164,7 @@
   },
   {
    "id": "s119",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090405,
     23.6438582
@@ -1178,7 +1174,7 @@
   },
   {
    "id": "s120",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087583,
     23.6438663
@@ -1188,7 +1184,7 @@
   },
   {
    "id": "s121",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091255,
     23.6435829
@@ -1198,7 +1194,7 @@
   },
   {
    "id": "s122",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087674,
     23.6435743
@@ -1208,7 +1204,7 @@
   },
   {
    "id": "s123",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091611,
     23.6436475
@@ -1218,7 +1214,7 @@
   },
   {
    "id": "s124",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088638,
     23.6436944
@@ -1228,7 +1224,7 @@
   },
   {
    "id": "s125",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087602,
     23.6439255
@@ -1238,7 +1234,7 @@
   },
   {
    "id": "s126",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091567,
     23.6436507
@@ -1248,7 +1244,7 @@
   },
   {
    "id": "s127",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.408947,
     23.6435279
@@ -1258,7 +1254,7 @@
   },
   {
    "id": "s128",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089032,
     23.6435547
@@ -1268,7 +1264,7 @@
   },
   {
    "id": "s129",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090884,
     23.6438404
@@ -1278,7 +1274,7 @@
   },
   {
    "id": "s130",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088173,
     23.643805
@@ -1288,7 +1284,7 @@
   },
   {
    "id": "s131",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088119,
     23.6436781
@@ -1298,7 +1294,7 @@
   },
   {
    "id": "s132",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088208,
     23.6437505
@@ -1308,7 +1304,7 @@
   },
   {
    "id": "s133",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087602,
     23.6435382
@@ -1318,7 +1314,7 @@
   },
   {
    "id": "s134",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088654,
     23.6437336
@@ -1328,7 +1324,7 @@
   },
   {
    "id": "s135",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089738,
     23.6435406
@@ -1338,7 +1334,7 @@
   },
   {
    "id": "s136",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088969,
     23.6435348
@@ -1348,7 +1344,7 @@
   },
   {
    "id": "s137",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089352,
     23.6437017
@@ -1358,7 +1354,7 @@
   },
   {
    "id": "s138",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089455,
     23.6439236
@@ -1368,7 +1364,7 @@
   },
   {
    "id": "s139",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089061,
     23.6438525
@@ -1378,7 +1374,7 @@
   },
   {
    "id": "s140",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087002,
     23.6435861
@@ -1388,7 +1384,7 @@
   },
   {
    "id": "s141",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087797,
     23.6437269
@@ -1398,7 +1394,7 @@
   },
   {
    "id": "s142",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090407,
     23.643691
@@ -1408,7 +1404,7 @@
   },
   {
    "id": "s143",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088523,
     23.6437075
@@ -1418,7 +1414,7 @@
   },
   {
    "id": "s144",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089606,
     23.6435925
@@ -1428,7 +1424,7 @@
   },
   {
    "id": "s145",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4087485,
     23.6436894
@@ -1438,7 +1434,7 @@
   },
   {
    "id": "s146",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4088157,
     23.6438119
@@ -1448,7 +1444,7 @@
   },
   {
    "id": "s147",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4090629,
     23.6437121
@@ -1458,7 +1454,7 @@
   },
   {
    "id": "s148",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4089635,
     23.643603
@@ -1468,7 +1464,7 @@
   },
   {
    "id": "s149",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4091291,
     23.64374
@@ -1478,7 +1474,7 @@
   },
   {
    "id": "s150",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4106703,
     23.6437146
@@ -1488,7 +1484,7 @@
   },
   {
    "id": "s151",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4106531,
     23.6436852
@@ -1498,7 +1494,7 @@
   },
   {
    "id": "s152",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4106428,
     23.6437102
@@ -1508,7 +1504,7 @@
   },
   {
    "id": "s153",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4106472,
     23.643646
@@ -1518,7 +1514,7 @@
   },
   {
    "id": "s154",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4106852,
     23.6436563
@@ -1528,7 +1524,7 @@
   },
   {
    "id": "s155",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4107269,
     23.6437533
@@ -1538,7 +1534,7 @@
   },
   {
    "id": "s156",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4121735,
     23.6435761
@@ -1548,7 +1544,7 @@
   },
   {
    "id": "s157",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122698,
     23.6438296
@@ -1558,7 +1554,7 @@
   },
   {
    "id": "s158",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120231,
     23.6437337
@@ -1568,7 +1564,7 @@
   },
   {
    "id": "s159",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120063,
     23.643797
@@ -1578,7 +1574,7 @@
   },
   {
    "id": "s160",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120065,
     23.6436622
@@ -1588,7 +1584,7 @@
   },
   {
    "id": "s161",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122505,
     23.6435906
@@ -1598,7 +1594,7 @@
   },
   {
    "id": "s162",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120344,
     23.6436475
@@ -1608,7 +1604,7 @@
   },
   {
    "id": "s163",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122081,
     23.6438277
@@ -1618,7 +1614,7 @@
   },
   {
    "id": "s164",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122845,
     23.6435684
@@ -1628,7 +1624,7 @@
   },
   {
    "id": "s165",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120568,
     23.6435731
@@ -1638,7 +1634,7 @@
   },
   {
    "id": "s166",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4121181,
     23.6437195
@@ -1648,7 +1644,7 @@
   },
   {
    "id": "s167",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4123212,
     23.6436109
@@ -1658,7 +1654,7 @@
   },
   {
    "id": "s168",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120368,
     23.643737
@@ -1668,7 +1664,7 @@
   },
   {
    "id": "s169",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4121584,
     23.6437661
@@ -1678,7 +1674,7 @@
   },
   {
    "id": "s170",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120486,
     23.6437725
@@ -1688,7 +1684,7 @@
   },
   {
    "id": "s171",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122293,
     23.6438666
@@ -1698,7 +1694,7 @@
   },
   {
    "id": "s172",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4121716,
     23.6437342
@@ -1708,7 +1704,7 @@
   },
   {
    "id": "s173",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4119876,
     23.6437685
@@ -1718,7 +1714,7 @@
   },
   {
    "id": "s174",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4121956,
     23.6437116
@@ -1728,7 +1724,7 @@
   },
   {
    "id": "s175",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120035,
     23.6435629
@@ -1738,7 +1734,7 @@
   },
   {
    "id": "s176",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4122521,
     23.6435671
@@ -1748,7 +1744,7 @@
   },
   {
    "id": "s177",
-   "component": "pin-station",
+   "component": "teardrop-station",
    "position": [
     121.4120174,
     23.6437892

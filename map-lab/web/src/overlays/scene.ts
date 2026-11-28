@@ -4,20 +4,16 @@ import { ringCentre } from "./geometry.ts";
 import { centreOf, guestResolution, isTicket, isUrgent } from "./h3.ts";
 import { clusterTip, stationTypeWord, TICKET_STATUS_WORD, TIP_MAX_TITLES, type Tip } from "./tooltip.ts";
 import Supercluster from "supercluster";
-import type { AreaItem, BuildingItem, CellItem, ClusterItem, DraftPointItem, OverlayData, PinItem, TeardropItem } from "./index.ts";
+import type { AreaItem, CellItem, ClusterItem, DraftPointItem, OverlayData, TeardropItem } from "./index.ts";
 
 type LngLat = [number, number];
 
 /** The components a person can place; clusters are not among them, they form from the placed points. */
 export const COMPONENTS = [
-  { key: "pin-ticket-urgent", label: "Ticket pin, urgent", label_zh: "緊急任務單" },
-  { key: "pin-ticket-in-progress", label: "Ticket pin, in progress", label_zh: "處理中任務單" },
-  { key: "pin-station", label: "Station pin", label_zh: "站點" },
-  { key: "building", label: "Building card", label_zh: "大樓卡" },
-  { key: "teardrop-drop", label: "Teardrop pin", label_zh: "水滴釘" },
-  { key: "teardrop-square", label: "Square pin (space)", label_zh: "空間方釘" },
-  { key: "teardrop-dot", label: "Dot pin (ticket)", label_zh: "任務點" },
-  { key: "teardrop-station", label: "Station square pin", label_zh: "站點方釘" },
+  { key: "teardrop-ticket-urgent", label: "Ticket, urgent", label_zh: "緊急任務單" },
+  { key: "teardrop-ticket-in-progress", label: "Ticket, in progress", label_zh: "處理中任務單" },
+  { key: "teardrop-station", label: "Station", label_zh: "站點" },
+  { key: "teardrop-building", label: "Building (開啟空間)", label_zh: "大樓" },
   { key: "draft-point", label: "Draft-point crosshair", label_zh: "選點十字" },
   { key: "area-hazard", label: "危險區 (stripes)", label_zh: "危險區" },
   { key: "area-team", label: "責任區", label_zh: "責任區" },
@@ -37,8 +33,6 @@ export interface SceneItem {
   stationType?: string;
   count?: number;
   urgent?: boolean;
-  /** A teardrop's colour: a key of the style's colour table, or a hex. */
-  color?: string;
   polygon?: LngLat[];
   /** The H3 index of a cell. */
   cell?: string;
@@ -88,26 +82,46 @@ function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
   return [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2]].map((p) => vp.unproject(p) as LngLat);
 }
 
+/**
+ * The components of earlier rounds (the round pins, the building card, the dot, the square and the drop) and the teardrop they became: a saved scene or an old tool call that
+ * names one loads as the new one. A dot was a ticket, urgent unless its priority colour was low or medium; the old drop was a station's.
+ */
+const LEGACY: Record<string, (item: SceneItem) => ComponentKey> = {
+  "pin-ticket-urgent": () => "teardrop-ticket-urgent",
+  "pin-ticket-in-progress": () => "teardrop-ticket-in-progress",
+  "pin-station": () => "teardrop-station",
+  building: () => "teardrop-building",
+  "teardrop-drop": () => "teardrop-station",
+  "teardrop-square": () => "teardrop-building",
+  "teardrop-dot": (item) => (/priority\.(low|medium)$/.test((item as { color?: string }).color ?? "") ? "teardrop-ticket-in-progress" : "teardrop-ticket-urgent"),
+};
+
+/** The item with an old component name replaced by its teardrop (and the teardrop colour it carried dropped: colours come from the kind now). */
+export function renameLegacy(item: SceneItem): SceneItem {
+  const rename = LEGACY[item.component];
+  if (!rename) return item;
+  const { color: _color, ...rest } = item as SceneItem & { color?: string };
+  return { ...rest, component: rename(item) };
+}
+
 /** A placed item with what its component needs and the caller left out. */
-export function completeItem(item: SceneItem, zoom: number): SceneItem {
-  const done = { ...item };
+export function completeItem(placed: SceneItem, zoom: number): SceneItem {
+  const done = renameLegacy({ ...placed });
   if (done.component.startsWith("area-")) done.polygon ??= defaultPolygon(done.position, zoom);
   if (done.component === "cell") {
     done.cell = latLngToCell(done.position[1], done.position[0], guestResolution(zoom));
     done.position = centreOf(done.cell);
     done.count ??= 5;
   }
-  if (done.component === "building") done.tickets ??= 3;
+  if (done.component === "teardrop-building") done.tickets ??= 3;
   if (done.component !== "draft-point" && done.component !== "cell") done.label ??= COMPONENTS.find((c) => c.key === done.component)!.label_zh;
-  if (done.component === "pin-station" || done.component === "teardrop-station" || done.component === "teardrop-drop") done.stationType ??= "shelter";
-  done.color ??= { "teardrop-drop": "stationType.shelter", "teardrop-square": "priority.high", "teardrop-dot": "priority.critical", "teardrop-station": "stationSquare" }[done.component as string];
-  if (!done.component.startsWith("teardrop-")) delete done.color;
+  if (done.component === "teardrop-station") done.stationType ??= "shelter";
   return done;
 }
 
-/** The items of a loaded scene, with a cell's index and an area's outline filled in where a hand-edited file left them out. */
+/** The items of a loaded scene, with the old component names replaced, a cell's index and an area's outline filled in where a hand-edited file left them out. */
 export const completeLoaded = (items: SceneItem[], zoom: number): SceneItem[] =>
-  items.map((i) => ((i.component === "cell" && !i.cell) || (i.component.startsWith("area-") && !i.polygon) ? completeItem(i, zoom) : i));
+  items.map(renameLegacy).map((i) => ((i.component === "cell" && !i.cell) || (i.component.startsWith("area-") && !i.polygon) ? completeItem(i, zoom) : i));
 
 /** The items after one operation; an operation on an item that is not there changes nothing. */
 export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneItem[] {
@@ -135,50 +149,49 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
   }
 }
 
-/** The tone a station pin lends a cluster (the app's `detailType`): the station-like components. */
-const isStation = (c: ComponentKey) => c === "pin-station" || c === "teardrop-station" || c === "teardrop-drop";
-const isPoint = (c: ComponentKey) => c.startsWith("pin-") || c.startsWith("teardrop-");
+/** What a teardrop clusters with: tickets with tickets, stations with stations. A building (and anything else) never clusters. */
+const clusterKind = (c: ComponentKey): ClusterItem["kind"] | null => (c.startsWith("teardrop-ticket") ? "ticket" : c === "teardrop-station" ? "station" : null);
 
 /**
- * The app's rule, from `rescue-map-canvas` and its marker layer (leaflet.markercluster): ticket and station pins cluster, a building's card, a cell and the picked pin
- * do not; a cluster lies within 80 px (supercluster's radius, here at deck.gl's 512 px tiles) of its members, at every zoom; a cluster takes the station tone when stations are at
- * least half its members and the ticket tone otherwise (`resolveClusterTone`), or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
+ * A cluster index per kind, so that a ticket and a station at the very same point never share a disc (the app's marker layer, leaflet.markercluster, has one group for tickets and
+ * one for stations). Within a kind: a cluster lies within 80 px (supercluster's radius, here at deck.gl's 512 px tiles) of its members, at every zoom; its colour is the kind's token,
+ * the same as its pin's, or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
  */
 export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gradient" | "solid" = "gradient") {
-  const index = new Supercluster<{ id: string; station: number; urgent: number }, { stations: number; urgent: number }>({
-    radius: 80,
-    extent: 512,
-    // Past the deepest zoom a map shows, so that points on one spot (a guest's tickets of one cell) are never split apart.
-    maxZoom: 24,
-    minPoints: 2,
-    map: (p) => ({ stations: p.station, urgent: p.urgent }),
-    reduce: (total, p) => {
-      total.stations += p.stations;
-      total.urgent += p.urgent;
-    },
-  });
-  index.load(items.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, station: isStation(i.component) ? 1 : 0, urgent: isUrgent(i) ? 1 : 0 } })));
-  const byId = new Map(items.map((i) => [i.id, i]));
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
-  // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
-  for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
-    const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; stations?: number; urgent?: number; id?: string };
-    if (p.cluster) {
-      const count = p.point_count!;
-      const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
-      clusters.push({ position: feature.geometry.coordinates as LngLat, count, tone: appearance === "solid" ? "solid" : p.stations! * 2 >= count ? "station" : "ticket", urgent: p.urgent! > 0, tip: clusterTip(count, titles) });
-    } else single.push(byId.get(p.id!)!);
+  for (const kind of ["ticket", "station"] as const) {
+    const members = items.filter((i) => clusterKind(i.component) === kind);
+    const index = new Supercluster<{ id: string; urgent: number }, { urgent: number }>({
+      radius: 80,
+      extent: 512,
+      // Past the deepest zoom a map shows, so that points on one spot (a guest's tickets of one cell) are never split apart.
+      maxZoom: 24,
+      minPoints: 2,
+      map: (p) => ({ urgent: p.urgent }),
+      reduce: (total, p) => void (total.urgent += p.urgent),
+    });
+    index.load(members.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, urgent: isUrgent(i) ? 1 : 0 } })));
+    const byId = new Map(members.map((i) => [i.id, i]));
+    // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
+    for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
+      const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; urgent?: number; id?: string };
+      if (p.cluster) {
+        const count = p.point_count!;
+        const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
+        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", urgent: p.urgent! > 0, tip: clusterTip(count, titles) });
+      } else single.push(byId.get(p.id!)!);
+    }
   }
   return { clusters, single };
 }
 
-/** What hovering or tapping an item says: its name, and its status, station type or count. */
-function tipFor(i: SceneItem): Tip {
+/** What hovering or tapping an item says, in one line: its name, and its status, station type or count. */
+export function tipFor(i: SceneItem): Tip {
   const title = i.label ?? "";
-  if (i.component === "pin-ticket-urgent" || i.component === "pin-ticket-in-progress") return { head: `${title} · ${TICKET_STATUS_WORD[i.component.slice(4) as keyof typeof TICKET_STATUS_WORD]}` };
-  if (i.component === "building") return { head: i.tickets ? `${title} · ${i.tickets} 件` : title };
-  return { head: i.component === "pin-station" || i.component === "teardrop-station" || i.component === "teardrop-drop" ? `${title} · ${stationTypeWord(i.stationType)}` : title };
+  if (i.component === "teardrop-ticket-urgent" || i.component === "teardrop-ticket-in-progress") return { head: `${title} · ${TICKET_STATUS_WORD[i.component.slice(9) as keyof typeof TICKET_STATUS_WORD]}` };
+  if (i.component === "teardrop-building") return { head: i.tickets ? `${title} · ${i.tickets} 件` : title };
+  return { head: i.component === "teardrop-station" ? `${title} · ${stationTypeWord(i.stationType)}` : title };
 }
 
 /** What the overlay components draw for the placed items. */
@@ -187,16 +200,13 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   // A guest is not shown a ticket's point: its pin stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
   const shown = options.guestView ? items.map((i) => (isTicket(i) ? { ...i, position: centreOf(latLngToCell(i.position[1], i.position[0], guestResolution(zoom))) } : i)) : items;
   const picked = (i: SceneItem) => i.id === selectedId;
-  // The picked pin leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
+  // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
   const apart = (i: SceneItem) => picked(i) && !(options.guestView && isTicket(i));
-  const { clusters, single } = clusterPoints(shown.filter((i) => isPoint(i.component) && !apart(i)), zoom, options.clusterAppearance);
-  const points = [...single, ...shown.filter((i) => isPoint(i.component) && apart(i))];
-  const of = (prefix: string) => points.filter((i) => i.component.startsWith(prefix));
+  const { clusters, single } = clusterPoints(shown.filter((i) => !apart(i)), zoom, options.clusterAppearance);
+  const points = [...single, ...shown.filter((i) => clusterKind(i.component) && apart(i)), ...shown.filter((i) => i.component === "teardrop-building")];
   return {
     clusters,
-    pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
-    teardrops: of("teardrop-").map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), shape: i.component.slice(9) as TeardropItem["shape"], color: i.color ?? "", stationType: i.stationType, selected: picked(i) })),
-    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, tip: tipFor(i), tickets: i.tickets ?? 0 })),
+    teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, count: i.tickets, selected: picked(i) })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))

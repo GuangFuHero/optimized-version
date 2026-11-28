@@ -9,7 +9,7 @@ describe("operations on the placed items", () => {
     let items = applyOp([], { op: "place", item: item("a", "area-team") }, 16.5);
     expect(items[0].polygon).toHaveLength(5);
     expect(items[0].label).toBe("責任區");
-    items = applyOp(items, { op: "place", item: item("b", "building") }, 16.5);
+    items = applyOp(items, { op: "place", item: item("b", "teardrop-building") }, 16.5);
     expect(items[1].tickets).toBe(3);
     const before = items[0].polygon![0];
     items = applyOp(items, { op: "move", id: "a", position: [GUANGFU.longitude + 0.001, GUANGFU.latitude] }, 16.5);
@@ -28,7 +28,7 @@ describe("operations on the placed items", () => {
   });
   it("load replaces every item", () => {
     const scene = { version: 1 as const, view: GUANGFU, items: [item("z", "draft-point")] };
-    expect(applyOp([item("a", "building")], { op: "load", scene }, 16)).toEqual(scene.items);
+    expect(applyOp([item("a", "teardrop-building")], { op: "load", scene }, 16)).toEqual(scene.items);
   });
   it("load fills in what a hand-edited scene left out: a cell's index, an area's outline", () => {
     const scene = { version: 1 as const, view: GUANGFU, items: [item("c", "cell"), item("a", "area-team"), { ...item("k", "cell"), cell: "884ba35859fffff" }] };
@@ -39,32 +39,61 @@ describe("operations on the placed items", () => {
   });
 });
 
-describe("clustering (80 px radius, tone by majority, selected and standalone kinds stay out)", () => {
-  // Three pins 10 m apart and one 2 km away.
+describe("clustering (80 px radius, one index per kind, selected and standalone kinds stay out)", () => {
+  // Three points 10 m apart and one 2 km away.
   const near = (id: string, component: SceneItem["component"], dx: number) => item(id, component, dx);
-  const items = [near("a", "pin-station", 0), near("b", "pin-station", 0.0001), near("c", "pin-ticket-urgent", 0.0002), item("far", "pin-ticket-urgent", 0.02)];
+  const items = [near("a", "teardrop-station", 0), near("b", "teardrop-station", 0.0001), near("c", "teardrop-ticket-urgent", 0.0002), item("far", "teardrop-ticket-urgent", 0.02)];
 
-  it("joins the near pins into one cluster of three, in the station tone (two of three are stations)", () => {
+  it("joins tickets with tickets and stations with stations, never one kind with the other", () => {
     const { clusters, single } = clusterPoints(items, 16);
     expect(clusters).toHaveLength(1);
-    expect(clusters[0]).toMatchObject({ count: 3, tone: "station" });
-    expect(single.map((i) => i.id)).toEqual(["far"]);
+    expect(clusters[0]).toMatchObject({ count: 2, kind: "station" });
+    expect(single.map((i) => i.id).sort()).toEqual(["c", "far"]);
   });
-  it("takes the ticket tone when stations are fewer than half, and the flat disc in the admin appearance", () => {
-    const tickets = [near("a", "pin-ticket-urgent", 0), near("b", "pin-ticket-in-progress", 0.0001), near("c", "pin-station", 0.0002)];
-    expect(clusterPoints(tickets, 16).clusters[0].tone).toBe("ticket");
-    expect(clusterPoints(tickets, 16, "solid").clusters[0].tone).toBe("solid");
+  it("never puts a ticket and a station at the very same point in one cluster", () => {
+    const same = [near("s1", "teardrop-station", 0), near("s2", "teardrop-station", 0), near("t1", "teardrop-ticket-urgent", 0), near("t2", "teardrop-ticket-in-progress", 0)];
+    for (const zoom of [3, 10, 16, 22, 26]) {
+      const { clusters, single } = clusterPoints(same, zoom);
+      expect(single, `zoom ${zoom}`).toEqual([]);
+      expect(clusters.map((c) => [c.kind, c.count]).sort()).toEqual([["station", 2], ["ticket", 2]]);
+    }
+  });
+  it("takes the kind of its members, and the flat disc in the admin appearance", () => {
+    const tickets = [near("a", "teardrop-ticket-urgent", 0), near("b", "teardrop-ticket-in-progress", 0.0001)];
+    expect(clusterPoints(tickets, 16).clusters[0]).toMatchObject({ kind: "ticket", solid: false, urgent: true });
+    expect(clusterPoints(tickets, 16, "solid").clusters[0].solid).toBe(true);
   });
   it("lets them go at a zoom where 10 m is more than 80 px", () => {
     expect(clusterPoints(items, 21).clusters).toEqual([]);
   });
-  it("keeps buildings, cells and the picked pin out of the clusters", () => {
-    const data = itemsToOverlayData([...items, item("bld", "building", 0.0001), { ...item("cell", "cell", 0.0001), cell: "884ba35859fffff", count: 3 }], { selectedId: "b", zoom: 16 });
-    expect(data.clusters).toHaveLength(1);
-    expect(data.clusters![0].count).toBe(2);
-    expect(data.pins!.find((p) => p.selected)).toBeTruthy();
-    expect(data.buildings).toHaveLength(1);
+  it("keeps buildings, cells and the picked teardrop out of the clusters", () => {
+    const data = itemsToOverlayData([...items, item("bld", "teardrop-building", 0.0001), { ...item("cell", "cell", 0.0001), cell: "884ba35859fffff", count: 3 }], { selectedId: "b", zoom: 16 });
+    expect(data.clusters).toHaveLength(0);
+    expect(data.teardrops!.find((p) => p.selected)).toBeTruthy();
+    expect(data.teardrops!.filter((p) => p.kind === "building")).toHaveLength(1);
     expect(data.cells).toHaveLength(1);
+  });
+});
+
+describe("the components of earlier rounds load as their teardrop", () => {
+  const old = (component: string, extra = {}) => ({ id: "x", position: [121.4, 23.6] as [number, number], ...extra, component }) as unknown as SceneItem;
+  it.each([
+    ["pin-ticket-urgent", {}, "teardrop-ticket-urgent"],
+    ["pin-ticket-in-progress", {}, "teardrop-ticket-in-progress"],
+    ["pin-station", {}, "teardrop-station"],
+    ["building", {}, "teardrop-building"],
+    ["teardrop-drop", { color: "stationType.shelter" }, "teardrop-station"],
+    ["teardrop-square", { color: "priority.high" }, "teardrop-building"],
+    ["teardrop-dot", { color: "priority.critical" }, "teardrop-ticket-urgent"],
+    ["teardrop-dot", { color: "priority.medium" }, "teardrop-ticket-in-progress"],
+    ["teardrop-station", {}, "teardrop-station"],
+  ])("%s %j is %s", (component, extra, want) => {
+    const scene = { version: 1 as const, view: GUANGFU, items: [old(component, extra)] };
+    const [loaded] = applyOp([], { op: "load", scene }, 16);
+    expect(loaded.component).toBe(want);
+    expect(loaded).not.toHaveProperty("color");
+    const [placed] = applyOp([], { op: "place", item: old(component, extra) }, 16);
+    expect(placed.component).toBe(want);
   });
 });
 

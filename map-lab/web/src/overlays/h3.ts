@@ -24,15 +24,14 @@ export const centreOf = (cell: string): [number, number] => {
   return [lng, lat];
 };
 
-/** A ticket as the site draws it: a ticket pin or the admin map's dot. */
-export const isTicket = (item: SceneItem) => item.component === "pin-ticket-urgent" || item.component === "pin-ticket-in-progress" || item.component === "teardrop-dot";
+/** A ticket: a teardrop of the ticket kind. */
+export const isTicket = (item: SceneItem) => item.component.startsWith("teardrop-ticket");
 
 /**
  * The site colours a ticket urgent unless its priority is low or medium or it is in progress (`resolveTicketVariant` in the Frontend's
- * `map/markers.ts`, and `CALM_PRIORITIES` with the in-progress test in the backend's `ticket_cells_active`): the lab's urgent pin is
- * urgent, the in-progress one is not, and a dot is urgent when its priority colour is not the calm one.
+ * `map/markers.ts`, and `CALM_PRIORITIES` with the in-progress test in the backend's `ticket_cells_active`): the lab's urgent ticket is urgent and the in-progress one is not.
  */
-export const isUrgent = (item: SceneItem) => item.component === "pin-ticket-urgent" || (item.component === "teardrop-dot" && !/priority\.(low|medium)$/.test(item.color ?? ""));
+export const isUrgent = (item: SceneItem) => item.component === "teardrop-ticket-urgent";
 
 /** More cells than this are not drawn as a grid; a view of a whole county at the finest resolution would be tens of thousands. */
 export const GRID_CELL_CAP = 1500;

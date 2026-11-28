@@ -1,13 +1,15 @@
 import { icons } from "./points.ts";
 import { escapeXml, sprite } from "./sprite.ts";
-import type { OverlayStyle } from "./style.ts";
+import { tint, type OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
 
 export interface ClusterItem {
   position: [number, number];
   count: number;
-  /** The site's gradient discs are `ticket` or `station` (the majority's); the admin station map's is `solid`. */
-  tone: "ticket" | "station" | "solid";
+  /** What the members are: tickets and stations never share a cluster. The disc takes its colour from the kind's token, the same as the pin. */
+  kind: "ticket" | "station";
+  /** The admin's flat disc instead of the site's gradient one. */
+  solid?: boolean;
   /** An urgent ticket is among the members: the disc glows. */
   urgent?: boolean;
   /** What hovering or tapping the disc says: how many, and the titles of the first few. */
@@ -17,7 +19,7 @@ export interface ClusterItem {
 /** A cluster disc's diameter in pixels. */
 export function clusterDiameter(item: ClusterItem, style: OverlayStyle) {
   const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
-  return item.tone === "solid" ? style.cluster.solid.sizes[size] : style.cluster.sizes[size].diameter;
+  return item.solid ? style.cluster.solid.sizes[size] : style.cluster.sizes[size].diameter;
 }
 
 /** Cluster discs with their count: a gradient in a white ring in three sizes, or the admin's flat one. */
@@ -25,13 +27,13 @@ export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
   const c = style.cluster;
   const spriteOf = (item: ClusterItem) => {
     const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
-    const solid = item.tone === "solid";
+    const solid = !!item.solid;
     const diameter = clusterDiameter(item, style);
     const textSize = solid ? (item.count >= 100 ? c.solid.denseTextSize : c.solid.textSize) : c.sizes[size].textSize;
-    const tone = item.tone === "solid" ? undefined : c[item.tone];
-    const fill = tone ? "url(#g)" : c.solid.fill;
-    const textColor = tone ? tone.text : c.solid.text;
-    const gradient = tone ? `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone.from}"/><stop offset="1" stop-color="${tone.to}"/></linearGradient></defs>` : "";
+    const base = style.tokens.kind[item.kind];
+    const fill = solid ? base : "url(#g)";
+    const textColor = style.tokens.clusterText;
+    const gradient = solid ? "" : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint(base, style.tokens.clusterTint)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>`;
     const r = diameter / 2;
     const body =
       gradient +

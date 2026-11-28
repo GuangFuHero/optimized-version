@@ -30,21 +30,20 @@ const GUANGFU = { lng: 121.4099, lat: 23.6446 };
 const ticket = (id: string, component: SceneItem["component"], dx = 0, dy = 0, label = id): SceneItem => ({ id, component, label, position: [GUANGFU.lng + dx, GUANGFU.lat + dy] });
 
 describe("urgent", () => {
-  it("is the site's rule: an in-progress ticket and a calm priority are not", () => {
-    expect(isUrgent(ticket("u", "pin-ticket-urgent"))).toBe(true);
-    expect(isUrgent(ticket("p", "pin-ticket-in-progress"))).toBe(false);
-    expect(isUrgent({ ...ticket("d", "teardrop-dot"), color: "priority.critical" })).toBe(true);
-    expect(isUrgent({ ...ticket("d", "teardrop-dot"), color: "priority.medium" })).toBe(false);
+  it("is the site's rule: an urgent ticket is, an in-progress one is not, and neither is anything else", () => {
+    expect(isUrgent(ticket("u", "teardrop-ticket-urgent"))).toBe(true);
+    expect(isUrgent(ticket("p", "teardrop-ticket-in-progress"))).toBe(false);
+    expect(isUrgent(ticket("s", "teardrop-station"))).toBe(false);
   });
 });
 
 describe("the guest view: pins at their cell's centre, clustered like any others", () => {
   const items = [
-    ticket("a", "pin-ticket-in-progress", 0, 0, "甲"),
-    ticket("b", "pin-ticket-in-progress", 0.0001, 0, "乙"),
-    ticket("c", "pin-ticket-urgent", 0.0002, 0, "丙"),
-    ticket("far", "pin-ticket-in-progress", 0.05, 0, "遠"),
-    { ...ticket("s", "pin-station", 0.001), stationType: "water" },
+    ticket("a", "teardrop-ticket-in-progress", 0, 0, "甲"),
+    ticket("b", "teardrop-ticket-in-progress", 0.0001, 0, "乙"),
+    ticket("c", "teardrop-ticket-urgent", 0.0002, 0, "丙"),
+    ticket("far", "teardrop-ticket-in-progress", 0.05, 0, "遠"),
+    { ...ticket("s", "teardrop-station", 0.001), stationType: "water" },
   ];
   const view = (zoom: number, list = items) => itemsToOverlayData(list, { zoom, guestView: true });
   const CENTRE = centreOf("884ba35859fffff");
@@ -53,20 +52,20 @@ describe("the guest view: pins at their cell's centre, clustered like any others
     expect(view(14).cells).toEqual([]);
   });
   it("puts a ticket's pin at the centre of its cell at the backend's resolution, and leaves a station where it is", () => {
-    const { pins } = view(20, items.filter((i) => i.id !== "b" && i.id !== "c"));
+    const { teardrops: pins } = view(20, items.filter((i) => i.id !== "b" && i.id !== "c"));
     expect(pins!.find((p) => p.id === "a")!.position).toEqual(CENTRE);
     expect(pins!.find((p) => p.id === "s")!.position).toEqual(items[4].position);
     expect(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng, guestResolution(13)))).toEqual(CENTRE);
   });
   it("is coarser zoomed out and never finer than resolution 8", () => {
-    const at = (zoom: number) => view(zoom, [items[0]]).pins![0].position;
+    const at = (zoom: number) => view(zoom, [items[0]]).teardrops![0].position;
     expect(at(13)).toEqual(at(20));
     expect(at(6)).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng, guestResolution(6))));
     expect(at(6)).not.toEqual(at(13));
   });
   it("tickets of one cell share a point, so they stay one cluster at every zoom, up to the deepest", () => {
     for (const zoom of [13, 16, 20, 22, 24, 26]) {
-      const { clusters, pins } = view(zoom, items.filter((i) => i.component !== "pin-station"));
+      const { clusters, teardrops: pins } = view(zoom, items.filter((i) => i.component !== "teardrop-station"));
       const stack = clusters!.filter((c) => c.count >= 3);
       expect(stack, `zoom ${zoom}`).toHaveLength(1);
       expect(stack[0].count).toBe(3);
@@ -79,22 +78,22 @@ describe("the guest view: pins at their cell's centre, clustered like any others
     expect(stack.tip).toEqual({ head: "3 張", titles: ["甲", "乙", "丙"], more: false });
   });
   it("a picked ticket stays inside its stack, which is not split", () => {
-    const stack = itemsToOverlayData(items.filter((i) => i.component !== "pin-station"), { zoom: 22, guestView: true, selectedId: "b" });
+    const stack = itemsToOverlayData(items.filter((i) => i.component !== "teardrop-station"), { zoom: 22, guestView: true, selectedId: "b" });
     expect(stack.clusters!.map((c) => c.count)).toContain(3);
-    expect(stack.pins!.map((p) => p.id)).not.toContain("b");
+    expect(stack.teardrops!.map((p) => p.id)).not.toContain("b");
     // Outside the guest view it leaves its cluster, as in the app.
-    const app = itemsToOverlayData(items.filter((i) => i.component !== "pin-station"), { zoom: 22, selectedId: "b" });
-    expect(app.pins!.map((p) => p.id)).toContain("b");
+    const app = itemsToOverlayData(items.filter((i) => i.component !== "teardrop-station"), { zoom: 22, selectedId: "b" });
+    expect(app.teardrops!.map((p) => p.id)).toContain("b");
   });
   it("a lone picked ticket is a selected pin", () => {
-    expect(itemsToOverlayData(items, { zoom: 22, guestView: true, selectedId: "far" }).pins!.find((p) => p.id === "far")!.selected).toBe(true);
+    expect(itemsToOverlayData(items, { zoom: 22, guestView: true, selectedId: "far" }).teardrops!.find((p) => p.id === "far")!.selected).toBe(true);
   });
   it("a lone ticket of a cell is a normal pin with its own tooltip", () => {
-    const far = view(22).pins!.find((p) => p.id === "far")!;
+    const far = view(22).teardrops!.find((p) => p.id === "far")!;
     expect(far.tip).toEqual({ head: "遠 · 處理中" });
   });
   it("a stack of many lists the first titles and counts the rest", () => {
-    const many = Array.from({ length: 12 }, (_, i) => ticket(`t${i}`, "pin-ticket-in-progress", i * 0.00001, 0, `單${i}`));
+    const many = Array.from({ length: 12 }, (_, i) => ticket(`t${i}`, "teardrop-ticket-in-progress", i * 0.00001, 0, `單${i}`));
     const stack = view(22, many).clusters![0];
     expect(stack.count).toBe(12);
     expect(stack.tip!.titles).toHaveLength(TIP_MAX_TITLES);
@@ -134,9 +133,9 @@ describe("the H3 grid over the view", () => {
 });
 
 describe("the tooltip is looked up in the current data", () => {
-  const list = [ticket("a", "pin-ticket-urgent", 0, 0, "甲"), ticket("far", "pin-ticket-in-progress", 0.05, 0, "遠")];
+  const list = [ticket("a", "teardrop-ticket-urgent", 0, 0, "甲"), ticket("far", "teardrop-ticket-in-progress", 0.05, 0, "遠")];
   const data = (items: SceneItem[], zoom: number, extra = {}) => itemsToOverlayData(items, { zoom, ...extra });
-  const key = (d: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: d.pins!.find((p) => p.id === id) })!;
+  const key = (d: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: d.teardrops!.find((p) => p.id === id) })!;
   it("follows the item when it moves and is gone when the item is deleted", () => {
     const t = key(data(list, 18), "far");
     expect(findTip(data(list, 18), t, BUNDLED_STYLE)!.tip.head).toBe("遠 · 處理中");
@@ -150,22 +149,22 @@ describe("the tooltip is looked up in the current data", () => {
     expect(findTip(data(list, 14, { guestView: true }), t, BUNDLED_STYLE)!.position).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng + 0.05, guestResolution(14))));
   });
   it("a cluster's key is its position: gone when the cluster is, found again only by whatever stands there", () => {
-    const pair = [list[0], ticket("b", "pin-ticket-in-progress", 0.0001, 0, "乙")];
+    const pair = [list[0], ticket("b", "teardrop-ticket-in-progress", 0.0001, 0, "乙")];
     const cluster = data(pair, 18).clusters![0];
     expect(findTip(data(pair, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)!.tip.head).toBe("2 張");
     expect(findTip(data(list, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)).toBeNull();
   });
-  it("sits above the drawing, read from the style as it is now: higher for a selected pin, a card, a big cluster", () => {
+  it("sits above the drawing, read from the style as it is now: higher for a selected ticket, a bigger drop, a building with a badge, a big cluster", () => {
     const d = data(list, 18, { selectedId: "far" });
     const lift = (style: typeof BUNDLED_STYLE) => findTip(d, key(d, "far"), style)!.lift;
-    expect(lift(BUNDLED_STYLE)).toBeGreaterThan(BUNDLED_STYLE.pin.anchorY);
-    expect(lift(setIn(BUNDLED_STYLE, "pin.anchorY", 60))).toBeGreaterThan(lift(BUNDLED_STYLE));
     const plain = data(list, 18);
-    expect(findTip(plain, key(plain, "a"), BUNDLED_STYLE)!.lift).toBe(BUNDLED_STYLE.pin.anchorY);
-    const card = data([{ id: "k", component: "building", label: "樓", tickets: 3, position: [GUANGFU.lng, GUANGFU.lat] }], 18);
-    expect(findTip(card, "k", BUNDLED_STYLE)!.lift).toBe(BUNDLED_STYLE.building.anchorY);
-    expect(findTip(card, "k", setIn(BUNDLED_STYLE, "building.anchorY", 70))!.lift).toBe(70);
-    const many = (n: number) => data(Array.from({ length: n }, (_, i) => ticket(`t${i}`, "pin-ticket-in-progress", i * 0.00001)), 18).clusters![0];
+    const plainLift = (style: typeof BUNDLED_STYLE) => findTip(plain, key(plain, "far"), style)!.lift;
+    expect(lift(BUNDLED_STYLE)).toBeGreaterThan(plainLift(BUNDLED_STYLE));
+    expect(plainLift(setIn(BUNDLED_STYLE, "teardrop.drop.size", 40))).toBeGreaterThan(plainLift(BUNDLED_STYLE));
+    const card = (tickets: number) => data([{ id: "k", component: "teardrop-building", label: "樓", tickets, position: [GUANGFU.lng, GUANGFU.lat] }], 18);
+    expect(findTip(card(3), "k", BUNDLED_STYLE)!.lift).toBeGreaterThan(findTip(card(0), "k", BUNDLED_STYLE)!.lift);
+    expect(findTip(card(3), "k", setIn(BUNDLED_STYLE, "building.showCount", false))!.lift).toBe(findTip(card(0), "k", BUNDLED_STYLE)!.lift);
+    const many = (n: number) => data(Array.from({ length: n }, (_, i) => ticket(`t${i}`, "teardrop-ticket-in-progress", i * 0.00001)), 18).clusters![0];
     const lifted = (n: number) => findTip({ clusters: [many(n)] }, tipTargetOf({ item: many(n) }), BUNDLED_STYLE)!.lift;
     expect(lifted(120)).toBeGreaterThan(lifted(3));
   });

@@ -316,19 +316,22 @@ def events(session):
 
 @pytest.mark.anyio
 async def test_items_are_placed_moved_and_deleted_through_the_open_page(session):
-    assert (await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6)).isError
+    assert (await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6)).isError
+    # An earlier name is a known component (the page loads it as its teardrop); an unknown one is refused before any page is asked.
+    assert "must be one of" not in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
+    assert "must be one of" in text_of(await call(session, "place_item", component="pin-nope", longitude=121.4, latitude=23.6))
     drained = events(session)
-    result = await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6, label="供水站", station_type="water")
+    result = await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6, label="供水站", station_type="water")
     item_id = text_of(result)
     assert (await call(session, "move_item", id=item_id, longitude=1, latitude=1)).isError  # the page has not reported it yet
-    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": item_id, "component": "pin-station"}]}})
+    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": item_id, "component": "teardrop-station"}]}})
     for tool in ("move_item", "delete_item"):
         refused = await call(session, tool, id="nope", **({"longitude": 1, "latitude": 1} if tool == "move_item" else {}))
         assert refused.isError and "no placed item" in text_of(refused)
     await call(session, "move_item", id=item_id, longitude=121.5, latitude=23.7)
     await call(session, "delete_item", id=item_id)
     ops = [data["ops"][0] for event, data in drained() if event == "scene"]
-    assert ops[0] == {"op": "place", "item": {"id": item_id, "component": "pin-station", "position": [121.4, 23.6], "label": "供水站", "stationType": "water"}}
+    assert ops[0] == {"op": "place", "item": {"id": item_id, "component": "teardrop-station", "position": [121.4, 23.6], "label": "供水站", "stationType": "water"}}
     assert ops[1:] == [{"op": "move", "id": item_id, "position": [121.5, 23.7]}, {"op": "delete", "id": item_id}]
     assert (await call(session, "place_item", component="nope", longitude=1, latitude=1)).isError
     tools = {t.name: t for t in (await session.list_tools()).tools}
@@ -337,8 +340,8 @@ async def test_items_are_placed_moved_and_deleted_through_the_open_page(session)
 
 @pytest.mark.anyio
 async def test_items_are_listed_from_the_pages_state(session):
-    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": "a", "component": "building"}]}})
-    assert data_of(await call(session, "list_items")) == [{"id": "a", "component": "building"}]
+    await session.api.put("/live/state", json={"view": {"zoom": 3}, "scene": {"items": [{"id": "a", "component": "teardrop-building"}]}})
+    assert data_of(await call(session, "list_items")) == [{"id": "a", "component": "teardrop-building"}]
 
 
 @pytest.mark.anyio
@@ -377,7 +380,7 @@ async def test_a_scene_is_saved_from_the_pages_state_and_loaded_back(session):
     state = {
         "view": {"zoom": 16.5, "latitude": 23.6, "longitude": 121.4, "bearing": 0, "pitch": 0},
         "style": "dark",
-        "scene": {"items": [{"id": "a", "component": "building", "position": [121.4, 23.6], "tickets": 2}], "clusterAppearance": "solid", "guestView": True},
+        "scene": {"items": [{"id": "a", "component": "teardrop-building", "position": [121.4, 23.6], "tickets": 2}], "clusterAppearance": "solid", "guestView": True},
     }
     await session.api.put("/live/state", json=state)
     assert not (await call(session, "save_scene", name="demo")).isError
