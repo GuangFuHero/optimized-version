@@ -15,6 +15,11 @@
       "station": "#FFFFFF",
       "building": "#FFFFFF"
     },
+    "shadow": {
+      "ticket": "#7D4310",
+      "station": "#145066",
+      "building": "#44345C"
+    },
     "urgent": "#FF3B30",
     "selected": "#2592B9",
     "dimmedAlpha": 0.45,
@@ -27,12 +32,6 @@
       "mark": "#15803D"
     }
   },
-  "shadow": {
-    "color": "#E3791E",
-    "alpha": 0.15,
-    "blur": 8,
-    "dy": 4
-  },
   "building": {
     "showCount": true
   },
@@ -40,7 +39,6 @@
     "alpha": 1,
     "ringColor": "#FFFFFF",
     "ringWidth": 2,
-    "inkColor": "#0F172A",
     "drop": {
       "size": 26
     },

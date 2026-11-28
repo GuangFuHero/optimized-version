@@ -5,6 +5,7 @@ import { alpha, bool, color, defaultArgs, number, Stage } from "./stage.tsx";
 const controls: ArgTypes = {
   ...color("tokens.kind.building"),
   ...color("tokens.onKind.building"),
+  ...color("tokens.shadow.building"),
   ...color("tokens.selected"),
   ...alpha("tokens.dimmedAlpha"),
   ...bool("building.showCount"),

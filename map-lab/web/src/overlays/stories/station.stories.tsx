@@ -5,6 +5,7 @@ import { alpha, color, defaultArgs, number, Stage } from "./stage.tsx";
 const controls: ArgTypes = {
   ...color("tokens.kind.station"),
   ...color("tokens.onKind.station"),
+  ...color("tokens.shadow.station"),
   ...color("tokens.selected"),
   ...alpha("tokens.dimmedAlpha"),
   ...alpha("tokens.clusterTint"),

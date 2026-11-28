@@ -28,7 +28,7 @@ const spritesOf = (layers: { id: string; props: unknown }[], id: string): Props[
 
 describe("the overlay style file", () => {
   it("has an entry for every component", () => {
-    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "tokens", "shadow", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit", "glow", "tooltip"]);
+    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "tokens", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit", "glow", "tooltip"]);
   });
   it("reads and replaces a value by its path without touching the original", () => {
     const changed = setIn(BUNDLED_STYLE, "tooltip.titleSize", 20);
@@ -286,5 +286,31 @@ describe("small things that read the style", () => {
     const props = layerNamed(createOverlayLayers(SAMPLES.areas(at), setIn(BUNDLED_STYLE, "tokens.area.hazardEdge", "#00FF00")), "overlay-area-labels");
     const hazard = props.data.find((i: Props) => i.kind === "hazard");
     expect(props.getBorderColor(hazard).slice(0, 3)).toEqual([0, 255, 0]);
+  });
+});
+
+describe("each kind's shadow token", () => {
+  const SHADOW = "#12AB34";
+  const shadowOf = (url: string) => /flood-color="([^"]+)"/.exec(decoded(url))?.[1];
+  it("is the shadow of its icon and of its clusters, and of no other kind", () => {
+    for (const [kind, sample] of [["ticket", SAMPLES.ticket], ["station", SAMPLES.station], ["building", SAMPLES.building]] as const) {
+      const style = setIn(BUNDLED_STYLE, `tokens.shadow.${kind}`, SHADOW);
+      const icons = spritesOf(createOverlayLayers(sample(at), style), "overlay-teardrops");
+      expect(icons.map((s) => shadowOf(s.url)), kind).toEqual(icons.map(() => SHADOW));
+      for (const other of ["ticket", "station", "building"].filter((k) => k !== kind)) {
+        const others = spritesOf(createOverlayLayers((other === "ticket" ? SAMPLES.ticket : other === "station" ? SAMPLES.station : SAMPLES.building)(at), style), "overlay-teardrops");
+        expect(others.map((s) => shadowOf(s.url)), `${other} under ${kind}`).not.toContain(SHADOW);
+      }
+      if (kind !== "building") {
+        const clusters = (c: "ticket" | "station", solid: boolean) => spritesOf(createOverlayLayers({ clusters: [{ position: [0, 0], count: 5, kind: c, solid }] }, style), "overlay-clusters").map((s) => shadowOf(s.url));
+        expect(clusters(kind, false)).toEqual([SHADOW]);
+        expect(clusters(kind, true)).toEqual([SHADOW]);
+        expect(clusters(kind === "ticket" ? "station" : "ticket", false)).not.toEqual([SHADOW]);
+      }
+    }
+  });
+  it("is seeded from its kind's colour, darker, and there is no shadow of the app's orange left", () => {
+    for (const kind of ["ticket", "station", "building"] as const) expect(BUNDLED_STYLE.tokens.shadow[kind]).not.toBe(BUNDLED_STYLE.tokens.kind[kind]);
+    expect(BUNDLED_STYLE).not.toHaveProperty("shadow");
   });
 });
