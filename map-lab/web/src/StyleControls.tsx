@@ -43,11 +43,12 @@ export function StyleControls({ component, tuning }: { component: string | null;
               <input
                 key={JSON.stringify(value)}
                 defaultValue={JSON.stringify(value)}
-                onChange={(e) => {
+                onBlur={(e) => {
                   try {
                     edit(JSON.parse(e.target.value));
                   } catch {
-                    // Not JSON yet: keep the last good value.
+                    // Not JSON: show the last good value again.
+                    e.target.value = JSON.stringify(value);
                   }
                 }}
               />
