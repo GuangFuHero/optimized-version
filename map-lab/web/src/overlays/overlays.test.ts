@@ -173,13 +173,16 @@ describe("the team and mark areas on the dark and satellite maps", () => {
       expect(layer.getDashArray(layer.data.find((i: Props) => i.hidden))).toEqual(BUNDLED_STYLE.area.hidden.dash);
     }
   });
-  it("the always-on edge is off on light (nothing new is drawn) and on dark and satellite, a thin line of its colour; the hidden one keeps its dashes", () => {
+  it("the always-on edge is off on light and dark (nothing new is drawn) and on satellite, a thin line of its colour; turning it off there draws nothing", () => {
     const plain = (layer: Props) => layer.data.filter((i: Props) => !i.highlighted && !i.hidden);
     expect(BUNDLED_STYLE.area.restEdge.width).toBe(0);
     const light = zones(BUNDLED_STYLE);
     for (const item of plain(light)) expect(light.getLineWidth(item)).toBe(0);
-    for (const part of ["dark", "satellite"] as const) {
+    const dark = zones(withBasemap(BUNDLED_STYLE, "dark"));
+    for (const item of plain(dark)) expect(dark.getLineWidth(item)).toBe(0);
+    for (const part of ["satellite"] as const) {
       const style = withBasemap(BUNDLED_STYLE, part);
+      expect(style.area.restEdge.width).toBe(1);
       const layer = zones(style);
       for (const item of plain(layer)) {
         expect(layer.getLineWidth(item)).toBe(style.area.restEdge.width);

@@ -310,11 +310,6 @@
       },
       "hidden": {
         "fillAlpha": 0.16
-      },
-      "restEdge": {
-        "width": 1,
-        "color": "#FFFFFF",
-        "alpha": 0.5
       }
     }
   },
