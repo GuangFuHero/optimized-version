@@ -322,7 +322,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_list_components")
     async def list_components() -> dict[str, Any]:
-        """Every component `maplab_place_item` and `maplab_draw_area` accept: its `name` (what `component` is), its `kind` (ticket, station, building, draft point, area or cell), the `state` it stands for where it has one (the two tickets), the `fields` of place_item it takes (label, station_type, tickets, count, urgent), and for an area the `draw_kind` that `maplab_draw_area` names it by; and the `station_types` a station can have. Read-only."""
+        """Every component `maplab_place_item` and `maplab_draw_area` accept: its `name` (what `component` is), its `kind` (ticket, station, building, draft point, area or cell), what it is (`about`), the `fields` of place_item it takes (label, station_type, tickets, count, urgent), and for an area the `draw_kind` that `maplab_draw_area` names it by; and the `station_types` a station can have. Read-only."""
         return COMPONENT_TABLE
 
     @mcp.tool(name="maplab_place_item")
@@ -342,8 +342,11 @@ def create_mcp(lab: MapLab) -> FastMCP:
         if station_type is not None and station_type not in COMPONENT_TABLE["station_types"]:
             raise ToolError(f"station_type must be one of {', '.join(COMPONENT_TABLE['station_types'])}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
+        # Only what the component takes (its `fields` in the list) goes into the item: a draft point shows no label, a ticket has no station type.
+        takes = next(c["fields"] for c in COMPONENT_TABLE["components"] if c["name"] == component)
+        names = {"label": "label", "tickets": "tickets", "stationType": "station_type", "count": "count", "urgent": "urgent"}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
-        item.update({k: v for k, v in fields.items() if v is not None})
+        item.update({k: v for k, v in fields.items() if v is not None and names[k] in takes})
         await lab.scene_ops([{"op": "place", "item": item}])
         return item["id"]
 

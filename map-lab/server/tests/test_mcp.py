@@ -467,3 +467,18 @@ async def test_a_station_type_must_be_one_of_the_listed_ones(session):
     assert bad.isError and "station_type must be one of" in text_of(bad)
     for station_type in table["station_types"]:
         assert "station_type must be" not in text_of(await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6, station_type=station_type))
+
+
+@pytest.mark.anyio
+async def test_every_component_says_what_it_is_and_only_the_fields_it_takes_are_placed(session):
+    table = data_of(await call(session, "list_components"))
+    assert all(c["about"].strip() for c in table["components"])
+    assert {c["name"]: c["fields"] for c in table["components"]}["draft-point"] == []
+    drained = events(session)
+    await call(session, "place_item", component="draft-point", longitude=121.4, latitude=23.6, label="ignored", count=3)
+    await call(session, "place_item", component="teardrop-building", longitude=121.4, latitude=23.6, label="樓", tickets=2, station_type="water")
+    placed = [data["ops"][0]["item"] for event, data in drained() if event == "scene"]
+    assert [{k: v for k, v in i.items() if k != "id"} for i in placed] == [
+        {"component": "draft-point", "position": [121.4, 23.6]},
+        {"component": "teardrop-building", "position": [121.4, 23.6], "label": "樓", "tickets": 2},
+    ]
