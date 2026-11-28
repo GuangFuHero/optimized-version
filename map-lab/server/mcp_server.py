@@ -342,11 +342,8 @@ def create_mcp(lab: MapLab) -> FastMCP:
         if station_type is not None and station_type not in COMPONENT_TABLE["station_types"]:
             raise ToolError(f"station_type must be one of {', '.join(COMPONENT_TABLE['station_types'])}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
-        # Only what the component takes (its `fields` in the list) goes into the item: a draft point shows no label, a ticket has no station type.
-        takes = next(c["fields"] for c in COMPONENT_TABLE["components"] if c["name"] == component)
-        names = {"label": "label", "tickets": "tickets", "stationType": "station_type", "count": "count", "urgent": "urgent"}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
-        item.update({k: v for k, v in fields.items() if v is not None and names[k] in takes})
+        item.update({k: v for k, v in fields.items() if v is not None})
         await lab.scene_ops([{"op": "place", "item": item}])
         return item["id"]
 
