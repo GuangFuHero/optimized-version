@@ -16,9 +16,12 @@ export interface ClusterItem {
   tip?: Tip;
 }
 
+/** A disc is small under 10 members, medium under 100 and large beyond. */
+export const sizeOf = (count: number) => (count < 10 ? "small" : count < 100 ? "medium" : "large");
+
 /** A cluster disc's diameter in pixels. */
 export function clusterDiameter(item: ClusterItem, style: OverlayStyle) {
-  const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
+  const size = sizeOf(item.count);
   return item.solid ? style.cluster.solid.sizes[size] : style.cluster.sizes[size].diameter;
 }
 
@@ -26,7 +29,7 @@ export function clusterDiameter(item: ClusterItem, style: OverlayStyle) {
 export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
   const c = style.cluster;
   const spriteOf = (item: ClusterItem) => {
-    const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
+    const size = sizeOf(item.count);
     const solid = !!item.solid;
     const diameter = clusterDiameter(item, style);
     const textSize = solid ? (item.count >= 100 ? c.solid.denseTextSize : c.solid.textSize) : c.sizes[size].textSize;

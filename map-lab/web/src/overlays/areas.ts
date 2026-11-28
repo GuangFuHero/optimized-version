@@ -1,6 +1,6 @@
 import { FillStyleExtension, PathStyleExtension } from "@deck.gl/extensions";
 import { BitmapLayer, PolygonLayer, TextLayer } from "@deck.gl/layers";
-import { fadeField } from "./fade.ts";
+import { fadeField, type Fade } from "./fade.ts";
 import { ringCentre } from "./geometry.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
@@ -25,29 +25,27 @@ export interface AreaItem {
 
 /**
  * The fade of an area's fill as an image (white, with the fade as its alpha), made once for a ring and a fade start: drawing it only needs the layer's tint and opacity.
- * (Where there is no document, as in a test, it is the same pixels without a canvas.)
+ * An outline with no inside (its corners dragged onto one point) has no fill to draw: that is remembered too (as null), so it is not worked out again.
  */
-const images = new WeakMap<[number, number][], Map<number, unknown>>();
-function fadeImage(polygon: [number, number][], start: number) {
+function canvasOf(fade: Fade) {
+  const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
+  fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [fade.width, fade.height];
+  canvas.getContext("2d")!.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
+  return canvas;
+}
+type FadeImage = { image: HTMLCanvasElement; bounds: [number, number, number, number] } | null;
+const images = new WeakMap<[number, number][], Map<number, FadeImage>>();
+function fadeImage(polygon: [number, number][], start: number): FadeImage {
   // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start.
   if (!images.has(polygon)) images.set(polygon, new Map());
   const mine = images.get(polygon)!;
   if (!mine.has(start)) {
     const fade = fadeField(polygon, start);
-    // An outline with no inside (its corners dragged onto one point) has no fill to draw; that is remembered too, so it is not worked out again.
-    if (!fade) return mine.set(start, null).get(start) as null;
-    const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
-    fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
-    let image: unknown = { data: pixels, width: fade.width, height: fade.height };
-    if (typeof document !== "undefined") {
-      const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [fade.width, fade.height];
-      canvas.getContext("2d")!.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
-      image = canvas;
-    }
-    mine.set(start, { image, bounds: fade.bounds });
+    mine.set(start, fade && { image: canvasOf(fade), bounds: fade.bounds });
   }
-  return mine.get(start) as { image: never; bounds: [number, number, number, number] } | null;
+  return mine.get(start)!;
 }
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */

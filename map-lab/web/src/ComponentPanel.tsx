@@ -97,14 +97,14 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
         Click corners; click the first corner or double-click to finish. Pick an area to edit it: drag a corner, click a corner to remove it, click a + to add one, drag the area to move it. Esc cancels.
       </p>
       <h2>Tooltips</h2>
-      <label className="panel-row" title="A click acts as a tap on a touch screen: it shows the tooltip of the pin it hits, and a click elsewhere closes it">
+      <label className="panel-row" title="A click acts as a tap on a touch screen: it shows the tooltip of the icon it hits, and a click elsewhere closes it">
         <input type="checkbox" checked={touchMode} onChange={(e) => onTouchMode(e.target.checked)} />
         Touch mode (click = tap)
       </label>
       <h2>Guest view</h2>
       <label className="panel-row">
         <input type="checkbox" checked={guestView} onChange={(e) => onGuestView(e.target.checked)} />
-        Tickets as a guest sees them (pins at their H3 cell's centre)
+        Tickets as a guest sees them (each drawn at its H3 cell's centre)
       </label>
       <label className="panel-row">
         <input type="checkbox" checked={h3Grid} onChange={(e) => onH3Grid(e.target.checked)} />

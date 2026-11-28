@@ -17,7 +17,7 @@ import satellite from "./backdrops/satellite.jpg";
 const BACKDROPS: Record<string, string | undefined> = { light, dark, satellite, none: undefined };
 const view = new MapView({ id: "stage" });
 
-/** A control is a style value (`pin.size`) or, with the `sample.` prefix, a word or number in the sample data. Storybook args cannot carry dots, so they are written with `__`. */
+/** A control is a style value (`teardrop.drop.size`) or, with the `sample.` prefix, a word or number in the sample data. Storybook args cannot carry dots, so they are written with `__`. */
 export const argName = (path: string) => path.replace(/\./g, "__");
 export const argPath = (name: string) => name.replace(/__/g, ".");
 

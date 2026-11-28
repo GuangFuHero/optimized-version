@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
@@ -8,6 +8,10 @@ import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts
 import { textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
+
+// Tests run without a browser: the canvas an area's fade picture is drawn on is a stand-in that takes the pixels and shows nothing.
+vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ putImageData: () => undefined }) }) });
+vi.stubGlobal("ImageData", class {});
 
 const at = sampleProjector();
 const decoded = (url: string) => decodeURIComponent(url);

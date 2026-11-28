@@ -20,6 +20,22 @@ const GROUPS: { title: string; note: string; keys: string[] }[] = [
   { title: "Areas", note: "The stripes and edge of a 危險區 and the colours of a 責任區 and a 標示區.", keys: ["area"] },
 ];
 
+/** A colour's hex as text that can be typed: what is typed is kept as it is and only a whole `#RRGGBB` is passed on (and a value changed from outside, by the picker, replaces it). */
+function HexInput({ value, onCommit }: { value: string; onCommit(hex: string): void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <input
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) onCommit(e.target.value.toUpperCase());
+      }}
+      style={{ width: 84, font: "13px monospace", borderColor: /^#[0-9a-fA-F]{6}$/.test(draft) ? undefined : "#D32F2F" }}
+    />
+  );
+}
+
 /** Every colour of the design as a swatch with its name and value, editable, saved to overlays/app.json like the other settings. */
 function Tokens() {
   const [style, setStyle] = useState<OverlayStyle | null>(null);
@@ -63,7 +79,7 @@ function Tokens() {
                       <span>
                         <code>{l.path}</code>
                         <br />
-                        <input value={l.value} onChange={(e) => /^#[0-9a-fA-F]{6}$/.test(e.target.value) && edit(l.path, e.target.value.toUpperCase())} style={{ width: 84, font: "13px monospace" }} />
+                        <HexInput value={l.value} onCommit={(hex) => edit(l.path, hex)} />
                       </span>
                     </>
                   ) : (
