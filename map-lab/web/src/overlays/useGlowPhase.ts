@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { pings } from "./glow.ts";
 import { GLOW_LEVELS } from "./h3.ts";
 import type { OverlayStyle } from "./style.ts";
 
@@ -11,7 +12,7 @@ const PULSE_TICK_MS = 125;
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);
-  const pulse = GLOW_LEVELS.some((level) => style?.glow[level].pulse || style?.glow[level].ping);
+  const pulse = !!style && GLOW_LEVELS.some((level) => style.glow[level].pulse || pings(style, level));
   const period = style?.glow.pulsePeriod ?? 2.5;
   useEffect(() => {
     if (!pulse) {

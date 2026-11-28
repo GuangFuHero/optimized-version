@@ -32,6 +32,9 @@ export function pingLook(style: OverlayStyle, phase: number) {
   return { sizeScale: 1 + (style.glow.pingScale - 1) * phase, opacity: 1 - phase };
 }
 
+/** Whether a level pings: `ping` is on and it has a ring to spread (`ringWidth`). */
+export const pings = (style: OverlayStyle, level: GlowLevel) => !!(style.glow[level].ping && style.glow[level].ringWidth);
+
 /** The ids of the glow layer and of the ping layer of a level. */
 export const glowLayerId = (level: GlowLevel) => `overlay-glow-${level}`;
 export const pingLayerId = (level: GlowLevel) => `overlay-ping-${level}`;
@@ -46,7 +49,7 @@ export function glowLayers(teardrops: TeardropItem[], clusters: ClusterItem[], s
     const discs = style.glow.clusters ? clusters.filter((c) => c.glow === level).map((c) => ({ position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 })) : [];
     const all = [...drops, ...discs];
     const layers = [icons(glowLayerId(level), all, (g) => halo(g.radius, g.above, level, style), false)];
-    if (style.glow[level].ping && style.glow[level].ringWidth) layers.push(icons(pingLayerId(level), all, (g) => halo(g.radius, g.above, level, style, true), false));
+    if (pings(style, level)) layers.push(icons(pingLayerId(level), all, (g) => halo(g.radius, g.above, level, style, true), false));
     return layers;
   });
 }
@@ -57,7 +60,7 @@ export function glowLayers(teardrops: TeardropItem[], clusters: ClusterItem[], s
  */
 export function withGlowPhase<L extends { id: string; clone(props: { opacity: number; sizeScale?: number }): L }>(layers: L[], style: OverlayStyle, phase: number): L[] {
   const pulsing = GLOW_LEVELS.filter((level) => style.glow[level].pulse).map(glowLayerId);
-  const pinging = GLOW_LEVELS.filter((level) => style.glow[level].ping).map(pingLayerId);
+  const pinging = GLOW_LEVELS.filter((level) => pings(style, level)).map(pingLayerId);
   if (!pulsing.length && !pinging.length) return layers;
   const pulse = { opacity: glowOpacity(style, phase) };
   const ping = pingLook(style, phase);

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
 import { GLYPHS } from "./glyphs.ts";
-import { glowOpacity, pingLook, withGlowPhase } from "./glow.ts";
+import { glowOpacity, pingLook, pings, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
 import { basemapOf, mix, rgba, withBasemap } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
@@ -504,6 +504,14 @@ describe("the ring glow on the dark and satellite maps", () => {
     expect(at(0.99).sizeScale).toBeCloseTo(style.glow.pingScale, 1);
     // Only the ping layer is cloned: the steady glows keep their opacity.
     expect(withGlowPhase(layers, style, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-ping-critical"]);
+  });
+  it("a level with ping on but no ring does not ping: no layer, and nothing to animate", () => {
+    const style = setIn(BUNDLED_STYLE, "glow.critical.ping", true);
+    expect(pings(style, "critical")).toBe(false);
+    expect(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "ticket-urgent", glow: "critical" }] }, style).some((l) => l.id === "overlay-ping-critical")).toBe(false);
+    expect(pings(setIn(style, "glow.critical.ringWidth", 3), "critical")).toBe(true);
+    expect(pings(withBasemap(BUNDLED_STYLE, "dark"), "critical")).toBe(true);
+    expect(pings(BUNDLED_STYLE, "critical")).toBe(false);
   });
   it("pingLook spreads from 1× to pingScale× while fading from 1 to 0", () => {
     expect(pingLook(BUNDLED_STYLE, 0)).toEqual({ sizeScale: 1, opacity: 1 });
