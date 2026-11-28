@@ -58,7 +58,7 @@ export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.inva
 
 /**
  * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill that is whole at the outline and
- * fades to nothing at the deepest point inside, `area.*.fadeStart` to `area.*.fadeEnd`, and an edge), with the label of each.
+ * fades from `area.*.fadeStart` to nothing at `area.*.fadeEnd` of the way to the deepest point inside, and an edge), with the label of each.
  */
 export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const a = style.area;
