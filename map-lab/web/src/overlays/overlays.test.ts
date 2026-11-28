@@ -170,7 +170,11 @@ describe("the team and mark areas on the dark and satellite maps", () => {
       expect([style.area.team.fadeStart, style.area.team.fadeEnd]).toEqual([0, 0.4]);
       expect(style.tokens.area.hazardStripe).toBe(BUNDLED_STYLE.tokens.area.hazardStripe);
       const layer = zones(style);
-      expect(layer.getDashArray(layer.data.find((i: Props) => i.hidden))).toEqual(BUNDLED_STYLE.area.hidden.dash);
+      const hidden = layer.data.find((i: Props) => i.hidden);
+      expect(layer.getDashArray(hidden)).toEqual(BUNDLED_STYLE.area.hidden.dash);
+      // The hidden one keeps its own edge width, not the always-on edge's.
+      expect(layer.getLineWidth(hidden)).toBe(style.area.mark.edgeWidth);
+      expect(layer.getLineWidth(hidden)).not.toBe(style.area.restEdge.width);
     }
   });
   it("the always-on edge is off on light and dark (nothing new is drawn) and on satellite, a thin line of its colour; turning it off there draws nothing", () => {
@@ -180,20 +184,18 @@ describe("the team and mark areas on the dark and satellite maps", () => {
     for (const item of plain(light)) expect(light.getLineWidth(item)).toBe(0);
     const dark = zones(withBasemap(BUNDLED_STYLE, "dark"));
     for (const item of plain(dark)) expect(dark.getLineWidth(item)).toBe(0);
-    {
-      const style = withBasemap(BUNDLED_STYLE, "satellite");
-      expect(style.area.restEdge.width).toBe(1);
-      const layer = zones(style);
-      for (const item of plain(layer)) {
-        expect(layer.getLineWidth(item)).toBe(style.area.restEdge.width);
-        expect(layer.getLineColor(item)).toEqual(rgba(style.area.restEdge.color, style.area.restEdge.alpha));
-      }
-      // The picked one is as it was, and turning the edge off (width 0) draws nothing for the others.
-      const picked = layer.data.find((i: Props) => i.highlighted);
-      expect(layer.getLineWidth(picked)).toBe(style.area.team.highlightedWidth);
-      const off = zones(setIn(style, "area.restEdge.width", 0));
-      for (const item of plain(off)) expect(off.getLineWidth(item)).toBe(0);
+    const style = withBasemap(BUNDLED_STYLE, "satellite");
+    expect(style.area.restEdge.width).toBe(1);
+    const layer = zones(style);
+    for (const item of plain(layer)) {
+      expect(layer.getLineWidth(item)).toBe(style.area.restEdge.width);
+      expect(layer.getLineColor(item)).toEqual(rgba(style.area.restEdge.color, style.area.restEdge.alpha));
     }
+    // The picked one is as it was, and turning the edge off (width 0) draws nothing for the others.
+    const picked = layer.data.find((i: Props) => i.highlighted);
+    expect(layer.getLineWidth(picked)).toBe(style.area.team.highlightedWidth);
+    const off = zones(setIn(style, "area.restEdge.width", 0));
+    for (const item of plain(off)) expect(off.getLineWidth(item)).toBe(0);
   });
   it("the areas story offers the dark and satellite twin of each colour, fill, fade and edge setting, showing what that map has, and writes a moved one into its part only", () => {
     const types = argTypesOf(AREA_CONTROLS) as Record<string, { table: { category: string } }>;
