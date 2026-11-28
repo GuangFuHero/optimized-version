@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { fadeField, fadeValue, type Fade } from "./fade.ts";
+
+describe("fadeValue", () => {
+  it("is all of the fill up to the start, nothing at the deepest point, and a straight line between", () => {
+    expect(fadeValue(0, 0.33)).toBe(1);
+    expect(fadeValue(0.33, 0.33)).toBe(1);
+    expect(fadeValue(1, 0.33)).toBe(0);
+    expect(fadeValue(0.665, 0.33)).toBeCloseTo(0.5, 5);
+  });
+  it("starts fading at the edge when the start is 0", () => {
+    expect(fadeValue(0, 0)).toBe(1);
+    expect(fadeValue(0.25, 0)).toBeCloseTo(0.75, 5);
+    expect(fadeValue(1, 0)).toBe(0);
+  });
+});
+
+/** The alpha of the pixel at a lng/lat. */
+function at(fade: Fade, lng: number, lat: number) {
+  const [w, s, e, n] = fade.bounds;
+  const col = Math.min(fade.width - 1, Math.max(0, Math.floor(((lng - w) / (e - w)) * fade.width)));
+  const row = Math.min(fade.height - 1, Math.max(0, Math.floor(((n - lat) / (n - s)) * fade.height)));
+  return fade.alpha[row * fade.width + col];
+}
+const box = (w: number, s: number, e: number, n: number): [number, number][] => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+
+describe("the fill of an area, from the outline to the deepest point", () => {
+  const square = fadeField(box(121.4, 23.6, 121.402, 23.602), 0.33);
+  it("is the whole fill at the outline, still whole a third of the way in, and nothing at the middle", () => {
+    expect(at(square, 121.4001, 23.601)).toBe(255);
+    // A third of the way from the outline to the middle of this square is a sixth of its width in.
+    expect(at(square, 121.4 + 0.002 / 6, 23.601)).toBeGreaterThan(240);
+    expect(at(square, 121.401, 23.601)).toBeLessThan(8);
+  });
+  it("falls steadily between: half way from the fade start to the middle is about half", () => {
+    // Depth is a share of the half width (0.001 degrees): 0.665 of it is where the fade is at a half.
+    const half = at(square, 121.4 + 0.001 * 0.665, 23.601);
+    expect(half).toBeGreaterThan(90);
+    expect(half).toBeLessThan(165);
+  });
+  it("has nothing outside the area", () => {
+    expect(at(square, 121.399, 23.601)).toBe(0);
+  });
+  it("starts fading at the edge when asked to: the first sixth is already thinner", () => {
+    const edge = fadeField(box(121.4, 23.6, 121.402, 23.602), 0);
+    expect(at(edge, 121.4 + 0.002 / 6, 23.601)).toBeLessThan(at(square, 121.4 + 0.002 / 6, 23.601) - 40);
+  });
+  it("fades a long thin area across its width, not to one middle point", () => {
+    const thin = fadeField(box(121.4, 23.6, 121.41, 23.601), 0.33);
+    // Along its middle line, far from both ends and from the middle of the whole area, it is as thin as in the middle.
+    expect(at(thin, 121.4025, 23.6005)).toBeLessThan(10);
+    expect(at(thin, 121.4075, 23.6005)).toBeLessThan(10);
+    // A quarter of the width in from a long side it is still whole or nearly.
+    expect(at(thin, 121.4025, 23.6001)).toBeGreaterThan(200);
+  });
+  it("follows a concave shape: an L fades along both its arms, and the notch is empty", () => {
+    const l: [number, number][] = [[121.4, 23.6], [121.404, 23.6], [121.404, 23.601], [121.401, 23.601], [121.401, 23.604], [121.4, 23.604], [121.4, 23.6]];
+    const fade = fadeField(l, 0.33);
+    expect(at(fade, 121.4025, 23.6005)).toBeLessThan(90); // the middle of the horizontal arm
+    expect(at(fade, 121.4005, 23.6025)).toBeLessThan(90); // the middle of the vertical arm
+    expect(at(fade, 121.4025, 23.6001)).toBeGreaterThan(200); // at the horizontal arm's edge
+    expect(at(fade, 121.4001, 23.6035)).toBeGreaterThan(200); // at the vertical arm's end
+    expect(at(fade, 121.403, 23.603)).toBe(0); // in the notch of the L
+  });
+  it("takes a ring left open and a tiny one without trouble", () => {
+    expect(fadeField(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33).alpha.length).toBeGreaterThan(0);
+    expect(fadeField(box(121.4, 23.6, 121.40001, 23.60001), 0.33).alpha.length).toBeGreaterThan(0);
+  });
+});

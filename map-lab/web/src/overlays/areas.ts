@@ -1,5 +1,6 @@
 import { FillStyleExtension, PathStyleExtension } from "@deck.gl/extensions";
-import { PolygonLayer, TextLayer } from "@deck.gl/layers";
+import { BitmapLayer, PolygonLayer, TextLayer } from "@deck.gl/layers";
+import { fadeField } from "./fade.ts";
 import { ringCentre } from "./geometry.ts";
 import { rgba, type OverlayStyle } from "./style.ts";
 
@@ -22,11 +23,39 @@ export interface AreaItem {
   invalid?: boolean;
 }
 
+/**
+ * The fade of an area's fill as an image (white, with the fade as its alpha), made once for a ring and a fade start: drawing it only needs the layer's tint and opacity.
+ * (Where there is no document, as in a test, it is the same pixels without a canvas.)
+ */
+const images = new Map<string, unknown>();
+function fadeImage(polygon: [number, number][], start: number) {
+  const key = `${start}|${JSON.stringify(polygon)}`;
+  if (!images.has(key)) {
+    if (images.size > 300) images.clear();
+    const fade = fadeField(polygon, start);
+    const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
+    fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
+    let image: unknown = { data: pixels, width: fade.width, height: fade.height };
+    if (typeof document !== "undefined") {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [fade.width, fade.height];
+      canvas.getContext("2d")!.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
+      image = canvas;
+    }
+    images.set(key, { image, bounds: fade.bounds });
+  }
+  return images.get(key) as { image: never; bounds: [number, number, number, number] };
+}
+
+/** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
+const PICK_ALPHA = 1 / 255;
+
 /** An area has a boundary line only while it is picked (or crosses itself, being edited); a 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
 export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.invalid);
 
 /**
- * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill and an edge), with the label of each.
+ * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill that is whole at the outline and
+ * fades to nothing at the deepest point inside, `area.*.fadeStart`, and an edge), with the label of each.
  */
 export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const a = style.area;
@@ -36,6 +65,18 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const zoneColor = (i: AreaItem) => (i.kind === "team" ? style.tokens.area.team : style.tokens.area.mark);
   const label = a.label;
   return [
+    ...zones.map((i, n) => {
+      const z = zoneStyle(i);
+      const { image, bounds } = fadeImage(i.polygon, z.fadeStart);
+      return new BitmapLayer({
+        id: `overlay-zone-fade-${i.id ?? n}`,
+        image,
+        bounds,
+        tintColor: rgba(zoneColor(i)).slice(0, 3) as [number, number, number],
+        opacity: i.hidden ? a.hidden.fillAlpha : i.dimmed ? z.dimmedFillAlpha : z.fillAlpha,
+        pickable: false,
+      });
+    }),
     new PolygonLayer<AreaItem>({
       id: "overlay-zones",
       data: zones,
@@ -44,10 +85,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       filled: true,
       lineWidthUnits: "pixels",
       pickable: true,
-      getFillColor: (i) => {
-        const z = zoneStyle(i);
-        return rgba(zoneColor(i), i.hidden ? a.hidden.fillAlpha : i.dimmed ? z.dimmedFillAlpha : z.fillAlpha);
-      },
+      getFillColor: (i) => rgba(zoneColor(i), PICK_ALPHA),
       getLineColor: (i) => {
         const z = zoneStyle(i);
         return i.invalid ? rgba(style.areaEdit.invalid) : rgba(zoneColor(i), i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);

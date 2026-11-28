@@ -116,7 +116,7 @@ export const SAMPLES = {
       areas: [
         { kind: "hazard", label: "危險區 · 淹水", polygon: box(-420, -220, 260, 200) },
         { kind: "hazard", label: "危險區 · 淡化", dimmed: true, polygon: box(-420, 40, 260, 170) },
-        { kind: "team", label: "責任區 A 組", polygon: box(-120, -220, 260, 200) },
+        { kind: "team", label: "責任區 A 組 (concave)", polygon: [at(-120, -220), at(140, -220), at(140, -140), at(-30, -140), at(-30, -20), at(-120, -20), at(-120, -220)] },
         { kind: "team", label: "責任區 B 組", highlighted: true, polygon: box(-120, 40, 260, 170) },
         { kind: "mark", label: "標示區 · 集合點", polygon: box(180, -220, 240, 200) },
         { kind: "mark", label: "標示區 · 未公開", hidden: true, polygon: box(180, 40, 240, 170) },
@@ -124,7 +124,7 @@ export const SAMPLES = {
       captions: [
         under(at, -290, -20, "危險區 · no line", 12),
         under(at, -290, 210, "危險區 · dimmed", 12),
-        under(at, 10, -20, "責任區 · no line", 12),
+        under(at, 10, -20, "責任區 · no line, concave, fading", 12),
         under(at, 10, 210, "責任區 · selected (line)", 12),
         under(at, 300, -20, "標示區 · no line", 12),
         under(at, 300, 210, "標示區 · hidden (dashed)", 12),

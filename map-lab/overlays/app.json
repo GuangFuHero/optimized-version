@@ -116,7 +116,8 @@
       "edgeAlpha": 0.95,
       "highlightedWidth": 5,
       "dimmedFillAlpha": 0.03,
-      "dimmedEdgeAlpha": 0.45
+      "dimmedEdgeAlpha": 0.45,
+      "fadeStart": 0.33
     },
     "mark": {
       "fillAlpha": 0.14,
@@ -124,7 +125,8 @@
       "edgeAlpha": 0.95,
       "highlightedWidth": 5,
       "dimmedFillAlpha": 0.03,
-      "dimmedEdgeAlpha": 0.45
+      "dimmedEdgeAlpha": 0.45,
+      "fadeStart": 0.33
     },
     "hidden": {
       "fillAlpha": 0.06,
