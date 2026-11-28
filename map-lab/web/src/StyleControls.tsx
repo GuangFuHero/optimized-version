@@ -26,7 +26,7 @@ export function StyleControls({ component, tuning }: { component: string | null;
       {!found && <p className="panel-hint">Pick an item on the map, or click a component above, to tune its look.</p>}
       {found?.list.map((c) => {
         const value = getIn(live, c.path);
-        const edit = (v: unknown) => tuning.onEdit(c.path, v);
+        const edit = (v: unknown) => (setNote(""), tuning.onEdit(c.path, v));
         return (
           <label className="panel-row style-row" key={c.path} title={c.path}>
             <span className="style-name">{c.path}</span>
