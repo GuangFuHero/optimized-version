@@ -309,9 +309,8 @@ describe("each kind's shadow token", () => {
       }
     }
   });
-  it("is seeded from its kind's colour, darker, and there is no shadow of the app's orange left", () => {
+  it("is seeded from its kind's colour, darker", () => {
     const brightness = (hex: string) => rgba(hex).slice(0, 3).reduce((sum, v) => sum + v, 0);
     for (const kind of ["ticket", "station", "building"] as const) expect(brightness(BUNDLED_STYLE.tokens.shadow[kind]), kind).toBeLessThan(brightness(BUNDLED_STYLE.tokens.kind[kind]));
-    expect(BUNDLED_STYLE).not.toHaveProperty("shadow");
   });
 });

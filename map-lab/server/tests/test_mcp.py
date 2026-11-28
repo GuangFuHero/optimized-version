@@ -460,7 +460,6 @@ async def test_the_component_list_is_exactly_what_place_item_accepts(session):
     for name in names:
         assert "must be one of" not in text_of(await call(session, "place_item", component=name, longitude=121.4, latitude=23.6))
     assert "must be one of" in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
-    tools = {t.name: t for t in (await session.list_tools()).tools}
     assert "maplab_list_components" in tools["maplab_place_item"].description and "maplab_list_components" in tools["maplab_draw_area"].description
 
 
