@@ -8,10 +8,14 @@ const FADE_SIZE = 96;
 const MIN_SHORT = 24;
 const MAX_LONG = 768;
 
-/** How much of an area's fill is left at `depth` (0 at the outline, 1 at the deepest point): all of it until `start`, then falling in a straight line to nothing at 1. */
-export function fadeValue(depth: number, start: number) {
-  const from = Math.min(Math.max(start, 0), 0.99);
-  return depth <= from ? 1 : Math.max(0, 1 - (depth - from) / (1 - from));
+/**
+ * How much of an area's fill is left at `depth` (0 at the outline, 1 at the deepest point): all of it until `start`, then falling in a straight line to nothing at `end`.
+ * An `end` at or below `start` counts as just above it, so the fade always has a width.
+ */
+export function fadeValue(depth: number, start: number, end: number) {
+  const from = Math.min(Math.max(start, 0), 0.98);
+  const to = Math.min(Math.max(end, from + 0.01), 1);
+  return depth <= from ? 1 : Math.max(0, 1 - (depth - from) / (to - from));
 }
 
 /** The fill of one area as a picture: `alpha` (0 to 255, rows from north to south) over `bounds` ([west, south, east, north]). */
@@ -42,12 +46,12 @@ function inside(x: number, y: number, ring: LngLat[]) {
 }
 
 /**
- * The fill of an area that is whole at the outline and fades toward the deepest point inside it (`fadeValue`): for each pixel of a picture over the area, how far it is inside the
+ * The fill of an area that is whole at the outline and fades to nothing between `start` and `end` of the way to the deepest point inside it (`fadeValue`): for each pixel of a picture over the area, how far it is inside the
  * outline, as a share of the deepest distance anywhere inside. The deepest point is where the biggest circle that fits in the area is centred, so a long thin area fades across its
  * width and an L-shaped one along both of its arms, not to a single middle point. Distances are measured on the ground (longitude is scaled by the cosine of the latitude), and the
  * outline's pixels are partly covered, which keeps its edge smooth. A picture this small drawn bigger with linear filtering shows no steps; a thin area gets at least `MIN_SHORT` pixels across.
  */
-export function fadeField(polygon: LngLat[], start: number, size = FADE_SIZE): Fade | null {
+export function fadeField(polygon: LngLat[], start: number, end: number, size = FADE_SIZE): Fade | null {
   const ring = polygon.length > 1 && polygon[0][0] === polygon.at(-1)![0] && polygon[0][1] === polygon.at(-1)![1] ? polygon.slice(0, -1) : polygon;
   const lngs = ring.map((p) => p[0]);
   const lats = ring.map((p) => p[1]);
@@ -77,7 +81,7 @@ export function fadeField(polygon: LngLat[], start: number, size = FADE_SIZE): F
   const alpha = new Uint8ClampedArray(width * height);
   for (let i = 0; i < alpha.length; i++) {
     const cover = Math.min(1, Math.max(0, 0.5 + depth[i] / pixel));
-    alpha[i] = Math.round(255 * cover * fadeValue(deepest > 0 ? Math.max(0, depth[i]) / deepest : 0, start));
+    alpha[i] = Math.round(255 * cover * fadeValue(deepest > 0 ? Math.max(0, depth[i]) / deepest : 0, start, end));
   }
   // The picture is exactly the grid: `width` × `height` pixels from (x0, y1) down and to the right.
   return { width, height, alpha, bounds: [x0 / k, y1 - height * pixel, (x0 + width * pixel) / k, y1] };

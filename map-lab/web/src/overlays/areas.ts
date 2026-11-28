@@ -33,20 +33,21 @@ function canvasOf(fade: Fade) {
   return canvas;
 }
 /**
- * The canvas of an area's fade, made once for a ring and a fade start. An outline with no inside (its corners dragged onto one point) has no fill to draw:
+ * The canvas of an area's fade, made once for a ring and a fade start and end. An outline with no inside (its corners dragged onto one point) has no fill to draw:
  * that is remembered too (as null), so it is not worked out again.
  */
 type FadeImage = { image: HTMLCanvasElement; bounds: [number, number, number, number] } | null;
-const images = new WeakMap<[number, number][], Map<number, FadeImage>>();
-function fadeImage(polygon: [number, number][], start: number): FadeImage {
-  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start.
+const images = new WeakMap<[number, number][], Map<string, FadeImage>>();
+function fadeImage(polygon: [number, number][], start: number, end: number): FadeImage {
+  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end.
   if (!images.has(polygon)) images.set(polygon, new Map());
   const mine = images.get(polygon)!;
-  if (!mine.has(start)) {
-    const fade = fadeField(polygon, start);
-    mine.set(start, fade && { image: canvasOf(fade), bounds: fade.bounds });
+  const key = `${start}|${end}`;
+  if (!mine.has(key)) {
+    const fade = fadeField(polygon, start, end);
+    mine.set(key, fade && { image: canvasOf(fade), bounds: fade.bounds });
   }
-  return mine.get(start)!;
+  return mine.get(key)!;
 }
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
@@ -57,7 +58,7 @@ export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.inva
 
 /**
  * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill that is whole at the outline and
- * fades to nothing at the deepest point inside, `area.*.fadeStart`, and an edge), with the label of each.
+ * fades to nothing at the deepest point inside, `area.*.fadeStart` to `area.*.fadeEnd`, and an edge), with the label of each.
  */
 export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const a = style.area;
@@ -69,7 +70,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   return [
     ...zones.flatMap((i, n) => {
       const z = zoneStyle(i);
-      const faded = fadeImage(i.polygon, z.fadeStart);
+      const faded = fadeImage(i.polygon, z.fadeStart, z.fadeEnd);
       if (!faded) return [];
       const { image, bounds } = faded;
       return new BitmapLayer({
