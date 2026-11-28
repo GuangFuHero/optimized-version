@@ -18,8 +18,9 @@ function halo(radius: number, centreAboveAnchor: number, level: GlowLevel, style
   const fade = ringOnly ? "" : `<defs><radialGradient id="h"><stop offset="${outer / r}" stop-color="${colour}" stop-opacity="${g.strength}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient></defs><circle cx="${r}" cy="${r}" r="${r}" fill="url(#h)"/>`;
   const circle = (at: number, width: number, stroke: string) => `<circle cx="${r}" cy="${r}" r="${at}" fill="none" stroke="${stroke}" stroke-width="${width}"/>`;
   const ring = g.ringWidth ? circle(inner + g.ringWidth / 2, g.ringWidth, colour) + (style.glow.keylineWidth ? circle(inner + g.ringWidth + style.glow.keylineWidth / 2, style.glow.keylineWidth, style.glow.keylineColor) : "") : "";
-  // The halo is centred on the disc, which is `centreAboveAnchor` px above the point the item stands on.
-  return sprite(fade + ring, 2 * r, 2 * r, r, r + centreAboveAnchor);
+  // The halo is centred on the disc, which is `centreAboveAnchor` px above the point the item stands on. A ping is anchored at its own centre (the layer lifts it by a pixel offset), so that
+  // growing it with `sizeScale`, which scales about the anchor, keeps it centred on the disc.
+  return sprite(fade + ring, 2 * r, 2 * r, r, ringOnly ? r : r + centreAboveAnchor);
 }
 
 /** How strong a pulsing glow is at `phase` (0 to 1 around a pulse): between `glow.minOpacity` and 1. */
@@ -49,7 +50,7 @@ export function glowLayers(teardrops: TeardropItem[], clusters: ClusterItem[], s
     const discs = style.glow.clusters ? clusters.filter((c) => c.glow === level).map((c) => ({ position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 })) : [];
     const all = [...drops, ...discs];
     const layers = [icons(glowLayerId(level), all, (g) => halo(g.radius, g.above, level, style), false)];
-    if (pings(style, level)) layers.push(icons(pingLayerId(level), all, (g) => halo(g.radius, g.above, level, style, true), false));
+    if (pings(style, level)) layers.push(icons(pingLayerId(level), all, (g) => halo(g.radius, g.above, level, style, true), false, (g) => [0, -g.above]));
     return layers;
   });
 }

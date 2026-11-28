@@ -513,6 +513,32 @@ describe("the ring glow on the dark and satellite maps", () => {
     expect(pings(withBasemap(BUNDLED_STYLE, "dark"), "critical")).toBe(true);
     expect(pings(BUNDLED_STYLE, "critical")).toBe(false);
   });
+  it("a ping stays centred on the disc as it spreads: its ring centre is the disc centre at scale 1 and at scale 1.8, on a drop and on a cluster", () => {
+    const style = withBasemap(BUNDLED_STYLE, "dark");
+    const drop = { position: [0, 0] as [number, number], kind: "ticket-urgent" as const, glow: "critical" as const };
+    const layers = createOverlayLayers({ teardrops: [drop], clusters: [{ position: [0, 0] as [number, number], count: 5, kind: "ticket" as const, glow: "critical" as const }] }, style);
+    const { centre } = teardropGeometry(drop, style);
+    const ping = layerNamed(layers, "overlay-ping-critical");
+    // Where the ring's centre is on screen, in pixels above the point the item stands on, when the layer's icon is drawn `scale` times as big about its anchor and moved by its pixel offset.
+    const centreAbove = (d: Props, scale: number) => {
+      const svg = decoded(d.sprite.url);
+      const y0 = Number(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg)![1]);
+      const ringY = Number(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg)![1]);
+      const ringFromTop = (ringY - y0) * 2;
+      const fromAnchor = ((d.sprite.anchorY - ringFromTop) / 2) * scale; // up, in screen px
+      return fromAnchor - ping.getPixelOffset(d)[1];
+    };
+    const [dropData, discData] = ping.data as Props[];
+    for (const scale of [1, 1.8]) {
+      expect(centreAbove(dropData, scale), `drop at ${scale}`).toBeCloseTo(centre, 5);
+      expect(centreAbove(discData, scale), `cluster at ${scale}`).toBeCloseTo(0, 5);
+    }
+    // The steady glow (never scaled) is centred the same way.
+    const [glowDrop] = layerNamed(layers, "overlay-glow-critical").data as Props[];
+    const svg = decoded(glowDrop.sprite.url);
+    const [y0] = [Number(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg)![1])];
+    expect((glowDrop.sprite.anchorY - (Number(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg)![1]) - y0) * 2) / 2).toBeCloseTo(centre, 5);
+  });
   it("pingLook spreads from 1× to pingScale× while fading from 1 to 0", () => {
     expect(pingLook(BUNDLED_STYLE, 0)).toEqual({ sizeScale: 1, opacity: 1 });
     expect(pingLook(BUNDLED_STYLE, 1)).toEqual({ sizeScale: BUNDLED_STYLE.glow.pingScale, opacity: 0 });

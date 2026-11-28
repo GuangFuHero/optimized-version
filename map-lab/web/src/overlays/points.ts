@@ -36,7 +36,7 @@ export interface DraftPointItem {
 const BURST_GLYPH = "M16.8 25V20.8L13.2 22.9L12 20.8L15.6 18.8L12 16.7L13.2 14.6L16.8 16.7V12.5H19.2V16.7L22.8 14.6L24 16.7L20.4 18.8L24 20.8L22.8 22.9L19.2 20.8V25H16.8Z";
 
 /** An IconLayer drawing one sprite per item. Its data is `{ item, sprite }[]`: the components' previews in the panel (`ComponentPanel`) read the first `sprite` of a layer's data. */
-export function icons<T extends { position: LngLat }>(id: string, items: T[], spriteOf: (item: T) => Sprite, pickable = true) {
+export function icons<T extends { position: LngLat }>(id: string, items: T[], spriteOf: (item: T) => Sprite, pickable = true, pixelOffset?: (item: T) => [number, number]) {
   const drawn = items.map((item) => ({ item, sprite: spriteOf(item) }));
   return new IconLayer({
     id,
@@ -45,6 +45,7 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
     getIcon: ({ sprite: s }) => ({ url: s.url, width: s.width, height: s.height, anchorX: s.anchorX, anchorY: s.anchorY }),
     getSize: (d) => d.sprite.size,
     sizeUnits: "pixels",
+    ...(pixelOffset && { getPixelOffset: (d: { item: T }) => pixelOffset(d.item) }),
     pickable,
   });
 }
