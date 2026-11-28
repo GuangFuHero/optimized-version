@@ -41,6 +41,7 @@ export function StyleControls({ component, tuning }: { component: string | null;
             {c.type === "bool" && <input type="checkbox" checked={!!value} onChange={(e) => edit(e.target.checked)} />}
             {c.type === "object" && (
               <input
+                key={JSON.stringify(value)}
                 defaultValue={JSON.stringify(value)}
                 onChange={(e) => {
                   try {

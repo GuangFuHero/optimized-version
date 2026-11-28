@@ -46,6 +46,7 @@ interface Props {
 export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, touchMode, onTouchMode, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene, tuning }: Props) {
   // The component clicked in the list, for its style settings when nothing is picked on the map.
   const [clicked, setClicked] = useState<ComponentKey | null>(null);
+  useEffect(() => setClicked(null), [selectedId]);
   const previews = useMemo(() => (style ? Object.fromEntries(COMPONENTS.map((c) => [c.key, previewUrl(c.key, style)])) : {}), [style]);
   const [areaKind, setAreaKind] = useState<ComponentKey>("area-hazard");
   const [scenes, setScenes] = useState<string[]>([]);
@@ -77,7 +78,7 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
       <button disabled={!selectedId} onClick={onDelete}>
         Delete picked item
       </button>
-      <StyleControls component={selected?.component ?? clicked} tuning={tuning} />
+      <StyleControls component={clicked ?? selected?.component ?? null} tuning={tuning} />
       <label className="panel-row">
         Clusters
         <select value={clusterAppearance} onChange={(e) => onClusterAppearance(e.target.value as "gradient" | "solid")}>

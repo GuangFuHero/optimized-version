@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PATHS, CONTROLS, applyEdits, controlsFor, hasEdits } from "./controls.ts";
 import { BUNDLED_STYLE, getIn, setIn } from "./index.ts";
+import { COMPONENTS } from "./scene.ts";
 import { argName, argTypesOf } from "./stories/stage.tsx";
 import { default as areas } from "./stories/areas.stories.tsx";
 import { default as building } from "./stories/building.stories.tsx";
@@ -32,6 +33,10 @@ describe("one list of controls for the stories and the panel", () => {
     expect(controlsFor("teardrop-building")?.list).toBe(CONTROLS.building);
     expect(controlsFor("cell")?.list).toBe(CONTROLS.cells);
     expect(controlsFor(null)).toBeNull();
+  });
+  it("every component but the draft point gets a list, so a new one cannot silently get no panel", () => {
+    for (const c of COMPONENTS.filter((c) => c.key !== "draft-point")) expect(controlsFor(c.key), c.key).not.toBeNull();
+    expect(controlsFor("draft-point")).toBeNull();
   });
 });
 
