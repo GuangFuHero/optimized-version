@@ -13,7 +13,7 @@ type LngLat = [number, number];
 
 /** The components a person can place; clusters are not among them, they form from the placed points. */
 export const COMPONENTS = [
-  { key: "teardrop-ticket-urgent", label: "Ticket, urgent", label_zh: "緊急任務單" },
+  { key: "teardrop-ticket-urgent", label: "Ticket, waiting", label_zh: "待處理任務單" },
   { key: "teardrop-ticket-in-progress", label: "Ticket, in progress", label_zh: "處理中任務單" },
   { key: "teardrop-station", label: "Station", label_zh: "站點" },
   { key: "teardrop-building", label: "Building (開啟空間)", label_zh: "大樓" },

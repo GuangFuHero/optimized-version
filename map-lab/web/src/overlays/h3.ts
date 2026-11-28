@@ -28,8 +28,8 @@ export const centreOf = (cell: string): [number, number] => {
 export const isTicket = (item: SceneItem) => item.component.startsWith("teardrop-ticket");
 
 /** How a ticket glows: only a waiting ticket does (the app's "urgent": not in progress, and a priority other than low or medium), by its priority. */
-export type GlowLevel = "critical" | "high";
-export const GLOW_LEVELS: GlowLevel[] = ["critical", "high"];
+export const GLOW_LEVELS = ["critical", "high"] as const;
+export type GlowLevel = (typeof GLOW_LEVELS)[number];
 export const glowLevel = (item: Pick<SceneItem, "component" | "priority">): GlowLevel | undefined =>
   item.component === "teardrop-ticket-urgent" && (item.priority === "critical" || item.priority === "high") ? item.priority : undefined;
 

@@ -3,7 +3,7 @@
     {
       "name": "teardrop-ticket-urgent",
       "kind": "ticket",
-      "about": "A ticket that is waiting (待處理, 已指派): a drop filled with the ticket colour, with a burst; urgent when it glows.",
+      "about": "A ticket that is waiting (待處理, 已指派): a drop filled with the ticket colour and a light icon, which is its type's (a burst when it has none); it glows when its priority is critical or high.",
       "fields": [
         "label",
         "task_type",
@@ -13,7 +13,7 @@
     {
       "name": "teardrop-ticket-in-progress",
       "kind": "ticket",
-      "about": "A ticket in progress (處理中): a light drop outlined in the ticket colour, with a burst.",
+      "about": "A ticket in progress (處理中): a light drop outlined in the ticket colour, with its type's icon (a burst when it has none) in the ticket colour; it never glows.",
       "fields": [
         "label",
         "task_type",
