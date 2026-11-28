@@ -134,8 +134,8 @@ export function controlsFor(component: string | null | undefined): { title: stri
 
 /** The dotted paths of every control. */
 export const ALL_PATHS = [...new Set(Object.values(CONTROLS).flat().map((c) => c.path))];
-/** The paths a person can edit: each control's, and its `dark.` twin (the setting on a dark map). */
-const EDITABLE = [...ALL_PATHS, ...ALL_PATHS.map((p) => `dark.${p}`)];
+/** The paths a person can edit: each control's, and its `dark.` and `satellite.` twins (the setting on those maps). */
+const EDITABLE = [...ALL_PATHS, ...ALL_PATHS.map((p) => `dark.${p}`), ...ALL_PATHS.map((p) => `satellite.${p}`)];
 
 /** The style `live` as an edit of `saved` laid onto `base`: only the control paths where `live` differs from `saved` are copied, so a file changed since `saved` keeps its other changes. */
 export function applyEdits<T>(base: T, live: T, saved: T): T {

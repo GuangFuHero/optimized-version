@@ -4,7 +4,7 @@ import { TextLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
 import { useEffect, useMemo, useState } from "react";
 import type { Control } from "../controls.ts";
-import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, withDark, type OverlayStyle } from "../index.ts";
+import { basemapOf, BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, withBasemap, type OverlayStyle } from "../index.ts";
 import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At, type SampleData } from "../samples.ts";
 import { withGlowPhase } from "../glow.ts";
 import { useGlowPhase } from "../useGlowPhase.ts";
@@ -54,14 +54,14 @@ interface Props {
 }
 
 /** The sentence the icon stories end their description with: on a dark crop the controls, which edit the light settings, do not move a setting the dark part names. */
-export const DARK_NOTE = ` On the dark crop (the dark backdrop, and the dark part of "all") a control whose setting the style's dark part also names (the rings, the glow sizes, the kind colours) does not move anything, because the controls edit the light settings: tune the dark values on the Design tokens page and, with the dark style active, in map-lab's panel.`;
+export const DARK_NOTE = ` On a dark or satellite crop (those backdrops, and their parts of "all") a control whose setting the style's dark or satellite part also names (the rings, the glow sizes, the kind colours) does not move anything, because the controls edit the light settings: tune the dark values on the Design tokens page and, with the dark style active, in map-lab's panel.`;
 
 /** The backdrops "all" shows side by side. */
 const ALL_BACKDROPS = ["light", "dark", "satellite"];
 
-/** The sample drawn by the shared code in a deck.gl view over one basemap crop; on the dark one the style's dark settings are laid over it. */
+/** The sample drawn by the shared code in a deck.gl view over one basemap crop; on the dark and the satellite one that part of the style is laid over it. */
 function Canvas({ edited, sample, backdrop, touch }: { edited: OverlayStyle; sample: SampleData; backdrop: string; touch: boolean }) {
-  const style = useMemo(() => (backdrop === "dark" ? withDark(edited) : edited), [edited, backdrop]);
+  const style = useMemo(() => withBasemap(edited, basemapOf(backdrop)), [edited, backdrop]);
   const glowPhase = useGlowPhase(style);
   const built = useMemo(
     () => [

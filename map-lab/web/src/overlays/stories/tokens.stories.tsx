@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
-import { getIn, loadOverlayStyle, saveOverlayStyle, setIn, withDark, type OverlayStyle } from "../index.ts";
+import { getIn, loadOverlayStyle, saveOverlayStyle, setIn, BASEMAPS, withBasemap, type Basemap, type OverlayStyle } from "../index.ts";
 
 const meta = { title: "Design tokens" } satisfies Meta;
 export default meta;
@@ -38,9 +38,11 @@ function HexInput({ value, onCommit }: { value: string; onCommit(hex: string): v
 }
 
 type Leaf = { path: string; value: string | number };
-const tokensOf = (style: OverlayStyle) => leaves((style as unknown as { tokens: unknown }).tokens);
+const tokensOf = (style: OverlayStyle, basemap: Basemap = "light") => leaves((withBasemap(style, basemap) as unknown as { tokens: unknown }).tokens);
+type Edited = Record<Basemap, string[]>;
+const NONE_EDITED: Edited = { light: [], dark: [], satellite: [] };
 
-/** One token's value as a swatch with its hex (or a number box), for the light or the dark column. */
+/** One token's value as a swatch with its hex (or a number box), for one basemap's column. */
 function Cell({ value, onChange }: { value: string | number; onChange(value: string | number): void }) {
   return typeof value === "string" ? (
     <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -53,41 +55,43 @@ function Cell({ value, onChange }: { value: string | number; onChange(value: str
 }
 
 /**
- * Every colour of the design as a swatch with its name and value, in a light and a dark column, editable and saved to overlays/app.json like the other settings. The dark column is
- * the dark map's value: the style's `dark.tokens` where it names the token and the light value where it does not; editing it writes `dark.tokens.<name>`.
+ * Every colour of the design as a swatch with its name and value, in a light, a dark and a satellite column, editable and saved to overlays/app.json like the other settings. The dark and
+ * satellite columns are that map's value: the style's `dark.tokens` or `satellite.tokens` where it names the token and the light value where it does not; editing one writes `<map>.tokens.<name>`.
  */
 function Tokens() {
   const [style, setStyle] = useState<OverlayStyle | null>(null);
   const [status, setStatus] = useState("");
-  // The dark cells the person edited: only those are written as `dark.` settings (a dark cell with no dark value of its own follows the light one and stays unwritten).
-  const [darkEdited, setDarkEdited] = useState<string[]>([]);
+  // The dark and satellite cells the person edited: only those are written as `dark.` / `satellite.` settings (a cell with no value of its own follows the light one and stays unwritten).
+  const [edited, setEdited] = useState<Edited>(NONE_EDITED);
   // The values as they were when loaded or last saved: a save writes only the ones changed since.
-  const [base, setBase] = useState<{ light: Leaf[]; dark: Leaf[] }>({ light: [], dark: [] });
-  const remember = (loaded: OverlayStyle) => (setStyle(loaded), setBase({ light: tokensOf(loaded), dark: tokensOf(withDark(loaded)) }));
+  const [base, setBase] = useState<Record<Basemap, Leaf[]>>({ light: [], dark: [], satellite: [] });
+  const remember = (loaded: OverlayStyle) => (setStyle(loaded), setBase({ light: tokensOf(loaded), dark: tokensOf(loaded, "dark"), satellite: tokensOf(loaded, "satellite") }));
   useEffect(() => void loadOverlayStyle().then(remember), []);
   if (!style) return <p>Loading…</p>;
-  const light = tokensOf(style);
-  const dark = tokensOf(withDark(style));
   const edit = (path: string, value: string | number) => setStyle((current) => setIn(current!, path, value));
   const save = async () => {
     try {
       // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edited tokens go onto what is there now.
-      const changed = (now: Leaf[], was: Leaf[], prefix: string) => now.filter((l) => l.value !== was.find((b) => b.path === l.path)?.value).map((l) => ({ path: prefix + l.path, value: l.value }));
-      const edits = [...changed(light, base.light, ""), ...changed(dark.filter((l) => darkEdited.includes(l.path)), base.dark, "dark.")];
+      const edits = BASEMAPS.flatMap((b) =>
+        tokensOf(style, b)
+          .filter((l) => (b === "light" || edited[b].includes(l.path)) && l.value !== base[b].find((o) => o.path === l.path)?.value)
+          .map((l) => ({ path: (b === "light" ? "" : `${b}.`) + l.path, value: l.value })),
+      );
       const latest = edits.reduce((current, l) => setIn(current, l.path, l.value), await loadOverlayStyle(true));
       await saveOverlayStyle(latest);
       remember(latest);
-      setDarkEdited([]);
+      setEdited(NONE_EDITED);
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));
     }
   };
+  const light = tokensOf(style);
   return (
-    <div style={{ font: "13px/1.5 sans-serif", maxWidth: 960 }} data-tokens data-stage>
+    <div style={{ font: "13px/1.5 sans-serif", maxWidth: 1100 }} data-tokens data-stage>
       <p>
         One set of tokens, read by the icons and by the clusters, so a ticket cluster is always the colour of the ticket icon and a station cluster the colour of the station icon. The light column is
-        the light and satellite maps; the dark column is the dark map (map-lab's dark style, Storybook's dark backdrop), where a token with no dark value of its own is the light one.{" "}
+        the light maps; the dark and satellite columns are those maps (map-lab's dark and satellite styles, Storybook's dark and satellite backdrops), where a token with no value of its own is the light one.{" "}
         <button onClick={save}>Save to overlays/app.json</button> {status}
       </p>
       {GROUPS.map((group) => {
@@ -96,12 +100,21 @@ function Tokens() {
           <section key={group.title}>
             <h3 style={{ margin: "18px 0 2px" }}>{group.title}</h3>
             <p style={{ margin: "0 0 8px", color: "#475569" }}>{group.note}</p>
-            <div style={{ display: "grid", gridTemplateColumns: "260px 170px 170px", gap: "6px 12px", alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "260px 170px 170px 170px", gap: "6px 12px", alignItems: "center" }}>
               <b />
-              <b>light</b>
-              <b>dark</b>
+              {BASEMAPS.map((b) => (
+                <b key={b}>{b}</b>
+              ))}
               {mine.map((l) => (
-                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => (edit(`dark.${l.path}`, v), setDarkEdited((now) => (now.includes(l.path) ? now : [...now, l.path])))} />
+                <Row key={l.path} path={l.path}>
+                  {BASEMAPS.map((b) => (
+                    <Cell
+                      key={b}
+                      value={getIn(withBasemap(style, b), l.path) as string | number}
+                      onChange={(v) => (b === "light" ? edit(l.path, v) : (edit(`${b}.${l.path}`, v), setEdited((now) => (now[b].includes(l.path) ? now : { ...now, [b]: [...now[b], l.path] }))))}
+                    />
+                  ))}
+                </Row>
               ))}
             </div>
           </section>
@@ -111,12 +124,11 @@ function Tokens() {
   );
 }
 
-function Row({ path, light, dark, onLight, onDark }: { path: string; light: string | number; dark: string | number; onLight(v: string | number): void; onDark(v: string | number): void }) {
+function Row({ path, children }: { path: string; children: React.ReactNode }) {
   return (
     <>
       <code>{path}</code>
-      <Cell value={light} onChange={onLight} />
-      <Cell value={dark} onChange={onDark} />
+      {children}
     </>
   );
 }

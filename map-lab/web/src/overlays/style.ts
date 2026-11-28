@@ -60,8 +60,15 @@ function lay(base: unknown, over: unknown): unknown {
   return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(over)])].map((k) => [k, k in over ? lay(base[k], over[k]) : base[k]]));
 }
 
-/** Whether a basemap is dark: its style's name says so ("map-lab dark"). */
-export const isDarkBasemap = (name?: string | null) => /\bdark\b/i.test(name ?? "");
+/** The three looks of the overlays: the style as it is on a light basemap, and the `dark` and `satellite` parts laid over it on those. */
+export const BASEMAPS = ["light", "dark", "satellite"] as const;
+export type Basemap = (typeof BASEMAPS)[number];
 
-/** The look on a dark basemap: the style with its `dark` part (only the settings that differ) laid over it. Light and satellite use the style as it is. */
-export const withDark = (style: OverlayStyle): OverlayStyle => lay(style, style.dark) as OverlayStyle;
+/** Which basemap is showing, from the first name given that says: the selected style's key in the sidebar ("dark", "satellite"), else the style's own name ("map-lab dark"). Any other basemap is light. */
+export function basemapOf(...names: (string | null | undefined)[]): Basemap {
+  const name = names.find((n) => n) ?? "";
+  return /\bdark\b/i.test(name) ? "dark" : /\bsatellite\b/i.test(name) ? "satellite" : "light";
+}
+
+/** The look on a basemap: the style with that basemap's part (only the settings that differ) laid over it. On a light basemap the style itself comes back, untouched. */
+export const withBasemap = (style: OverlayStyle, basemap: Basemap): OverlayStyle => (basemap === "light" ? style : (lay(style, style[basemap]) as OverlayStyle));

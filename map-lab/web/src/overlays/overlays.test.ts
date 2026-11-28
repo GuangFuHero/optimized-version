@@ -4,7 +4,7 @@ import { fadeField } from "./fade.ts";
 import { GLYPHS } from "./glyphs.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
-import { isDarkBasemap, mix, rgba, withDark } from "./style.ts";
+import { basemapOf, mix, rgba, withBasemap } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
 import { textWidth } from "./sprite.ts";
@@ -29,7 +29,7 @@ const spritesOf = (layers: { id: string; props: unknown }[], id: string): Props[
 
 describe("the overlay style file", () => {
   it("has an entry for every component", () => {
-    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "tokens", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit", "glow", "tooltip", "dark"]);
+    expect(Object.keys(BUNDLED_STYLE)).toEqual(["version", "font", "tokens", "building", "teardrop", "draftPoint", "cluster", "area", "cell", "areaEdit", "glow", "tooltip", "dark", "satellite"]);
   });
   it("reads and replaces a value by its path without touching the original", () => {
     const changed = setIn(BUNDLED_STYLE, "tooltip.titleSize", 20);
@@ -355,7 +355,7 @@ describe("each kind's shadow token", () => {
 
 describe("the dark map's look", () => {
   it("is the style with only the dark settings laid over it, and every other setting is untouched", () => {
-    const dark = withDark(BUNDLED_STYLE);
+    const dark = withBasemap(BUNDLED_STYLE, "dark");
     const { kind, onKind, shadow, clusterTint } = BUNDLED_STYLE.dark.tokens;
     expect(dark.tokens.kind).toEqual(kind);
     expect(dark.tokens.onKind).toEqual(onKind);
@@ -371,10 +371,10 @@ describe("the dark map's look", () => {
     expect(dark.area).toEqual(BUNDLED_STYLE.area);
     // The original is not changed, and a style with no dark part is itself.
     expect(BUNDLED_STYLE.tokens.kind.ticket).not.toBe(dark.tokens.kind.ticket);
-    expect(withDark({ ...BUNDLED_STYLE, dark: {} as never })).toEqual({ ...BUNDLED_STYLE, dark: {} });
+    expect(withBasemap({ ...BUNDLED_STYLE, dark: {} as never }, "dark")).toEqual({ ...BUNDLED_STYLE, dark: {} });
   });
   it("is dark darker and calmer than the light look: desaturated fills, off-white icon, thin low-contrast ring, weaker and smaller glow, flatter clusters", () => {
-    const [light, dark] = [BUNDLED_STYLE, withDark(BUNDLED_STYLE)];
+    const [light, dark] = [BUNDLED_STYLE, withBasemap(BUNDLED_STYLE, "dark")];
     const brightness = (hex: string) => rgba(hex).slice(0, 3).reduce((a, b) => a + b, 0);
     for (const kind of ["ticket", "station", "building"] as const) expect(brightness(dark.tokens.kind[kind])).toBeLessThan(brightness(light.tokens.kind[kind]));
     expect(dark.tokens.onKind.ticket).not.toBe("#FFFFFF");
@@ -384,14 +384,27 @@ describe("the dark map's look", () => {
     expect(dark.glow.critical.size).toBeLessThan(light.glow.critical.size);
     expect(dark.tokens.clusterTint).toBeLessThan(light.tokens.clusterTint);
   });
-  it("is chosen by the basemap's name: only a dark one", () => {
-    expect(isDarkBasemap("map-lab dark")).toBe(true);
-    for (const name of ["map-lab light", "map-lab satellite", "map-lab muted", "", null, undefined]) expect(isDarkBasemap(name)).toBe(false);
+  it("is chosen by the basemap: the sidebar's style key first, else the style's name; dark and satellite are told apart, anything else is light", () => {
+    expect(basemapOf("dark", "map-lab light")).toBe("dark");
+    expect(basemapOf("satellite")).toBe("satellite");
+    expect(basemapOf(null, "map-lab dark")).toBe("dark");
+    expect(basemapOf(undefined, "map-lab satellite")).toBe("satellite");
+    for (const name of ["light", "muted", "light-terrain", "light-hillshade-top", "map-lab light", "", null, undefined]) expect(basemapOf(name), String(name)).toBe("light");
+  });
+  it("leaves the light look exactly as it is: the style used on light is the file's own, with no part laid over it", () => {
+    expect(withBasemap(BUNDLED_STYLE, "light")).toBe(BUNDLED_STYLE);
+  });
+  it("lays only the satellite part over the style on satellite, and the dark part is not applied there", () => {
+    const style = { ...BUNDLED_STYLE, satellite: { tokens: { selected: "#123456" } } } as never as typeof BUNDLED_STYLE;
+    const sat = withBasemap(style, "satellite");
+    expect(sat.tokens.selected).toBe("#123456");
+    expect(sat.tokens.kind).toEqual(BUNDLED_STYLE.tokens.kind);
+    expect(sat.teardrop).toEqual(BUNDLED_STYLE.teardrop);
   });
   it("draws the same shapes and icons: the sprites differ only in colour, ring and shadow", () => {
     const item = { teardrops: [{ position: [0, 0] as [number, number], kind: "ticket-urgent" as const, taskType: "rescue" }] };
     const svg = (style: typeof BUNDLED_STYLE) => decoded(spritesOf(createOverlayLayers(item, style), "overlay-teardrops")[0].url);
-    const [light, dark] = [svg(BUNDLED_STYLE), svg(withDark(BUNDLED_STYLE))];
+    const [light, dark] = [svg(BUNDLED_STYLE), svg(withBasemap(BUNDLED_STYLE, "dark"))];
     expect(light).not.toBe(dark);
     expect(dark).toContain(BUNDLED_STYLE.dark.tokens.kind.ticket);
     expect(dark).toContain(GLYPHS["ticket-rescue"]);

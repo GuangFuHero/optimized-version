@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PATHS, CONTROLS, applyEdits, controlsFor, hasEdits } from "./controls.ts";
-import { BUNDLED_STYLE, getIn, setIn, withDark } from "./index.ts";
+import { BUNDLED_STYLE, getIn, setIn, withBasemap } from "./index.ts";
 import { COMPONENTS } from "./scene.ts";
 import { argName, argTypesOf } from "./stories/stage.tsx";
 import { default as areas } from "./stories/areas.stories.tsx";
@@ -54,8 +54,8 @@ describe("applying an edit", () => {
     const saved = applyEdits(BUNDLED_STYLE, dark, BUNDLED_STYLE);
     expect(saved.dark.tokens.kind.ticket).toBe("#112233");
     expect(saved.tokens).toBe(BUNDLED_STYLE.tokens);
-    expect(withDark(saved).tokens.kind.ticket).toBe("#112233");
-    expect(withDark(saved).tokens.kind.station).toBe(BUNDLED_STYLE.dark.tokens.kind.station);
+    expect(withBasemap(saved, "dark").tokens.kind.ticket).toBe("#112233");
+    expect(withBasemap(saved, "dark").tokens.kind.station).toBe(BUNDLED_STYLE.dark.tokens.kind.station);
   });
   it("lands on a file that changed meanwhile without undoing the file's other changes", () => {
     const file = setIn(BUNDLED_STYLE, "area.team.fillAlpha", 0.5);

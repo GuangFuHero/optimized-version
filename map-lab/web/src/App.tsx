@@ -5,7 +5,7 @@ import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
 import type { Tuning } from "./StyleControls.tsx";
 import { applyEdits, hasEdits } from "./overlays/controls.ts";
-import { isDarkBasemap, loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, withDark, type OverlayStyle } from "./overlays/index.ts";
+import { basemapOf, loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, withBasemap, type OverlayStyle } from "./overlays/index.ts";
 import { addCorner as insertCorner, closeRing, crossesItself, midpoints, ringCentre } from "./overlays/geometry.ts";
 import { applyOp, completeLoaded, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
@@ -90,11 +90,12 @@ export function App() {
   useEffect(() => void scheduleSend(), [items, selectedId, clusterAppearance, guestView, h3Grid]);
 
   useEffect(() => void loadOverlayStyle().then((file) => (setOverlayStyle(file), setSavedStyle(file))), [overlaysSeq]);
-  // The map's look: on a dark basemap (a style named "dark") the style with its `dark` settings laid over it.
-  const dark = isDarkBasemap(style?.name);
-  const lookStyle = useMemo(() => (overlayStyle && dark ? withDark(overlayStyle) : overlayStyle), [overlayStyle, dark]);
+  // The map's look: on the dark or the satellite basemap the style with that part laid over it.
+  const [styleKey, setStyleKey] = useState<string | null>(null);
+  const basemap = basemapOf(styleKey, style?.name);
+  const lookStyle = useMemo(() => (overlayStyle ? withBasemap(overlayStyle, basemap) : overlayStyle), [overlayStyle, basemap]);
   const tuning: Tuning = {
-    dark,
+    basemap,
     live: overlayStyle,
     saved: savedStyle,
     onEdit: (path, value) => setOverlayStyle((current) => current && setIn(current, path, value)),
@@ -213,6 +214,7 @@ export function App() {
         gpu={gpu}
         onState={(state) => {
           sidebarState.current = state;
+          setStyleKey(state.style);
           scheduleSend();
         }}
       />

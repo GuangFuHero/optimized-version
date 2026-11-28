@@ -268,5 +268,8 @@
         "strength": 0.3
       }
     }
+  },
+  "satellite": {
+    "tokens": {}
   }
 }
