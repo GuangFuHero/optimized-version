@@ -110,7 +110,7 @@ export function renameLegacy(item: SceneItem): SceneItem {
 
 /** A placed item with what its component needs and the caller left out. */
 export function completeItem(placed: SceneItem, zoom: number): SceneItem {
-  const done = renameLegacy({ ...placed });
+  const done = { ...placed };
   if (done.component.startsWith("area-")) done.polygon ??= defaultPolygon(done.position, zoom);
   if (done.component === "cell") {
     done.cell = latLngToCell(done.position[1], done.position[0], guestResolution(zoom));

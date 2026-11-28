@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
-import { shade, tint } from "./style.ts";
+import { mix } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
 import { textWidth } from "./sprite.ts";
@@ -211,9 +211,9 @@ describe("pins and clusters read the same token", () => {
     }
   });
   it("the gradient's light end is the token mixed toward white by tokens.clusterTint, and the flat disc is the token itself", () => {
-    expect(tint("#000000", 0.5)).toBe("#808080");
-    expect(tint(BUNDLED_STYLE.tokens.kind.ticket, 0)).toBe(BUNDLED_STYLE.tokens.kind.ticket);
-    expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(tint(BUNDLED_STYLE.tokens.kind.ticket, BUNDLED_STYLE.tokens.clusterTint));
+    expect(mix("#000000", "#FFFFFF", 0.5)).toBe("#808080");
+    expect(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", 0)).toBe(BUNDLED_STYLE.tokens.kind.ticket);
+    expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", BUNDLED_STYLE.tokens.clusterTint));
     expect(clusterSprite("ticket", setIn(BUNDLED_STYLE, "tokens.clusterTint", 0))).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);
     expect(clusterSprite("station", setIn(BUNDLED_STYLE, "tokens.kind.station", SAME), true)).toContain(`fill="${SAME}"`);
   });
@@ -235,8 +235,8 @@ describe("a cluster's tooltip and the ticket colour elsewhere", () => {
     expect(normal[0].slice(0, 3)).toEqual([0x12, 0xab, 0x34]);
     expect(normal[1].slice(0, 3)).toEqual([0x0f, 0x93, 0x2d]);
     expect(urgent[0].slice(0, 3)).toEqual([0xd3, 0x2f, 0x2f]);
-    expect(shade("#000000", 0.5)).toBe("#000000");
-    expect(shade("#FFFFFF", 0.5)).toBe("#808080");
+    expect(mix("#000000", "#000000", 0.5)).toBe("#000000");
+    expect(mix("#FFFFFF", "#000000", 0.5)).toBe("#808080");
   });
   it("a selected ticket drop grows about its tip, so its body rises with the scale", () => {
     const at = (selected: boolean) => teardropGeometry({ position: [0, 0], kind: "ticket-urgent", selected }, BUNDLED_STYLE);

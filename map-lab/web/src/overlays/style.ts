@@ -42,16 +42,8 @@ export function rgba(hex: string, alpha = 1): [number, number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255, Math.round(alpha * 255)];
 }
 
-/** `hex` mixed toward white by `amount` (0 is the colour itself, 1 white): the light end of a cluster's gradient, from the same token as the pin. */
-export function tint(hex: string, amount: number): string {
-  const [r, g, b] = rgba(hex);
-  const mix = (v: number) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, "0");
-  return `#${mix(r)}${mix(g)}${mix(b)}`.toUpperCase();
-}
-
-/** `hex` mixed toward black by `amount` (0 is the colour itself, 1 black): a darker edge of the same colour. */
-export function shade(hex: string, amount: number): string {
-  const [r, g, b] = rgba(hex);
-  const mix = (v: number) => Math.round(v * (1 - amount)).toString(16).padStart(2, "0");
-  return `#${mix(r)}${mix(g)}${mix(b)}`.toUpperCase();
+/** `hex` mixed toward `toward` by `amount` (0 is the colour itself, 1 is `toward`): a lighter end of a gradient (toward white), a darker edge (toward black), from the same token. */
+export function mix(hex: string, toward: string, amount: number): string {
+  const [from, to] = [rgba(hex), rgba(toward)];
+  return `#${[0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * amount).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }

@@ -1,7 +1,7 @@
 import { TextLayer } from "@deck.gl/layers";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { centreOf } from "./h3.ts";
-import { rgba, shade, type OverlayStyle } from "./style.ts";
+import { mix, rgba, type OverlayStyle } from "./style.ts";
 
 export interface CellItem {
   id?: string;
@@ -18,7 +18,7 @@ export function cellLayers(items: CellItem[], style: OverlayStyle) {
   const c = style.cell;
   // A cell counts requests for help, so its normal colour is the ticket token, with a darker edge of it.
   const ticket = style.tokens.kind.ticket;
-  const tone = (i: CellItem) => (i.urgent ? c.urgent : { fill: ticket, edge: shade(ticket, 0.14) });
+  const tone = (i: CellItem) => (i.urgent ? c.urgent : { fill: ticket, edge: mix(ticket, "#000000", 0.14) });
   const centre = (i: CellItem) => centreOf(i.cell);
   const scale = (i: CellItem) => (i.selected ? c.selected.textScale : 1);
   const text = (id: string, content: (i: CellItem) => string, size: number, anchor: "end" | "start") =>

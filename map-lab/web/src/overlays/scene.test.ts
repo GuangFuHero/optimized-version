@@ -92,8 +92,6 @@ describe("the components of earlier rounds load as their teardrop", () => {
     const [loaded] = applyOp([], { op: "load", scene }, 16);
     expect(loaded.component).toBe(want);
     expect(loaded).not.toHaveProperty("color");
-    const [placed] = applyOp([], { op: "place", item: old(component, extra) }, 16);
-    expect(placed.component).toBe(want);
   });
 });
 

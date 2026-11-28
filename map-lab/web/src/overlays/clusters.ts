@@ -1,6 +1,6 @@
 import { icons } from "./points.ts";
 import { escapeXml, sprite } from "./sprite.ts";
-import { tint, type OverlayStyle } from "./style.ts";
+import { mix, type OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
 
 export interface ClusterItem {
@@ -36,7 +36,7 @@ export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
     const base = style.tokens.kind[item.kind];
     const fill = solid ? base : "url(#g)";
     const textColor = style.tokens.clusterText;
-    const gradient = solid ? "" : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint(base, style.tokens.clusterTint)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>`;
+    const gradient = solid ? "" : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(base, "#FFFFFF", style.tokens.clusterTint)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>`;
     const r = diameter / 2;
     const body =
       gradient +
