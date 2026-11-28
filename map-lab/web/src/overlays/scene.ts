@@ -86,7 +86,7 @@ function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
 }
 
 /**
- * The components of earlier rounds (the round pins, the building card, the dot, the square and the drop) and the teardrop they became: a saved scene or an old tool call that
+ * The components of earlier rounds (the round pins, the building card, the dot, the square and the drop) and the teardrop they became: a saved scene that
  * names one loads as the new one. A dot was a ticket, urgent unless its priority colour was low or medium; the old drop was a station's.
  */
 const LEGACY: Record<string, ComponentKey> = {
