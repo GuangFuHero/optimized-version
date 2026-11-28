@@ -1,0 +1,281 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.4099,
+  "latitude": 23.6446,
+  "zoom": 14,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "style": "light",
+ "clusterAppearance": "gradient",
+ "items": [
+  {
+   "id": "c01",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4058718,
+    23.6445441
+   ],
+   "label": "三樓需要輪椅協助"
+  },
+  {
+   "id": "c02",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4059241,
+    23.6445316
+   ],
+   "label": "清運淤泥"
+  },
+  {
+   "id": "c03",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4059057,
+    23.6445785
+   ],
+   "label": "屋頂漏水"
+  },
+  {
+   "id": "c04",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4058293,
+    23.6446012
+   ],
+   "label": "需要發電機"
+  },
+  {
+   "id": "c05",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.405826,
+    23.6445894
+   ],
+   "label": "一樓進水"
+  },
+  {
+   "id": "c06",
+   "component": "teardrop-station",
+   "position": [
+    121.4058312,
+    23.6445345
+   ],
+   "label": "光復國小收容所",
+   "stationType": "shelter"
+  },
+  {
+   "id": "c07",
+   "component": "teardrop-station",
+   "position": [
+    121.4058879,
+    23.6446523
+   ],
+   "label": "供水站",
+   "stationType": "water"
+  },
+  {
+   "id": "c08",
+   "component": "teardrop-station",
+   "position": [
+    121.4058398,
+    23.6445557
+   ],
+   "label": "醫療站",
+   "stationType": "medical"
+  },
+  {
+   "id": "c09",
+   "component": "teardrop-station",
+   "position": [
+    121.4059204,
+    23.6446716
+   ],
+   "label": "沐浴站",
+   "stationType": "shower"
+  },
+  {
+   "id": "c10",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4099123,
+    23.6450835
+   ],
+   "label": "需要發電機"
+  },
+  {
+   "id": "c11",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4099762,
+    23.6450275
+   ],
+   "label": "一樓進水"
+  },
+  {
+   "id": "c12",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4099574,
+    23.6450663
+   ],
+   "label": "走失長者"
+  },
+  {
+   "id": "c13",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4098431,
+    23.6450388
+   ],
+   "label": "缺水"
+  },
+  {
+   "id": "c14",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4098694,
+    23.6451506
+   ],
+   "label": "道路阻斷"
+  },
+  {
+   "id": "c15",
+   "component": "teardrop-station",
+   "position": [
+    121.4101489,
+    23.6451131
+   ],
+   "label": "光復國小收容所",
+   "stationType": "shelter"
+  },
+  {
+   "id": "c16",
+   "component": "teardrop-station",
+   "position": [
+    121.4102222,
+    23.6450796
+   ],
+   "label": "供水站",
+   "stationType": "water"
+  },
+  {
+   "id": "c17",
+   "component": "teardrop-station",
+   "position": [
+    121.4102076,
+    23.64503
+   ],
+   "label": "醫療站",
+   "stationType": "medical"
+  },
+  {
+   "id": "c18",
+   "component": "teardrop-station",
+   "position": [
+    121.4101295,
+    23.645053
+   ],
+   "label": "沐浴站",
+   "stationType": "shower"
+  },
+  {
+   "id": "c19",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4139289,
+    23.6442884
+   ],
+   "label": "缺水"
+  },
+  {
+   "id": "c20",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4138703,
+    23.6443137
+   ],
+   "label": "道路阻斷"
+  },
+  {
+   "id": "c21",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4138925,
+    23.644268
+   ],
+   "label": "三樓需要輪椅協助"
+  },
+  {
+   "id": "c22",
+   "component": "teardrop-station",
+   "position": [
+    121.4139471,
+    23.6443318
+   ],
+   "label": "光復國小收容所",
+   "stationType": "shelter"
+  },
+  {
+   "id": "c23",
+   "component": "teardrop-station",
+   "position": [
+    121.4138591,
+    23.6443119
+   ],
+   "label": "供水站",
+   "stationType": "water"
+  },
+  {
+   "id": "c24",
+   "component": "teardrop-station",
+   "position": [
+    121.413904,
+    23.64436
+   ],
+   "label": "醫療站",
+   "stationType": "medical"
+  },
+  {
+   "id": "c25",
+   "component": "teardrop-station",
+   "position": [
+    121.4139367,
+    23.6442661
+   ],
+   "label": "沐浴站",
+   "stationType": "shower"
+  },
+  {
+   "id": "c26",
+   "component": "teardrop-station",
+   "position": [
+    121.4139768,
+    23.6442389
+   ],
+   "label": "物資站",
+   "stationType": "supply"
+  },
+  {
+   "id": "c27",
+   "component": "teardrop-station",
+   "position": [
+    121.4138869,
+    23.6443411
+   ],
+   "label": "供電站",
+   "stationType": "power"
+  },
+  {
+   "id": "c28",
+   "component": "teardrop-building",
+   "position": [
+    121.4079,
+    23.6466
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 3
+  }
+ ]
+}

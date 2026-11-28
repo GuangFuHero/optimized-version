@@ -98,8 +98,8 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
     return gridCells({ west, south, east, north }, resolution);
   }, [h3Grid, gridView, resolution]);
   const data = useMemo(
-    () => itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid }),
-    [items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid],
+    () => itemsToOverlayData(items, { selectedId, zoom: viewState.zoom, clusterAppearance, guestView, invalidId, grid, style: overlayStyle ?? undefined }),
+    [items, selectedId, clusterZoom, resolution, clusterAppearance, guestView, invalidId, grid, overlayStyle],
   );
   const built = useMemo(() => {
     if (!style) return [];

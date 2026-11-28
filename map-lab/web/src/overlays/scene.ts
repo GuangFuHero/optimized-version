@@ -2,6 +2,9 @@ import { WebMercatorViewport } from "@deck.gl/core";
 import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
 import { centreOf, guestResolution, isTicket, isUrgent } from "./h3.ts";
+import { clusterDiameter } from "./clusters.ts";
+import { separateClusters } from "./separate.ts";
+import { BUNDLED_STYLE, type OverlayStyle } from "./style.ts";
 import { clusterTip, stationTypeWord, TICKET_STATUS_WORD, TIP_MAX_TITLES, type Tip } from "./tooltip.ts";
 import Supercluster from "supercluster";
 import type { AreaItem, CellItem, ClusterItem, DraftPointItem, OverlayData, TeardropItem } from "./index.ts";
@@ -195,7 +198,7 @@ export function tipFor(i: SceneItem): Tip {
 }
 
 /** What the overlay components draw for the placed items. */
-export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid"; guestView?: boolean; invalidId?: string | null; grid?: string[] | null }): OverlayData {
+export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid"; guestView?: boolean; invalidId?: string | null; grid?: string[] | null; style?: OverlayStyle }): OverlayData {
   const { selectedId, zoom } = options;
   // A guest is not shown a ticket's point: its pin stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
   const shown = options.guestView ? items.map((i) => (isTicket(i) ? { ...i, position: centreOf(latLngToCell(i.position[1], i.position[0], guestResolution(zoom))) } : i)) : items;
@@ -205,7 +208,8 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   const { clusters, single } = clusterPoints(shown.filter((i) => !apart(i)), zoom, options.clusterAppearance);
   const points = [...single, ...shown.filter((i) => clusterKind(i.component) && apart(i)), ...shown.filter((i) => i.component === "teardrop-building")];
   return {
-    clusters,
+    // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
+    clusters: separateClusters(clusters, zoom, (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE)),
     teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, count: i.tickets, selected: picked(i) })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
