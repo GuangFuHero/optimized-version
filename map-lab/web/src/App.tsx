@@ -1,11 +1,11 @@
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TERRAIN_OFF, type TerrainState } from "./elevation.ts";
 import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
 import type { Tuning } from "./StyleControls.tsx";
 import { applyEdits, hasEdits } from "./overlays/controls.ts";
-import { loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
+import { isDarkBasemap, loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, withDark, type OverlayStyle } from "./overlays/index.ts";
 import { addCorner as insertCorner, closeRing, crossesItself, midpoints, ringCentre } from "./overlays/geometry.ts";
 import { applyOp, completeLoaded, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
@@ -90,7 +90,11 @@ export function App() {
   useEffect(() => void scheduleSend(), [items, selectedId, clusterAppearance, guestView, h3Grid]);
 
   useEffect(() => void loadOverlayStyle().then((file) => (setOverlayStyle(file), setSavedStyle(file))), [overlaysSeq]);
+  // The map's look: on a dark basemap (a style named "dark") the style with its `dark` settings laid over it.
+  const dark = isDarkBasemap(style?.name);
+  const lookStyle = useMemo(() => (overlayStyle && dark ? withDark(overlayStyle) : overlayStyle), [overlayStyle, dark]);
   const tuning: Tuning = {
+    dark,
     live: overlayStyle,
     saved: savedStyle,
     onEdit: (path, value) => setOverlayStyle((current) => current && setIn(current, path, value)),
@@ -220,7 +224,7 @@ export function App() {
         gpuRequested={gpuRequested}
         onGpu={setGpu}
         goto={goto}
-        overlayStyle={overlayStyle}
+        overlayStyle={lookStyle}
         items={items}
         selectedId={selectedId}
         clusterAppearance={clusterAppearance}
@@ -243,7 +247,7 @@ export function App() {
         }}
       />
       <ComponentPanel
-        style={overlayStyle}
+        style={lookStyle}
         selectedId={selectedId}
         onDelete={deletePicked}
         clusterAppearance={clusterAppearance}

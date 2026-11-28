@@ -50,6 +50,7 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     alpha("tokens.clusterTint"),
     color("tokens.clusterText"),
     number("teardrop.drop.size", 16, 44),
+    color("teardrop.ringColor"),
     number("teardrop.ringWidth", 0, 6, 0.5),
     number("teardrop.outlineWidth", 0, 6, 0.5),
     number("teardrop.selectedScale", 1, 1.6, 0.01),
@@ -62,6 +63,7 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     bool("glow.clusters"),
     number("glow.pulsePeriod", 0.5, 10, 0.5),
     alpha("glow.minOpacity"),
+    color("cluster.ringColor"),
     number("cluster.ringWidth", 0, 8, 0.5),
     number("cluster.sizes.small.diameter", 24, 80),
     number("cluster.sizes.medium.diameter", 24, 80),
@@ -79,8 +81,10 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     alpha("tokens.clusterTint"),
     number("teardrop.station.size", 16, 44),
     number("teardrop.station.radius", 0, 20),
+    color("teardrop.ringColor"),
     number("teardrop.ringWidth", 0, 6, 0.5),
     number("teardrop.selectedScale", 1, 1.6, 0.01),
+    color("cluster.ringColor"),
     number("cluster.ringWidth", 0, 8, 0.5),
     number("cluster.sizes.small.diameter", 24, 80),
     number("cluster.sizes.medium.diameter", 24, 80),
@@ -99,6 +103,7 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     number("teardrop.square.radius", 0, 20),
     number("teardrop.badge.height", 10, 28),
     number("teardrop.badge.textSize", 8, 18),
+    color("teardrop.ringColor"),
     number("teardrop.ringWidth", 0, 6, 0.5),
     number("teardrop.selectedScale", 1, 1.6, 0.01),
     color("tooltip.background"),
@@ -129,11 +134,13 @@ export function controlsFor(component: string | null | undefined): { title: stri
 
 /** The dotted paths of every control. */
 export const ALL_PATHS = [...new Set(Object.values(CONTROLS).flat().map((c) => c.path))];
+/** The paths a person can edit: each control's, and its `dark.` twin (the setting on a dark map). */
+const EDITABLE = [...ALL_PATHS, ...ALL_PATHS.map((p) => `dark.${p}`)];
 
 /** The style `live` as an edit of `saved` laid onto `base`: only the control paths where `live` differs from `saved` are copied, so a file changed since `saved` keeps its other changes. */
 export function applyEdits<T>(base: T, live: T, saved: T): T {
   let result = base;
-  for (const path of ALL_PATHS) {
+  for (const path of EDITABLE) {
     const [now, was] = [getIn(live, path), getIn(saved, path)];
     if (JSON.stringify(now) !== JSON.stringify(was)) result = setIn(result, path, now);
   }
@@ -141,4 +148,4 @@ export function applyEdits<T>(base: T, live: T, saved: T): T {
 }
 
 /** Whether any control differs between two styles. */
-export const hasEdits = (live: unknown, saved: unknown) => ALL_PATHS.some((p) => JSON.stringify(getIn(live, p)) !== JSON.stringify(getIn(saved, p)));
+export const hasEdits = (live: unknown, saved: unknown) => EDITABLE.some((p) => JSON.stringify(getIn(live, p)) !== JSON.stringify(getIn(saved, p)));

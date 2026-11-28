@@ -230,5 +230,43 @@
     "titleWeight": 700,
     "titleColor": "#0F172A",
     "shadow": "0 4px 16px rgba(227, 121, 30, 0.15)"
+  },
+  "dark": {
+    "tokens": {
+      "kind": {
+        "ticket": "#B16829",
+        "station": "#2C7691",
+        "building": "#6A5589"
+      },
+      "onKind": {
+        "ticket": "#E8E8E8",
+        "station": "#E8E8E8",
+        "building": "#E8E8E8"
+      },
+      "shadow": {
+        "ticket": "#000000",
+        "station": "#000000",
+        "building": "#000000"
+      },
+      "clusterTint": 0.2
+    },
+    "teardrop": {
+      "ringColor": "#2B2F36",
+      "ringWidth": 1
+    },
+    "cluster": {
+      "ringColor": "#2B2F36",
+      "ringWidth": 2
+    },
+    "glow": {
+      "critical": {
+        "size": 11,
+        "strength": 0.51
+      },
+      "high": {
+        "size": 6,
+        "strength": 0.3
+      }
+    }
   }
 }

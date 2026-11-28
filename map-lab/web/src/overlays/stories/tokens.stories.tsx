@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
-import { loadOverlayStyle, saveOverlayStyle, setIn, type OverlayStyle } from "../index.ts";
+import { getIn, loadOverlayStyle, saveOverlayStyle, setIn, withDark, type OverlayStyle } from "../index.ts";
 
 const meta = { title: "Design tokens" } satisfies Meta;
 export default meta;
@@ -37,23 +37,44 @@ function HexInput({ value, onCommit }: { value: string; onCommit(hex: string): v
   );
 }
 
-/** Every colour of the design as a swatch with its name and value, editable, saved to overlays/app.json like the other settings. */
+type Leaf = { path: string; value: string | number };
+const tokensOf = (style: OverlayStyle) => leaves((style as unknown as { tokens: unknown }).tokens);
+
+/** One token's value as a swatch with its hex (or a number box), for the light or the dark column. */
+function Cell({ value, onChange }: { value: string | number; onChange(value: string | number): void }) {
+  return typeof value === "string" ? (
+    <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} style={{ width: 36, height: 36, padding: 0, border: "1px solid #CBD5E1" }} />
+      <HexInput value={value} onCommit={onChange} />
+    </span>
+  ) : (
+    <input type="number" min={0} max={1} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} style={{ width: 84 }} />
+  );
+}
+
+/**
+ * Every colour of the design as a swatch with its name and value, in a light and a dark column, editable and saved to overlays/app.json like the other settings. The dark column is
+ * the dark map's value: the style's `dark.tokens` where it names the token and the light value where it does not; editing it writes `dark.tokens.<name>`.
+ */
 function Tokens() {
   const [style, setStyle] = useState<OverlayStyle | null>(null);
   const [status, setStatus] = useState("");
-  // The tokens as they were when loaded or last saved: a save writes only the ones changed since.
-  const [base, setBase] = useState<{ path: string; value: string | number }[]>([]);
-  useEffect(() => void loadOverlayStyle().then((loaded) => (setStyle(loaded), setBase(leaves((loaded as unknown as { tokens: unknown }).tokens)))), []);
+  // The values as they were when loaded or last saved: a save writes only the ones changed since.
+  const [base, setBase] = useState<{ light: Leaf[]; dark: Leaf[] }>({ light: [], dark: [] });
+  const remember = (loaded: OverlayStyle) => (setStyle(loaded), setBase({ light: tokensOf(loaded), dark: tokensOf(withDark(loaded)) }));
+  useEffect(() => void loadOverlayStyle().then(remember), []);
   if (!style) return <p>Loading…</p>;
-  const all = leaves((style as unknown as { tokens: unknown }).tokens);
+  const light = tokensOf(style);
+  const dark = tokensOf(withDark(style));
   const edit = (path: string, value: string | number) => setStyle((current) => setIn(current!, path, value));
   const save = async () => {
     try {
       // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edited tokens go onto what is there now.
-      const latest = all.filter((l) => l.value !== base.find((b) => b.path === l.path)?.value).reduce((current, l) => setIn(current, l.path, l.value), await loadOverlayStyle(true));
+      const changed = (now: Leaf[], was: Leaf[], prefix: string) => now.filter((l) => l.value !== was.find((b) => b.path === l.path)?.value).map((l) => ({ path: prefix + l.path, value: l.value }));
+      const edits = [...changed(light, base.light, ""), ...changed(dark, base.dark, "dark.")];
+      const latest = edits.reduce((current, l) => setIn(current, l.path, l.value), await loadOverlayStyle(true));
       await saveOverlayStyle(latest);
-      setStyle(latest);
-      setBase(leaves((latest as unknown as { tokens: unknown }).tokens));
+      remember(latest);
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));
@@ -62,41 +83,38 @@ function Tokens() {
   return (
     <div style={{ font: "13px/1.5 sans-serif", maxWidth: 960 }} data-tokens data-stage>
       <p>
-        One set of tokens, read by the icons and by the clusters, so a ticket cluster is always the colour of the ticket icon and a station cluster the colour of the station icon.{" "}
+        One set of tokens, read by the icons and by the clusters, so a ticket cluster is always the colour of the ticket icon and a station cluster the colour of the station icon. The light column is
+        the light and satellite maps; the dark column is the dark map (map-lab's dark style, Storybook's dark backdrop), where a token with no dark value of its own is the light one.{" "}
         <button onClick={save}>Save to overlays/app.json</button> {status}
       </p>
       {GROUPS.map((group) => {
-        const mine = all.filter((l) => group.keys.includes(l.path.split(".")[1]));
+        const mine = light.filter((l) => group.keys.includes(l.path.split(".")[1]));
         return (
           <section key={group.title}>
             <h3 style={{ margin: "18px 0 2px" }}>{group.title}</h3>
             <p style={{ margin: "0 0 8px", color: "#475569" }}>{group.note}</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "260px 170px 170px", gap: "6px 12px", alignItems: "center" }}>
+              <b />
+              <b>light</b>
+              <b>dark</b>
               {mine.map((l) => (
-                <label key={l.path} style={{ display: "flex", gap: 8, alignItems: "center", width: 300 }}>
-                  {typeof l.value === "string" ? (
-                    <>
-                      <input type="color" value={l.value} onChange={(e) => edit(l.path, e.target.value.toUpperCase())} style={{ width: 44, height: 44, padding: 0, border: "1px solid #CBD5E1" }} />
-                      <span>
-                        <code>{l.path}</code>
-                        <br />
-                        <HexInput value={l.value} onCommit={(hex) => edit(l.path, hex)} />
-                      </span>
-                    </>
-                  ) : (
-                    <span>
-                      <code>{l.path}</code>
-                      <br />
-                      <input type="number" min={0} max={1} step={0.01} value={l.value} onChange={(e) => edit(l.path, Number(e.target.value))} style={{ width: 84 }} />
-                    </span>
-                  )}
-                </label>
+                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => edit(`dark.${l.path}`, v)} />
               ))}
             </div>
           </section>
         );
       })}
     </div>
+  );
+}
+
+function Row({ path, light, dark, onLight, onDark }: { path: string; light: string | number; dark: string | number; onLight(v: string | number): void; onDark(v: string | number): void }) {
+  return (
+    <>
+      <code>{path}</code>
+      <Cell value={light} onChange={onLight} />
+      <Cell value={dark} onChange={onDark} />
+    </>
   );
 }
 

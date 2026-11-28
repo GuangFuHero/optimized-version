@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PATHS, CONTROLS, applyEdits, controlsFor, hasEdits } from "./controls.ts";
-import { BUNDLED_STYLE, getIn, setIn } from "./index.ts";
+import { BUNDLED_STYLE, getIn, setIn, withDark } from "./index.ts";
 import { COMPONENTS } from "./scene.ts";
 import { argName, argTypesOf } from "./stories/stage.tsx";
 import { default as areas } from "./stories/areas.stories.tsx";
@@ -47,6 +47,15 @@ describe("applying an edit", () => {
     expect(edited.area.team).toBe(BUNDLED_STYLE.area.team);
     expect(hasEdits(edited, BUNDLED_STYLE)).toBe(true);
     expect(hasEdits(BUNDLED_STYLE, BUNDLED_STYLE)).toBe(false);
+  });
+  it("a dark edit is a change of the dark part only: the light settings stay, and it is saved on its own", () => {
+    const dark = setIn(BUNDLED_STYLE, "dark.tokens.kind.ticket", "#112233");
+    expect(hasEdits(dark, BUNDLED_STYLE)).toBe(true);
+    const saved = applyEdits(BUNDLED_STYLE, dark, BUNDLED_STYLE);
+    expect(saved.dark.tokens.kind.ticket).toBe("#112233");
+    expect(saved.tokens).toBe(BUNDLED_STYLE.tokens);
+    expect(withDark(saved).tokens.kind.ticket).toBe("#112233");
+    expect(withDark(saved).tokens.kind.station).toBe(BUNDLED_STYLE.dark.tokens.kind.station);
   });
   it("lands on a file that changed meanwhile without undoing the file's other changes", () => {
     const file = setIn(BUNDLED_STYLE, "area.team.fillAlpha", 0.5);

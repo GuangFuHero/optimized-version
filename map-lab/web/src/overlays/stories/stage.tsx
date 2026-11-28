@@ -4,7 +4,7 @@ import { TextLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
 import { useEffect, useMemo, useState } from "react";
 import type { Control } from "../controls.ts";
-import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type OverlayStyle } from "../index.ts";
+import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, withDark, type OverlayStyle } from "../index.ts";
 import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At, type SampleData } from "../samples.ts";
 import { withGlowPhase } from "../glow.ts";
 import { useGlowPhase } from "../useGlowPhase.ts";
@@ -60,7 +60,9 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
   // The args the file already has: a control only counts as moved when it differs from these, and a save makes the saved args the new ones.
   const [baseline, setBaseline] = useState(initialArgs);
   useEffect(() => void loadOverlayStyle().then(setSaved), []);
-  const style = useMemo(() => withControls(saved, args, baseline), [saved, args, baseline]);
+  const edited = useMemo(() => withControls(saved, args, baseline), [saved, args, baseline]);
+  // On the dark backdrop the dark settings are laid over the style.
+  const style = useMemo(() => (backdrop === "dark" ? withDark(edited) : edited), [edited, backdrop]);
   const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
   const sample = useMemo(() => data(sampleProjector(), samples), [JSON.stringify(samples)]);
   const glowPhase = useGlowPhase(style);

@@ -6,7 +6,7 @@ import { draftPointLayers, teardropLayers, type DraftPointItem, type TeardropIte
 import type { OverlayStyle } from "./style.ts";
 
 export type { AreaItem, CellItem, ClusterItem, DraftPointItem, TeardropItem };
-export { BUNDLED_STYLE, getIn, loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, type OverlayStyle } from "./style.ts";
+export { BUNDLED_STYLE, getIn, isDarkBasemap, loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, withDark, type OverlayStyle } from "./style.ts";
 
 /** What the overlays draw; each part is optional. */
 export interface OverlayData {

@@ -53,3 +53,15 @@ export function mix(hex: string, toward: string, amount: number): string {
   const [from, to] = [rgba(hex), rgba(toward)];
   return `#${[0, 1, 2].map((i) => Math.round(from[i] + (to[i] - from[i]) * amount).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+function lay(base: unknown, over: unknown): unknown {
+  if (!isObject(base) || !isObject(over)) return over;
+  return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(over)])].map((k) => [k, k in over ? lay(base[k], over[k]) : base[k]]));
+}
+
+/** Whether a basemap is dark: its style's name says so ("map-lab dark"). */
+export const isDarkBasemap = (name?: string | null) => /\bdark\b/i.test(name ?? "");
+
+/** The look on a dark basemap: the style with its `dark` part (only the settings that differ) laid over it. Light and satellite use the style as it is. */
+export const withDark = (style: OverlayStyle): OverlayStyle => lay(style, style.dark) as OverlayStyle;
