@@ -176,9 +176,9 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
 /** What hovering or tapping an item says: its name, and its status, station type or count. */
 function tipFor(i: SceneItem): Tip {
   const title = i.label ?? "";
-  if (i.component === "pin-ticket-urgent" || i.component === "pin-ticket-in-progress") return { title, lines: [TICKET_STATUS_WORD[i.component.slice(4) as keyof typeof TICKET_STATUS_WORD]] };
-  if (i.component === "building") return { title, lines: [i.tickets ? `${i.tickets} 件` : "看各樓層"] };
-  return { title, lines: i.component === "pin-station" || i.component === "teardrop-station" || i.component === "teardrop-drop" ? [stationTypeWord(i.stationType)] : [] };
+  if (i.component === "pin-ticket-urgent" || i.component === "pin-ticket-in-progress") return { head: `${title} · ${TICKET_STATUS_WORD[i.component.slice(4) as keyof typeof TICKET_STATUS_WORD]}` };
+  if (i.component === "building") return { head: i.tickets ? `${title} · ${i.tickets} 件` : title };
+  return { head: i.component === "pin-station" || i.component === "teardrop-station" || i.component === "teardrop-drop" ? `${title} · ${stationTypeWord(i.stationType)}` : title };
 }
 
 /** What the overlay components draw for the placed items. */

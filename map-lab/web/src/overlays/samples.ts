@@ -77,7 +77,7 @@ export const SAMPLES = {
           shape,
           color: colors[shape],
           stationType: STATION_TYPES[(row + col) % STATION_TYPES.length],
-          tip: { title: `${shape}`, lines: [] },
+          tip: { head: shape },
           ...state,
         })),
       ),

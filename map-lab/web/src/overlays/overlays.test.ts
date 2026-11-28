@@ -3,6 +3,8 @@ import { showsEdge } from "./areas.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector } from "./samples.ts";
+import { textWidth } from "./sprite.ts";
+import { clusterTip, tipText, type Tip } from "./tooltip.ts";
 
 const at = sampleProjector();
 const decoded = (url: string) => decodeURIComponent(url);
@@ -62,10 +64,10 @@ describe("the controls change the built layers", () => {
   });
   it("sample text and counts: a title is in the pin's tooltip and a count in the building's card", () => {
     const data = SAMPLES.pins(at);
-    data.pins![0].tip = { ...data.pins![0].tip!, title: "試試看" };
+    data.pins![0].tip = { head: "試試看 · 待處理" };
     data.buildings![0].tickets = 77;
     const layers = createOverlayLayers(data, BUNDLED_STYLE);
-    expect(layerNamed(layers, "overlay-pins").data[0].item.tip.title).toBe("試試看");
+    expect(layerNamed(layers, "overlay-pins").data[0].item.tip.head).toBe("試試看 · 待處理");
     expect(decoded(spritesOf(layers, "overlay-buildings")[0].url)).toContain("77 件");
   });
 });
@@ -85,10 +87,10 @@ describe("no text on pins and building cards", () => {
   it("the tooltip of a pin is its name and status or station type, a building's its count", () => {
     const layers = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
     const tips = layerNamed(layers, "overlay-pins").data.map((d: Props) => d.item.tip);
-    expect(tips[0]).toEqual({ title: "三樓需要輪椅協助", lines: ["待處理"] });
-    expect(tips[1]).toEqual({ title: "清運淤泥", lines: ["處理中"] });
-    expect(tips[2]).toEqual({ title: "光復國小收容所", lines: ["避難"] });
-    expect(layerNamed(layers, "overlay-buildings").data[0].item.tip).toEqual({ title: "大馬路 12 號", lines: ["3 件"] });
+    expect(tips[0]).toEqual({ head: "三樓需要輪椅協助 · 待處理" });
+    expect(tips[1]).toEqual({ head: "清運淤泥 · 處理中" });
+    expect(tips[2]).toEqual({ head: "光復國小收容所 · 避難" });
+    expect(layerNamed(layers, "overlay-buildings").data[0].item.tip).toEqual({ head: "大馬路 12 號 · 3 件" });
   });
 });
 
@@ -151,5 +153,33 @@ describe("the urgent glow", () => {
     expect(withGlowPhase(layers, pulsing, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-glow"]);
     const steady = createOverlayLayers(SAMPLES.pins(at), BUNDLED_STYLE);
     expect(withGlowPhase(steady, BUNDLED_STYLE, 0.5)).toBe(steady);
+  });
+});
+
+describe("the one-line tooltip text", () => {
+  const fit = (tip: Tip, max: number) => tipText(tip, max, 14, 700);
+  it("is a pin's title and status, whole, when it fits", () => {
+    expect(fit({ head: "清運淤泥 · 處理中" }, 400)).toBe("清運淤泥 · 處理中");
+  });
+  it("cuts a line that is too long with 「…」 and never makes it longer than the width", () => {
+    const long = { head: "這是一個很長很長很長很長很長很長的任務單標題 · 處理中" };
+    const line = fit(long, 200);
+    expect(line.endsWith("…")).toBe(true);
+    expect(textWidth(line, 14, 700)).toBeLessThanOrEqual(200);
+    expect(line.length).toBeLessThan(long.head.length);
+  });
+  it("lists as many whole titles of a stack as fit, then 「…」", () => {
+    const tip = clusterTip(5, ["任務單 09", "任務單 10", "任務單 11", "任務單 12", "任務單 13"]);
+    expect(fit(tip, 2000)).toBe("5 張 · 任務單 09、任務單 10、任務單 11、任務單 12、任務單 13");
+    const some = fit(tip, 250);
+    expect(some).toMatch(/^5 張 · 任務單 09、任務單 10.*…$/);
+    expect(some).not.toContain("任務單 13");
+    expect(textWidth(some, 14, 700)).toBeLessThanOrEqual(250);
+  });
+  it("shows 「…」 after all the listed titles when the cluster has more members than titles", () => {
+    expect(fit(clusterTip(12, ["甲", "乙"]), 2000)).toBe("12 張 · 甲、乙…");
+  });
+  it("cuts the first title when not even one fits", () => {
+    expect(fit(clusterTip(3, ["一個非常非常非常長的標題"]), 90).endsWith("…")).toBe(true);
   });
 });

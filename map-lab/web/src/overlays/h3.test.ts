@@ -76,7 +76,7 @@ describe("the guest view: pins at their cell's centre, clustered like any others
   it("the stack is urgent when a ticket in it is, and its tooltip lists the titles", () => {
     const stack = view(22).clusters!.find((c) => c.count === 3)!;
     expect(stack.urgent).toBe(true);
-    expect(stack.tip).toEqual({ title: "3 張", lines: ["甲", "乙", "丙"] });
+    expect(stack.tip).toEqual({ head: "3 張", titles: ["甲", "乙", "丙"], more: false });
   });
   it("a picked ticket stays inside its stack, which is not split", () => {
     const stack = itemsToOverlayData(items.filter((i) => i.component !== "pin-station"), { zoom: 22, guestView: true, selectedId: "b" });
@@ -91,14 +91,14 @@ describe("the guest view: pins at their cell's centre, clustered like any others
   });
   it("a lone ticket of a cell is a normal pin with its own tooltip", () => {
     const far = view(22).pins!.find((p) => p.id === "far")!;
-    expect(far.tip).toEqual({ title: "遠", lines: ["處理中"] });
+    expect(far.tip).toEqual({ head: "遠 · 處理中" });
   });
   it("a stack of many lists the first titles and counts the rest", () => {
     const many = Array.from({ length: 12 }, (_, i) => ticket(`t${i}`, "pin-ticket-in-progress", i * 0.00001, 0, `單${i}`));
     const stack = view(22, many).clusters![0];
     expect(stack.count).toBe(12);
-    expect(stack.tip!.lines).toHaveLength(TIP_MAX_TITLES + 1);
-    expect(stack.tip!.lines.at(-1)).toBe(`…還有 ${12 - TIP_MAX_TITLES} 張`);
+    expect(stack.tip!.titles).toHaveLength(TIP_MAX_TITLES);
+    expect(stack.tip!.more).toBe(true);
   });
 });
 
@@ -139,7 +139,7 @@ describe("the tooltip is looked up in the current data", () => {
   const key = (d: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: d.pins!.find((p) => p.id === id) })!;
   it("follows the item when it moves and is gone when the item is deleted", () => {
     const t = key(data(list, 18), "far");
-    expect(findTip(data(list, 18), t, BUNDLED_STYLE)!.tip.title).toBe("遠");
+    expect(findTip(data(list, 18), t, BUNDLED_STYLE)!.tip.head).toBe("遠 · 處理中");
     const moved = data([list[0], { ...list[1], position: [GUANGFU.lng + 0.1, GUANGFU.lat] }], 18);
     expect(findTip(moved, t, BUNDLED_STYLE)!.position).toEqual([GUANGFU.lng + 0.1, GUANGFU.lat]);
     expect(findTip(data([list[0]], 18), t, BUNDLED_STYLE)).toBeNull();
@@ -152,7 +152,7 @@ describe("the tooltip is looked up in the current data", () => {
   it("a cluster's key is its position: gone when the cluster is, found again only by whatever stands there", () => {
     const pair = [list[0], ticket("b", "pin-ticket-in-progress", 0.0001, 0, "乙")];
     const cluster = data(pair, 18).clusters![0];
-    expect(findTip(data(pair, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)!.tip.title).toBe("2 張");
+    expect(findTip(data(pair, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)!.tip.head).toBe("2 張");
     expect(findTip(data(list, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)).toBeNull();
   });
   it("sits above the drawing, read from the style as it is now: higher for a selected pin, a card, a big cluster", () => {

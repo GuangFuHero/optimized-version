@@ -267,13 +267,10 @@
     "radius": 12,
     "paddingX": 10,
     "paddingY": 8,
-    "minWidth": 170,
-    "maxWidth": 260,
+    "maxWidth": 320,
     "titleSize": 14,
     "titleWeight": 700,
     "titleColor": "#0F172A",
-    "subtitleSize": 13,
-    "subtitleColor": "#334155",
     "shadow": "0 4px 16px rgba(227, 121, 30, 0.15)"
   }
 }
