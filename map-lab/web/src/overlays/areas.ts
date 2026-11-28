@@ -23,10 +23,7 @@ export interface AreaItem {
   invalid?: boolean;
 }
 
-/**
- * The fade of an area's fill as an image (white, with the fade as its alpha), made once for a ring and a fade start: drawing it only needs the layer's tint and opacity.
- * An outline with no inside (its corners dragged onto one point) has no fill to draw: that is remembered too (as null), so it is not worked out again.
- */
+/** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
 function canvasOf(fade: Fade) {
   const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
   fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
@@ -35,6 +32,10 @@ function canvasOf(fade: Fade) {
   canvas.getContext("2d")!.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
   return canvas;
 }
+/**
+ * The canvas of an area's fade, made once for a ring and a fade start. An outline with no inside (its corners dragged onto one point) has no fill to draw:
+ * that is remembered too (as null), so it is not worked out again.
+ */
 type FadeImage = { image: HTMLCanvasElement; bounds: [number, number, number, number] } | null;
 const images = new WeakMap<[number, number][], Map<number, FadeImage>>();
 function fadeImage(polygon: [number, number][], start: number): FadeImage {
@@ -133,7 +134,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       backgroundPadding: [label.paddingX, label.paddingY],
       backgroundBorderRadius: label.radius,
       getBackgroundColor: rgba(label.background),
-      getBorderColor: (i) => rgba(i.kind === "hazard" ? label.borderHazard : label.border),
+      getBorderColor: (i) => rgba(i.kind === "hazard" ? style.tokens.area.hazardEdge : label.border),
       getBorderWidth: label.borderWidth,
     }),
   ];

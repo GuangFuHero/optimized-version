@@ -257,3 +257,18 @@ describe("an area with no inside", () => {
     expect(ids()).toHaveLength(1);
   });
 });
+
+describe("small things that read the style", () => {
+  it("a building's reach covers its badge's top, which is above the square by the badge's height less its overlap", () => {
+    const reach = (count: number, style = BUNDLED_STYLE) => teardropGeometry({ position: [0, 0], kind: "building", count }, style).reach;
+    const { badge, square } = BUNDLED_STYLE.teardrop;
+    expect(reach(3)).toBe(square.size / 2 + badge.height - 2);
+    expect(reach(0)).toBe(square.size / 2);
+    expect(reach(3, setIn(BUNDLED_STYLE, "building.showCount", false))).toBe(square.size / 2);
+  });
+  it("the hazard label's border is the hazard edge token", () => {
+    const props = layerNamed(createOverlayLayers(SAMPLES.areas(at), setIn(BUNDLED_STYLE, "tokens.area.hazardEdge", "#00FF00")), "overlay-area-labels");
+    const hazard = props.data.find((i: Props) => i.kind === "hazard");
+    expect(props.getBorderColor(hazard).slice(0, 3)).toEqual([0, 255, 0]);
+  });
+});
