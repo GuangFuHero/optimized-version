@@ -395,7 +395,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_overlay_style")
     async def set_overlay_style(path: str, value: Any) -> str:
-        """Sets one value of the overlay style file by its dotted path, e.g. `pin.label.textSize` = 14 or `cluster.ticket.to` = "#FF8800". The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
+        """Sets one value of the overlay style file by its dotted path, e.g. `pin.size` = 40 or `cluster.ticket.to` = "#FF8800". The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
         data = (await lab.request("GET", "/overlays/app")).json()
         node = data
         *parents, last = path.split(".")

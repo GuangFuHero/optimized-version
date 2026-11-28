@@ -161,6 +161,7 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const byId = new Map(items.map((i) => [i.id, i]));
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
+  // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
   for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
     const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; stations?: number; urgent?: number; id?: string };
     if (p.cluster) {
