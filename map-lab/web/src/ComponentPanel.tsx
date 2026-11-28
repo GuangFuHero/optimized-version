@@ -9,7 +9,8 @@ export const DRAG_TYPE = "application/x-maplab-component";
 function previewUrl(component: ComponentKey, style: OverlayStyle): string | null {
   const item = completeItem({ id: "preview", component, position: [0, 0] }, 16);
   const layers = createOverlayLayers(itemsToOverlayData([item], { zoom: 16 }), style);
-  for (const layer of layers) {
+  // The glow under an urgent ticket is a sprite too, but the preview is the icon.
+  for (const layer of layers.filter((l) => l.id !== "overlay-glow")) {
     const first = (layer.props.data as { sprite?: { url: string } }[])[0];
     if (first?.sprite) return first.sprite.url;
   }
