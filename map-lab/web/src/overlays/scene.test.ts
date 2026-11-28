@@ -73,6 +73,10 @@ describe("clustering (80 px radius, one index per kind, selected and standalone 
     expect(glow(t("a", "teardrop-ticket-urgent", "high", 0), t("b", "teardrop-ticket-urgent", "low", 0.0001))).toBe("high");
     expect(glow(t("a", "teardrop-ticket-urgent", "medium", 0), t("b", "teardrop-ticket-in-progress", "critical", 0.0001))).toBeUndefined();
   });
+  it("a loaded scene's waiting ticket with no priority is critical, so an older scene's glow stays", () => {
+    const loaded = applyOp([], { op: "load", scene: { version: 1, view: { longitude: 121.4, latitude: 23.6, zoom: 16 }, items: [near("a", "teardrop-ticket-urgent", 0), { ...near("b", "teardrop-ticket-urgent", 0.1), priority: "high" }, near("c", "teardrop-ticket-in-progress", 0.2)] } }, 16);
+    expect(loaded.map((i) => i.priority)).toEqual(["critical", "high", undefined]);
+  });
   it("a waiting ticket placed without a priority is critical, and a given one is kept", () => {
     expect(applyOp([], { op: "place", item: near("a", "teardrop-ticket-urgent", 0) }, 16)[0].priority).toBe("critical");
     expect(applyOp([], { op: "place", item: { ...near("a", "teardrop-ticket-urgent", 0), priority: "low" } }, 16)[0].priority).toBe("low");

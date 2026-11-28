@@ -129,9 +129,9 @@ export function completeItem(placed: SceneItem, zoom: number): SceneItem {
   return done;
 }
 
-/** The items of a loaded scene, with the old component names replaced, a cell's index and an area's outline filled in where a hand-edited file left them out. */
+/** The items of a loaded scene, with the old component names replaced, a cell's index, an area's outline and a waiting ticket's priority (critical) filled in where an older or hand-edited file left them out. */
 export const completeLoaded = (items: SceneItem[], zoom: number): SceneItem[] =>
-  items.map(renameLegacy).map((i) => ((i.component === "cell" && !i.cell) || (i.component.startsWith("area-") && !i.polygon) ? completeItem(i, zoom) : i));
+  items.map(renameLegacy).map((i) => ((i.component === "cell" && !i.cell) || (i.component.startsWith("area-") && !i.polygon) || (i.component === "teardrop-ticket-urgent" && !i.priority) ? completeItem(i, zoom) : i));
 
 /** The items after one operation; an operation on an item that is not there changes nothing. */
 export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneItem[] {
