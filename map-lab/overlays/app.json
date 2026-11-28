@@ -356,9 +356,7 @@
         "fillAlpha": 0.18
       },
       "restEdge": {
-        "width": 1,
-        "color": "#FFFFFF",
-        "alpha": 0.7
+        "width": 1
       }
     }
   }

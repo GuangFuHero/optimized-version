@@ -543,7 +543,7 @@ describe("the ring glow on the dark and satellite maps", () => {
       expect(high, basemap).toContain(`stroke="#FFB020" stroke-width="1.5"`);
       expect(critical, basemap).toContain("radialGradient");
       // The soft halo is about half of what it was.
-      expect(style.glow.critical.strength).toBeLessThan(0.5);
+      expect([style.glow.critical.strength, style.glow.high.strength]).toEqual([0.45, 0.35]);
     }
   });
   it("the thin white keyline outside the ring is on satellite only", () => {
@@ -616,21 +616,16 @@ describe("the ring glow on the dark and satellite maps", () => {
     expect(pingLook(BUNDLED_STYLE, 0)).toEqual({ sizeScale: 1, opacity: 1 });
     expect(pingLook(BUNDLED_STYLE, 1)).toEqual({ sizeScale: BUNDLED_STYLE.glow.pingScale, opacity: 0 });
   });
-  it("pingLook starts at pingOpacity and fades to nothing; the light style starts at 1, dark and satellite lower", () => {
+  it("pingLook starts at pingOpacity and fades to nothing; the light style starts at 1 and spreads to 1.8×, dark and satellite start lower and spread to 1.4×", () => {
     const style = setIn(BUNDLED_STYLE, "glow.pingOpacity", 0.6);
     expect(pingLook(style, 0).opacity).toBeCloseTo(0.6);
     expect(pingLook(style, 0.5).opacity).toBeCloseTo(0.3);
     expect(pingLook(style, 1).opacity).toBe(0);
-    expect(BUNDLED_STYLE.glow.pingOpacity).toBe(1);
-    for (const part of ["dark", "satellite"] as const) expect(withBasemap(BUNDLED_STYLE, part).glow.pingOpacity).toBeCloseTo(0.6);
-  });
-  it("the softer dark and satellite glow: rings 2 and 1.5 px, halo about half, ping 1.4×; light unchanged", () => {
+    expect([BUNDLED_STYLE.glow.pingOpacity, BUNDLED_STYLE.glow.pingScale, BUNDLED_STYLE.glow.critical.strength]).toEqual([1, 1.8, 0.85]);
     for (const part of ["dark", "satellite"] as const) {
       const g = withBasemap(BUNDLED_STYLE, part).glow;
-      expect([g.critical.ringWidth, g.high.ringWidth, g.critical.strength, g.high.strength, g.pingScale]).toEqual([2, 1.5, 0.45, 0.35, 1.4]);
+      expect([g.pingOpacity, g.pingScale]).toEqual([0.6, 1.4]);
     }
-    expect(BUNDLED_STYLE.glow.pingScale).toBe(1.8);
-    expect(BUNDLED_STYLE.glow.critical.strength).toBe(0.85);
   });
   it("the ticket story offers every glow setting of the dark and satellite part, in its own group, showing the value that map has", () => {
     const types = argTypesOf(TICKET_CONTROLS) as Record<string, { table: { category: string } }>;
