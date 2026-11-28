@@ -20,6 +20,7 @@
       "station": "#145066",
       "building": "#44345C"
     },
+    "shadowStrength": 1,
     "glow": {
       "critical": "#D32F2F",
       "high": "#F59E0B"
@@ -234,29 +235,26 @@
   "dark": {
     "tokens": {
       "kind": {
-        "ticket": "#B16829",
-        "station": "#2C7691",
-        "building": "#6A5589"
+        "ticket": "#F2A65A",
+        "station": "#5BB8DA",
+        "building": "#A98BD6"
       },
       "onKind": {
-        "ticket": "#E8E8E8",
-        "station": "#E8E8E8",
-        "building": "#E8E8E8"
+        "ticket": "#1E293B",
+        "station": "#1E293B",
+        "building": "#1E293B"
       },
-      "shadow": {
-        "ticket": "#000000",
-        "station": "#000000",
-        "building": "#000000"
-      },
-      "clusterTint": 0.2
+      "clusterTint": 0,
+      "shadowStrength": 0,
+      "clusterText": "#1E293B"
     },
     "teardrop": {
-      "ringColor": "#2B2F36",
+      "ringColor": "#0B0F19",
       "ringWidth": 1
     },
     "cluster": {
-      "ringColor": "#2B2F36",
-      "ringWidth": 2
+      "ringColor": "#0B0F19",
+      "ringWidth": 1
     },
     "glow": {
       "critical": {

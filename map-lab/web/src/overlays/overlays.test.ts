@@ -356,10 +356,10 @@ describe("each kind's shadow token", () => {
 describe("the dark map's look", () => {
   it("is the style with only the dark settings laid over it, and every other setting is untouched", () => {
     const dark = withBasemap(BUNDLED_STYLE, "dark");
-    const { kind, onKind, shadow, clusterTint } = BUNDLED_STYLE.dark.tokens;
+    const { kind, onKind, clusterTint } = BUNDLED_STYLE.dark.tokens;
     expect(dark.tokens.kind).toEqual(kind);
     expect(dark.tokens.onKind).toEqual(onKind);
-    expect(dark.tokens.shadow).toEqual(shadow);
+    expect(dark.tokens.shadow).toEqual(BUNDLED_STYLE.tokens.shadow);
     expect(dark.tokens.clusterTint).toBe(clusterTint);
     // A key the dark part does not name keeps its light value, deep inside a group it does name.
     expect(dark.glow.clusters).toBe(BUNDLED_STYLE.glow.clusters);
@@ -373,16 +373,27 @@ describe("the dark map's look", () => {
     expect(BUNDLED_STYLE.tokens.kind.ticket).not.toBe(dark.tokens.kind.ticket);
     expect(withBasemap({ ...BUNDLED_STYLE, dark: {} as never }, "dark")).toEqual({ ...BUNDLED_STYLE, dark: {} });
   });
-  it("is dark darker and calmer than the light look: desaturated fills, off-white icon, thin low-contrast ring, weaker and smaller glow, flatter clusters", () => {
+  it("is lighter, softer tints of the three hues, dark ink on the filled pins, a thin near-black keyline, no shadows and flat clusters with dark text", () => {
     const [light, dark] = [BUNDLED_STYLE, withBasemap(BUNDLED_STYLE, "dark")];
+    expect(dark.tokens.kind).toEqual({ ticket: "#F2A65A", station: "#5BB8DA", building: "#A98BD6" });
     const brightness = (hex: string) => rgba(hex).slice(0, 3).reduce((a, b) => a + b, 0);
-    for (const kind of ["ticket", "station", "building"] as const) expect(brightness(dark.tokens.kind[kind])).toBeLessThan(brightness(light.tokens.kind[kind]));
-    expect(dark.tokens.onKind.ticket).not.toBe("#FFFFFF");
-    expect(dark.teardrop.ringWidth).toBeLessThan(light.teardrop.ringWidth);
-    expect(dark.teardrop.ringColor).not.toBe(light.teardrop.ringColor);
-    expect(dark.glow.critical.strength).toBeLessThan(light.glow.critical.strength);
-    expect(dark.glow.critical.size).toBeLessThan(light.glow.critical.size);
-    expect(dark.tokens.clusterTint).toBeLessThan(light.tokens.clusterTint);
+    for (const kind of ["ticket", "station", "building"] as const) {
+      expect(brightness(dark.tokens.kind[kind])).toBeGreaterThan(brightness(light.tokens.kind[kind]));
+      expect(brightness(dark.tokens.onKind[kind])).toBeLessThan(brightness(dark.tokens.kind[kind]) / 2);
+    }
+    expect(dark.teardrop.ringWidth).toBe(1);
+    expect(dark.cluster.ringWidth).toBe(1);
+    expect(brightness(dark.teardrop.ringColor)).toBeLessThan(100);
+    expect(dark.tokens.shadowStrength).toBe(0);
+    expect(light.tokens.shadowStrength).toBe(1);
+    expect(dark.tokens.clusterTint).toBe(0);
+    expect(brightness(dark.tokens.clusterText)).toBeLessThan(200);
+  });
+  it("draws no shadow on dark and the same shadow as before on light", () => {
+    const item = { teardrops: [{ position: [0, 0] as [number, number], kind: "station" as const }], clusters: [{ position: [0, 0] as [number, number], count: 5, kind: "station" as const }] };
+    const opacities = (style: typeof BUNDLED_STYLE) => ["overlay-teardrops", "overlay-clusters"].map((id) => /flood-opacity="([^"]*)"/.exec(decoded(spritesOf(createOverlayLayers(item, style), id)[0].url))![1]);
+    expect(opacities(BUNDLED_STYLE)).toEqual(["0.3", "0.2"]);
+    expect(opacities(withBasemap(BUNDLED_STYLE, "dark"))).toEqual(["0", "0"]);
   });
   it("is chosen by the basemap: the sidebar's style key first, else the style's name; dark and satellite are told apart, anything else is light", () => {
     expect(basemapOf("dark", "map-lab light")).toBe("dark");

@@ -43,7 +43,7 @@ export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
       gradient +
       `<circle cx="${r}" cy="${r}" r="${r - c.ringWidth / 2}" fill="${fill}" stroke="${c.ringColor}" stroke-width="${c.ringWidth}"/>` +
       `<text x="${r}" y="${r + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${textSize}" font-weight="${c.weight}" fill="${textColor}">${item.count}</text>`;
-    return sprite(body, diameter, diameter, r, r, { color: style.tokens.shadow[item.kind], alpha: solid ? 0.28 : 0.2, blur: solid ? 10 : 16, dy: solid ? 3 : 8 });
+    return sprite(body, diameter, diameter, r, r, { color: style.tokens.shadow[item.kind], alpha: (solid ? 0.28 : 0.2) * style.tokens.shadowStrength, blur: solid ? 10 : 16, dy: solid ? 3 : 8 });
   };
   return [icons("overlay-clusters", items, spriteOf)];
 }

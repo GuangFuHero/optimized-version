@@ -119,7 +119,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     body = `${outline}<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" ${ring}/>${inner}${badge}`;
   }
   const opacity = (item.dimmed ? style.tokens.dimmedAlpha : 1) * t.alpha;
-  const shadow = { color: style.tokens.shadow[kind], alpha: item.selected ? 0.34 : 0.3, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
+  const shadow = { color: style.tokens.shadow[kind], alpha: (item.selected ? 0.34 : 0.3) * style.tokens.shadowStrength, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
   return sprite(`<g opacity="${opacity}" transform="translate(${MIDDLE} ${pivot}) scale(${scale}) translate(${-MIDDLE} ${-pivot})">${body}</g>`, BOX, BOX, MIDDLE, t.anchorY, shadow);
 }
 
