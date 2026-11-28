@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
 import { GLYPHS } from "./glyphs.ts";
-import { glowOpacity, withGlowPhase } from "./glow.ts";
+import { glowOpacity, pingLook, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
 import { basemapOf, mix, rgba, withBasemap } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
@@ -363,9 +363,9 @@ describe("the dark map's look", () => {
     expect(dark.tokens.clusterTint).toBe(clusterTint);
     // A key the dark part does not name keeps its light value, deep inside a group it does name.
     expect(dark.glow.clusters).toBe(BUNDLED_STYLE.glow.clusters);
-    expect(dark.glow.critical.pulse).toBe(BUNDLED_STYLE.glow.critical.pulse);
+    expect(dark.glow.pulsePeriod).toBe(BUNDLED_STYLE.glow.pulsePeriod);
     expect(dark.glow.critical.strength).toBe(BUNDLED_STYLE.dark.glow.critical.strength);
-    expect(dark.tokens.glow).toEqual(BUNDLED_STYLE.tokens.glow);
+    expect(dark.tokens.glow).toEqual(BUNDLED_STYLE.dark.tokens.glow);
     expect(dark.tokens.selected).toBe(BUNDLED_STYLE.tokens.selected);
     expect(dark.teardrop.drop).toEqual(BUNDLED_STYLE.teardrop.drop);
     expect(dark.area).toEqual(BUNDLED_STYLE.area);
@@ -441,5 +441,70 @@ describe("the dark map's look", () => {
     expect(light).not.toBe(dark);
     expect(dark).toContain(BUNDLED_STYLE.dark.tokens.kind.ticket);
     expect(dark).toContain(GLYPHS["ticket-rescue"]);
+  });
+});
+
+describe("the ring glow on the dark and satellite maps", () => {
+  const drop = (glow?: "critical" | "high") => ({ position: [0, 0] as [number, number], kind: "ticket-urgent" as const, glow });
+  const layersOf = (style: typeof BUNDLED_STYLE, extra: Partial<{ clusters: { position: [number, number]; count: number; kind: "ticket"; glow: "critical" | "high" }[] }> = {}) =>
+    createOverlayLayers({ teardrops: [drop("critical"), drop("high")], ...extra }, style);
+  const glowSvg = (layers: ReturnType<typeof layersOf>, id: string) => decoded((layerNamed(layers, id).data as Props[])[0].sprite.url);
+  it("light keeps the soft glow exactly: no ring, no keyline, no ping layer", () => {
+    const layers = layersOf(BUNDLED_STYLE);
+    for (const level of ["critical", "high"]) {
+      expect(glowSvg(layers, `overlay-glow-${level}`)).not.toContain("stroke=");
+      expect(layers.some((l) => l.id === `overlay-ping-${level}`)).toBe(false);
+    }
+    expect(BUNDLED_STYLE.glow.critical.ringWidth).toBe(0);
+    expect(BUNDLED_STYLE.glow.keylineWidth).toBe(0);
+  });
+  it("dark and satellite give each level a crisp ring of its colour (critical 3 px, high 2 px) over a soft halo", () => {
+    for (const basemap of ["dark", "satellite"] as const) {
+      const style = withBasemap(BUNDLED_STYLE, basemap);
+      const layers = layersOf(style);
+      const critical = glowSvg(layers, "overlay-glow-critical");
+      const high = glowSvg(layers, "overlay-glow-high");
+      expect(critical, basemap).toContain(`stroke="#FF5252" stroke-width="3"`);
+      expect(high, basemap).toContain(`stroke="#FFB020" stroke-width="2"`);
+      expect(critical, basemap).toContain("radialGradient");
+      // The soft halo is stronger than the dark map's old one (0.51).
+      expect(style.glow.critical.strength).toBeGreaterThan(0.51);
+    }
+  });
+  it("the thin white keyline outside the ring is on satellite only", () => {
+    const keyline = (basemap: "dark" | "satellite") => glowSvg(layersOf(withBasemap(BUNDLED_STYLE, basemap)), "overlay-glow-critical");
+    expect(keyline("satellite")).toContain(`stroke="#FFFFFF" stroke-width="1"`);
+    expect(keyline("dark")).not.toContain(`stroke="#FFFFFF"`);
+  });
+  it("a cluster holding such a ticket gets the same ring", () => {
+    const style = withBasemap(BUNDLED_STYLE, "dark");
+    const layers = layersOf(style, { clusters: [{ position: [0, 0], count: 5, kind: "ticket", glow: "critical" }] });
+    const data = layerNamed(layers, "overlay-glow-critical").data as Props[];
+    expect(data).toHaveLength(2);
+    for (const d of data) expect(decoded(d.sprite.url)).toContain(`stroke="#FF5252"`);
+  });
+  it("critical pings (a ring that spreads and fades) instead of pulsing, high stays steady", () => {
+    const style = withBasemap(BUNDLED_STYLE, "dark");
+    expect(style.glow.critical.ping).toBe(true);
+    expect(style.glow.critical.pulse).toBe(false);
+    expect(style.glow.high.ping).toBe(false);
+    const layers = layersOf(style);
+    expect(layers.some((l) => l.id === "overlay-ping-critical")).toBe(true);
+    expect(layers.some((l) => l.id === "overlay-ping-high")).toBe(false);
+    // The ping's sprite is the ring alone, with no soft halo.
+    expect(glowSvg(layers, "overlay-ping-critical")).not.toContain("radialGradient");
+    const at = (phase: number) => withGlowPhase(layers, style, phase).find((l) => l.id === "overlay-ping-critical")!.props as Props;
+    expect(at(0).sizeScale).toBeCloseTo(1);
+    expect(at(0).opacity).toBeCloseTo(1);
+    expect(at(0.5).sizeScale).toBeCloseTo(1 + (style.glow.pingScale - 1) / 2);
+    expect(at(0.5).opacity).toBeCloseTo(0.5);
+    expect(at(0.99).opacity).toBeLessThan(0.05);
+    expect(at(0.99).sizeScale).toBeCloseTo(style.glow.pingScale, 1);
+    // Only the ping layer is cloned: the steady glows keep their opacity.
+    expect(withGlowPhase(layers, style, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-ping-critical"]);
+  });
+  it("pingLook spreads from 1× to pingScale× while fading from 1 to 0", () => {
+    expect(pingLook(BUNDLED_STYLE, 0)).toEqual({ sizeScale: 1, opacity: 1 });
+    expect(pingLook(BUNDLED_STYLE, 1)).toEqual({ sizeScale: BUNDLED_STYLE.glow.pingScale, opacity: 0 });
   });
 });

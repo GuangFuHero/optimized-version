@@ -211,15 +211,23 @@
     "clusters": true,
     "pulsePeriod": 3,
     "minOpacity": 0.3,
+    "ringGap": 2,
+    "keylineWidth": 0,
+    "keylineColor": "#FFFFFF",
+    "pingScale": 1.8,
     "critical": {
       "size": 18,
       "strength": 0.85,
-      "pulse": true
+      "pulse": true,
+      "ringWidth": 0,
+      "ping": false
     },
     "high": {
       "size": 9,
       "strength": 0.5,
-      "pulse": false
+      "pulse": false,
+      "ringWidth": 0,
+      "ping": false
     }
   },
   "tooltip": {
@@ -253,7 +261,11 @@
       "dimmedAlpha": 0.9,
       "dimmedGrey": 1,
       "dimmedFill": "#94A3B8",
-      "dimmedInk": "#475569"
+      "dimmedInk": "#475569",
+      "glow": {
+        "critical": "#FF5252",
+        "high": "#FFB020"
+      }
     },
     "teardrop": {
       "ringColor": "#0B0F19",
@@ -265,12 +277,16 @@
     },
     "glow": {
       "critical": {
-        "size": 11,
-        "strength": 0.51
+        "size": 14,
+        "strength": 0.9,
+        "pulse": false,
+        "ringWidth": 3,
+        "ping": true
       },
       "high": {
-        "size": 6,
-        "strength": 0.3
+        "size": 8,
+        "strength": 0.7,
+        "ringWidth": 2
       }
     }
   },
@@ -279,7 +295,26 @@
       "dimmedAlpha": 0.9,
       "dimmedGrey": 1,
       "dimmedFill": "#CBD5E1",
-      "dimmedInk": "#64748B"
+      "dimmedInk": "#64748B",
+      "glow": {
+        "critical": "#FF5252",
+        "high": "#FFB020"
+      }
+    },
+    "glow": {
+      "critical": {
+        "size": 14,
+        "strength": 0.9,
+        "pulse": false,
+        "ringWidth": 3,
+        "ping": true
+      },
+      "high": {
+        "size": 8,
+        "strength": 0.7,
+        "ringWidth": 2
+      },
+      "keylineWidth": 1
     }
   }
 }

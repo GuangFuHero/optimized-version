@@ -11,7 +11,7 @@ const PULSE_TICK_MS = 125;
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);
-  const pulse = GLOW_LEVELS.some((level) => style?.glow[level].pulse);
+  const pulse = GLOW_LEVELS.some((level) => style?.glow[level].pulse || style?.glow[level].ping);
   const period = style?.glow.pulsePeriod ?? 2.5;
   useEffect(() => {
     if (!pulse) {
