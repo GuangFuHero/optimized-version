@@ -10,7 +10,7 @@ import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts
 import { textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
 import { argTypesOf, defaultArgs, withControls } from "./stories/stage.tsx";
-import { TICKET_CONTROLS } from "./controls.ts";
+import { AREA_CONTROLS, TICKET_CONTROLS } from "./controls.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
 
 // The fade is the real one, but counted.
@@ -154,6 +154,63 @@ describe("area boundary lines", () => {
       const layer = item.kind === "hazard" ? hazard : zones;
       expect(layer.getLineWidth(item) > 0).toBe(!!(item.highlighted || item.hidden));
     }
+  });
+});
+
+describe("the team and mark areas on the dark and satellite maps", () => {
+  const zones = (style: typeof BUNDLED_STYLE) => layerNamed(createOverlayLayers(SAMPLES.areas(at), style), "overlay-zones");
+  const lightness = (hex: string) => rgba(hex).slice(0, 3).reduce((a, b) => a + b, 0);
+  it("have lighter colours and a stronger fill than on light, the same fade band, and the hidden 標示區 still dashed", () => {
+    for (const part of ["dark", "satellite"] as const) {
+      const style = withBasemap(BUNDLED_STYLE, part);
+      expect(lightness(style.tokens.area.team)).toBeGreaterThan(lightness(BUNDLED_STYLE.tokens.area.team));
+      expect(lightness(style.tokens.area.mark)).toBeGreaterThan(lightness(BUNDLED_STYLE.tokens.area.mark));
+      expect(style.area.team.fillAlpha).toBeGreaterThan(BUNDLED_STYLE.area.team.fillAlpha);
+      expect(style.area.mark.fillAlpha).toBeGreaterThan(BUNDLED_STYLE.area.mark.fillAlpha);
+      expect([style.area.team.fadeStart, style.area.team.fadeEnd]).toEqual([0, 0.4]);
+      expect(style.tokens.area.hazardStripe).toBe(BUNDLED_STYLE.tokens.area.hazardStripe);
+      const layer = zones(style);
+      expect(layer.getDashArray(layer.data.find((i: Props) => i.hidden))).toEqual(BUNDLED_STYLE.area.hidden.dash);
+    }
+  });
+  it("the always-on edge is off on light (nothing new is drawn) and on dark and satellite, a thin line of its colour; the hidden one keeps its dashes", () => {
+    const plain = (layer: Props) => layer.data.filter((i: Props) => !i.highlighted && !i.hidden);
+    expect(BUNDLED_STYLE.area.restEdge.width).toBe(0);
+    const light = zones(BUNDLED_STYLE);
+    for (const item of plain(light)) expect(light.getLineWidth(item)).toBe(0);
+    for (const part of ["dark", "satellite"] as const) {
+      const style = withBasemap(BUNDLED_STYLE, part);
+      const layer = zones(style);
+      for (const item of plain(layer)) {
+        expect(layer.getLineWidth(item)).toBe(style.area.restEdge.width);
+        expect(layer.getLineColor(item)).toEqual(rgba(style.area.restEdge.color, style.area.restEdge.alpha));
+      }
+      // The picked one is as it was, and turning the edge off (width 0) draws nothing for the others.
+      const picked = layer.data.find((i: Props) => i.highlighted);
+      expect(layer.getLineWidth(picked)).toBe(style.area.team.highlightedWidth);
+      const off = zones(setIn(style, "area.restEdge.width", 0));
+      for (const item of plain(off)) expect(off.getLineWidth(item)).toBe(0);
+    }
+  });
+  it("the areas story offers the dark and satellite twin of each colour, fill, fade and edge setting, showing what that map has, and writes a moved one into its part only", () => {
+    const types = argTypesOf(AREA_CONTROLS) as Record<string, { table: { category: string } }>;
+    const args = defaultArgs(types);
+    for (const part of ["dark", "satellite"] as const) {
+      for (const path of ["tokens.area.team", "tokens.area.mark", "area.team.fillAlpha", "area.team.fadeStart", "area.team.fadeEnd", "area.mark.fillAlpha", "area.mark.fadeStart", "area.mark.fadeEnd", "area.hidden.fillAlpha", "area.restEdge.width", "area.restEdge.color", "area.restEdge.alpha"]) {
+        const name = `${part}__${path.replace(/\./g, "__")}`;
+        expect(types[name]?.table.category, name).toBe(part);
+        expect(args[name], name).toEqual(getIn(withBasemap(BUNDLED_STYLE, part), path));
+      }
+    }
+    // The satellite part does not name fadeEnd: its control shows the inherited value.
+    expect(args.satellite__area__team__fadeEnd).toBe(BUNDLED_STYLE.area.team.fadeEnd);
+    const moved = withControls(BUNDLED_STYLE, { ...args, satellite__area__team__fadeEnd: 0.6, dark__tokens__area__mark: "#00FF00" }, args);
+    expect(getIn(moved, "satellite.area.team.fadeEnd")).toBe(0.6);
+    expect(getIn(moved, "dark.tokens.area.mark")).toBe("#00FF00");
+    expect(moved.area).toEqual(BUNDLED_STYLE.area);
+    expect(moved.tokens).toEqual(BUNDLED_STYLE.tokens);
+    expect(moved.dark.area).toEqual(BUNDLED_STYLE.dark.area);
+    expect(withControls(BUNDLED_STYLE, args, args)).toEqual(BUNDLED_STYLE);
   });
 });
 
@@ -370,7 +427,11 @@ describe("the dark map's look", () => {
     expect(dark.tokens.glow).toEqual(BUNDLED_STYLE.dark.tokens.glow);
     expect(dark.tokens.selected).toBe(BUNDLED_STYLE.tokens.selected);
     expect(dark.teardrop.drop).toEqual(BUNDLED_STYLE.teardrop.drop);
-    expect(dark.area).toEqual(BUNDLED_STYLE.area);
+    // Only the area settings the dark part names differ.
+    expect(dark.area.hazard).toEqual(BUNDLED_STYLE.area.hazard);
+    expect(dark.area.label).toEqual(BUNDLED_STYLE.area.label);
+    expect(dark.area.team.fadeEnd).toBe(BUNDLED_STYLE.area.team.fadeEnd);
+    expect(dark.area.hidden.dash).toEqual(BUNDLED_STYLE.area.hidden.dash);
     // The original is not changed, and a style with no dark part is itself.
     expect(BUNDLED_STYLE.tokens.kind.ticket).not.toBe(dark.tokens.kind.ticket);
     expect(withBasemap({ ...BUNDLED_STYLE, dark: {} as never }, "dark")).toEqual({ ...BUNDLED_STYLE, dark: {} });

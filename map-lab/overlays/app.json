@@ -152,6 +152,11 @@
       "radius": 6,
       "paddingX": 8,
       "paddingY": 3
+    },
+    "restEdge": {
+      "width": 0,
+      "color": "#FFFFFF",
+      "alpha": 0.7
     }
   },
   "cell": {
@@ -266,6 +271,10 @@
       "glow": {
         "critical": "#FF5252",
         "high": "#FFB020"
+      },
+      "area": {
+        "team": "#818CF8",
+        "mark": "#4ADE80"
       }
     },
     "teardrop": {
@@ -291,6 +300,22 @@
       },
       "pingScale": 1.4,
       "pingOpacity": 0.6
+    },
+    "area": {
+      "team": {
+        "fillAlpha": 0.3
+      },
+      "mark": {
+        "fillAlpha": 0.3
+      },
+      "hidden": {
+        "fillAlpha": 0.16
+      },
+      "restEdge": {
+        "width": 1,
+        "color": "#FFFFFF",
+        "alpha": 0.5
+      }
     }
   },
   "satellite": {
@@ -302,6 +327,10 @@
       "glow": {
         "critical": "#FF5252",
         "high": "#FFB020"
+      },
+      "area": {
+        "team": "#A5B4FC",
+        "mark": "#5EEAD4"
       }
     },
     "glow": {
@@ -320,6 +349,22 @@
       "keylineWidth": 1,
       "pingScale": 1.4,
       "pingOpacity": 0.6
+    },
+    "area": {
+      "team": {
+        "fillAlpha": 0.35
+      },
+      "mark": {
+        "fillAlpha": 0.35
+      },
+      "hidden": {
+        "fillAlpha": 0.18
+      },
+      "restEdge": {
+        "width": 1,
+        "color": "#FFFFFF",
+        "alpha": 0.7
+      }
     }
   }
 }

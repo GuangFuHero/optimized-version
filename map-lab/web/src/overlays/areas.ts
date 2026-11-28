@@ -53,7 +53,7 @@ function fadeImage(polygon: [number, number][], start: number, end: number): Fad
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
 const PICK_ALPHA = 1 / 255;
 
-/** An area has a boundary line only while it is picked (or crosses itself, being edited); a 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
+/** An area has a boundary line only while it is picked (the dark and satellite maps may add a thin one that is always there: `area.restEdge`, width 0 is off) (or crosses itself, being edited); a 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
 export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.invalid);
 
 /**
@@ -93,9 +93,10 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       getFillColor: (i) => rgba(zoneColor(i), PICK_ALPHA),
       getLineColor: (i) => {
         const z = zoneStyle(i);
+        if (!showsEdge(i)) return rgba(a.restEdge.color, a.restEdge.alpha);
         return i.invalid ? rgba(style.areaEdit.invalid) : rgba(zoneColor(i), i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
       },
-      getLineWidth: (i) => (!showsEdge(i) ? 0 : i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
+      getLineWidth: (i) => (!showsEdge(i) ? a.restEdge.width : i.highlighted ? zoneStyle(i).highlightedWidth : zoneStyle(i).edgeWidth),
       extensions: [new PathStyleExtension({ dash: true })],
       // Props of the dash extension, which the layer's type does not list; the dash is in screen pixels.
       ...({ getDashArray: (i: AreaItem) => (i.hidden ? a.hidden.dash : [0, 0]), dashUnits: "pixels" } as object),
