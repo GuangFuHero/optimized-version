@@ -215,6 +215,7 @@
     "keylineWidth": 0,
     "keylineColor": "#FFFFFF",
     "pingScale": 1.8,
+    "pingOpacity": 1,
     "critical": {
       "size": 18,
       "strength": 0.85,
@@ -278,16 +279,18 @@
     "glow": {
       "critical": {
         "size": 14,
-        "strength": 0.9,
+        "strength": 0.45,
         "pulse": false,
-        "ringWidth": 3,
+        "ringWidth": 2,
         "ping": true
       },
       "high": {
         "size": 8,
-        "strength": 0.7,
-        "ringWidth": 2
-      }
+        "strength": 0.35,
+        "ringWidth": 1.5
+      },
+      "pingScale": 1.4,
+      "pingOpacity": 0.6
     }
   },
   "satellite": {
@@ -304,17 +307,19 @@
     "glow": {
       "critical": {
         "size": 14,
-        "strength": 0.9,
+        "strength": 0.45,
         "pulse": false,
-        "ringWidth": 3,
+        "ringWidth": 2,
         "ping": true
       },
       "high": {
         "size": 8,
-        "strength": 0.7,
-        "ringWidth": 2
+        "strength": 0.35,
+        "ringWidth": 1.5
       },
-      "keylineWidth": 1
+      "keylineWidth": 1,
+      "pingScale": 1.4,
+      "pingOpacity": 0.6
     }
   }
 }

@@ -72,6 +72,7 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     number("glow.keylineWidth", 0, 4, 0.5),
     color("glow.keylineColor"),
     number("glow.pingScale", 1, 3, 0.1),
+    alpha("glow.pingOpacity"),
     bool("glow.clusters"),
     number("glow.pulsePeriod", 0.5, 10, 0.5),
     alpha("glow.minOpacity"),
@@ -151,6 +152,19 @@ export function controlsFor(component: string | null | undefined): { title: stri
   if (component === "cell") return { title: "H3 cell", list: CONTROLS.cells };
   return null;
 }
+
+/** The glow settings the dark and satellite maps tune (a ticket story offers them under "dark" and "satellite", beside the light ones). */
+const GLOW_PATHS = [
+  "tokens.glow.critical", "tokens.glow.high",
+  "glow.critical.ringWidth", "glow.critical.size", "glow.critical.strength", "glow.critical.ping",
+  "glow.high.ringWidth", "glow.high.size", "glow.high.strength", "glow.high.ping",
+  "glow.ringGap", "glow.keylineWidth", "glow.keylineColor", "glow.pingScale", "glow.pingOpacity", "glow.pulsePeriod", "glow.minOpacity", "glow.clusters",
+];
+/** The ticket controls and, for each glow setting, its `dark.` and `satellite.` twin (the same control, on the path of that part of the style). */
+export const TICKET_CONTROLS: Control[] = [
+  ...CONTROLS.ticket,
+  ...(["dark", "satellite"] as const).flatMap((part) => CONTROLS.ticket.filter((c) => GLOW_PATHS.includes(c.path)).map((c) => ({ ...c, path: `${part}.${c.path}` }))),
+];
 
 /** The dotted paths of every control. */
 export const ALL_PATHS = [...new Set(Object.values(CONTROLS).flat().map((c) => c.path))];

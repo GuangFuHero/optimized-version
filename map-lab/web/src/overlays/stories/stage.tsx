@@ -25,17 +25,23 @@ export const argPath = (name: string) => name.replace(/__/g, ".");
 /** Storybook's controls for a list of shared controls (the lab's panel reads the same list). */
 export function argTypesOf(list: Control[]): ArgTypes {
   return Object.fromEntries(
-    list.map((c) => [argName(c.path), { name: c.path, control: c.type === "number" ? { type: "number", min: c.min, max: c.max, step: c.step } : c.type === "bool" ? "boolean" : c.type }]),
+    list.map((c) => [argName(c.path), { name: c.path, table: { category: /^(dark|satellite)\./.exec(c.path)?.[1] ?? "light" }, control: c.type === "number" ? { type: "number", min: c.min, max: c.max, step: c.step } : c.type === "bool" ? "boolean" : c.type }]),
   );
+}
+
+/** The value a control shows: the bundled one, or for a `dark.`/`satellite.` twin the value that map has (its own, or the one it inherits when the part does not name it). */
+function bundled(path: string) {
+  const part = /^(dark|satellite)\.(.*)/.exec(path);
+  return part ? getIn(withBasemap(BUNDLED_STYLE, part[1] as "dark" | "satellite"), part[2]) : getIn(BUNDLED_STYLE, path);
 }
 
 /** The args a story starts with: the bundled value of every control (`sample.` ones from `samples`). */
 export function defaultArgs(controls: ArgTypes, samples: Record<string, unknown> = {}) {
-  return Object.fromEntries(Object.keys(controls).map((name) => [name, argPath(name).startsWith("sample.") ? samples[argPath(name)] : getIn(BUNDLED_STYLE, argPath(name))]));
+  return Object.fromEntries(Object.keys(controls).map((name) => [name, argPath(name).startsWith("sample.") ? samples[argPath(name)] : bundled(argPath(name))]));
 }
 
 /** The saved style with the controls the person has moved (args that differ from the initial ones) applied. */
-function withControls(saved: OverlayStyle, args: Record<string, unknown>, initial: Record<string, unknown>): OverlayStyle {
+export function withControls(saved: OverlayStyle, args: Record<string, unknown>, initial: Record<string, unknown>): OverlayStyle {
   let style = saved;
   for (const [name, value] of Object.entries(args)) {
     const path = argPath(name);
@@ -53,8 +59,8 @@ interface Props {
   description?: string;
 }
 
-/** The sentence the icon stories end their description with: on a dark crop the controls, which edit the light settings, do not move a setting the dark part names. */
-export const DARK_NOTE = ` On a dark or satellite crop (those backdrops, and their parts of "all") a control whose setting the style's dark or satellite part also names (the rings, the glow sizes, the kind colours) does not move anything, because the controls edit the light settings: tune the dark values on the Design tokens page and, with the dark or satellite style active, in map-lab's panel.`;
+/** The sentence the icon stories end their description with: on a dark or satellite crop the light controls do not move a setting that part of the style names. */
+export const DARK_NOTE = ` On a dark or satellite crop (those backdrops, and their parts of "all") a control whose setting the style's dark or satellite part also names (the rings, the glow sizes, the kind colours) does not move anything, because the controls edit the light settings: tune the dark values on the Design tokens page and, with the dark or satellite style active, in map-lab's panel. The Ticket story is the exception for the glow: its "dark" and "satellite" control groups edit that part's glow (a setting the part does not name shows the value it inherits, and moving it writes it into the part).`;
 
 /** The backdrops "all" shows side by side. */
 const ALL_BACKDROPS = ["light", "dark", "satellite"];

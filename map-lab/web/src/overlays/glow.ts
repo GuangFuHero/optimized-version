@@ -28,9 +28,9 @@ export function glowOpacity(style: OverlayStyle, phase: number) {
   return style.glow.minOpacity + (1 - style.glow.minOpacity) * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase));
 }
 
-/** How far a ping has spread at `phase` (0 to 1 around a pulse): its ring grows from its own size to `glow.pingScale` times that while it fades out. */
+/** How far a ping has spread at `phase` (0 to 1 around a pulse): its ring grows from its own size to `glow.pingScale` times that while it fades out from `glow.pingOpacity` to nothing. */
 export function pingLook(style: OverlayStyle, phase: number) {
-  return { sizeScale: 1 + (style.glow.pingScale - 1) * phase, opacity: 1 - phase };
+  return { sizeScale: 1 + (style.glow.pingScale - 1) * phase, opacity: style.glow.pingOpacity * (1 - phase) };
 }
 
 /** Whether a level pings: `ping` is on and it has a ring to spread (`ringWidth`). */

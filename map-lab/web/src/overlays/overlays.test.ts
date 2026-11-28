@@ -9,6 +9,8 @@ import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
 import { textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
+import { argTypesOf, defaultArgs, withControls } from "./stories/stage.tsx";
+import { TICKET_CONTROLS } from "./controls.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
 
 // The fade is the real one, but counted.
@@ -467,17 +469,17 @@ describe("the ring glow on the dark and satellite maps", () => {
     expect(BUNDLED_STYLE.glow.critical.ringWidth).toBe(0);
     expect(BUNDLED_STYLE.glow.keylineWidth).toBe(0);
   });
-  it("dark and satellite give each level a crisp ring of its colour (critical 3 px, high 2 px) over a soft halo", () => {
+  it("dark and satellite give each level a crisp ring of its colour (critical 2 px, high 1.5 px) over a soft halo", () => {
     for (const basemap of ["dark", "satellite"] as const) {
       const style = withBasemap(BUNDLED_STYLE, basemap);
       const layers = layersOf(style);
       const critical = glowSvg(layers, "overlay-glow-critical");
       const high = glowSvg(layers, "overlay-glow-high");
-      expect(critical, basemap).toContain(`stroke="#FF5252" stroke-width="3"`);
-      expect(high, basemap).toContain(`stroke="#FFB020" stroke-width="2"`);
+      expect(critical, basemap).toContain(`stroke="#FF5252" stroke-width="2"`);
+      expect(high, basemap).toContain(`stroke="#FFB020" stroke-width="1.5"`);
       expect(critical, basemap).toContain("radialGradient");
-      // The soft halo is stronger than the dark map's old one (0.51).
-      expect(style.glow.critical.strength).toBeGreaterThan(0.51);
+      // The soft halo is about half of what it was.
+      expect(style.glow.critical.strength).toBeLessThan(0.5);
     }
   });
   it("the thin white keyline outside the ring is on satellite only", () => {
@@ -504,9 +506,9 @@ describe("the ring glow on the dark and satellite maps", () => {
     expect(glowSvg(layers, "overlay-ping-critical")).not.toContain("radialGradient");
     const at = (phase: number) => withGlowPhase(layers, style, phase).find((l) => l.id === "overlay-ping-critical")!.props as Props;
     expect(at(0).sizeScale).toBeCloseTo(1);
-    expect(at(0).opacity).toBeCloseTo(1);
+    expect(at(0).opacity).toBeCloseTo(style.glow.pingOpacity);
     expect(at(0.5).sizeScale).toBeCloseTo(1 + (style.glow.pingScale - 1) / 2);
-    expect(at(0.5).opacity).toBeCloseTo(0.5);
+    expect(at(0.5).opacity).toBeCloseTo(style.glow.pingOpacity / 2);
     expect(at(0.99).opacity).toBeLessThan(0.05);
     expect(at(0.99).sizeScale).toBeCloseTo(style.glow.pingScale, 1);
     // Only the ping layer is cloned: the steady glows keep their opacity.
@@ -549,5 +551,48 @@ describe("the ring glow on the dark and satellite maps", () => {
   it("pingLook spreads from 1× to pingScale× while fading from 1 to 0", () => {
     expect(pingLook(BUNDLED_STYLE, 0)).toEqual({ sizeScale: 1, opacity: 1 });
     expect(pingLook(BUNDLED_STYLE, 1)).toEqual({ sizeScale: BUNDLED_STYLE.glow.pingScale, opacity: 0 });
+  });
+  it("pingLook starts at pingOpacity and fades to nothing; the light style starts at 1, dark and satellite lower", () => {
+    const style = setIn(BUNDLED_STYLE, "glow.pingOpacity", 0.6);
+    expect(pingLook(style, 0).opacity).toBeCloseTo(0.6);
+    expect(pingLook(style, 0.5).opacity).toBeCloseTo(0.3);
+    expect(pingLook(style, 1).opacity).toBe(0);
+    expect(BUNDLED_STYLE.glow.pingOpacity).toBe(1);
+    for (const part of ["dark", "satellite"] as const) expect(withBasemap(BUNDLED_STYLE, part).glow.pingOpacity).toBeCloseTo(0.6);
+  });
+  it("the softer dark and satellite glow: rings 2 and 1.5 px, halo about half, ping 1.4×; light unchanged", () => {
+    for (const part of ["dark", "satellite"] as const) {
+      const g = withBasemap(BUNDLED_STYLE, part).glow;
+      expect([g.critical.ringWidth, g.high.ringWidth, g.critical.strength, g.high.strength, g.pingScale]).toEqual([2, 1.5, 0.45, 0.35, 1.4]);
+    }
+    expect(BUNDLED_STYLE.glow.pingScale).toBe(1.8);
+    expect(BUNDLED_STYLE.glow.critical.strength).toBe(0.85);
+  });
+  it("the ticket story offers every glow setting of the dark and satellite part, in its own group, showing the value that map has", () => {
+    const types = argTypesOf(TICKET_CONTROLS) as Record<string, { table: { category: string } }>;
+    const args = defaultArgs(types);
+    for (const part of ["dark", "satellite"] as const) {
+      for (const path of ["tokens.glow.critical", "tokens.glow.high", "glow.critical.ringWidth", "glow.critical.size", "glow.critical.strength", "glow.critical.ping", "glow.high.ringWidth", "glow.high.size", "glow.high.strength", "glow.high.ping", "glow.ringGap", "glow.keylineWidth", "glow.keylineColor", "glow.pingScale", "glow.pingOpacity", "glow.pulsePeriod", "glow.minOpacity", "glow.clusters"]) {
+        const name = `${part}__${path.replace(/\./g, "__")}`;
+        expect(types[name]?.table.category, name).toBe(part);
+        expect(args[name], name).toEqual(getIn(withBasemap(BUNDLED_STYLE, part), path));
+      }
+    }
+    expect(types.glow__ringGap.table.category).toBe("light");
+    // The dark part does not name ringGap: the control shows the inherited value.
+    expect(args.dark__glow__ringGap).toBe(BUNDLED_STYLE.glow.ringGap);
+  });
+  it("moving a dark glow control writes only that key into the dark part; the others and the light style stay", () => {
+    const types = argTypesOf(TICKET_CONTROLS);
+    const initial = defaultArgs(types);
+    const moved = withControls(BUNDLED_STYLE, { ...initial, dark__glow__critical__ringWidth: 4, dark__glow__ringGap: 5 }, initial);
+    expect(getIn(moved, "dark.glow.critical.ringWidth")).toBe(4);
+    // A key the part did not name is written into it once moved.
+    expect(getIn(moved, "dark.glow.ringGap")).toBe(5);
+    expect(moved.glow).toEqual(BUNDLED_STYLE.glow);
+    expect(moved.satellite).toEqual(BUNDLED_STYLE.satellite);
+    expect(getIn(moved, "dark.glow.critical.size")).toBe(getIn(BUNDLED_STYLE, "dark.glow.critical.size"));
+    // Nothing moved, nothing written.
+    expect(withControls(BUNDLED_STYLE, initial, initial)).toEqual(BUNDLED_STYLE);
   });
 });

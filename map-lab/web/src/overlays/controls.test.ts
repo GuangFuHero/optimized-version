@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_PATHS, CONTROLS, applyEdits, controlsFor, hasEdits } from "./controls.ts";
+import { ALL_PATHS, CONTROLS, TICKET_CONTROLS, applyEdits, controlsFor, hasEdits } from "./controls.ts";
 import { BUNDLED_STYLE, getIn, setIn, withBasemap } from "./index.ts";
 import { COMPONENTS } from "./scene.ts";
 import { argName, argTypesOf } from "./stories/stage.tsx";
@@ -13,14 +13,14 @@ describe("one list of controls for the stories and the panel", () => {
   const stories = { areas, ticket, station, building, cells };
   it.each(Object.entries(stories))("the %s story's controls are the shared list plus its sample ones", (kind, meta) => {
     const keys = Object.keys(meta.argTypes ?? {});
-    const shared = CONTROLS[kind as keyof typeof CONTROLS].map((c) => argName(c.path));
+    const shared = (kind === "ticket" ? TICKET_CONTROLS : CONTROLS[kind as keyof typeof CONTROLS]).map((c) => argName(c.path));
     expect(keys.filter((k) => !k.startsWith("sample__"))).toEqual(shared);
   });
   it("every path of every list is a value in the saved style, so a control always has something to show", () => {
     for (const path of ALL_PATHS) expect(getIn(BUNDLED_STYLE, path), path).not.toBeUndefined();
   });
   it("a number control keeps its range in the story's control", () => {
-    expect(argTypesOf([CONTROLS.areas.find((c) => c.path === "area.team.fadeEnd")!])).toEqual({ area__team__fadeEnd: { name: "area.team.fadeEnd", control: { type: "number", min: 0, max: 1, step: 0.01 } } });
+    expect(argTypesOf([CONTROLS.areas.find((c) => c.path === "area.team.fadeEnd")!])).toEqual({ area__team__fadeEnd: { name: "area.team.fadeEnd", table: { category: "light" }, control: { type: "number", min: 0, max: 1, step: 0.01 } } });
   });
   it("the areas list has each kind's fillAlpha, fadeStart and fadeEnd and the hazard's fillAlpha", () => {
     const paths = CONTROLS.areas.map((c) => c.path);
