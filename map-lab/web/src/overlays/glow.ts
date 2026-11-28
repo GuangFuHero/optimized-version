@@ -1,7 +1,7 @@
-import { icons, type PinItem } from "./points.ts";
+import { icons, pinReach, type PinItem } from "./points.ts";
 import { sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
-import type { ClusterItem } from "./clusters.ts";
+import { clusterDiameter, type ClusterItem } from "./clusters.ts";
 
 /** A halo behind an urgent ticket's pin (and a cluster holding an urgent ticket): a soft ring of `glow.color`, `glow.size` px wide around the disc, fading out. */
 function halo(radius: number, centreAboveAnchor: number, style: OverlayStyle) {
@@ -20,14 +20,13 @@ export function glowOpacity(style: OverlayStyle, phase: number) {
 
 /** The glows, drawn under the pins and clusters they belong to, in one layer that is not pickable. */
 export function glowLayer(pins: PinItem[], clusters: ClusterItem[], style: OverlayStyle) {
-  const { pin, cluster, glow } = style;
-  const pinGlows = pins.filter((p) => p.kind === "ticket-urgent").map((p) => ({ position: p.position, radius: pin.size / 2, above: pin.anchorY - pin.size / 2 }));
+  const { pin, glow } = style;
+  const pinGlows = pins.filter((p) => p.kind === "ticket-urgent").map((p) => ({ position: p.position, radius: pinReach(p, style), above: pin.anchorY - pin.size / 2 }));
   const clusterGlows = glow.clusters
     ? clusters
         .filter((c) => c.urgent)
         .map((c) => {
-          const size = c.count < 10 ? "small" : c.count < 100 ? "medium" : "large";
-          return { position: c.position, radius: (c.tone === "solid" ? cluster.solid.sizes[size] : cluster.sizes[size].diameter) / 2, above: 0 };
+          return { position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 };
         })
     : [];
   return icons("overlay-glow", [...pinGlows, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);

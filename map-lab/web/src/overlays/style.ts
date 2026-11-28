@@ -25,7 +25,7 @@ export async function saveOverlayStyle(style: OverlayStyle): Promise<void> {
   if (!response.ok) throw new Error(`saving the overlay style failed: ${response.status}`);
 }
 
-/** A copy of `style` with the value at a dotted path (`pin.label.textSize`) replaced. */
+/** A copy of `style` with the value at a dotted path (`pin.size`) replaced. */
 export function setIn<T>(style: T, path: string, value: unknown): T {
   const [head, ...rest] = path.split(".");
   const current = style as Record<string, unknown>;

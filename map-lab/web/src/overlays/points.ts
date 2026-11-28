@@ -9,8 +9,6 @@ export interface PinItem {
   /** The scene item it stands for, which picking gives back. */
   id?: string;
   position: LngLat;
-  /** The title the pin's tooltip opens with (the pin itself carries no text). */
-  label: string;
   /** What hovering or tapping the pin says. */
   tip?: Tip;
   kind: "ticket-urgent" | "ticket-in-progress" | "station";
@@ -22,7 +20,6 @@ export interface BuildingItem {
   /** The scene item it stands for, which picking gives back. */
   id?: string;
   position: LngLat;
-  label: string;
   tip?: Tip;
   /** Open tickets in the building; the card shows the count only when it is above 0. */
   tickets: number;
@@ -63,6 +60,12 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
     pickable,
   });
 }
+
+/** How far a round pin's drawing reaches from its centre: its radius, or with the selection ring (scaled up with the pin) the ring's outer edge. */
+export const pinReach = (item: { selected?: boolean }, style: OverlayStyle) => {
+  const { size, selected } = style.pin;
+  return item.selected ? (size / 2 + 3.5 + selected.outlineWidth / 2) * selected.scale : size / 2;
+};
 
 /** Round pin (a ticket's or a station's): the site's marker. It carries no text; its name and status are in its tooltip. */
 export function pinLayers(items: PinItem[], style: OverlayStyle) {

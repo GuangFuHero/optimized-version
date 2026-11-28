@@ -26,9 +26,6 @@ export function textWidth(text: string, size: number, weight = 400) {
   return Math.ceil(width);
 }
 
-/** How many pixels the drawing of `sprite` reaches above the point it stands on (its anchor, less the room around the drawing). */
-export const spriteLift = (s: Sprite) => s.anchorY / RASTER - PAD;
-
 /**
  * Wraps drawing `content` (in a `width` × `height` box, origin top left) as an icon whose anchor is the box point (`ax`, `ay`).
  * `shadow` adds the app's soft drop shadow under everything drawn.

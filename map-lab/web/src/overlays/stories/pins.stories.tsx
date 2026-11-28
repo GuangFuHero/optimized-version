@@ -44,8 +44,7 @@ export const Pins: StoryObj = {
       data={(at, s) => {
         const data = SAMPLES.pins(at);
         const first = data.pins!.find((p) => p.kind === "ticket-urgent")!;
-        first.label = String(s["sample.label"]);
-        first.tip = { ...first.tip!, title: first.label };
+        first.tip = { ...first.tip!, title: String(s["sample.label"]) };
         data.buildings![0].tickets = Number(s["sample.tickets"]);
         data.buildings![0].tip = { ...data.buildings![0].tip!, lines: [`${data.buildings![0].tickets} 件`] };
         return data;

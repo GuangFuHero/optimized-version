@@ -1,5 +1,7 @@
 import type { OverlayData } from "./index.ts";
-import { spriteLift, type Sprite } from "./sprite.ts";
+import { clusterDiameter } from "./clusters.ts";
+import { pinReach } from "./points.ts";
+import type { OverlayStyle } from "./style.ts";
 
 /** What a hover or a tap on a pin, a building card or a cluster says: a title and a few lines under it. The same text in Storybook and map-lab. */
 export interface Tip {
@@ -25,26 +27,24 @@ export function clusterTip(count: number, titles: string[]): Tip {
   return { title: `${count} 張`, lines: count > shown.length ? [...shown, `…還有 ${count - shown.length} 張`] : shown };
 }
 
-/** The tip of a picked object: an icon's datum holds its item as `item`, and the item carries its `tip`. */
-export const tipOf = (object: unknown): Tip | null => (object as { item?: { tip?: Tip } } | null | undefined)?.item?.tip ?? null;
-
-/** Which item a tooltip is for: its id (or, for a cluster, its position) and how far above its point its drawing reaches. */
-export interface TipTarget {
-  key: string;
-  lift: number;
-}
+/** Which item a tooltip is for: its id (or, for a cluster, its position). */
 const keyOf = (item: { id?: string; position: [number, number] }) => item.id ?? item.position.join(",");
 
-/** The target of a picked object (an icon's datum: `{ item, sprite }`), or null when it has no tip. */
-export function tipTargetOf(object: unknown): TipTarget | null {
-  const o = object as { item?: { id?: string; position: [number, number]; tip?: Tip }; sprite?: Sprite } | null | undefined;
-  return o?.item?.tip && o.sprite ? { key: keyOf(o.item), lift: spriteLift(o.sprite) } : null;
-}
+/** The key of a picked object (an icon's datum holds its item as `item`), or null when the item has no tip. */
+export const tipTargetOf = (object: unknown): string | null => {
+  const item = (object as { item?: { id?: string; position: [number, number]; tip?: Tip } } | null | undefined)?.item;
+  return item?.tip ? keyOf(item) : null;
+};
 
-/** The tip and position of the item `target` names in the current `data`, or null when it is no longer there (moved away, deleted, merged into a cluster). */
-export function findTip(data: OverlayData, target: TipTarget | null): { tip: Tip; position: [number, number] } | null {
-  if (!target) return null;
-  const all = [...(data.pins ?? []), ...(data.teardrops ?? []), ...(data.buildings ?? []), ...(data.clusters ?? [])] as { id?: string; position: [number, number]; tip?: Tip }[];
-  const item = all.find((i) => keyOf(i) === target.key);
-  return item?.tip ? { tip: item.tip, position: item.position } : null;
+/** The tip and position of the item `key` names in the current `data`, and how far above its point its drawing reaches in `style`; null when it is no longer there (moved away, deleted, merged into a cluster). */
+export function findTip(data: OverlayData, key: string | null, style: OverlayStyle): { tip: Tip; position: [number, number]; lift: number } | null {
+  if (!key) return null;
+  const pin = (data.pins ?? []).find((i) => keyOf(i) === key);
+  if (pin?.tip) return { tip: pin.tip, position: pin.position, lift: pin.selected ? style.pin.anchorY - style.pin.size / 2 + pinReach(pin, style) : style.pin.anchorY };
+  const tear = (data.teardrops ?? []).find((i) => keyOf(i) === key);
+  if (tear?.tip) return { tip: tear.tip, position: tear.position, lift: style.teardrop.anchorY };
+  const card = (data.buildings ?? []).find((i) => keyOf(i) === key);
+  if (card?.tip) return { tip: card.tip, position: card.position, lift: style.building.anchorY };
+  const cluster = (data.clusters ?? []).find((i) => keyOf(i) === key);
+  return cluster?.tip ? { tip: cluster.tip, position: cluster.position, lift: clusterDiameter(cluster, style) / 2 } : null;
 }

@@ -2,6 +2,7 @@ import { latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 import { centreOf, coarseResolution, gridCells, GRID_CELL_CAP, guestResolution, isUrgent, zoomToH3Resolution } from "./h3.ts";
 import { completeItem, itemsToOverlayData, type SceneItem } from "./scene.ts";
+import { BUNDLED_STYLE, setIn } from "./style.ts";
 import { findTip, tipTargetOf, TIP_MAX_TITLES } from "./tooltip.ts";
 
 describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => {
@@ -134,21 +135,32 @@ describe("the H3 grid over the view", () => {
 
 describe("the tooltip is looked up in the current data", () => {
   const list = [ticket("a", "pin-ticket-urgent", 0, 0, "甲"), ticket("far", "pin-ticket-in-progress", 0.05, 0, "遠")];
-  const target = (data: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: data.pins!.find((p) => p.id === id), sprite: { anchorY: 100, size: 1 } });
+  const data = (items: SceneItem[], zoom: number, extra = {}) => itemsToOverlayData(items, { zoom, ...extra });
+  const key = (d: ReturnType<typeof itemsToOverlayData>, id: string) => tipTargetOf({ item: d.pins!.find((p) => p.id === id) })!;
   it("follows the item when it moves and is gone when the item is deleted", () => {
-    const before = itemsToOverlayData(list, { zoom: 18 });
-    const t = target(before, "far");
-    expect(findTip(before, t)!.tip.title).toBe("遠");
-    const moved = itemsToOverlayData([list[0], { ...list[1], position: [GUANGFU.lng + 0.1, GUANGFU.lat] }], { zoom: 18 });
-    expect(findTip(moved, t)!.position).toEqual([GUANGFU.lng + 0.1, GUANGFU.lat]);
-    expect(findTip(itemsToOverlayData([list[0]], { zoom: 18 }), t)).toBeNull();
+    const t = key(data(list, 18), "far");
+    expect(findTip(data(list, 18), t, BUNDLED_STYLE)!.tip.title).toBe("遠");
+    const moved = data([list[0], { ...list[1], position: [GUANGFU.lng + 0.1, GUANGFU.lat] }], 18);
+    expect(findTip(moved, t, BUNDLED_STYLE)!.position).toEqual([GUANGFU.lng + 0.1, GUANGFU.lat]);
+    expect(findTip(data([list[0]], 18), t, BUNDLED_STYLE)).toBeNull();
   });
   it("follows a guest pin to the centre of another cell when the zoom changes, and is gone once it joins a cluster", () => {
-    const t = target(itemsToOverlayData(list, { zoom: 22, guestView: true }), "far");
-    expect(findTip(itemsToOverlayData(list, { zoom: 6, guestView: true }), t)).toBeNull();
-    expect(findTip(itemsToOverlayData(list, { zoom: 14, guestView: true }), t)!.position).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng + 0.05, guestResolution(14))));
+    const t = key(data(list, 22, { guestView: true }), "far");
+    expect(findTip(data(list, 6, { guestView: true }), t, BUNDLED_STYLE)).toBeNull();
+    expect(findTip(data(list, 14, { guestView: true }), t, BUNDLED_STYLE)!.position).toEqual(centreOf(latLngToCell(GUANGFU.lat, GUANGFU.lng + 0.05, guestResolution(14))));
   });
-  it("sits above the drawing: a sprite's lift is its anchor above the point, less the room around it", () => {
-    expect(target(itemsToOverlayData(list, { zoom: 18 }), "a")!.lift).toBe(40);
+  it("a cluster's key is its position: gone when the cluster is, found again only by whatever stands there", () => {
+    const pair = [list[0], ticket("b", "pin-ticket-in-progress", 0.0001, 0, "乙")];
+    const cluster = data(pair, 18).clusters![0];
+    expect(findTip(data(pair, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)!.tip.title).toBe("2 張");
+    expect(findTip(data(list, 18), tipTargetOf({ item: cluster }), BUNDLED_STYLE)).toBeNull();
+  });
+  it("sits above the drawing, read from the style as it is now: higher for a selected pin, a card, a big cluster", () => {
+    const d = data(list, 18, { selectedId: "far" });
+    const lift = (style: typeof BUNDLED_STYLE) => findTip(d, key(d, "far"), style)!.lift;
+    expect(lift(BUNDLED_STYLE)).toBeGreaterThan(BUNDLED_STYLE.pin.anchorY);
+    expect(lift(setIn(BUNDLED_STYLE, "pin.anchorY", 60))).toBeGreaterThan(lift(BUNDLED_STYLE));
+    const plain = data(list, 18);
+    expect(findTip(plain, key(plain, "a"), BUNDLED_STYLE)!.lift).toBe(BUNDLED_STYLE.pin.anchorY);
   });
 });

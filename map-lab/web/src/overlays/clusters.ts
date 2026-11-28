@@ -14,13 +14,19 @@ export interface ClusterItem {
   tip?: Tip;
 }
 
+/** A cluster disc's diameter in pixels. */
+export function clusterDiameter(item: ClusterItem, style: OverlayStyle) {
+  const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
+  return item.tone === "solid" ? style.cluster.solid.sizes[size] : style.cluster.sizes[size].diameter;
+}
+
 /** Cluster discs with their count: a gradient in a white ring in three sizes, or the admin's flat one. */
 export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
   const c = style.cluster;
   const spriteOf = (item: ClusterItem) => {
     const size = item.count < 10 ? "small" : item.count < 100 ? "medium" : "large";
     const solid = item.tone === "solid";
-    const diameter = solid ? c.solid.sizes[size] : c.sizes[size].diameter;
+    const diameter = clusterDiameter(item, style);
     const textSize = solid ? (item.count >= 100 ? c.solid.denseTextSize : c.solid.textSize) : c.sizes[size].textSize;
     const tone = item.tone === "solid" ? undefined : c[item.tone];
     const fill = tone ? "url(#g)" : c.solid.fill;

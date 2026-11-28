@@ -193,9 +193,9 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   const of = (prefix: string) => points.filter((i) => i.component.startsWith(prefix));
   return {
     clusters,
-    pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, label: i.label ?? "", tip: tipFor(i), kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
+    pins: of("pin-").map((i): PinItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(4) as PinItem["kind"], stationType: i.stationType, selected: picked(i) })),
     teardrops: of("teardrop-").map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), shape: i.component.slice(9) as TeardropItem["shape"], color: i.color ?? "", stationType: i.stationType, selected: picked(i) })),
-    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, label: i.label ?? "", tip: tipFor(i), tickets: i.tickets ?? 0 })),
+    buildings: shown.filter((i) => i.component === "building").map((i): BuildingItem => ({ id: i.id, position: i.position, tip: tipFor(i), tickets: i.tickets ?? 0 })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))

@@ -132,6 +132,13 @@ describe("the urgent glow", () => {
     expect(big.size).toBeGreaterThan(small.size);
     expect(decoded(big.url)).toContain("#00FF00");
   });
+  it("surrounds a selected pin's ring, which is bigger than the pin", () => {
+    const radius = (selected: boolean) => {
+      const sample = { pins: [{ position: [0, 0] as [number, number], kind: "ticket-urgent" as const, selected }] };
+      return glowData(createOverlayLayers(sample, BUNDLED_STYLE))[0].sprite.size;
+    };
+    expect(radius(true)).toBeGreaterThan(radius(false));
+  });
   it("is steady without the pulse and between glow.minOpacity and 1 with it", () => {
     expect(glowOpacity(BUNDLED_STYLE, 0.3)).toBe(1);
     const pulsing = setIn(BUNDLED_STYLE, "glow.pulse", true);
