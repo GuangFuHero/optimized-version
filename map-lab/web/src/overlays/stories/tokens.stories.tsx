@@ -101,7 +101,7 @@ function Tokens() {
               <b>light</b>
               <b>dark</b>
               {mine.map((l) => (
-                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => (edit(`dark.${l.path}`, v), setDarkEdited((now) => [...now, l.path]))} />
+                <Row key={l.path} path={l.path} light={l.value} dark={getIn(withDark(style), l.path) as string | number} onLight={(v) => edit(l.path, v)} onDark={(v) => (edit(`dark.${l.path}`, v), setDarkEdited((now) => (now.includes(l.path) ? now : [...now, l.path])))} />
               ))}
             </div>
           </section>

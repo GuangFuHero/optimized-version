@@ -404,7 +404,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_overlay_style")
     async def set_overlay_style(path: str, value: Any) -> str:
-        """Sets one value of the overlay style file by its dotted path, e.g. `teardrop.drop.size` = 30 or `tokens.kind.ticket` = "#FF8800" (the colour of the ticket icon and of its clusters; `tokens.shadow.ticket` is the shadow under them). The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
+        """Sets one value of the overlay style file by its dotted path, e.g. `teardrop.drop.size` = 30 or `tokens.kind.ticket` = "#FF8800" (the colour of the ticket icon and of its clusters; `tokens.shadow.ticket` is the shadow under them). The path must exist (a `dark.` path, a setting of the dark map such as `dark.tokens.kind.ticket`, must already be in the file's `dark` part: `dark.teardrop.outlineWidth` is not, so this tool cannot set it; map-lab's panel and the Design tokens page can) and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
         data = (await lab.request("GET", "/overlays/app")).json()
         node = data
         *parents, last = path.split(".")

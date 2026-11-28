@@ -53,6 +53,9 @@ interface Props {
   description?: string;
 }
 
+/** The sentence the icon stories end their description with: on a dark crop the controls, which edit the light settings, do not move a setting the dark part names. */
+export const DARK_NOTE = ` On the dark crop (the dark backdrop, and the dark part of "all") a control whose setting the style's dark part also names (the rings, the glow sizes, the kind colours) does not move anything, because the controls edit the light settings: tune the dark values on the Design tokens page and, with the dark style active, in map-lab's panel.`;
+
 /** The backdrops "all" shows side by side. */
 const ALL_BACKDROPS = ["light", "dark", "satellite"];
 
