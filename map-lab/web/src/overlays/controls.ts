@@ -50,6 +50,7 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     color("tokens.clusterText"),
     number("teardrop.drop.size", 16, 44),
     number("teardrop.ringWidth", 0, 6, 0.5),
+    number("teardrop.outlineWidth", 0, 6, 0.5),
     number("teardrop.selectedScale", 1, 1.6, 0.01),
     number("glow.size", 0, 30),
     alpha("glow.strength"),

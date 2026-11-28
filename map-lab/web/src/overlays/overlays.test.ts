@@ -55,6 +55,15 @@ describe("the controls change the built layers", () => {
       expect(decoded(sprites(layers)[0].url), kind).toContain("#00FF00");
     }
   });
+  it("a waiting ticket is a filled drop with a light icon, one in progress a light drop outlined in the ticket colour with the icon in it", () => {
+    const svg = (kind: "ticket-urgent" | "ticket-in-progress") => decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind }] }, BUNDLED_STYLE))[0].url);
+    const { ticket } = BUNDLED_STYLE.tokens.kind;
+    const light = BUNDLED_STYLE.tokens.onKind.ticket;
+    expect(svg("ticket-urgent")).toMatch(new RegExp(`<path d="M [^"]*" fill="${ticket}" stroke="${light}"`));
+    expect(svg("ticket-urgent")).toContain(`fill="${light}"/>`);
+    expect(svg("ticket-in-progress")).toMatch(new RegExp(`<path d="M [^"]*" fill="${light}" stroke="${ticket}" stroke-width="${BUNDLED_STYLE.teardrop.outlineWidth}"`));
+    expect(svg("ticket-in-progress")).toContain(`fill="${ticket}"/>`);
+  });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
     const item = { position: [0, 0] as [number, number], kind: "ticket-urgent" as const };
     const reach = (style: typeof BUNDLED_STYLE, selected = false) => teardropGeometry({ ...item, selected }, style).reach;
