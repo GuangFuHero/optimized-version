@@ -5,7 +5,8 @@
       "kind": "ticket",
       "about": "A ticket that is waiting (待處理, 已指派): a drop filled with the ticket colour, with a burst; urgent when it glows.",
       "fields": [
-        "label"
+        "label",
+        "task_type"
       ]
     },
     {
@@ -13,7 +14,8 @@
       "kind": "ticket",
       "about": "A ticket in progress (處理中): a light drop outlined in the ticket colour, with a burst.",
       "fields": [
-        "label"
+        "label",
+        "task_type"
       ]
     },
     {
@@ -99,5 +101,11 @@
     "power",
     "cellular",
     "other"
+  ],
+  "task_types": [
+    "rescue",
+    "supply",
+    "medical",
+    "hr"
   ]
 }

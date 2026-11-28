@@ -72,10 +72,10 @@ export const SAMPLES = {
   ticket: (at: At): SampleData => {
     const t = (id: string, component: Spec["component"], x: number, y: number, caption: string, extra: Partial<Spec> = {}): Spec => ({ id, component, x, y, label: "三樓需要輪椅協助", caption, ...extra });
     const states = drops(at, [
-      t("a", "teardrop-ticket-urgent", -330, -150, "waiting (glows)"),
-      t("b", "teardrop-ticket-in-progress", -165, -150, "in progress", { label: "清運淤泥" }),
-      t("c", "teardrop-ticket-urgent", 0, -150, "waiting, selected", { selected: true }),
-      t("d", "teardrop-ticket-in-progress", 165, -150, "in progress, selected", { label: "清運淤泥", selected: true }),
+      t("a", "teardrop-ticket-urgent", -330, -150, "waiting · rescue (glows)", { fields: { taskType: "rescue" } }),
+      t("b", "teardrop-ticket-in-progress", -165, -150, "in progress · supply", { label: "清運淤泥", fields: { taskType: "supply" } }),
+      t("c", "teardrop-ticket-urgent", 0, -150, "waiting · medical, selected", { selected: true, fields: { taskType: "medical" } }),
+      t("d", "teardrop-ticket-in-progress", 165, -150, "in progress · hr, selected", { label: "清運淤泥", selected: true, fields: { taskType: "hr" } }),
       t("e", "teardrop-ticket-in-progress", 330, -150, "dimmed (done)", { label: "清運淤泥", dimmed: true }),
       t("h", "teardrop-ticket-urgent", -300, 30, "hover or tap: the tooltip"),
     ]);

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
+import { TICKET_GLYPHS } from "./glyphs.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
 import { mix, rgba } from "./style.ts";
@@ -63,6 +64,14 @@ describe("the controls change the built layers", () => {
     expect(svg("ticket-urgent")).toContain(`fill="${light}"/>`);
     expect(svg("ticket-in-progress")).toMatch(new RegExp(`<path d="M [^"]*" fill="${light}" stroke="${ticket}" stroke-width="${BUNDLED_STYLE.teardrop.outlineWidth}"`));
     expect(svg("ticket-in-progress")).toContain(`fill="${ticket}"/>`);
+  });
+  it("a ticket carries its type's icon, each different, and the burst when it has no type", () => {
+    const icon = (taskType?: string) => decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "ticket-urgent", taskType }] }, BUNDLED_STYLE))[0].url);
+    const types = ["rescue", "supply", "medical", "hr"];
+    for (const type of types) expect(icon(type), type).toContain(TICKET_GLYPHS[`ticket-${type}`]);
+    expect(new Set(types.map(icon)).size).toBe(4);
+    expect(icon()).toContain("M16.8 25V20.8");
+    for (const type of types) expect(icon(type)).not.toContain("M16.8 25V20.8");
   });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
     const item = { position: [0, 0] as [number, number], kind: "ticket-urgent" as const };

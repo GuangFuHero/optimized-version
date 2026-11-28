@@ -34,6 +34,8 @@ export interface SceneItem {
   label?: string;
   tickets?: number;
   stationType?: string;
+  /** A ticket's type: rescue, supply, medical or hr. */
+  taskType?: string;
   count?: number;
   urgent?: boolean;
   polygon?: LngLat[];
@@ -212,7 +214,7 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
     // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
     clusters: separateClusters(clusters, zoom, (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE), options.guestView ? "ticket" : undefined),
-    teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, count: i.tickets, selected: picked(i) })),
+    teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, taskType: i.taskType, count: i.tickets, selected: picked(i) })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))

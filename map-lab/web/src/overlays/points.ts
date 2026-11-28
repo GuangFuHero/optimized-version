@@ -1,4 +1,5 @@
 import { IconLayer } from "@deck.gl/layers";
+import { TICKET_GLYPHS } from "./glyphs.ts";
 import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
@@ -15,6 +16,8 @@ export interface TeardropItem {
   kind: "ticket-urgent" | "ticket-in-progress" | "station" | "building";
   /** A station's type, which picks its icon. */
   stationType?: string;
+  /** A ticket's type (rescue, supply, medical or hr), which picks its icon; none draws the burst. */
+  taskType?: string;
   /** A building's open tickets: its count badge. */
   count?: number;
   selected?: boolean;
@@ -90,9 +93,8 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     const waiting = name === "ticket-urgent";
     const [dropFill, inkColour] = waiting ? [fill, onFill] : [onFill, fill];
     const edge = waiting ? ring : `stroke="${fill}" stroke-width="${t.outlineWidth}"`;
-    body =
-      `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${dropFill}" ${edge}/></g>` +
-      `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
+    const icon = `ticket-${item.taskType}` in TICKET_GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - 7, centreY - 7, 14, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
+    body = `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${dropFill}" ${edge}/></g>${icon}`;
   } else {
     const { size, radius } = kind === "station" ? t.station : t.square;
     const x = MIDDLE - size / 2;
@@ -119,7 +121,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
 /** The path of the teardrop: a circle with its lower-left corner square, to be rotated -45° so the point faces down. */
 const dropPath = (r: number) => `M ${-r} ${r} L ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0 A ${r} ${r} 0 0 1 0 ${r} Z`;
 
-/** Tickets, stations and buildings, with the dimmed and selected states. A waiting ticket is a filled drop and one in progress an outlined one, each with its icon (a burst), a building its count when `building.showCount` is on. */
+/** Tickets, stations and buildings, with the dimmed and selected states. A waiting ticket is a filled drop and one in progress an outlined one, each with its type's icon (a burst when it has none), a building its count when `building.showCount` is on. */
 export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
   return [icons("overlay-teardrops", items, (item) => teardropSprite(item, style))];
 }
