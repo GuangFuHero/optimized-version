@@ -48,6 +48,9 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
 const BOX = 42;
 /** How far a count badge overlaps the top edge of its square, in pixels. */
 const BADGE_OVERLAP = 2;
+
+/** Whether a building has its count badge: `building.showCount` is on and it has open tickets. The drawing and the reach (tooltip, glow) both ask this. */
+const showsBadge = (item: TeardropItem, style: OverlayStyle) => item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0;
 const MIDDLE = BOX / 2;
 
 /**
@@ -64,7 +67,7 @@ export function teardropGeometry(item: TeardropItem, style: OverlayStyle) {
   }
   const half = (item.kind === "station" ? t.station.size : t.square.size) / 2;
   // The badge stands on the square's top edge and reaches its height less its overlap above it; the selection ring is 6 px out.
-  const badge = item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0 ? half + t.badge.height - BADGE_OVERLAP : 0;
+  const badge = showsBadge(item, style) ? half + t.badge.height - BADGE_OVERLAP : 0;
   return { centre: t.anchorY - MIDDLE, reach: Math.max(item.selected ? half + 6 : half, badge) * scale };
 }
 
@@ -97,7 +100,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     const outline = selection(`<rect x="${x - 4.5}" y="${y - 4.5}" width="${size + 9}" height="${size + 9}" rx="${radius + 4.5}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`);
     const count = item.count ?? 0;
     let badge = "";
-    if (kind === "building" && style.building.showCount && count > 0) {
+    if (showsBadge(item, style)) {
       const b = t.badge;
       const w = Math.max(b.height, textWidth(String(count), b.textSize, b.weight) + 8);
       const [bx, by] = [x + size - w / 2 - 2, y - b.height / 2 + BADGE_OVERLAP];
