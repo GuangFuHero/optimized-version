@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GLOW_LEVELS } from "./h3.ts";
 import type { OverlayStyle } from "./style.ts";
 
 /** How often the pulse is redrawn: eight times a second is smooth for a slow glow and light for the page. */
@@ -10,7 +11,7 @@ const PULSE_TICK_MS = 125;
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);
-  const pulse = !!(style?.glow.critical.pulse || style?.glow.high.pulse);
+  const pulse = GLOW_LEVELS.some((level) => style?.glow[level].pulse);
   const period = style?.glow.pulsePeriod ?? 2.5;
   useEffect(() => {
     if (!pulse) {
