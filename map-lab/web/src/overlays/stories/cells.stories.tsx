@@ -3,8 +3,7 @@ import { SAMPLES } from "../samples.ts";
 import { alpha, color, defaultArgs, number, Stage, text } from "./stage.tsx";
 
 const controls: ArgTypes = {
-  ...color("cell.normal.fill"),
-  ...color("cell.normal.edge"),
+  ...color("tokens.kind.ticket"),
   ...color("cell.urgent.fill"),
   ...color("cell.urgent.edge"),
   ...alpha("cell.fillAlpha"),

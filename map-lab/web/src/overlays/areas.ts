@@ -34,6 +34,8 @@ function fadeImage(polygon: [number, number][], start: number) {
   const mine = images.get(polygon)!;
   if (!mine.has(start)) {
     const fade = fadeField(polygon, start);
+    // An outline with no inside (its corners dragged onto one point) has no fill to draw; that is remembered too, so it is not worked out again.
+    if (!fade) return mine.set(start, null).get(start) as null;
     const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
     fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
     let image: unknown = { data: pixels, width: fade.width, height: fade.height };
@@ -45,7 +47,7 @@ function fadeImage(polygon: [number, number][], start: number) {
     }
     mine.set(start, { image, bounds: fade.bounds });
   }
-  return mine.get(start) as { image: never; bounds: [number, number, number, number] };
+  return mine.get(start) as { image: never; bounds: [number, number, number, number] } | null;
 }
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
@@ -66,9 +68,11 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const zoneColor = (i: AreaItem) => (i.kind === "team" ? style.tokens.area.team : style.tokens.area.mark);
   const label = a.label;
   return [
-    ...zones.map((i, n) => {
+    ...zones.flatMap((i, n) => {
       const z = zoneStyle(i);
-      const { image, bounds } = fadeImage(i.polygon, z.fadeStart);
+      const faded = fadeImage(i.polygon, z.fadeStart);
+      if (!faded) return [];
+      const { image, bounds } = faded;
       return new BitmapLayer({
         id: `overlay-zone-fade-${i.id ?? n}`,
         image,

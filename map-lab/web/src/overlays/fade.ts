@@ -47,7 +47,7 @@ function inside(x: number, y: number, ring: LngLat[]) {
  * width and an L-shaped one along both of its arms, not to a single middle point. Distances are measured on the ground (longitude is scaled by the cosine of the latitude), and the
  * outline's pixels are partly covered, which keeps its edge smooth. A picture this small drawn bigger with linear filtering shows no steps; a thin area gets at least `MIN_SHORT` pixels across.
  */
-export function fadeField(polygon: LngLat[], start: number, size = FADE_SIZE): Fade {
+export function fadeField(polygon: LngLat[], start: number, size = FADE_SIZE): Fade | null {
   const ring = polygon.length > 1 && polygon[0][0] === polygon.at(-1)![0] && polygon[0][1] === polygon.at(-1)![1] ? polygon.slice(0, -1) : polygon;
   const lngs = ring.map((p) => p[0]);
   const lats = ring.map((p) => p[1]);
@@ -55,6 +55,8 @@ export function fadeField(polygon: LngLat[], start: number, size = FADE_SIZE): F
   const k = Math.cos((((south + north) / 2) * Math.PI) / 180);
   // The picture has a pixel of margin on every side; pixels are square on the ground.
   const [long, short] = [Math.max((east - west) * k, north - south), Math.min((east - west) * k, north - south)];
+  // An outline with no width or no height (fewer than three points, all on one point or one line) has no inside to fade.
+  if (ring.length < 3 || !(short > 0)) return null;
   const pixel = Math.max(Math.min(long / (size - 2), short / (MIN_SHORT - 2)), long / (MAX_LONG - 2));
   const width = Math.max(3, Math.ceil(((east - west) * k) / pixel) + 2);
   const height = Math.max(3, Math.ceil((north - south) / pixel) + 2);

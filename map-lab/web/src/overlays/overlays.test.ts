@@ -239,3 +239,17 @@ describe("a cluster's tooltip and the ticket colour elsewhere", () => {
     expect(at(true).centre).toBeCloseTo(at(false).centre * BUNDLED_STYLE.teardrop.selectedScale, 9);
   });
 });
+
+describe("an area with no inside", () => {
+  it("builds its layers without a fade picture, and does not work it out again", () => {
+    const empty: [number, number][] = [];
+    const items = [
+      { kind: "team" as const, label: "空", polygon: empty },
+      { kind: "mark" as const, label: "點", polygon: [[121.4, 23.6], [121.4, 23.6], [121.4, 23.6], [121.4, 23.6]] as [number, number][] },
+      { kind: "team" as const, label: "好", polygon: [[121.4, 23.6], [121.402, 23.6], [121.402, 23.602], [121.4, 23.602], [121.4, 23.6]] as [number, number][] },
+    ];
+    const ids = () => createOverlayLayers({ areas: items }, BUNDLED_STYLE).filter((l) => l.id.startsWith("overlay-zone-fade")).map((l) => l.id);
+    expect(ids()).toHaveLength(1);
+    expect(ids()).toHaveLength(1);
+  });
+});

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fadeField, fadeValue, type Fade } from "./fade.ts";
 
+const field = (...args: Parameters<typeof fadeField>) => fadeField(...args)!;
+
 describe("fadeValue", () => {
   it("is all of the fill up to the start, nothing at the deepest point, and a straight line between", () => {
     expect(fadeValue(0, 0.33)).toBe(1);
@@ -25,7 +27,7 @@ function at(fade: Fade, lng: number, lat: number) {
 const box = (w: number, s: number, e: number, n: number): [number, number][] => [[w, s], [e, s], [e, n], [w, n], [w, s]];
 
 describe("the fill of an area, from the outline to the deepest point", () => {
-  const square = fadeField(box(121.4, 23.6, 121.402, 23.602), 0.33);
+  const square = field(box(121.4, 23.6, 121.402, 23.602), 0.33);
   it("is the whole fill at the outline, still whole a third of the way in, and nothing at the middle", () => {
     expect(at(square, 121.4001, 23.601)).toBe(255);
     // A third of the way from the outline to the middle of this square is a sixth of its width in.
@@ -42,11 +44,11 @@ describe("the fill of an area, from the outline to the deepest point", () => {
     expect(at(square, 121.399, 23.601)).toBe(0);
   });
   it("starts fading at the edge when asked to: the first sixth is already thinner", () => {
-    const edge = fadeField(box(121.4, 23.6, 121.402, 23.602), 0);
+    const edge = field(box(121.4, 23.6, 121.402, 23.602), 0);
     expect(at(edge, 121.4 + 0.002 / 6, 23.601)).toBeLessThan(at(square, 121.4 + 0.002 / 6, 23.601) - 40);
   });
   it("fades a long thin area across its width, not to one middle point", () => {
-    const thin = fadeField(box(121.4, 23.6, 121.41, 23.601), 0.33);
+    const thin = field(box(121.4, 23.6, 121.41, 23.601), 0.33);
     // Along its middle line, far from both ends and from the middle of the whole area, it is as thin as in the middle.
     expect(at(thin, 121.4025, 23.6005)).toBeLessThan(10);
     expect(at(thin, 121.4075, 23.6005)).toBeLessThan(10);
@@ -55,7 +57,7 @@ describe("the fill of an area, from the outline to the deepest point", () => {
   });
   it("follows a concave shape: an L fades along both its arms, and the notch is empty", () => {
     const l: [number, number][] = [[121.4, 23.6], [121.404, 23.6], [121.404, 23.601], [121.401, 23.601], [121.401, 23.604], [121.4, 23.604], [121.4, 23.6]];
-    const fade = fadeField(l, 0.33);
+    const fade = field(l, 0.33);
     expect(at(fade, 121.4025, 23.6005)).toBeLessThan(90); // the middle of the horizontal arm
     expect(at(fade, 121.4005, 23.6025)).toBeLessThan(90); // the middle of the vertical arm
     expect(at(fade, 121.4025, 23.6001)).toBeGreaterThan(200); // at the horizontal arm's edge
@@ -63,14 +65,14 @@ describe("the fill of an area, from the outline to the deepest point", () => {
     expect(at(fade, 121.403, 23.603)).toBe(0); // in the notch of the L
   });
   it("takes a ring left open and a tiny one without trouble", () => {
-    expect(fadeField(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33).alpha.length).toBeGreaterThan(0);
-    expect(fadeField(box(121.4, 23.6, 121.40001, 23.60001), 0.33).alpha.length).toBeGreaterThan(0);
+    expect(field(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33).alpha.length).toBeGreaterThan(0);
+    expect(field(box(121.4, 23.6, 121.40001, 23.60001), 0.33).alpha.length).toBeGreaterThan(0);
   });
   it("is a picture whose edges are the grid's: square pixels on the ground, and an area's outline is where its fill ends", () => {
     const lat = 23.6;
     const k = Math.cos((lat * Math.PI) / 180);
     for (const [w, h] of [[0.002, 0.002], [0.0003, 0.002], [0.002, 0.00007]]) {
-      const fade = fadeField(box(121.4, lat, 121.4 + w, lat + h), 0.33);
+      const fade = field(box(121.4, lat, 121.4 + w, lat + h), 0.33);
       const [west, south, east, north] = fade.bounds;
       expect(((east - west) * k) / fade.width).toBeCloseTo((north - south) / fade.height, 9);
       // Just inside the west side it is whole (near it, when the area is thin), and just outside it nothing.
@@ -79,7 +81,7 @@ describe("the fill of an area, from the outline to the deepest point", () => {
     }
   });
   it("gives a long thin area (1 to 30) enough pixels across for a gradient, and still a bounded picture", () => {
-    const thin = fadeField(box(121.4, 23.6, 121.4 + 0.03, 23.6 + 0.001), 0.33);
+    const thin = field(box(121.4, 23.6, 121.4 + 0.03, 23.6 + 0.001), 0.33);
     expect(Math.min(thin.width, thin.height)).toBeGreaterThanOrEqual(24);
     expect(Math.max(thin.width, thin.height)).toBeLessThanOrEqual(768);
     const [w, s, e, n] = thin.bounds;
@@ -90,5 +92,11 @@ describe("the fill of an area, from the outline to the deepest point", () => {
     expect(new Set(across).size).toBeGreaterThan(8);
     expect(w).toBeLessThan(e);
     expect(s).toBeLessThan(n);
+  });
+  it("has no fade for an outline with no inside: no points, one point, corners dragged onto one point or one line", () => {
+    expect(fadeField([], 0.33)).toBeNull();
+    expect(fadeField([[121.4, 23.6]], 0.33)).toBeNull();
+    expect(fadeField(box(121.4, 23.6, 121.4, 23.6), 0.33)).toBeNull();
+    expect(fadeField([[121.4, 23.6], [121.41, 23.6], [121.42, 23.6], [121.4, 23.6]], 0.33)).toBeNull();
   });
 });

@@ -89,22 +89,23 @@ function defaultPolygon(position: LngLat, zoom: number): LngLat[] {
  * The components of earlier rounds (the round pins, the building card, the dot, the square and the drop) and the teardrop they became: a saved scene or an old tool call that
  * names one loads as the new one. A dot was a ticket, urgent unless its priority colour was low or medium; the old drop was a station's.
  */
-const LEGACY: Record<string, (item: SceneItem) => ComponentKey> = {
-  "pin-ticket-urgent": () => "teardrop-ticket-urgent",
-  "pin-ticket-in-progress": () => "teardrop-ticket-in-progress",
-  "pin-station": () => "teardrop-station",
-  building: () => "teardrop-building",
-  "teardrop-drop": () => "teardrop-station",
-  "teardrop-square": () => "teardrop-building",
-  "teardrop-dot": (item) => (/priority\.(low|medium)$/.test((item as { color?: string }).color ?? "") ? "teardrop-ticket-in-progress" : "teardrop-ticket-urgent"),
+const LEGACY: Record<string, ComponentKey> = {
+  "pin-ticket-urgent": "teardrop-ticket-urgent",
+  "pin-ticket-in-progress": "teardrop-ticket-in-progress",
+  "pin-station": "teardrop-station",
+  building: "teardrop-building",
+  "teardrop-drop": "teardrop-station",
+  "teardrop-square": "teardrop-building",
 };
 
 /** The item with an old component name replaced by its teardrop (and the teardrop colour it carried dropped: colours come from the kind now). */
 export function renameLegacy(item: SceneItem): SceneItem {
-  const rename = LEGACY[item.component];
-  if (!rename) return item;
-  const { color: _color, ...rest } = item as SceneItem & { color?: string };
-  return { ...rest, component: rename(item) };
+  const old = item as SceneItem & { color?: string };
+  // The dot is the one that depends on the item: urgent unless its priority colour was low or medium.
+  const component = old.component === ("teardrop-dot" as string) ? (/priority\.(low|medium)$/.test(old.color ?? "") ? "teardrop-ticket-in-progress" : "teardrop-ticket-urgent") : LEGACY[old.component];
+  if (!component) return item;
+  const { color: _color, ...rest } = old;
+  return { ...rest, component };
 }
 
 /** A placed item with what its component needs and the caller left out. */

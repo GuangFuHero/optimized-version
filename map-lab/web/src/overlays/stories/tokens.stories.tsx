@@ -11,27 +11,32 @@ function leaves(node: unknown, path = "tokens"): { path: string; value: string |
   return Object.entries(node as Record<string, unknown>).flatMap(([key, value]) => leaves(value, `${path}.${key}`));
 }
 
-const GROUPS: { title: string; note: string; prefix: string }[] = [
-  { title: "Kinds", note: "The colour of a ticket, a station and a building: the icon, and the disc of its clusters.", prefix: "tokens.kind." },
-  { title: "Text on a kind", note: "The icon's colour on its kind's colour.", prefix: "tokens.onKind." },
-  { title: "Urgent and selected", note: "Urgent is the glow of an urgent ticket and of a cluster holding one; selected is the ring of the picked item.", prefix: "tokens.urgent" },
-  { title: "", note: "", prefix: "tokens.selected" },
-  { title: "Dimmed and clusters", note: "dimmedAlpha fades a finished ticket; clusterTint is how far toward white the top of a cluster's gradient lies (0 is the kind's colour itself); clusterText is the count's colour.", prefix: "tokens.dimmedAlpha" },
-  { title: "", note: "", prefix: "tokens.cluster" },
-  { title: "Areas", note: "The stripes and edge of a 危險區 and the colours of a 責任區 and a 標示區.", prefix: "tokens.area." },
+/** The page's sections: the keys under `tokens` each holds, with a note. */
+const GROUPS: { title: string; note: string; keys: string[] }[] = [
+  { title: "Kinds", note: "The colour of a ticket, a station and a building: the icon, and the disc of its clusters.", keys: ["kind"] },
+  { title: "Text on a kind", note: "The icon's colour on its kind's colour.", keys: ["onKind"] },
+  { title: "Urgent and selected", note: "Urgent is the glow of an urgent ticket and of a cluster holding one; selected is the ring of the picked item.", keys: ["urgent", "selected"] },
+  { title: "Dimmed and clusters", note: "dimmedAlpha fades a finished ticket; clusterTint is how far toward white the top of a cluster's gradient lies (0 is the kind's colour itself); clusterText is the count's colour.", keys: ["dimmedAlpha", "clusterTint", "clusterText"] },
+  { title: "Areas", note: "The stripes and edge of a 危險區 and the colours of a 責任區 and a 標示區.", keys: ["area"] },
 ];
 
 /** Every colour of the design as a swatch with its name and value, editable, saved to overlays/app.json like the other settings. */
 function Tokens() {
   const [style, setStyle] = useState<OverlayStyle | null>(null);
   const [status, setStatus] = useState("");
-  useEffect(() => void loadOverlayStyle().then(setStyle), []);
+  // The tokens as they were when loaded or last saved: a save writes only the ones changed since.
+  const [base, setBase] = useState<{ path: string; value: string | number }[]>([]);
+  useEffect(() => void loadOverlayStyle().then((loaded) => (setStyle(loaded), setBase(leaves((loaded as unknown as { tokens: unknown }).tokens)))), []);
   if (!style) return <p>Loading…</p>;
   const all = leaves((style as unknown as { tokens: unknown }).tokens);
   const edit = (path: string, value: string | number) => setStyle((current) => setIn(current!, path, value));
   const save = async () => {
     try {
-      await saveOverlayStyle(style);
+      // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edited tokens go onto what is there now.
+      const latest = all.filter((l) => l.value !== base.find((b) => b.path === l.path)?.value).reduce((current, l) => setIn(current, l.path, l.value), await loadOverlayStyle(true));
+      await saveOverlayStyle(latest);
+      setStyle(latest);
+      setBase(leaves((latest as unknown as { tokens: unknown }).tokens));
       setStatus("Saved to overlays/app.json; map-lab reloads it.");
     } catch (error) {
       setStatus(String(error));
@@ -44,11 +49,11 @@ function Tokens() {
         <button onClick={save}>Save to overlays/app.json</button> {status}
       </p>
       {GROUPS.map((group) => {
-        const mine = all.filter((l) => (group.prefix.endsWith(".") ? l.path.startsWith(group.prefix) : l.path === group.prefix || l.path.startsWith(group.prefix + ".") || (group.prefix === "tokens.cluster" && l.path.startsWith("tokens.cluster"))));
+        const mine = all.filter((l) => group.keys.includes(l.path.split(".")[1]));
         return (
-          <section key={group.prefix}>
-            {group.title && <h3 style={{ margin: "18px 0 2px" }}>{group.title}</h3>}
-            {group.note && <p style={{ margin: "0 0 8px", color: "#475569" }}>{group.note}</p>}
+          <section key={group.title}>
+            <h3 style={{ margin: "18px 0 2px" }}>{group.title}</h3>
+            <p style={{ margin: "0 0 8px", color: "#475569" }}>{group.note}</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               {mine.map((l) => (
                 <label key={l.path} style={{ display: "flex", gap: 8, alignItems: "center", width: 300 }}>
