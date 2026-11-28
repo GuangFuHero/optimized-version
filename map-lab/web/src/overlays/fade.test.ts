@@ -66,4 +66,29 @@ describe("the fill of an area, from the outline to the deepest point", () => {
     expect(fadeField(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33).alpha.length).toBeGreaterThan(0);
     expect(fadeField(box(121.4, 23.6, 121.40001, 23.60001), 0.33).alpha.length).toBeGreaterThan(0);
   });
+  it("is a picture whose edges are the grid's: square pixels on the ground, and an area's outline is where its fill ends", () => {
+    const lat = 23.6;
+    const k = Math.cos((lat * Math.PI) / 180);
+    for (const [w, h] of [[0.002, 0.002], [0.0003, 0.002], [0.002, 0.00007]]) {
+      const fade = fadeField(box(121.4, lat, 121.4 + w, lat + h), 0.33);
+      const [west, south, east, north] = fade.bounds;
+      expect(((east - west) * k) / fade.width).toBeCloseTo((north - south) / fade.height, 9);
+      // Just inside the west side it is whole (near it, when the area is thin), and just outside it nothing.
+      expect(at(fade, 121.4 + w * 0.004, lat + h / 2), `${w} × ${h}`).toBeGreaterThan(90);
+      expect(at(fade, 121.4 - (east - west) / fade.width, lat + h / 2)).toBe(0);
+    }
+  });
+  it("gives a long thin area (1 to 30) enough pixels across for a gradient, and still a bounded picture", () => {
+    const thin = fadeField(box(121.4, 23.6, 121.4 + 0.03, 23.6 + 0.001), 0.33);
+    expect(Math.min(thin.width, thin.height)).toBeGreaterThanOrEqual(24);
+    expect(Math.max(thin.width, thin.height)).toBeLessThanOrEqual(768);
+    const [w, s, e, n] = thin.bounds;
+    const col = Math.floor(thin.width / 2);
+    // Across the width, from one long side to the middle line, the alpha steps down in many small steps, not one.
+    const across = Array.from({ length: thin.height }, (_, row) => thin.alpha[row * thin.width + col]).slice(0, Math.floor(thin.height / 2));
+    expect(across.some((a, i) => i > 0 && a < across[i - 1])).toBe(true);
+    expect(new Set(across).size).toBeGreaterThan(8);
+    expect(w).toBeLessThan(e);
+    expect(s).toBeLessThan(n);
+  });
 });

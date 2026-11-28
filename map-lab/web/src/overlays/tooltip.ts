@@ -27,8 +27,8 @@ export const TICKET_STATUS_WORD = { "ticket-urgent": "待處理", "ticket-in-pro
 /** The most ticket titles a cluster's tooltip lists; the rest are counted. */
 export const TIP_MAX_TITLES = 8;
 
-/** A cluster's tip: how many, and the titles of its first few members (the tickets of a same-cell stack in the guest view). */
-export const clusterTip = (count: number, titles: string[]): Tip => ({ head: `${count} 張`, titles: titles.slice(0, TIP_MAX_TITLES), more: count > Math.min(titles.length, TIP_MAX_TITLES) });
+/** A cluster's tip: how many (the app's units: 「N 張」 tickets, 「N 站」 stations, as in its admin lists), and the titles of its first few members (the tickets of a same-cell stack in the guest view). */
+export const clusterTip = (count: number, titles: string[], kind: "ticket" | "station" = "ticket"): Tip => ({ head: `${count} ${kind === "station" ? "站" : "張"}`, titles: titles.slice(0, TIP_MAX_TITLES), more: count > Math.min(titles.length, TIP_MAX_TITLES) });
 
 /** `text` cut to fit `max` pixels, ending in 「…」 (a line is cut, never wrapped). */
 export function cutText(text: string, max: number, size: number, weight = 400) {

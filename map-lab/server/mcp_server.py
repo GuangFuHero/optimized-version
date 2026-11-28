@@ -24,8 +24,6 @@ COMPONENTS = (
     "teardrop-ticket-urgent", "teardrop-ticket-in-progress", "teardrop-station", "teardrop-building",
     "draft-point", "area-hazard", "area-team", "area-mark", "area-mark-hidden", "cell",
 )
-# The names of earlier versions (the round pins, the building card, the dot, the square and the drop): the page loads each as its teardrop.
-LEGACY_COMPONENTS = ("pin-ticket-urgent", "pin-ticket-in-progress", "pin-station", "building", "teardrop-drop", "teardrop-square", "teardrop-dot")
 
 
 def _side(a, b, c) -> int:
@@ -335,8 +333,8 @@ def create_mcp(lab: MapLab) -> FastMCP:
         count: int | None = None,
         urgent: bool | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster. The earlier names (pin-ticket-urgent, pin-ticket-in-progress, pin-station, building, teardrop-drop, teardrop-square, teardrop-dot) are still accepted and become the matching teardrop."""
-        if component not in COMPONENTS + LEGACY_COMPONENTS:
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
+        if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}

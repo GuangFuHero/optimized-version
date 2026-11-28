@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { showsEdge } from "./areas.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
-import { tint } from "./style.ts";
+import { shade, tint } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
 import { textWidth } from "./sprite.ts";
+import { itemsToOverlayData } from "./scene.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
 
 const at = sampleProjector();
@@ -211,5 +212,30 @@ describe("pins and clusters read the same token", () => {
     expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(tint(BUNDLED_STYLE.tokens.kind.ticket, BUNDLED_STYLE.tokens.clusterTint));
     expect(clusterSprite("ticket", setIn(BUNDLED_STYLE, "tokens.clusterTint", 0))).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);
     expect(clusterSprite("station", setIn(BUNDLED_STYLE, "tokens.kind.station", SAME), true)).toContain(`fill="${SAME}"`);
+  });
+});
+
+describe("a cluster's tooltip and the ticket colour elsewhere", () => {
+  it("counts tickets in 張 and stations in 站, the app's units", () => {
+    expect(clusterTip(5, []).head).toBe("5 張");
+    expect(clusterTip(5, [], "ticket").head).toBe("5 張");
+    expect(clusterTip(5, [], "station").head).toBe("5 站");
+    expect(itemsToOverlayData([{ id: "a", component: "teardrop-station", position: [121.4, 23.6] }, { id: "b", component: "teardrop-station", position: [121.4, 23.6] }], { zoom: 14 }).clusters![0].tip!.head).toBe("2 站");
+  });
+  it("the draft-point crosshair and the 「N 求助」 cell take the ticket token; an urgent cell does not", () => {
+    const style = setIn(BUNDLED_STYLE, "tokens.kind.ticket", "#12AB34");
+    const draft = createOverlayLayers({ draftPoints: [{ position: [0, 0] }] }, style);
+    expect(decoded(spritesOf(draft, "overlay-draft-point")[0].url)).toContain("#12AB34");
+    const cells = layerNamed(createOverlayLayers({ cells: [{ cell: "884ba35859fffff", count: 3 }, { cell: "884ba35859fffff", count: 3, urgent: true }] }, style), "overlay-cells");
+    const [normal, urgent] = cells.data.map((c: Props) => [cells.getFillColor(c), cells.getLineColor(c)]);
+    expect(normal[0].slice(0, 3)).toEqual([0x12, 0xab, 0x34]);
+    expect(normal[1].slice(0, 3)).toEqual([0x0f, 0x93, 0x2d]);
+    expect(urgent[0].slice(0, 3)).toEqual([0xd3, 0x2f, 0x2f]);
+    expect(shade("#000000", 0.5)).toBe("#000000");
+    expect(shade("#FFFFFF", 0.5)).toBe("#808080");
+  });
+  it("a selected ticket drop grows about its tip, so its body rises with the scale", () => {
+    const at = (selected: boolean) => teardropGeometry({ position: [0, 0], kind: "ticket-urgent", selected }, BUNDLED_STYLE);
+    expect(at(true).centre).toBeCloseTo(at(false).centre * BUNDLED_STYLE.teardrop.selectedScale, 9);
   });
 });

@@ -48,3 +48,10 @@ export function tint(hex: string, amount: number): string {
   const mix = (v: number) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, "0");
   return `#${mix(r)}${mix(g)}${mix(b)}`.toUpperCase();
 }
+
+/** `hex` mixed toward black by `amount` (0 is the colour itself, 1 black): a darker edge of the same colour. */
+export function shade(hex: string, amount: number): string {
+  const [r, g, b] = rgba(hex);
+  const mix = (v: number) => Math.round(v * (1 - amount)).toString(16).padStart(2, "0");
+  return `#${mix(r)}${mix(g)}${mix(b)}`.toUpperCase();
+}

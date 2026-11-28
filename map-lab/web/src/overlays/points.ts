@@ -57,7 +57,8 @@ export function teardropGeometry(item: TeardropItem, style: OverlayStyle) {
   const scale = item.selected ? t.selectedScale : 1;
   if (item.kind === "ticket-urgent" || item.kind === "ticket-in-progress") {
     const r = t.drop.size / 2;
-    return { centre: r * Math.SQRT2, reach: (item.selected ? r + 5.5 : r) * scale };
+    // A selected drop grows about its tip, which stays on its point, so its body rises.
+    return { centre: r * Math.SQRT2 * scale, reach: (item.selected ? r + 5.5 : r) * scale };
   }
   const half = (item.kind === "station" ? t.station.size : t.square.size) / 2;
   const badge = item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0 ? t.badge.height / 2 : 0;
@@ -73,6 +74,8 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
   const onFill = style.tokens.onKind[kind];
   const centreY = t.anchorY - teardropGeometry({ ...item, selected: false }, style).centre;
   const scale = item.selected ? t.selectedScale : 1;
+  // A drop grows about its tip (the anchor), a square about its middle.
+  const pivot = kind === "ticket" ? t.anchorY : centreY;
   const ring = `stroke="${t.ringColor}" stroke-width="${t.ringWidth}"`;
   const selection = (shape: string) => (item.selected ? shape : "");
   let body: string;
@@ -103,7 +106,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
   }
   const opacity = (item.dimmed ? style.tokens.dimmedAlpha : 1) * t.alpha;
   const shadow = { color: t.inkColor, alpha: item.selected ? 0.34 : 0.3, blur: item.selected ? 12 : 6, dy: item.selected ? 6 : 3 };
-  return sprite(`<g opacity="${opacity}" transform="translate(${MIDDLE} ${centreY}) scale(${scale}) translate(${-MIDDLE} ${-centreY})">${body}</g>`, BOX, BOX, MIDDLE, t.anchorY, shadow);
+  return sprite(`<g opacity="${opacity}" transform="translate(${MIDDLE} ${pivot}) scale(${scale}) translate(${-MIDDLE} ${-pivot})">${body}</g>`, BOX, BOX, MIDDLE, t.anchorY, shadow);
 }
 
 /** The path of the teardrop: a circle with its lower-left corner square, to be rotated -45° so the point faces down. */
@@ -117,6 +120,8 @@ export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
 /** The crosshair of a point being picked: a ring and four ticks, halo under stroke so it reads on any basemap. */
 export function draftPointLayers(items: DraftPointItem[], style: OverlayStyle) {
   const d = style.draftPoint;
+  // The crosshair picks the point of a ticket, so it is the ticket's colour.
+  const stroke = style.tokens.kind.ticket;
   const m = d.size / 2;
   const edge = 2;
   const ring = (colour: string, width: number) => `<circle cx="${m}" cy="${m}" r="${d.ringRadius}" fill="none" stroke="${colour}" stroke-width="${width}"/>`;
@@ -124,6 +129,6 @@ export function draftPointLayers(items: DraftPointItem[], style: OverlayStyle) {
     [[m, edge, m, m - d.ringRadius], [m, m + d.ringRadius, m, d.size - edge], [edge, m, m - d.ringRadius, m], [m + d.ringRadius, m, d.size - edge, m]]
       .map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colour}" stroke-width="${width}"/>`)
       .join("");
-  const drawing = sprite(ring(d.halo, d.haloWidth) + ticks(d.halo, d.haloWidth) + ring(d.stroke, d.strokeWidth) + ticks(d.stroke, d.strokeWidth), d.size, d.size, m, m);
+  const drawing = sprite(ring(d.halo, d.haloWidth) + ticks(d.halo, d.haloWidth) + ring(stroke, d.strokeWidth) + ticks(stroke, d.strokeWidth), d.size, d.size, m, m);
   return [icons("overlay-draft-point", items, () => drawing)];
 }

@@ -317,9 +317,8 @@ def events(session):
 @pytest.mark.anyio
 async def test_items_are_placed_moved_and_deleted_through_the_open_page(session):
     assert (await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6)).isError
-    # An earlier name is a known component (the page loads it as its teardrop); an unknown one is refused before any page is asked.
-    assert "must be one of" not in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
-    assert "must be one of" in text_of(await call(session, "place_item", component="pin-nope", longitude=121.4, latitude=23.6))
+    # A name that is not a component is refused before any page is asked (the names of earlier versions are only for scenes saved then).
+    assert "must be one of" in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
     drained = events(session)
     result = await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6, label="供水站", station_type="water")
     item_id = text_of(result)

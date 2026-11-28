@@ -64,7 +64,6 @@
   },
   "draftPoint": {
     "size": 44,
-    "stroke": "#E3791E",
     "halo": "#FFFFFF",
     "ringRadius": 13,
     "strokeWidth": 2,
@@ -149,10 +148,6 @@
     }
   },
   "cell": {
-    "normal": {
-      "fill": "#E3791E",
-      "edge": "#C46416"
-    },
     "urgent": {
       "fill": "#D32F2F",
       "edge": "#B71C1C"

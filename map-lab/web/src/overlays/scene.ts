@@ -182,7 +182,7 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
       if (p.cluster) {
         const count = p.point_count!;
         const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
-        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", urgent: p.urgent! > 0, tip: clusterTip(count, titles) });
+        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", urgent: p.urgent! > 0, tip: clusterTip(count, titles, kind) });
       } else single.push(byId.get(p.id!)!);
     }
   }

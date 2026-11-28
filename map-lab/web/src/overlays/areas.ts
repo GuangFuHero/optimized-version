@@ -27,11 +27,12 @@ export interface AreaItem {
  * The fade of an area's fill as an image (white, with the fade as its alpha), made once for a ring and a fade start: drawing it only needs the layer's tint and opacity.
  * (Where there is no document, as in a test, it is the same pixels without a canvas.)
  */
-const images = new Map<string, unknown>();
+const images = new WeakMap<[number, number][], Map<number, unknown>>();
 function fadeImage(polygon: [number, number][], start: number) {
-  const key = `${start}|${JSON.stringify(polygon)}`;
-  if (!images.has(key)) {
-    if (images.size > 300) images.clear();
+  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start.
+  if (!images.has(polygon)) images.set(polygon, new Map());
+  const mine = images.get(polygon)!;
+  if (!mine.has(start)) {
     const fade = fadeField(polygon, start);
     const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
     fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
@@ -42,9 +43,9 @@ function fadeImage(polygon: [number, number][], start: number) {
       canvas.getContext("2d")!.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
       image = canvas;
     }
-    images.set(key, { image, bounds: fade.bounds });
+    mine.set(start, { image, bounds: fade.bounds });
   }
-  return images.get(key) as { image: never; bounds: [number, number, number, number] };
+  return mine.get(start) as { image: never; bounds: [number, number, number, number] };
 }
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
