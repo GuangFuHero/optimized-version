@@ -145,49 +145,59 @@ describe("area boundary lines", () => {
   });
 });
 
-describe("the urgent glow", () => {
-  const glowData = (layers: { id: string; props: unknown }[]) => layerNamed(layers, "overlay-glow").data as Props[];
-  it("is behind an urgent ticket and no other teardrop", () => {
-    for (const sample of [SAMPLES.ticket, SAMPLES.station, SAMPLES.building]) {
-      const layers = createOverlayLayers(sample(at), BUNDLED_STYLE);
-      const urgent = layerNamed(layers, "overlay-teardrops").data.filter((d: Props) => d.item.kind === "ticket-urgent").length;
-      const clusters = (sample(at).clusters ?? []).filter((c) => c.urgent).length;
-      expect(glowData(layers)).toHaveLength(urgent + clusters);
-      expect(layers.findIndex((l) => l.id === "overlay-glow")).toBeLessThan(layers.findIndex((l) => l.id === "overlay-teardrops"));
-    }
+describe("the glow by priority", () => {
+  const glowData = (layers: { id: string; props: unknown }[], level: "critical" | "high") => layerNamed(layers, `overlay-glow-${level}`).data as Props[];
+  const drop = (glow?: "critical" | "high", selected = false) => ({ position: [0, 0] as [number, number], kind: "ticket-urgent" as const, glow, selected });
+  it("a critical and a high drop each get a glow in their own layer, and a drop without a level none", () => {
+    const layers = createOverlayLayers({ teardrops: [drop("critical"), drop("high"), drop("high"), drop(), { position: [0, 0], kind: "ticket-in-progress" }, { position: [0, 0], kind: "station" }] }, BUNDLED_STYLE);
+    expect(glowData(layers, "critical")).toHaveLength(1);
+    expect(glowData(layers, "high")).toHaveLength(2);
+    expect(layers.findIndex((l) => l.id === "overlay-glow-critical")).toBeLessThan(layers.findIndex((l) => l.id === "overlay-teardrops"));
   });
-  it("is behind a cluster that holds an urgent ticket, when glow.clusters is on", () => {
+  it("the samples glow exactly for their waiting critical and high tickets, and for their clusters with one", () => {
+    const layers = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
     const sample = SAMPLES.ticket(at);
-    const urgentDrops = sample.teardrops!.filter((t) => t.kind === "ticket-urgent").length;
-    expect(sample.clusters!.some((c) => c.urgent)).toBe(true);
-    expect(glowData(createOverlayLayers(sample, BUNDLED_STYLE)).length).toBeGreaterThan(urgentDrops);
-    expect(glowData(createOverlayLayers(sample, setIn(BUNDLED_STYLE, "glow.clusters", false)))).toHaveLength(urgentDrops);
+    for (const level of ["critical", "high"] as const) {
+      const expected = sample.teardrops!.filter((t) => t.glow === level).length + sample.clusters!.filter((c) => c.glow === level).length;
+      expect(expected, level).toBeGreaterThan(0);
+      expect(glowData(layers, level)).toHaveLength(expected);
+    }
+    for (const sampleOf of [SAMPLES.station, SAMPLES.building]) expect(glowData(createOverlayLayers(sampleOf(at), BUNDLED_STYLE), "critical")).toHaveLength(0);
+  });
+  it("is behind a cluster holding such a ticket only when glow.clusters is on", () => {
+    const sample = SAMPLES.ticket(at);
+    const off = createOverlayLayers(sample, setIn(BUNDLED_STYLE, "glow.clusters", false));
+    expect(glowData(off, "critical")).toHaveLength(sample.teardrops!.filter((t) => t.glow === "critical").length);
   });
   it("surrounds a selected ticket's ring, which is bigger than the ticket", () => {
-    const radius = (selected: boolean) => {
-      const sample = { teardrops: [{ position: [0, 0] as [number, number], kind: "ticket-urgent" as const, selected }] };
-      return glowData(createOverlayLayers(sample, BUNDLED_STYLE))[0].sprite.size;
-    };
+    const radius = (selected: boolean) => glowData(createOverlayLayers({ teardrops: [drop("critical", selected)] }, BUNDLED_STYLE), "critical")[0].sprite.size;
     expect(radius(true)).toBeGreaterThan(radius(false));
   });
-  it("takes its colour from the urgent token and its size from the style", () => {
-    const small = glowData(createOverlayLayers(SAMPLES.ticket(at), setIn(BUNDLED_STYLE, "glow.size", 4)))[0].sprite;
-    const big = glowData(createOverlayLayers(SAMPLES.ticket(at), setIn(setIn(BUNDLED_STYLE, "glow.size", 20), "tokens.urgent", "#00FF00")))[0].sprite;
-    expect(big.size).toBeGreaterThan(small.size);
-    expect(decoded(big.url)).toContain("#00FF00");
+  it("takes each level's colour from its token and its size and strength from its settings, critical larger than high", () => {
+    const sprite = (style: typeof BUNDLED_STYLE, level: "critical" | "high") => glowData(createOverlayLayers({ teardrops: [drop(level)] }, style), level)[0].sprite;
+    expect(sprite(BUNDLED_STYLE, "critical").size).toBeGreaterThan(sprite(BUNDLED_STYLE, "high").size);
+    expect(BUNDLED_STYLE.glow.critical.strength).toBeGreaterThan(BUNDLED_STYLE.glow.high.strength);
+    expect(decoded(sprite(BUNDLED_STYLE, "critical").url)).toContain(BUNDLED_STYLE.tokens.glow.critical);
+    expect(decoded(sprite(BUNDLED_STYLE, "high").url)).toContain(BUNDLED_STYLE.tokens.glow.high);
+    const changed = setIn(setIn(BUNDLED_STYLE, "glow.high.size", 30), "tokens.glow.high", "#00FF00");
+    expect(sprite(changed, "high").size).toBeGreaterThan(sprite(BUNDLED_STYLE, "high").size);
+    expect(decoded(sprite(changed, "high").url)).toContain("#00FF00");
   });
-  it("is steady without the pulse and between glow.minOpacity and 1 with it", () => {
-    expect(glowOpacity(BUNDLED_STYLE, 0.3)).toBe(1);
-    const pulsing = setIn(BUNDLED_STYLE, "glow.pulse", true);
-    const seen = [0, 0.25, 0.5, 0.75].map((phase) => glowOpacity(pulsing, phase));
+  it("pulses per level: by default only critical, between glow.minOpacity and 1", () => {
+    expect(BUNDLED_STYLE.glow.critical.pulse).toBe(true);
+    expect(BUNDLED_STYLE.glow.high.pulse).toBe(false);
+    const seen = [0, 0.25, 0.5, 0.75].map((phase) => glowOpacity(BUNDLED_STYLE, phase));
     expect(Math.max(...seen)).toBeCloseTo(1);
     expect(Math.min(...seen)).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
-    const layers = createOverlayLayers(SAMPLES.ticket(at), pulsing);
-    expect(withGlowPhase(layers, pulsing, 0.5).find((l) => l.id === "overlay-glow")!.props.opacity).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
-    // Only the glow layer is cloned; with the pulse off nothing is.
-    expect(withGlowPhase(layers, pulsing, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-glow"]);
-    const steady = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
-    expect(withGlowPhase(steady, BUNDLED_STYLE, 0.5)).toBe(steady);
+    const layers = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
+    const phased = withGlowPhase(layers, BUNDLED_STYLE, 0.5);
+    expect(phased.find((l) => l.id === "overlay-glow-critical")!.props.opacity).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    // Only the pulsing level's layer is cloned.
+    expect(phased.filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-glow-critical"]);
+    const both = setIn(setIn(BUNDLED_STYLE, "glow.high.pulse", true), "glow.critical.pulse", false);
+    expect(withGlowPhase(layers, both, 0.5).filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual(["overlay-glow-high"]);
+    const none = setIn(setIn(BUNDLED_STYLE, "glow.high.pulse", false), "glow.critical.pulse", false);
+    expect(withGlowPhase(layers, none, 0.5)).toBe(layers);
   });
 });
 

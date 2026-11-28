@@ -485,6 +485,18 @@ async def test_a_task_type_must_be_one_of_the_listed_ones_and_is_stored(session)
 
 
 @pytest.mark.anyio
+async def test_a_priority_must_be_one_of_the_listed_ones(session):
+    table = data_of(await call(session, "list_components"))
+    assert table["priorities"] == ["critical", "high", "medium", "low"]
+    for name in ("teardrop-ticket-urgent", "teardrop-ticket-in-progress"):
+        assert "priority" in next(c for c in table["components"] if c["name"] == name)["fields"]
+    bad = await call(session, "place_item", component="teardrop-ticket-urgent", longitude=121.4, latitude=23.6, priority="urgent")
+    assert bad.isError and "priority must be one of" in text_of(bad)
+    for priority in table["priorities"]:
+        assert "priority must be" not in text_of(await call(session, "place_item", component="teardrop-ticket-urgent", longitude=121.4, latitude=23.6, priority=priority))
+
+
+@pytest.mark.anyio
 async def test_every_component_says_what_it_is(session):
     table = data_of(await call(session, "list_components"))
     assert all(c["about"].strip() for c in table["components"])

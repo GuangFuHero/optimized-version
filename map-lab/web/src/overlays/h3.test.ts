@@ -1,6 +1,6 @@
 import { latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
-import { centreOf, coarseResolution, gridCells, GRID_CELL_CAP, guestResolution, isUrgent, zoomToH3Resolution } from "./h3.ts";
+import { centreOf, coarseResolution, gridCells, GRID_CELL_CAP, glowLevel, guestResolution, zoomToH3Resolution } from "./h3.ts";
 import { completeItem, itemsToOverlayData, type SceneItem } from "./scene.ts";
 import { BUNDLED_STYLE, setIn } from "./style.ts";
 import { findTip, tipTargetOf, TIP_MAX_TITLES } from "./tooltip.ts";
@@ -29,11 +29,16 @@ describe("the backend's zoom → resolution rule (Backend/app/db/h3.py)", () => 
 const GUANGFU = { lng: 121.4099, lat: 23.6446 };
 const ticket = (id: string, component: SceneItem["component"], dx = 0, dy = 0, label = id): SceneItem => ({ id, component, label, position: [GUANGFU.lng + dx, GUANGFU.lat + dy] });
 
-describe("urgent", () => {
-  it("is the site's rule: an urgent ticket is, an in-progress one is not, and neither is anything else", () => {
-    expect(isUrgent(ticket("u", "teardrop-ticket-urgent"))).toBe(true);
-    expect(isUrgent(ticket("p", "teardrop-ticket-in-progress"))).toBe(false);
-    expect(isUrgent(ticket("s", "teardrop-station"))).toBe(false);
+describe("which tickets glow", () => {
+  const withPriority = (component: SceneItem["component"], priority?: string): SceneItem => ({ ...ticket("x", component), priority });
+  it("a waiting ticket does by its priority: critical and high, not medium, low or none", () => {
+    expect(glowLevel(withPriority("teardrop-ticket-urgent", "critical"))).toBe("critical");
+    expect(glowLevel(withPriority("teardrop-ticket-urgent", "high"))).toBe("high");
+    for (const priority of ["medium", "low", undefined]) expect(glowLevel(withPriority("teardrop-ticket-urgent", priority))).toBeUndefined();
+  });
+  it("one in progress never does, whatever its priority, and nor does anything else", () => {
+    expect(glowLevel(withPriority("teardrop-ticket-in-progress", "critical"))).toBeUndefined();
+    expect(glowLevel(withPriority("teardrop-station", "critical"))).toBeUndefined();
   });
 });
 
@@ -41,7 +46,7 @@ describe("the guest view: pins at their cell's centre, clustered like any others
   const items = [
     ticket("a", "teardrop-ticket-in-progress", 0, 0, "甲"),
     ticket("b", "teardrop-ticket-in-progress", 0.0001, 0, "乙"),
-    ticket("c", "teardrop-ticket-urgent", 0.0002, 0, "丙"),
+    { ...ticket("c", "teardrop-ticket-urgent", 0.0002, 0, "丙"), priority: "high" },
     ticket("far", "teardrop-ticket-in-progress", 0.05, 0, "遠"),
     { ...ticket("s", "teardrop-station", 0.001), stationType: "water" },
   ];
@@ -72,9 +77,9 @@ describe("the guest view: pins at their cell's centre, clustered like any others
       expect(pins!.filter((p) => ["a", "b", "c"].includes(p.id!))).toEqual([]);
     }
   });
-  it("the stack is urgent when a ticket in it is, and its tooltip lists the titles", () => {
+  it("the stack glows as its most urgent waiting ticket does, and its tooltip lists the titles", () => {
     const stack = view(22).clusters!.find((c) => c.count === 3)!;
-    expect(stack.urgent).toBe(true);
+    expect(stack.glow).toBe("high");
     expect(stack.tip).toEqual({ head: "3 張", titles: ["甲", "乙", "丙"], more: false });
   });
   it("a picked ticket stays inside its stack, which is not split", () => {

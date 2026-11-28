@@ -1,3 +1,4 @@
+import type { GlowLevel } from "./h3.ts";
 import { icons } from "./points.ts";
 import { escapeXml, sprite } from "./sprite.ts";
 import { mix, type OverlayStyle } from "./style.ts";
@@ -10,8 +11,8 @@ export interface ClusterItem {
   kind: "ticket" | "station";
   /** The admin's flat disc instead of the site's gradient one. */
   solid?: boolean;
-  /** An urgent ticket is among the members: the disc glows. */
-  urgent?: boolean;
+  /** The most urgent waiting ticket among the members (critical over high): the disc glows that way. */
+  glow?: GlowLevel;
   /** What hovering or tapping the disc says: how many, and the titles of the first few. */
   tip?: Tip;
 }

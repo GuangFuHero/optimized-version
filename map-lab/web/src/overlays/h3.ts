@@ -27,11 +27,11 @@ export const centreOf = (cell: string): [number, number] => {
 /** A ticket: a teardrop of the ticket kind. */
 export const isTicket = (item: SceneItem) => item.component.startsWith("teardrop-ticket");
 
-/**
- * The site colours a ticket urgent unless its priority is low or medium or it is in progress (`resolveTicketVariant` in the Frontend's
- * `map/markers.ts`, and `CALM_PRIORITIES` with the in-progress test in the backend's `ticket_cells_active`): the lab's urgent ticket is urgent and the in-progress one is not.
- */
-export const isUrgent = (item: SceneItem) => item.component === "teardrop-ticket-urgent";
+/** How a ticket glows: only a waiting ticket does (the app's "urgent": not in progress, and a priority other than low or medium), by its priority. */
+export type GlowLevel = "critical" | "high";
+export const GLOW_LEVELS: GlowLevel[] = ["critical", "high"];
+export const glowLevel = (item: Pick<SceneItem, "component" | "priority">): GlowLevel | undefined =>
+  item.component === "teardrop-ticket-urgent" && (item.priority === "critical" || item.priority === "high") ? item.priority : undefined;
 
 /** More cells than this are not drawn as a grid; a view of a whole county at the finest resolution would be tens of thousands. */
 export const GRID_CELL_CAP = 1500;

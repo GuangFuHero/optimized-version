@@ -1,5 +1,6 @@
 import { IconLayer } from "@deck.gl/layers";
 import { TICKET_GLYPHS } from "./glyphs.ts";
+import type { GlowLevel } from "./h3.ts";
 import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
@@ -18,6 +19,8 @@ export interface TeardropItem {
   stationType?: string;
   /** A ticket's type (rescue, supply, medical or hr), which picks its icon; none draws the burst. */
   taskType?: string;
+  /** The glow behind it: that of a waiting ticket with a critical or high priority. */
+  glow?: GlowLevel;
   /** A building's open tickets: its count badge. */
   count?: number;
   selected?: boolean;

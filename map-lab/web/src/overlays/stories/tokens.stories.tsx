@@ -16,7 +16,7 @@ const GROUPS: { title: string; note: string; keys: string[] }[] = [
   { title: "Kinds", note: "The colour of a ticket, a station and a building: the icon, and the disc of its clusters.", keys: ["kind"] },
   { title: "Shadows", note: "The shadow under a ticket, a station and a building, and under its clusters.", keys: ["shadow"] },
   { title: "Text on a kind", note: "The icon's colour on its kind's colour.", keys: ["onKind"] },
-  { title: "Urgent and selected", note: "Urgent is the glow of an urgent ticket and of a cluster holding one; selected is the ring of the picked item.", keys: ["urgent", "selected"] },
+  { title: "Urgent and selected", note: "The glow of a critical and of a high-priority waiting ticket (and of a cluster holding one); selected is the ring of the picked item.", keys: ["glow", "selected"] },
   { title: "Dimmed and clusters", note: "dimmedAlpha fades a finished ticket; clusterTint is how far toward white the top of a cluster's gradient lies (0 is the kind's colour itself); clusterText is the count's colour.", keys: ["dimmedAlpha", "clusterTint", "clusterText"] },
   { title: "Areas", note: "The stripes and edge of a 危險區 and the colours of a 責任區 and a 標示區.", keys: ["area"] },
 ];

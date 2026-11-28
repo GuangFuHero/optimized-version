@@ -5,12 +5,12 @@ import type { OverlayStyle } from "./style.ts";
 const PULSE_TICK_MS = 125;
 
 /**
- * Where the glow's pulse is, 0 to 1 around one period. With `glow.pulse` off there is no timer and the phase never changes, so nothing is
- * redrawn. With it on, the page re-renders `1000 / PULSE_TICK_MS` times a second (not while its tab is hidden); `withGlowPhase` then clones only the glow layer with a new opacity, and the scene's data and layers are not rebuilt.
+ * Where the glow's pulse is, 0 to 1 around one period. With no level's `pulse` on there is no timer and the phase never changes, so nothing is
+ * redrawn. With one on, the page re-renders `1000 / PULSE_TICK_MS` times a second (not while its tab is hidden); `withGlowPhase` then clones only the pulsing glow layers with a new opacity, and the scene's data and layers are not rebuilt.
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);
-  const pulse = !!style?.glow.pulse;
+  const pulse = !!(style?.glow.critical.pulse || style?.glow.high.pulse);
   const period = style?.glow.pulsePeriod ?? 2.5;
   useEffect(() => {
     if (!pulse) {

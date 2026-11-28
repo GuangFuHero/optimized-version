@@ -1,7 +1,7 @@
 import { areaLayers, type AreaItem } from "./areas.ts";
 import { cellLayers, gridLayers, type CellItem } from "./cells.ts";
 import { clusterLayers, type ClusterItem } from "./clusters.ts";
-import { glowLayer } from "./glow.ts";
+import { glowLayers } from "./glow.ts";
 import { draftPointLayers, teardropLayers, type DraftPointItem, type TeardropItem } from "./points.ts";
 import type { OverlayStyle } from "./style.ts";
 
@@ -25,7 +25,7 @@ export function createOverlayLayers(data: OverlayData, style: OverlayStyle) {
     ...areaLayers(data.areas ?? [], style),
     ...gridLayers(data.grid ?? [], style),
     ...cellLayers(data.cells ?? [], style),
-    glowLayer(data.teardrops ?? [], data.clusters ?? [], style),
+    ...glowLayers(data.teardrops ?? [], data.clusters ?? [], style),
     ...teardropLayers(data.teardrops ?? [], style),
     ...clusterLayers(data.clusters ?? [], style),
     ...draftPointLayers(data.draftPoints ?? [], style),

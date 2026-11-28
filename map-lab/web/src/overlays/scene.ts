@@ -1,7 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { latLngToCell } from "h3-js";
 import { ringCentre } from "./geometry.ts";
-import { centreOf, guestResolution, isTicket, isUrgent } from "./h3.ts";
+import { centreOf, glowLevel, GLOW_LEVELS, guestResolution, isTicket, type GlowLevel } from "./h3.ts";
 import { clusterDiameter } from "./clusters.ts";
 import { separateClusters } from "./separate.ts";
 import { BUNDLED_STYLE, type OverlayStyle } from "./style.ts";
@@ -36,6 +36,8 @@ export interface SceneItem {
   stationType?: string;
   /** A ticket's type: rescue, supply, medical or hr. */
   taskType?: string;
+  /** A ticket's priority: critical, high, medium or low. A waiting ticket glows when it is critical or high. */
+  priority?: string;
   count?: number;
   urgent?: boolean;
   polygon?: LngLat[];
@@ -122,6 +124,8 @@ export function completeItem(placed: SceneItem, zoom: number): SceneItem {
   if (done.component === "teardrop-building") done.tickets ??= 3;
   if (done.component !== "draft-point" && done.component !== "cell") done.label ??= COMPONENTS.find((c) => c.key === done.component)!.label_zh;
   if (done.component === "teardrop-station") done.stationType ??= "shelter";
+  // A waiting ticket placed without a priority is the most urgent one, as the "urgent" ticket of earlier rounds was.
+  if (done.component === "teardrop-ticket-urgent") done.priority ??= "critical";
   return done;
 }
 
@@ -155,6 +159,9 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
   }
 }
 
+/** A glow level as a number to take the most urgent of (critical 2, high 1, none 0). */
+const rankOf = (level?: GlowLevel) => (level ? GLOW_LEVELS.length - GLOW_LEVELS.indexOf(level) : 0);
+
 /** What a teardrop clusters with: tickets with tickets, stations with stations. A building (and anything else) never clusters. */
 const clusterKind = (i: SceneItem): ClusterItem["kind"] | null => (isTicket(i) ? "ticket" : i.component === "teardrop-station" ? "station" : null);
 
@@ -168,24 +175,24 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const single: SceneItem[] = [];
   for (const kind of ["ticket", "station"] as const) {
     const members = items.filter((i) => clusterKind(i) === kind);
-    const index = new Supercluster<{ id: string; urgent: number }, { urgent: number }>({
+    const index = new Supercluster<{ id: string; glow: number }, { glow: number }>({
       radius: 80,
       extent: 512,
       // Past the deepest zoom a map shows, so that points on one spot (a guest's tickets of one cell) are never split apart.
       maxZoom: 24,
       minPoints: 2,
-      map: (p) => ({ urgent: p.urgent }),
-      reduce: (total, p) => void (total.urgent += p.urgent),
+      map: (p) => ({ glow: p.glow }),
+      reduce: (total, p) => void (total.glow = Math.max(total.glow, p.glow)),
     });
-    index.load(members.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, urgent: isUrgent(i) ? 1 : 0 } })));
+    index.load(members.map((i) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: i.position }, properties: { id: i.id, glow: rankOf(glowLevel(i)) } })));
     const byId = new Map(members.map((i) => [i.id, i]));
     // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
     for (const feature of index.getClusters([-180, -85, 180, 85], Math.min(Math.floor(zoom), 24))) {
-      const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; urgent?: number; id?: string };
+      const p = feature.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; glow?: number; id?: string };
       if (p.cluster) {
         const count = p.point_count!;
         const titles = index.getLeaves(p.cluster_id!, TIP_MAX_TITLES).map((leaf) => byId.get(leaf.properties.id)?.label ?? "");
-        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", urgent: p.urgent! > 0, tip: clusterTip(count, titles, kind) });
+        clusters.push({ position: feature.geometry.coordinates as LngLat, count, kind, solid: appearance === "solid", glow: GLOW_LEVELS[GLOW_LEVELS.length - p.glow!], tip: clusterTip(count, titles, kind) });
       } else single.push(byId.get(p.id!)!);
     }
   }
@@ -214,7 +221,7 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
     // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
     clusters: separateClusters(clusters, zoom, (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE), options.guestView ? "ticket" : undefined),
-    teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, taskType: i.taskType, count: i.tickets, selected: picked(i) })),
+    teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, taskType: i.taskType, glow: glowLevel(i), count: i.tickets, selected: picked(i) })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items
       .filter((i) => i.component.startsWith("area-"))

@@ -63,8 +63,19 @@ describe("clustering (80 px radius, one index per kind, selected and standalone 
   });
   it("takes the kind of its members, and the flat disc in the admin appearance", () => {
     const tickets = [near("a", "teardrop-ticket-urgent", 0), near("b", "teardrop-ticket-in-progress", 0.0001)];
-    expect(clusterPoints(tickets, 16).clusters[0]).toMatchObject({ kind: "ticket", solid: false, urgent: true });
+    expect(clusterPoints(tickets, 16).clusters[0]).toMatchObject({ kind: "ticket", solid: false });
     expect(clusterPoints(tickets, 16, "solid").clusters[0].solid).toBe(true);
+  });
+  it("glows as its most urgent waiting ticket: critical over high, and not for medium, low or one in progress", () => {
+    const t = (id: string, component: SceneItem["component"], priority: string, dx: number): SceneItem => ({ ...near(id, component, dx), priority });
+    const glow = (...items: SceneItem[]) => clusterPoints(items, 16).clusters[0].glow;
+    expect(glow(t("a", "teardrop-ticket-urgent", "high", 0), t("b", "teardrop-ticket-urgent", "critical", 0.0001), t("c", "teardrop-ticket-urgent", "medium", 0.0002))).toBe("critical");
+    expect(glow(t("a", "teardrop-ticket-urgent", "high", 0), t("b", "teardrop-ticket-urgent", "low", 0.0001))).toBe("high");
+    expect(glow(t("a", "teardrop-ticket-urgent", "medium", 0), t("b", "teardrop-ticket-in-progress", "critical", 0.0001))).toBeUndefined();
+  });
+  it("a waiting ticket placed without a priority is critical, and a given one is kept", () => {
+    expect(applyOp([], { op: "place", item: near("a", "teardrop-ticket-urgent", 0) }, 16)[0].priority).toBe("critical");
+    expect(applyOp([], { op: "place", item: { ...near("a", "teardrop-ticket-urgent", 0), priority: "low" } }, 16)[0].priority).toBe("low");
   });
   it("lets them go at a zoom where 10 m is more than 80 px", () => {
     expect(clusterPoints(items, 21).clusters).toEqual([]);

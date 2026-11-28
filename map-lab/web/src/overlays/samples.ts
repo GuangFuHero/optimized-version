@@ -1,6 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { gridDisk, latLngToCell } from "h3-js";
 import type { OverlayData } from "./index.ts";
+import type { GlowLevel } from "./h3.ts";
 import { sizeOf } from "./clusters.ts";
 import { itemsToOverlayData, type ComponentKey, type SceneItem } from "./scene.ts";
 import { clusterTip, stationTypeWord } from "./tooltip.ts";
@@ -54,11 +55,11 @@ function drops(at: At, specs: Spec[]): SampleData {
   return { ...data, captions: specs.map((s) => under(at, s.x, s.y, s.caption)) };
 }
 
-/** Clusters of `kind` of the three sizes (and, for tickets, an urgent one), each with a caption. */
-function clusterRow(at: At, kind: "ticket" | "station", y: number, xs: number[], counts: number[], urgentAt?: number): SampleData {
+/** Clusters of `kind` of the three sizes (and, for tickets, ones holding a critical or a high-priority ticket), each with a caption. */
+function clusterRow(at: At, kind: "ticket" | "station", y: number, xs: number[], counts: number[], glows: GlowLevel[] = []): SampleData {
   const titles = kind === "ticket" ? ["三樓需要輪椅協助", "清運淤泥", "屋頂漏水", "需要發電機"] : ["光復國小收容所", "供水站", "醫療站", "沐浴站"];
-  const clusters = counts.map((count, i) => ({ position: at(xs[i], y), count, kind, urgent: i === urgentAt, tip: clusterTip(count, titles, kind) }));
-  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster · ${sizeOf(n)} (${n})${i === urgentAt ? " · urgent inside (glows)" : ""}`, 44)) };
+  const clusters = counts.map((count, i) => ({ position: at(xs[i], y), count, kind, glow: glows[i], tip: clusterTip(count, titles, kind) }));
+  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster · ${sizeOf(n)} (${n})${glows[i] ? ` · ${glows[i]} inside (glows)` : ""}`, 44)) };
 }
 
 const merge = (...parts: SampleData[]): SampleData => ({
@@ -71,19 +72,29 @@ const merge = (...parts: SampleData[]): SampleData => ({
 export const SAMPLES = {
   ticket: (at: At): SampleData => {
     const t = (id: string, component: Spec["component"], x: number, y: number, caption: string, extra: Partial<Spec> = {}): Spec => ({ id, component, x, y, label: "三樓需要輪椅協助", caption, ...extra });
+    const waiting = (id: string, x: number, taskType: string | undefined, priority: string, caption: string, extra: Partial<Spec> = {}) => t(id, "teardrop-ticket-urgent", x, -210, caption, { fields: { taskType, priority }, ...extra });
+    const going = (id: string, x: number, taskType: string | undefined, caption: string) => t(id, "teardrop-ticket-in-progress", x, -120, caption, { label: "清運淤泥", fields: { taskType, priority: "critical" } });
     const states = drops(at, [
-      t("a", "teardrop-ticket-urgent", -330, -150, "waiting · rescue (glows)", { fields: { taskType: "rescue" } }),
-      t("b", "teardrop-ticket-in-progress", -165, -150, "in progress · supply", { label: "清運淤泥", fields: { taskType: "supply" } }),
-      t("c", "teardrop-ticket-urgent", 0, -150, "waiting · medical, selected", { selected: true, fields: { taskType: "medical" } }),
-      t("d", "teardrop-ticket-in-progress", 165, -150, "in progress · hr, selected", { label: "清運淤泥", selected: true, fields: { taskType: "hr" } }),
-      t("e", "teardrop-ticket-in-progress", 330, -150, "dimmed (done)", { label: "清運淤泥", dimmed: true }),
-      t("h", "teardrop-ticket-urgent", -300, 30, "hover or tap: the tooltip"),
+      waiting("a", -360, "rescue", "critical", "waiting · rescue · critical"),
+      waiting("b", -180, "supply", "high", "waiting · supply · high"),
+      waiting("c", 0, "medical", "medium", "waiting · medical · medium (no glow)"),
+      waiting("d", 180, "hr", "low", "waiting · hr · low (no glow)"),
+      waiting("e", 360, undefined, "critical", "waiting · no type (burst) · critical"),
+      going("f", -360, "rescue", "in progress · rescue (critical, no glow)"),
+      going("g", -180, "supply", "in progress · supply"),
+      going("i", 0, "medical", "in progress · medical"),
+      going("j", 180, "hr", "in progress · hr"),
+      going("k", 360, undefined, "in progress · no type"),
+      t("sel", "teardrop-ticket-urgent", -360, -30, "waiting, selected", { selected: true, fields: { taskType: "medical", priority: "critical" } }),
+      t("sel2", "teardrop-ticket-in-progress", -180, -30, "in progress, selected", { label: "清運淤泥", selected: true, fields: { taskType: "hr" } }),
+      t("dim", "teardrop-ticket-in-progress", 0, -30, "dimmed (done)", { label: "清運淤泥", dimmed: true, fields: { taskType: "supply" } }),
+      t("h", "teardrop-ticket-urgent", -300, 70, "hover or tap: the tooltip", { fields: { taskType: "rescue", priority: "high" } }),
     ]);
-    const stack = clusterRow(at, "ticket", 30, [60], [5], 0);
+    const stack = clusterRow(at, "ticket", 70, [60], [5], ["critical"]);
     stack.clusters![0].tip = clusterTip(5, ["任務單 09", "任務單 10", "任務單 11", "任務單 12", "任務單 13"]);
-    stack.captions = [under(at, 60, 30, "a same-cell stack's tooltip", 44)];
-    const clusters = clusterRow(at, "ticket", 190, [-330, -110, 110, 330], [4, 27, 134, 27], 3);
-    return { ...merge(states, stack, clusters), tipKeys: ["h", at(60, 30).join(",")] };
+    stack.captions = [under(at, 60, 70, "a same-cell stack's tooltip", 44)];
+    const clusters = clusterRow(at, "ticket", 195, [-330, -110, 110, 330], [4, 27, 134, 27], ["critical", "high"]);
+    return { ...merge(states, stack, clusters), tipKeys: ["h", at(60, 70).join(",")] };
   },
   station: (at: At): SampleData => {
     const types = ["water", "shelter", "shower", "toilet", "transport", "medical", "supply", "gas_station", "charge", "power", "cellular", "other"];

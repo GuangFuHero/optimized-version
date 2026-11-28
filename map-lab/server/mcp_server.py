@@ -322,7 +322,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_list_components")
     async def list_components() -> dict[str, Any]:
-        """Every component `maplab_place_item` and `maplab_draw_area` accept: its `name` (what `component` is), its `kind` (ticket, station, building, draft point, area or cell), what it is (`about`), the `fields` of place_item it takes (label, station_type, task_type, tickets, count, urgent), and for an area the `draw_kind` that `maplab_draw_area` names it by; the `station_types` a station can have and the `task_types` a ticket can have. Read-only."""
+        """Every component `maplab_place_item` and `maplab_draw_area` accept: its `name` (what `component` is), its `kind` (ticket, station, building, draft point, area or cell), what it is (`about`), the `fields` of place_item it takes (label, station_type, task_type, priority, tickets, count, urgent), and for an area the `draw_kind` that `maplab_draw_area` names it by; the `station_types` a station can have and the `task_types` and `priorities` a ticket can have. Read-only."""
         return COMPONENT_TABLE
 
     @mcp.tool(name="maplab_place_item")
@@ -334,17 +334,20 @@ def create_mcp(lab: MapLab) -> FastMCP:
         tickets: int | None = None,
         station_type: str | None = None,
         task_type: str | None = None,
+        priority: str | None = None,
         count: int | None = None,
         urgent: bool | None = None,
     ) -> str:
-        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is a name from `maplab_list_components`, which also lists each one's kind, state and fields. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station's type, one of the list's `station_types`; `task_type` a ticket's type, one of the list's `task_types` (none draws a burst); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
+        """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `component` is a name from `maplab_list_components`, which also lists each one's kind, state and fields. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station's type, one of the list's `station_types`; `task_type` a ticket's type, one of the list's `task_types` (none draws a burst); `priority` a ticket's priority, one of the list's `priorities`: a waiting ticket (teardrop-ticket-urgent) glows when it is critical or high, and one placed without a priority is critical; `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
         if station_type is not None and station_type not in COMPONENT_TABLE["station_types"]:
             raise ToolError(f"station_type must be one of {', '.join(COMPONENT_TABLE['station_types'])}")
         if task_type is not None and task_type not in COMPONENT_TABLE["task_types"]:
             raise ToolError(f"task_type must be one of {', '.join(COMPONENT_TABLE['task_types'])}")
-        fields = {"label": label, "tickets": tickets, "stationType": station_type, "taskType": task_type, "count": count, "urgent": urgent}
+        if priority is not None and priority not in COMPONENT_TABLE["priorities"]:
+            raise ToolError(f"priority must be one of {', '.join(COMPONENT_TABLE['priorities'])}")
+        fields = {"label": label, "tickets": tickets, "stationType": station_type, "taskType": task_type, "priority": priority, "count": count, "urgent": urgent}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
         item.update({k: v for k, v in fields.items() if v is not None})
         await lab.scene_ops([{"op": "place", "item": item}])

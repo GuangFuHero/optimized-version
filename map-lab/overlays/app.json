@@ -20,7 +20,10 @@
       "station": "#145066",
       "building": "#44345C"
     },
-    "urgent": "#FF3B30",
+    "glow": {
+      "critical": "#D32F2F",
+      "high": "#F59E0B"
+    },
     "selected": "#2592B9",
     "dimmedAlpha": 0.45,
     "clusterTint": 0.55,
@@ -201,12 +204,19 @@
     }
   },
   "glow": {
-    "size": 14,
-    "strength": 0.8,
-    "pulse": false,
-    "pulsePeriod": 2.5,
+    "clusters": true,
+    "pulsePeriod": 3,
     "minOpacity": 0.3,
-    "clusters": true
+    "critical": {
+      "size": 18,
+      "strength": 0.85,
+      "pulse": true
+    },
+    "high": {
+      "size": 9,
+      "strength": 0.5,
+      "pulse": false
+    }
   },
   "tooltip": {
     "background": "#FFFFFF",
