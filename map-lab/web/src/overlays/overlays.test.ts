@@ -417,8 +417,10 @@ describe("the dark map's look", () => {
     expect(withBasemap(BUNDLED_STYLE, "satellite").tokens.dimmedFill).toBe("#CBD5E1");
     expect(withBasemap(BUNDLED_STYLE, "dark").tokens.dimmedAlpha).toBeGreaterThan(BUNDLED_STYLE.tokens.dimmedAlpha);
   });
-  it("is chosen by the basemap: the sidebar's style key first, else the style's name; dark and satellite are told apart, anything else is light", () => {
+  it("is chosen by the basemap: the sidebar's style key or the style's name, either saying so; dark and satellite are told apart, anything else is light", () => {
     expect(basemapOf("dark", "map-lab light")).toBe("dark");
+    expect(basemapOf("light", "map-lab dark")).toBe("dark");
+    expect(basemapOf("light", "map-lab satellite")).toBe("satellite");
     expect(basemapOf("satellite")).toBe("satellite");
     expect(basemapOf(null, "map-lab dark")).toBe("dark");
     expect(basemapOf(undefined, "map-lab satellite")).toBe("satellite");

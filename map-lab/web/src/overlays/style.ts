@@ -64,10 +64,13 @@ function lay(base: unknown, over: unknown): unknown {
 export const BASEMAPS = ["light", "dark", "satellite"] as const;
 export type Basemap = (typeof BASEMAPS)[number];
 
-/** Which basemap is showing, from the first name given that says: the selected style's key in the sidebar ("dark", "satellite"), else the style's own name ("map-lab dark"). Any other basemap is light. */
+/**
+ * Which basemap is showing, from the names given: the selected style's key in the sidebar ("dark", "satellite") and the style's own name ("map-lab dark"). Either one saying dark or satellite
+ * counts, so a style edited under another key, or drawn headlessly from a saved state, is still told right. Any other basemap is light.
+ */
 export function basemapOf(...names: (string | null | undefined)[]): Basemap {
-  const name = names.find((n) => n) ?? "";
-  return /\bdark\b/i.test(name) ? "dark" : /\bsatellite\b/i.test(name) ? "satellite" : "light";
+  const all = names.join(" ");
+  return /\bdark\b/i.test(all) ? "dark" : /\bsatellite\b/i.test(all) ? "satellite" : "light";
 }
 
 /** The look on a basemap: the style with that basemap's part (only the settings that differ) laid over it. On a light basemap the style itself comes back, untouched. */

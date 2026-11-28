@@ -18,7 +18,8 @@
     23.6446
    ],
    "label": "光復國小收容所",
-   "stationType": "shelter"
+   "stationType": "shelter",
+   "dimmed": true
   },
   {
    "id": "g02",
@@ -158,7 +159,8 @@
     23.6434206
    ],
    "label": "大馬路 12 號",
-   "tickets": 3
+   "tickets": 3,
+   "dimmed": true
   }
  ]
 }

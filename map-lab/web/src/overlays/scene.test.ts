@@ -78,6 +78,10 @@ describe("clustering (80 px radius, one index per kind, selected and standalone 
     const loaded = applyOp([], { op: "load", scene: { version: 1, view: { longitude: 121.4, latitude: 23.6, zoom: 16 }, items: [near("a", "teardrop-ticket-urgent", 0), { ...near("b", "teardrop-ticket-urgent", 0.1), priority: "high" }, near("c", "teardrop-ticket-in-progress", 0.2)] } }, 16);
     expect(loaded.map((i) => i.priority)).toEqual(["critical", "high", undefined]);
   });
+  it("a scene item that says dimmed is drawn dimmed, and the others are not", () => {
+    const data = itemsToOverlayData([{ ...near("a", "teardrop-station", 0), dimmed: true }, near("b", "teardrop-station", 0.1)], { zoom: 16 });
+    expect(data.teardrops!.map((t) => !!t.dimmed)).toEqual([true, false]);
+  });
   it("a waiting ticket placed without a priority is critical, and a given one is kept", () => {
     expect(applyOp([], { op: "place", item: near("a", "teardrop-ticket-urgent", 0) }, 16)[0].priority).toBe("critical");
     expect(applyOp([], { op: "place", item: { ...near("a", "teardrop-ticket-urgent", 0), priority: "low" } }, 16)[0].priority).toBe("low");
