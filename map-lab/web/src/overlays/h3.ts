@@ -1,4 +1,4 @@
-import { cellToLatLng, getHexagonAreaAvg, getHexagonEdgeLengthAvg, latLngToCell, polygonToCells } from "h3-js";
+import { cellToLatLng, getHexagonAreaAvg, getHexagonEdgeLengthAvg, polygonToCells } from "h3-js";
 import type { SceneItem } from "./scene.ts";
 
 // The backend's zoom → resolution rule, from `zoom_to_h3_resolution` and `coarse_resolution` in Backend/app/db/h3.py.

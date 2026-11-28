@@ -25,9 +25,7 @@ export function glowLayer(pins: PinItem[], clusters: ClusterItem[], style: Overl
   const clusterGlows = glow.clusters
     ? clusters
         .filter((c) => c.urgent)
-        .map((c) => {
-          return { position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 };
-        })
+        .map((c) => ({ position: c.position, radius: clusterDiameter(c, style) / 2, above: 0 }))
     : [];
   return icons("overlay-glow", [...pinGlows, ...clusterGlows], (g) => halo(g.radius, g.above, style), false);
 }

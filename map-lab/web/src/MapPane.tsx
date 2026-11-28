@@ -14,7 +14,7 @@ import { useTooltip } from "./overlays/useTooltip.tsx";
 import { DRAG_TYPE } from "./ComponentPanel.tsx";
 import { areaEditLayers } from "./overlays/areaEditing.ts";
 import { closeRing } from "./overlays/geometry.ts";
-import { gridCells, guestResolution } from "./overlays/h3.ts";
+import { gridCells, guestResolution, isTicket } from "./overlays/h3.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
 import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
@@ -268,7 +268,8 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
           onDragStart={(info, event) => {
             const id = drawing ? null : pickedId(info.object);
             const item = items.find((i) => i.id === id);
-            if (!item) return false;
+            // In the guest view a ticket is drawn at its cell's centre, not where it is: it cannot be grabbed there.
+            if (!item || (guestView && isTicket(item))) return false;
             dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };
             onSelect(item.id);
             return true;
