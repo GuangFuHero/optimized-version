@@ -1,18 +1,9 @@
-import type { ArgTypes, Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { SAMPLES } from "../samples.ts";
-import { alpha, color, defaultArgs, number, Stage, text } from "./stage.tsx";
+import { argTypesOf, defaultArgs, Stage } from "./stage.tsx";
+import { CONTROLS, number } from "../controls.ts";
 
-const controls: ArgTypes = {
-  ...color("tokens.kind.ticket"),
-  ...color("cell.urgent.fill"),
-  ...color("cell.urgent.edge"),
-  ...alpha("cell.fillAlpha"),
-  ...number("cell.edgeWidth", 0, 8, 0.5),
-  ...number("cell.text.countSize", 10, 40),
-  ...number("cell.text.unitSize", 8, 30),
-  ...text("cell.text.unit"),
-  ...number("sample.count", 1, 999),
-};
+const controls = argTypesOf([...CONTROLS.cells, number("sample.count", 1, 999)]);
 
 const description = `Not used on the public site (the guest's tickets are teardrops at their H3 cell's centre, clustered). It stays here for the cell component and as the lab's hand-placed cell: a hexagon tinted orange, or red when an urgent ticket is in it, with 「N 求助」.`;
 

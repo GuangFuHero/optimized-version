@@ -3,6 +3,7 @@ import { MapView, WebMercatorViewport } from "@deck.gl/core";
 import { TextLayer } from "@deck.gl/layers";
 import DeckGL from "@deck.gl/react";
 import { useEffect, useMemo, useState } from "react";
+import type { Control } from "../controls.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, loadOverlayStyle, saveOverlayStyle, setIn, type OverlayStyle } from "../index.ts";
 import { SAMPLE_SIZE, SAMPLE_VIEW, sampleProjector, type At, type SampleData } from "../samples.ts";
 import { withGlowPhase } from "../glow.ts";
@@ -21,12 +22,12 @@ const view = new MapView({ id: "stage" });
 export const argName = (path: string) => path.replace(/\./g, "__");
 export const argPath = (name: string) => name.replace(/__/g, ".");
 
-export const color = (path: string): ArgTypes => ({ [argName(path)]: { control: "color", name: path } });
-export const number = (path: string, min = 0, max = 100, step = 1): ArgTypes => ({ [argName(path)]: { control: { type: "number", min, max, step }, name: path } });
-export const alpha = (path: string) => number(path, 0, 1, 0.01);
-export const text = (path: string): ArgTypes => ({ [argName(path)]: { control: "text", name: path } });
-export const bool = (path: string): ArgTypes => ({ [argName(path)]: { control: "boolean", name: path } });
-export const object = (path: string): ArgTypes => ({ [argName(path)]: { control: "object", name: path } });
+/** Storybook's controls for a list of shared controls (the lab's panel reads the same list). */
+export function argTypesOf(list: Control[]): ArgTypes {
+  return Object.fromEntries(
+    list.map((c) => [argName(c.path), { name: c.path, control: c.type === "number" ? { type: "number", min: c.min, max: c.max, step: c.step } : c.type === "bool" ? "boolean" : c.type }]),
+  );
+}
 
 /** The args a story starts with: the bundled value of every control (`sample.` ones from `samples`). */
 export function defaultArgs(controls: ArgTypes, samples: Record<string, unknown> = {}) {

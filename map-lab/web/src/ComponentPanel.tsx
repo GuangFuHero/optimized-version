@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { listScenes } from "./api.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
+import { StyleControls, type Tuning } from "./StyleControls.tsx";
 import { COMPONENTS, completeItem, itemsToOverlayData, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 
 export const DRAG_TYPE = "application/x-maplab-component";
@@ -38,10 +39,13 @@ interface Props {
   selected: SceneItem | undefined;
   onSaveScene(name: string): Promise<void>;
   onLoadScene(name: string): Promise<void>;
+  tuning: Tuning;
 }
 
 /** The components to drag onto the map, a Delete button for the picked item, and saving and loading scenes. */
-export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, touchMode, onTouchMode, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene }: Props) {
+export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance, onClusterAppearance, guestView, onGuestView, h3Grid, onH3Grid, touchMode, onTouchMode, drawing, onDrawing, cellCount, cellUrgent, onCell, selected, onSaveScene, onLoadScene, tuning }: Props) {
+  // The component clicked in the list, for its style settings when nothing is picked on the map.
+  const [clicked, setClicked] = useState<ComponentKey | null>(null);
   const previews = useMemo(() => (style ? Object.fromEntries(COMPONENTS.map((c) => [c.key, previewUrl(c.key, style)])) : {}), [style]);
   const [areaKind, setAreaKind] = useState<ComponentKey>("area-hazard");
   const [scenes, setScenes] = useState<string[]>([]);
@@ -64,7 +68,7 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
       <p className="panel-hint">Drag onto the map. Drag a placed item to move it, click to pick it.</p>
       <ul className="components">
         {COMPONENTS.map((c) => (
-          <li key={c.key} draggable onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, c.key)} title={c.label_zh}>
+          <li key={c.key} draggable onClick={() => setClicked(c.key)} onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, c.key)} title={c.label_zh}>
             {previews[c.key] ? <img src={previews[c.key]!} alt="" draggable={false} /> : <span className="no-preview" />}
             {c.label}
           </li>
@@ -73,6 +77,7 @@ export function ComponentPanel({ style, selectedId, onDelete, clusterAppearance,
       <button disabled={!selectedId} onClick={onDelete}>
         Delete picked item
       </button>
+      <StyleControls component={selected?.component ?? clicked} tuning={tuning} />
       <label className="panel-row">
         Clusters
         <select value={clusterAppearance} onChange={(e) => onClusterAppearance(e.target.value as "gradient" | "solid")}>

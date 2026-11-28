@@ -1,0 +1,138 @@
+import { getIn, setIn } from "./style.ts";
+
+/** One setting the style section of map-lab's panel and a Storybook story both offer: a dotted path into the overlay style, and how to edit it. */
+export interface Control {
+  path: string;
+  type: "color" | "number" | "text" | "bool" | "object";
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
+export const color = (path: string): Control => ({ path, type: "color" });
+export const number = (path: string, min = 0, max = 100, step = 1): Control => ({ path, type: "number", min, max, step });
+export const alpha = (path: string) => number(path, 0, 1, 0.01);
+export const text = (path: string): Control => ({ path, type: "text" });
+export const bool = (path: string): Control => ({ path, type: "bool" });
+export const object = (path: string): Control => ({ path, type: "object" });
+
+/** The settings of each kind of component, in the order the panel and the story show them. */
+export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cells", Control[]> = {
+  areas: [
+    color("tokens.area.hazardStripe"),
+    number("area.hazard.stripeWidth", 2, 24),
+    number("area.hazard.stripeGap", 2, 24),
+    number("area.hazard.stripeAngle", 0, 180),
+    alpha("area.hazard.fillAlpha"),
+    color("tokens.area.hazardEdge"),
+    number("area.hazard.edgeWidth", 0, 8, 0.5),
+    color("tokens.area.team"),
+    alpha("area.team.fillAlpha"),
+    alpha("area.team.fadeStart"),
+    alpha("area.team.fadeEnd"),
+    number("area.team.edgeWidth", 0, 8, 0.5),
+    color("tokens.area.mark"),
+    alpha("area.mark.fillAlpha"),
+    alpha("area.mark.fadeStart"),
+    alpha("area.mark.fadeEnd"),
+    alpha("area.hidden.fillAlpha"),
+    object("area.hidden.dash"),
+    number("area.label.textSize", 9, 22),
+  ],
+  ticket: [
+    color("tokens.kind.ticket"),
+    color("tokens.onKind.ticket"),
+    color("tokens.shadow.ticket"),
+    color("tokens.urgent"),
+    color("tokens.selected"),
+    alpha("tokens.dimmedAlpha"),
+    alpha("tokens.clusterTint"),
+    color("tokens.clusterText"),
+    number("teardrop.drop.size", 16, 44),
+    number("teardrop.ringWidth", 0, 6, 0.5),
+    number("teardrop.selectedScale", 1, 1.6, 0.01),
+    number("glow.size", 0, 30),
+    alpha("glow.strength"),
+    bool("glow.clusters"),
+    bool("glow.pulse"),
+    number("glow.pulsePeriod", 0.5, 10, 0.5),
+    number("cluster.ringWidth", 0, 8, 0.5),
+    number("cluster.sizes.small.diameter", 24, 80),
+    number("cluster.sizes.medium.diameter", 24, 80),
+    number("cluster.sizes.large.diameter", 24, 80),
+    color("tooltip.background"),
+    number("tooltip.titleSize", 10, 22),
+    number("tooltip.maxWidth", 120, 480),
+  ],
+  station: [
+    color("tokens.kind.station"),
+    color("tokens.onKind.station"),
+    color("tokens.shadow.station"),
+    color("tokens.selected"),
+    alpha("tokens.dimmedAlpha"),
+    alpha("tokens.clusterTint"),
+    number("teardrop.station.size", 16, 44),
+    number("teardrop.station.radius", 0, 20),
+    number("teardrop.ringWidth", 0, 6, 0.5),
+    number("teardrop.selectedScale", 1, 1.6, 0.01),
+    number("cluster.ringWidth", 0, 8, 0.5),
+    number("cluster.sizes.small.diameter", 24, 80),
+    number("cluster.sizes.medium.diameter", 24, 80),
+    number("cluster.sizes.large.diameter", 24, 80),
+    color("tooltip.background"),
+    number("tooltip.titleSize", 10, 22),
+  ],
+  building: [
+    color("tokens.kind.building"),
+    color("tokens.onKind.building"),
+    color("tokens.shadow.building"),
+    color("tokens.selected"),
+    alpha("tokens.dimmedAlpha"),
+    bool("building.showCount"),
+    number("teardrop.square.size", 16, 44),
+    number("teardrop.square.radius", 0, 20),
+    number("teardrop.badge.height", 10, 28),
+    number("teardrop.badge.textSize", 8, 18),
+    number("teardrop.ringWidth", 0, 6, 0.5),
+    number("teardrop.selectedScale", 1, 1.6, 0.01),
+    color("tooltip.background"),
+    number("tooltip.titleSize", 10, 22),
+  ],
+  cells: [
+    color("tokens.kind.ticket"),
+    color("cell.urgent.fill"),
+    color("cell.urgent.edge"),
+    alpha("cell.fillAlpha"),
+    number("cell.edgeWidth", 0, 8, 0.5),
+    number("cell.text.countSize", 10, 40),
+    number("cell.text.unitSize", 8, 30),
+    text("cell.text.unit"),
+  ],
+};
+
+/** The list of controls for a placed component (areas share one list, as the two area stories' settings are one story). */
+export function controlsFor(component: string | null | undefined): { title: string; list: Control[] } | null {
+  if (!component) return null;
+  if (component.startsWith("area-")) return { title: "Areas", list: CONTROLS.areas };
+  if (component === "teardrop-ticket-urgent" || component === "teardrop-ticket-in-progress") return { title: "Ticket", list: CONTROLS.ticket };
+  if (component === "teardrop-station") return { title: "Station", list: CONTROLS.station };
+  if (component === "teardrop-building") return { title: "Building", list: CONTROLS.building };
+  if (component === "cell") return { title: "H3 cell", list: CONTROLS.cells };
+  return null;
+}
+
+/** The dotted paths of every control. */
+export const ALL_PATHS = [...new Set(Object.values(CONTROLS).flat().map((c) => c.path))];
+
+/** The style `live` as an edit of `saved` laid onto `base`: only the control paths where `live` differs from `saved` are copied, so a file changed since `saved` keeps its other changes. */
+export function applyEdits<T>(base: T, live: T, saved: T): T {
+  let result = base;
+  for (const path of ALL_PATHS) {
+    const [now, was] = [getIn(live, path), getIn(saved, path)];
+    if (JSON.stringify(now) !== JSON.stringify(was)) result = setIn(result, path, now);
+  }
+  return result;
+}
+
+/** Whether any control differs between two styles. */
+export const hasEdits = (live: unknown, saved: unknown) => ALL_PATHS.some((p) => JSON.stringify(getIn(live, p)) !== JSON.stringify(getIn(saved, p)));

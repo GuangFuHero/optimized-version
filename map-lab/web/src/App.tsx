@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TERRAIN_OFF, type TerrainState } from "./elevation.ts";
 import { loadSceneFile, saveSceneFile, sendLiveState } from "./api.ts";
 import { ComponentPanel } from "./ComponentPanel.tsx";
-import { loadOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
+import type { Tuning } from "./StyleControls.tsx";
+import { applyEdits, hasEdits } from "./overlays/controls.ts";
+import { loadOverlayStyle, saveOverlayStyle, setIn, undoOverlayStyle, type OverlayStyle } from "./overlays/index.ts";
 import { addCorner as insertCorner, closeRing, crossesItself, midpoints, ringCentre } from "./overlays/geometry.ts";
 import { applyOp, completeLoaded, type ComponentKey, type Scene, type SceneItem, type SceneOp } from "./overlays/scene.ts";
 import { createDebouncer } from "./debounce.ts";
@@ -35,7 +37,9 @@ export function App() {
   const [contours, setContours] = useState(true);
   const [gpu, setGpu] = useState<GpuReport | null>(null);
   const [overlaysSeq, setOverlaysSeq] = useState(0);
+  // What is drawn (the file with the panel's edits) and the file as last read or written.
   const [overlayStyle, setOverlayStyle] = useState<OverlayStyle | null>(null);
+  const [savedStyle, setSavedStyle] = useState<OverlayStyle | null>(null);
   // A render run hands its scene over before the page starts (scripts/render.ts --scene).
   const initialScene = (window as unknown as { __initialScene?: Scene }).__initialScene;
   const [items, setItems] = useState<SceneItem[]>(() => completeLoaded(initialScene?.items ?? [], initialScene?.view.zoom ?? 16));
@@ -85,7 +89,25 @@ export function App() {
   useEffect(() => sendDelay.cancel, [sendDelay]);
   useEffect(() => void scheduleSend(), [items, selectedId, clusterAppearance, guestView, h3Grid]);
 
-  useEffect(() => void loadOverlayStyle().then(setOverlayStyle), [overlaysSeq]);
+  useEffect(() => void loadOverlayStyle().then((file) => (setOverlayStyle(file), setSavedStyle(file))), [overlaysSeq]);
+  const tuning: Tuning = {
+    live: overlayStyle,
+    saved: savedStyle,
+    onEdit: (path, value) => setOverlayStyle((current) => current && setIn(current, path, value)),
+    onSave: async () => {
+      // The file may have changed since it was read (the MCP server, Storybook): the edits go onto what is there now.
+      const latest = applyEdits(await loadOverlayStyle(true), overlayStyle!, savedStyle!);
+      await saveOverlayStyle(latest);
+      setOverlayStyle(latest);
+      setSavedStyle(latest);
+    },
+    onReset: async () => {
+      if (!hasEdits(overlayStyle, savedStyle)) await undoOverlayStyle();
+      const file = await loadOverlayStyle(true);
+      setOverlayStyle(file);
+      setSavedStyle(file);
+    },
+  };
 
   const zoom = () => mapState.current?.view.zoom ?? 16;
   const apply = useCallback((ops: SceneOp[]) => {
@@ -240,6 +262,7 @@ export function App() {
         selected={selected}
         onSaveScene={saveScene}
         onLoadScene={loadScene}
+        tuning={tuning}
       />
     </div>
   );

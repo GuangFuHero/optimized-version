@@ -25,6 +25,12 @@ export async function saveOverlayStyle(style: OverlayStyle): Promise<void> {
   if (!response.ok) throw new Error(`saving the overlay style failed: ${response.status}`);
 }
 
+/** Puts the file back to what it was before its last save (the server keeps the history). */
+export async function undoOverlayStyle(): Promise<void> {
+  const response = await fetch("/overlays/app/undo", { method: "POST" });
+  if (!response.ok) throw new Error(response.status === 409 ? "nothing to undo" : `undoing the overlay style failed: ${response.status}`);
+}
+
 /** A copy of `style` with the value at a dotted path (`teardrop.drop.size`) replaced. */
 export function setIn<T>(style: T, path: string, value: unknown): T {
   const [head, ...rest] = path.split(".");
