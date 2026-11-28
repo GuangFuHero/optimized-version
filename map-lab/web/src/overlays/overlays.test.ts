@@ -3,7 +3,7 @@ import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
-import { mix } from "./style.ts";
+import { mix, rgba } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
 import { textWidth } from "./sprite.ts";
@@ -298,7 +298,7 @@ describe("each kind's shadow token", () => {
       const icons = spritesOf(createOverlayLayers(sample(at), style), "overlay-teardrops");
       expect(icons.map((s) => shadowOf(s.url)), kind).toEqual(icons.map(() => SHADOW));
       for (const other of ["ticket", "station", "building"].filter((k) => k !== kind)) {
-        const others = spritesOf(createOverlayLayers((other === "ticket" ? SAMPLES.ticket : other === "station" ? SAMPLES.station : SAMPLES.building)(at), style), "overlay-teardrops");
+        const others = spritesOf(createOverlayLayers(SAMPLES[other as "ticket" | "station" | "building"](at), style), "overlay-teardrops");
         expect(others.map((s) => shadowOf(s.url)), `${other} under ${kind}`).not.toContain(SHADOW);
       }
       if (kind !== "building") {
@@ -310,7 +310,8 @@ describe("each kind's shadow token", () => {
     }
   });
   it("is seeded from its kind's colour, darker, and there is no shadow of the app's orange left", () => {
-    for (const kind of ["ticket", "station", "building"] as const) expect(BUNDLED_STYLE.tokens.shadow[kind]).not.toBe(BUNDLED_STYLE.tokens.kind[kind]);
+    const brightness = (hex: string) => rgba(hex).slice(0, 3).reduce((sum, v) => sum + v, 0);
+    for (const kind of ["ticket", "station", "building"] as const) expect(brightness(BUNDLED_STYLE.tokens.shadow[kind]), kind).toBeLessThan(brightness(BUNDLED_STYLE.tokens.kind[kind]));
     expect(BUNDLED_STYLE).not.toHaveProperty("shadow");
   });
 });

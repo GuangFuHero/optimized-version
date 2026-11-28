@@ -339,6 +339,8 @@ def create_mcp(lab: MapLab) -> FastMCP:
         """Places an overlay item on HC's map and returns its id. PLACES ITEMS in every open tab. `maplab_list_components` lists every component with its kind and fields. `component` is one of teardrop-ticket-urgent (a drop with the burst, glowing), teardrop-ticket-in-progress (a drop with the hammer), teardrop-station (a square with its type's icon), teardrop-building (a square with the Building icon), draft-point, area-hazard, area-team, area-mark, area-mark-hidden, cell. `label` is the name an item's tooltip shows (and an area's text); `tickets` a building's open tickets (its count badge; 0 means no badge); `station_type` a station glyph (water, shelter, shower, toilet, transport, medical, supply, gas_station, charge, power, cellular); `count` and `urgent` a cell's number and colour (a cell is a hand-placed 「N 求助」 hexagon, not used on the public site, snapped in the browser to the H3 cell under the point at the resolution the backend uses for the map's current zoom: 8 at the site's default zoom, coarser zoomed out); an area (area-*) is a box around the point (draw one from corners with maplab_draw_area). Tickets cluster with tickets and stations with stations (a building never clusters), so a placed teardrop may be drawn in a cluster."""
         if component not in COMPONENTS:
             raise ToolError(f"component must be one of {', '.join(COMPONENTS)}")
+        if station_type is not None and station_type not in COMPONENT_TABLE["station_types"]:
+            raise ToolError(f"station_type must be one of {', '.join(COMPONENT_TABLE['station_types'])}")
         fields = {"label": label, "tickets": tickets, "stationType": station_type, "count": count, "urgent": urgent}
         item = {"id": uuid.uuid4().hex[:8], "component": component, "position": [longitude, latitude]}
         item.update({k: v for k, v in fields.items() if v is not None})
@@ -396,7 +398,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_overlay_style")
     async def set_overlay_style(path: str, value: Any) -> str:
-        """Sets one value of the overlay style file by its dotted path, e.g. `teardrop.drop.size` = 30 or `tokens.kind.ticket` = "#FF8800" (the colour of the ticket icon and of its clusters). The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
+        """Sets one value of the overlay style file by its dotted path, e.g. `teardrop.drop.size` = 30 or `tokens.kind.ticket` = "#FF8800" (the colour of the ticket icon and of its clusters; `tokens.shadow.ticket` is the shadow under them). The path must exist and the value must be the same kind (number, text, true/false or list) as the old one, else it is refused and nothing is written. CHANGES THE STYLE FILE: the previous file is kept so undo_overlay_style can restore it, and HC's map redraws at once."""
         data = (await lab.request("GET", "/overlays/app")).json()
         node = data
         *parents, last = path.split(".")

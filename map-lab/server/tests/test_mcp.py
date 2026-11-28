@@ -458,3 +458,12 @@ async def test_the_component_list_is_exactly_what_place_item_accepts(session):
     assert "must be one of" in text_of(await call(session, "place_item", component="pin-station", longitude=121.4, latitude=23.6))
     tools = {t.name: t for t in (await session.list_tools()).tools}
     assert "maplab_list_components" in tools["maplab_place_item"].description and "maplab_list_components" in tools["maplab_draw_area"].description
+
+
+@pytest.mark.anyio
+async def test_a_station_type_must_be_one_of_the_listed_ones(session):
+    table = data_of(await call(session, "list_components"))
+    bad = await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6, station_type="spaceport")
+    assert bad.isError and "station_type must be one of" in text_of(bad)
+    for station_type in table["station_types"]:
+        assert "station_type must be" not in text_of(await call(session, "place_item", component="teardrop-station", longitude=121.4, latitude=23.6, station_type=station_type))
