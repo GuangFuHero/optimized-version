@@ -46,7 +46,7 @@ async def session(tmp_path):
     (styles / "light.json").write_text(json.dumps(STYLE, indent=2) + "\n")
     (styles / "muted.json").write_text(json.dumps({**STYLE, "name": "muted"}, indent=2) + "\n")
     (tmp_path / "overlays").mkdir()
-    (tmp_path / "overlays" / "app.json").write_text(json.dumps({"pin": {"size": 36, "label": {"textSize": 13, "background": "#FFFFFF"}}}) + "\n")
+    (tmp_path / "overlays" / "app.json").write_text(json.dumps({"pin": {"size": 36, "ringWidth": 2, "ringColor": "#FFFFFF"}}) + "\n")
     config = Config({}, tmp_path / "cache", styles, tmp_path / "live", 8, "test", tmp_path / "overlays")
     app = create_app(config)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -344,12 +344,12 @@ async def test_items_are_listed_from_the_pages_state(session):
 @pytest.mark.anyio
 async def test_overlay_style_is_set_with_history_and_undone(session):
     assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["size"] == 36
-    assert not (await call(session, "set_overlay_style", path="pin.label.textSize", value=16)).isError
-    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 16
-    for path, value in (("pin.nope", 1), ("pin.size", "big"), ("pin.label.background", 3), ("pin.label", {}), ("pin", {"size": 1})):
+    assert not (await call(session, "set_overlay_style", path="pin.ringWidth", value=3)).isError
+    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["ringWidth"] == 3
+    for path, value in (("pin.nope", 1), ("pin.size", "big"), ("pin.ringColor", 3), ("pin.nope.deeper", 1), ("pin", {"size": 1})):
         assert (await call(session, "set_overlay_style", path=path, value=value)).isError
     assert not (await call(session, "undo_overlay_style")).isError
-    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["label"]["textSize"] == 13
+    assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["ringWidth"] == 2
     assert (await call(session, "undo_overlay_style")).isError
 
 

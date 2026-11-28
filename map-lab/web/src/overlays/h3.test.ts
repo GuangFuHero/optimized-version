@@ -162,5 +162,11 @@ describe("the tooltip is looked up in the current data", () => {
     expect(lift(setIn(BUNDLED_STYLE, "pin.anchorY", 60))).toBeGreaterThan(lift(BUNDLED_STYLE));
     const plain = data(list, 18);
     expect(findTip(plain, key(plain, "a"), BUNDLED_STYLE)!.lift).toBe(BUNDLED_STYLE.pin.anchorY);
+    const card = data([{ id: "k", component: "building", label: "樓", tickets: 3, position: [GUANGFU.lng, GUANGFU.lat] }], 18);
+    expect(findTip(card, "k", BUNDLED_STYLE)!.lift).toBe(BUNDLED_STYLE.building.anchorY);
+    expect(findTip(card, "k", setIn(BUNDLED_STYLE, "building.anchorY", 70))!.lift).toBe(70);
+    const many = (n: number) => data(Array.from({ length: n }, (_, i) => ticket(`t${i}`, "pin-ticket-in-progress", i * 0.00001)), 18).clusters![0];
+    const lifted = (n: number) => findTip({ clusters: [many(n)] }, tipTargetOf({ item: many(n) }), BUNDLED_STYLE)!.lift;
+    expect(lifted(120)).toBeGreaterThan(lifted(3));
   });
 });

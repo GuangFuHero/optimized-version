@@ -121,6 +121,12 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
     return viewportOf(viewState, { width: canvas.clientWidth, height: canvas.clientHeight });
   };
   // The map does not pan while the pointer is over a placed item: a drag then moves the item.
+  // In the guest view a ticket is drawn at its cell's centre, not where it is: it cannot be grabbed there, so a drag from it pans the map.
+  const draggable = (object: unknown) => {
+    const id = drawing ? null : pickedId(object);
+    const item = items.find((i) => i.id === id);
+    return item && !(guestView && isTicket(item)) ? item : null;
+  };
   const [overItem, setOverItem] = useState(false);
   const views = useMemo(() => [new MapView({ id: "map", controller: { dragRotate: true, touchRotate: true, dragPan: !overItem, doubleClickZoom: !drawing } })], [overItem, drawing]);
   // The tooltip of what the pointer is over, or of what was tapped.
@@ -254,7 +260,7 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
           }}
           onAfterRender={afterRender}
           onHover={(info, event) => {
-            setOverItem(!drawing && pickedId(info.object) !== null);
+            setOverItem(draggable(info.object) !== null);
             tooltip.onHover(info, event);
           }}
           onClick={(info, event) => {
@@ -266,10 +272,8 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
             onSelect(pickedId(info.object));
           }}
           onDragStart={(info, event) => {
-            const id = drawing ? null : pickedId(info.object);
-            const item = items.find((i) => i.id === id);
-            // In the guest view a ticket is drawn at its cell's centre, not where it is: it cannot be grabbed there.
-            if (!item || (guestView && isTicket(item))) return false;
+            const item = draggable(info.object);
+            if (!item) return false;
             dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };
             onSelect(item.id);
             return true;
