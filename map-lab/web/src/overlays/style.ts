@@ -73,5 +73,5 @@ export function basemapOf(...names: (string | null | undefined)[]): Basemap {
   return /\bdark\b/i.test(all) ? "dark" : /\bsatellite\b/i.test(all) ? "satellite" : "light";
 }
 
-/** The look on a basemap: the style with that basemap's part (only the settings that differ) laid over it. On a light basemap the style itself comes back, untouched. */
-export const withBasemap = (style: OverlayStyle, basemap: Basemap): OverlayStyle => (basemap === "light" ? style : (lay(style, style[basemap]) as OverlayStyle));
+/** The look on a basemap: the style with that basemap's part (only the settings that differ) laid over it. On a light basemap, or when the file has no such part, the style itself comes back, untouched. */
+export const withBasemap = (style: OverlayStyle, basemap: Basemap): OverlayStyle => (basemap === "light" || !style[basemap] ? style : (lay(style, style[basemap]) as OverlayStyle));

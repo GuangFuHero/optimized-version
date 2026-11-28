@@ -429,6 +429,13 @@ describe("the dark map's look", () => {
   it("leaves the light look exactly as it is: the style used on light is the file's own, with no part laid over it", () => {
     expect(withBasemap(BUNDLED_STYLE, "light")).toBe(BUNDLED_STYLE);
   });
+  it("a file with no dark or satellite part (an old or hand-edited one) means no override: the style itself", () => {
+    const { dark: _dark, satellite: _satellite, ...bare } = BUNDLED_STYLE;
+    const style = bare as unknown as typeof BUNDLED_STYLE;
+    expect(withBasemap(style, "dark")).toBe(style);
+    expect(withBasemap(style, "satellite")).toBe(style);
+    expect(withBasemap(style, "dark").tokens.kind.ticket).toBe(BUNDLED_STYLE.tokens.kind.ticket);
+  });
   it("lays only the satellite part over the style on satellite, and the dark part is not applied there", () => {
     const style = { ...BUNDLED_STYLE, satellite: { tokens: { selected: "#123456" } } } as never as typeof BUNDLED_STYLE;
     const sat = withBasemap(style, "satellite");
