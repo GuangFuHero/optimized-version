@@ -53,7 +53,7 @@ function fadeImage(polygon: [number, number][], start: number, end: number): Fad
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
 const PICK_ALPHA = 1 / 255;
 
-/** An area has a boundary line only while it is picked (the dark and satellite maps may add a thin one that is always there: `area.restEdge`, width 0 is off) (or crosses itself, being edited); a 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
+/** An area has a boundary line only while it is picked (or crosses itself, being edited); the dark and satellite maps may add a thin one that is always there (`area.restEdge`; width 0 is off). A 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
 export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden || i.invalid);
 
 /**

@@ -156,26 +156,18 @@ export function controlsFor(component: string | null | undefined): { title: stri
   return null;
 }
 
-/** Each of `list`'s controls, and for those on `paths` also its `dark.` and `satellite.` twin (the same control on the path of that part of the style): what a story offers for the settings the dark and satellite maps tune. */
-const withTwins = (list: Control[], paths: string[]): Control[] => [
+/** The settings of the glow, and of the 責任區 and 標示區 (colour, fill, fade, the always-on edge): the ones the dark and satellite maps tune, so a story offers a `dark.` and a `satellite.` twin of each. */
+export const glowSetting = (path: string) => /^(tokens\.)?glow\./.test(path);
+export const areaSetting = (path: string) => /^(area\.(team|mark|restEdge)\.|area\.hidden\.fillAlpha$|tokens\.area\.(team|mark)$)/.test(path);
+
+/** Each of `list`'s controls, and for those that `tuned` picks also its `dark.` and `satellite.` twin (the same control on the path of that part of the style). */
+const withTwins = (list: Control[], tuned: (path: string) => boolean): Control[] => [
   ...list,
-  ...(["dark", "satellite"] as const).flatMap((part) => list.filter((c) => paths.includes(c.path)).map((c) => ({ ...c, path: `${part}.${c.path}` }))),
+  ...(["dark", "satellite"] as const).flatMap((part) => list.filter((c) => tuned(c.path)).map((c) => ({ ...c, path: `${part}.${c.path}` }))),
 ];
 
-/** The ticket controls and the twins of the glow settings. */
-export const TICKET_CONTROLS = withTwins(CONTROLS.ticket, [
-  "tokens.glow.critical", "tokens.glow.high",
-  "glow.critical.ringWidth", "glow.critical.size", "glow.critical.strength", "glow.critical.ping",
-  "glow.high.ringWidth", "glow.high.size", "glow.high.strength", "glow.high.ping",
-  "glow.ringGap", "glow.keylineWidth", "glow.keylineColor", "glow.pingScale", "glow.pingOpacity", "glow.pulsePeriod", "glow.minOpacity", "glow.clusters",
-]);
-
-/** The area controls and the twins of the 責任區 and 標示區 settings (colour, fill and fade of each, the always-on edge). */
-export const AREA_CONTROLS = withTwins(CONTROLS.areas, [
-  "tokens.area.team", "area.team.fillAlpha", "area.team.fadeStart", "area.team.fadeEnd",
-  "tokens.area.mark", "area.mark.fillAlpha", "area.mark.fadeStart", "area.mark.fadeEnd", "area.hidden.fillAlpha",
-  "area.restEdge.width", "area.restEdge.color", "area.restEdge.alpha",
-]);
+export const TICKET_CONTROLS = withTwins(CONTROLS.ticket, glowSetting);
+export const AREA_CONTROLS = withTwins(CONTROLS.areas, areaSetting);
 
 /** The dotted paths of every control. */
 export const ALL_PATHS = [...new Set(Object.values(CONTROLS).flat().map((c) => c.path))];

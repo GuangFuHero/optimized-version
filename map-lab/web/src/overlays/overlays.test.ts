@@ -10,7 +10,7 @@ import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts
 import { textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
 import { argTypesOf, defaultArgs, withControls } from "./stories/stage.tsx";
-import { AREA_CONTROLS, TICKET_CONTROLS } from "./controls.ts";
+import { AREA_CONTROLS, areaSetting, CONTROLS, glowSetting, TICKET_CONTROLS } from "./controls.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
 
 // The fade is the real one, but counted.
@@ -180,8 +180,8 @@ describe("the team and mark areas on the dark and satellite maps", () => {
     for (const item of plain(light)) expect(light.getLineWidth(item)).toBe(0);
     const dark = zones(withBasemap(BUNDLED_STYLE, "dark"));
     for (const item of plain(dark)) expect(dark.getLineWidth(item)).toBe(0);
-    for (const part of ["satellite"] as const) {
-      const style = withBasemap(BUNDLED_STYLE, part);
+    {
+      const style = withBasemap(BUNDLED_STYLE, "satellite");
       expect(style.area.restEdge.width).toBe(1);
       const layer = zones(style);
       for (const item of plain(layer)) {
@@ -199,7 +199,7 @@ describe("the team and mark areas on the dark and satellite maps", () => {
     const types = argTypesOf(AREA_CONTROLS) as Record<string, { table: { category: string } }>;
     const args = defaultArgs(types);
     for (const part of ["dark", "satellite"] as const) {
-      for (const path of ["tokens.area.team", "tokens.area.mark", "area.team.fillAlpha", "area.team.fadeStart", "area.team.fadeEnd", "area.mark.fillAlpha", "area.mark.fadeStart", "area.mark.fadeEnd", "area.hidden.fillAlpha", "area.restEdge.width", "area.restEdge.color", "area.restEdge.alpha"]) {
+      for (const path of CONTROLS.areas.map((c) => c.path).filter(areaSetting)) {
         const name = `${part}__${path.replace(/\./g, "__")}`;
         expect(types[name]?.table.category, name).toBe(part);
         expect(args[name], name).toEqual(getIn(withBasemap(BUNDLED_STYLE, part), path));
@@ -636,7 +636,7 @@ describe("the ring glow on the dark and satellite maps", () => {
     const types = argTypesOf(TICKET_CONTROLS) as Record<string, { table: { category: string } }>;
     const args = defaultArgs(types);
     for (const part of ["dark", "satellite"] as const) {
-      for (const path of ["tokens.glow.critical", "tokens.glow.high", "glow.critical.ringWidth", "glow.critical.size", "glow.critical.strength", "glow.critical.ping", "glow.high.ringWidth", "glow.high.size", "glow.high.strength", "glow.high.ping", "glow.ringGap", "glow.keylineWidth", "glow.keylineColor", "glow.pingScale", "glow.pingOpacity", "glow.pulsePeriod", "glow.minOpacity", "glow.clusters"]) {
+      for (const path of CONTROLS.ticket.map((c) => c.path).filter(glowSetting)) {
         const name = `${part}__${path.replace(/\./g, "__")}`;
         expect(types[name]?.table.category, name).toBe(part);
         expect(args[name], name).toEqual(getIn(withBasemap(BUNDLED_STYLE, part), path));
