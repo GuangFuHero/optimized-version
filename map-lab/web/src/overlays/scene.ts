@@ -159,7 +159,7 @@ const clusterKind = (c: ComponentKey): ClusterItem["kind"] | null => (c.startsWi
 /**
  * A cluster index per kind, so that a ticket and a station at the very same point never share a disc (the app's marker layer, leaflet.markercluster, has one group for tickets and
  * one for stations). Within a kind: a cluster lies within 80 px (supercluster's radius, here at deck.gl's 512 px tiles) of its members, at every zoom; its colour is the kind's token,
- * the same as its pin's, or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
+ * the same as its icon's, or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
  */
 export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gradient" | "solid" = "gradient") {
   const clusters: ClusterItem[] = [];

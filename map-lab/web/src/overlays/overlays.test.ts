@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { showsEdge } from "./areas.ts";
+import { fadeField } from "./fade.ts";
 import { glowOpacity, withGlowPhase } from "./glow.ts";
 import { teardropGeometry } from "./points.ts";
 import { mix } from "./style.ts";
@@ -8,6 +9,12 @@ import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts
 import { textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
 import { clusterTip, tipText, type Tip } from "./tooltip.ts";
+
+// The fade is the real one, but counted.
+vi.mock("./fade.ts", async (original) => {
+  const actual = await original<typeof import("./fade.ts")>();
+  return { ...actual, fadeField: vi.fn(actual.fadeField) };
+});
 
 // Tests run without a browser: the canvas an area's fade picture is drawn on is a stand-in that takes the pixels and shows nothing.
 vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ putImageData: () => undefined }) }) });
@@ -212,6 +219,8 @@ describe("pins and clusters read the same token", () => {
   });
   it("the gradient's light end is the token mixed toward white by tokens.clusterTint, and the flat disc is the token itself", () => {
     expect(mix("#000000", "#FFFFFF", 0.5)).toBe("#808080");
+    expect(mix("#000000", "#000000", 0.5)).toBe("#000000");
+    expect(mix("#FFFFFF", "#000000", 0.5)).toBe("#808080");
     expect(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", 0)).toBe(BUNDLED_STYLE.tokens.kind.ticket);
     expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", BUNDLED_STYLE.tokens.clusterTint));
     expect(clusterSprite("ticket", setIn(BUNDLED_STYLE, "tokens.clusterTint", 0))).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);
@@ -235,8 +244,6 @@ describe("a cluster's tooltip and the ticket colour elsewhere", () => {
     expect(normal[0].slice(0, 3)).toEqual([0x12, 0xab, 0x34]);
     expect(normal[1].slice(0, 3)).toEqual([0x0f, 0x93, 0x2d]);
     expect(urgent[0].slice(0, 3)).toEqual([0xd3, 0x2f, 0x2f]);
-    expect(mix("#000000", "#000000", 0.5)).toBe("#000000");
-    expect(mix("#FFFFFF", "#000000", 0.5)).toBe("#808080");
   });
   it("a selected ticket drop grows about its tip, so its body rises with the scale", () => {
     const at = (selected: boolean) => teardropGeometry({ position: [0, 0], kind: "ticket-urgent", selected }, BUNDLED_STYLE);
@@ -253,8 +260,11 @@ describe("an area with no inside", () => {
       { kind: "team" as const, label: "好", polygon: [[121.4, 23.6], [121.402, 23.6], [121.402, 23.602], [121.4, 23.602], [121.4, 23.6]] as [number, number][] },
     ];
     const ids = () => createOverlayLayers({ areas: items }, BUNDLED_STYLE).filter((l) => l.id.startsWith("overlay-zone-fade")).map((l) => l.id);
+    vi.mocked(fadeField).mockClear();
     expect(ids()).toHaveLength(1);
     expect(ids()).toHaveLength(1);
+    // The fade was worked out once for each of the three rings, not again for the second build.
+    expect(fadeField).toHaveBeenCalledTimes(3);
   });
 });
 

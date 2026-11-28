@@ -61,7 +61,7 @@ function Tokens() {
   return (
     <div style={{ font: "13px/1.5 sans-serif", maxWidth: 960 }} data-tokens data-stage>
       <p>
-        One set of tokens, read by the pins and by the clusters, so a ticket cluster is always the colour of the ticket icon and a station cluster the colour of the station icon.{" "}
+        One set of tokens, read by the icons and by the clusters, so a ticket cluster is always the colour of the ticket icon and a station cluster the colour of the station icon.{" "}
         <button onClick={save}>Save to overlays/app.json</button> {status}
       </p>
       {GROUPS.map((group) => {

@@ -14,7 +14,7 @@ const controls: ArgTypes = {
   ...number("sample.count", 1, 999),
 };
 
-const description = `Not used on the public site (the guest's tickets are pins at their H3 cell's centre, clustered). It stays here for the cell component and as the lab's hand-placed cell: a hexagon tinted orange, or red when an urgent ticket is in it, with 「N 求助」.`;
+const description = `Not used on the public site (the guest's tickets are teardrops at their H3 cell's centre, clustered). It stays here for the cell component and as the lab's hand-placed cell: a hexagon tinted orange, or red when an urgent ticket is in it, with 「N 求助」.`;
 
 const meta = { title: "Overlays/H3 cells", argTypes: controls } satisfies Meta;
 export default meta;
