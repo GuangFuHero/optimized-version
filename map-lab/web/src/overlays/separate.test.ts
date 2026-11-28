@@ -4,6 +4,8 @@ import { clusterDiameter, type ClusterItem } from "./clusters.ts";
 import { separateClusters } from "./separate.ts";
 import { itemsToOverlayData, type SceneItem } from "./scene.ts";
 import { BUNDLED_STYLE } from "./style.ts";
+import { latLngToCell } from "h3-js";
+import { centreOf, guestResolution } from "./h3.ts";
 
 const diameter = (c: ClusterItem) => clusterDiameter(c, BUNDLED_STYLE);
 const GUANGFU: [number, number] = [121.4099, 23.6446];
@@ -62,5 +64,26 @@ describe("the push-apart of ticket and station clusters", () => {
       return Math.hypot(p[0] - q[0], p[1] - q[1]);
     };
     expect(gap(134)).toBeGreaterThan(gap(4));
+  });
+  it("moves only the station cluster when tickets are fixed (the guest view), and both stay clear", () => {
+    const pair = [disc("ticket", 5), disc("station", 7, 0.00001), disc("station", 3, -0.00001, 0.00001)];
+    for (const zoom of ZOOMS) {
+      const out = separateClusters(pair, zoom, diameter, "ticket");
+      expect(out[0].position, `zoom ${zoom}`).toEqual(pair[0].position);
+      expect(clearance(out, zoom), `zoom ${zoom}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it("keeps a guest's ticket stack at its cell's centre when a station cluster is on it", () => {
+    const tickets: SceneItem[] = [0, 1, 2].map((i) => ({ id: `t${i}`, component: "teardrop-ticket-urgent", position: [GUANGFU[0] + i * 0.00001, GUANGFU[1]] }));
+    const stations: SceneItem[] = [0, 1].map((i) => ({ id: `s${i}`, component: "teardrop-station", position: [GUANGFU[0] + i * 0.00001, GUANGFU[1]] }));
+    const guest = itemsToOverlayData([...tickets, ...stations], { zoom: 16, guestView: true, style: BUNDLED_STYLE });
+    const tickets3 = guest.clusters!.find((c) => c.kind === "ticket")!;
+    // (A cluster's position is supercluster's own, which differs from the cell centre only in the seventh decimal.)
+    const centre = centreOf(latLngToCell(GUANGFU[1], GUANGFU[0], guestResolution(16)));
+    expect(tickets3.position[0]).toBeCloseTo(centre[0], 5);
+    expect(tickets3.position[1]).toBeCloseTo(centre[1], 5);
+    expect(clearance(guest.clusters!, 16)).toBeGreaterThanOrEqual(0);
+    // Out of the guest view the same clusters are both pushed.
+    expect(itemsToOverlayData([...tickets, ...stations], { zoom: 16, style: BUNDLED_STYLE }).clusters!.find((c) => c.kind === "ticket")!.position[0]).not.toBeCloseTo(tickets3.position[0], 5);
   });
 });

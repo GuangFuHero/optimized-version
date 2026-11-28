@@ -201,7 +201,7 @@ export function tipFor(i: SceneItem): Tip {
 /** What the overlay components draw for the placed items. */
 export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: string | null; zoom: number; clusterAppearance?: "gradient" | "solid"; guestView?: boolean; invalidId?: string | null; grid?: string[] | null; style?: OverlayStyle }): OverlayData {
   const { selectedId, zoom } = options;
-  // A guest is not shown a ticket's point: its pin stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
+  // A guest is not shown a ticket's point: its teardrop stands at the centre of its H3 cell, so tickets of one cell share a point and cluster together.
   const shown = options.guestView ? items.map((i) => (isTicket(i) ? { ...i, position: centreOf(latLngToCell(i.position[1], i.position[0], guestResolution(zoom))) } : i)) : items;
   const picked = (i: SceneItem) => i.id === selectedId;
   // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
@@ -210,7 +210,8 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   const points = [...single, ...shown.filter((i) => clusterKind(i.component) && apart(i)), ...shown.filter((i) => i.component === "teardrop-building")];
   return {
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
-    clusters: separateClusters(clusters, zoom, (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE)),
+    // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
+    clusters: separateClusters(clusters, zoom, (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE), options.guestView ? "ticket" : undefined),
     teardrops: points.map((i): TeardropItem => ({ id: i.id, position: i.position, tip: tipFor(i), kind: i.component.slice(9) as TeardropItem["kind"], stationType: i.stationType, count: i.tickets, selected: picked(i) })),
     draftPoints: shown.filter((i) => i.component === "draft-point").map((i): DraftPointItem => ({ id: i.id, position: i.position })),
     areas: items

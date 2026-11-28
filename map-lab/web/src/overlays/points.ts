@@ -26,7 +26,7 @@ export interface DraftPointItem {
   position: LngLat;
 }
 
-// The two ticket glyphs (urgent: a burst; in progress: a hammer and wrench) are drawn in the pin's 36×36 box, as in the app.
+// The two ticket glyphs (urgent: a burst; in progress: a hammer and wrench) are drawn in a 36×36 box, as in the app (the drop scales them to its size).
 const URGENT_GLYPH = "M16.8 25V20.8L13.2 22.9L12 20.8L15.6 18.8L12 16.7L13.2 14.6L16.8 16.7V12.5H19.2V16.7L22.8 14.6L24 16.7L20.4 18.8L24 20.8L22.8 22.9L19.2 20.8V25H16.8Z";
 const IN_PROGRESS_GLYPH =
   "M24.1 25L20.3 21.2L21.8 19.7L25.6 23.5L24.1 25ZM14.5 25L13 23.5L17.8 18.7L16.6 17.5L16.1 18L15.2 17.1V18.5L14.7 19L12.6 16.9L13.1 16.4H14.5L13.6 15.5L16.1 13C16.3 12.8 16.6 12.6 16.8 12.5C17.1 12.4 17.4 12.3 17.7 12.3C18 12.3 18.3 12.4 18.6 12.5C18.8 12.6 19.1 12.8 19.3 13L17.7 14.6L18.6 15.5L18.1 16L19.3 17.2L20.8 15.7C20.8 15.6 20.7 15.4 20.7 15.3C20.6 15.1 20.6 15 20.6 14.8C20.6 14.1 20.8 13.5 21.3 13C21.8 12.5 22.4 12.3 23.1 12.3C23.3 12.3 23.5 12.3 23.6 12.4C23.8 12.4 24 12.5 24.1 12.6L22.4 14.3L23.6 15.5L25.3 13.8C25.4 14 25.4 14.1 25.5 14.3C25.5 14.4 25.6 14.6 25.6 14.8C25.6 15.5 25.3 16.1 24.9 16.6C24.4 17.1 23.8 17.3 23.1 17.3C23 17.3 22.8 17.3 22.7 17.3C22.5 17.2 22.4 17.2 22.2 17.1L14.5 25Z";

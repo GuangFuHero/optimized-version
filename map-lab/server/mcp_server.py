@@ -376,7 +376,7 @@ def create_mcp(lab: MapLab) -> FastMCP:
 
     @mcp.tool(name="maplab_set_guest_view")
     async def set_guest_view(on: bool) -> str:
-        """Shows the placed tickets as a guest sees them or as exact pins. A guest's ticket is a normal ticket teardrop at the centre of its H3 cell (the resolution the backend picks for the zoom, never finer than 8), clustered like any other pins; tickets of one cell share a point, so they stay one cluster at every zoom, and hovering or tapping it lists their titles. CHANGES HC'S MAP in every open tab."""
+        """Shows the placed tickets as a guest sees them or as exact teardrops. A guest's ticket is a normal ticket teardrop at the centre of its H3 cell (the resolution the backend picks for the zoom, never finer than 8), clustered like any other tickets; tickets of one cell share a point, so they stay one cluster at every zoom, and hovering or tapping it lists their titles. CHANGES HC'S MAP in every open tab."""
         await lab.scene_ops([{"op": "view", "guestView": on}])
         return f"guest view {'on' if on else 'off'}"
 

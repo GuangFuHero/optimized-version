@@ -6,7 +6,7 @@ import type { Tip } from "./tooltip.ts";
 export interface ClusterItem {
   position: [number, number];
   count: number;
-  /** What the members are: tickets and stations never share a cluster. The disc takes its colour from the kind's token, the same as the pin. */
+  /** What the members are: tickets and stations never share a cluster. The disc takes its colour from the kind's token, the same as the icon's. */
   kind: "ticket" | "station";
   /** The admin's flat disc instead of the site's gradient one. */
   solid?: boolean;

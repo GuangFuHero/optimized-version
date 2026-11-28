@@ -5,7 +5,7 @@ import { textWidth } from "./sprite.ts";
 import type { OverlayStyle } from "./style.ts";
 
 /**
- * What a hover or a tap on a pin, a building or a cluster says, as one line: `head` (「title · status」, 「name · N 件」, or a cluster's 「N 張」) and, for a cluster or a same-cell stack,
+ * What a hover or a tap on a ticket, a station, a building or a cluster says, as one line: `head` (「title · status」, 「name · N 件」, or a cluster's 「N 張」) and, for a cluster or a same-cell stack,
  * the titles of its first members after it. The same text in Storybook and map-lab.
  */
 export interface Tip {
