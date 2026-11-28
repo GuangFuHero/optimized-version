@@ -218,13 +218,19 @@ describe("pins and clusters read the same token", () => {
     }
   });
   it("the gradient's light end is the token mixed toward white by tokens.clusterTint, and the flat disc is the token itself", () => {
+    expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", BUNDLED_STYLE.tokens.clusterTint));
+    expect(clusterSprite("ticket", setIn(BUNDLED_STYLE, "tokens.clusterTint", 0))).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);
+    expect(clusterSprite("station", setIn(BUNDLED_STYLE, "tokens.kind.station", SAME), true)).toContain(`fill="${SAME}"`);
+  });
+});
+
+describe("mix", () => {
+  it("is the colour itself at 0, the other at 1, and between them in the middle", () => {
     expect(mix("#000000", "#FFFFFF", 0.5)).toBe("#808080");
     expect(mix("#000000", "#000000", 0.5)).toBe("#000000");
     expect(mix("#FFFFFF", "#000000", 0.5)).toBe("#808080");
     expect(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", 0)).toBe(BUNDLED_STYLE.tokens.kind.ticket);
-    expect(clusterSprite("ticket", BUNDLED_STYLE)).toContain(mix(BUNDLED_STYLE.tokens.kind.ticket, "#FFFFFF", BUNDLED_STYLE.tokens.clusterTint));
-    expect(clusterSprite("ticket", setIn(BUNDLED_STYLE, "tokens.clusterTint", 0))).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);
-    expect(clusterSprite("station", setIn(BUNDLED_STYLE, "tokens.kind.station", SAME), true)).toContain(`fill="${SAME}"`);
+    expect(mix("#123456", "#FFFFFF", 1)).toBe("#FFFFFF");
   });
 });
 

@@ -154,7 +154,7 @@ export function applyOp(items: SceneItem[], op: SceneOp, zoom: number): SceneIte
 }
 
 /** What a teardrop clusters with: tickets with tickets, stations with stations. A building (and anything else) never clusters. */
-const clusterKind = (c: ComponentKey): ClusterItem["kind"] | null => (c.startsWith("teardrop-ticket") ? "ticket" : c === "teardrop-station" ? "station" : null);
+const clusterKind = (i: SceneItem): ClusterItem["kind"] | null => (isTicket(i) ? "ticket" : i.component === "teardrop-station" ? "station" : null);
 
 /**
  * A cluster index per kind, so that a ticket and a station at the very same point never share a disc (the app's marker layer, leaflet.markercluster, has one group for tickets and
@@ -165,7 +165,7 @@ export function clusterPoints(items: SceneItem[], zoom: number, appearance: "gra
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
   for (const kind of ["ticket", "station"] as const) {
-    const members = items.filter((i) => clusterKind(i.component) === kind);
+    const members = items.filter((i) => clusterKind(i) === kind);
     const index = new Supercluster<{ id: string; urgent: number }, { urgent: number }>({
       radius: 80,
       extent: 512,
@@ -207,7 +207,7 @@ export function itemsToOverlayData(items: SceneItem[], options: { selectedId?: s
   // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
   const apart = (i: SceneItem) => picked(i) && !(options.guestView && isTicket(i));
   const { clusters, single } = clusterPoints(shown.filter((i) => !apart(i)), zoom, options.clusterAppearance);
-  const points = [...single, ...shown.filter((i) => clusterKind(i.component) && apart(i)), ...shown.filter((i) => i.component === "teardrop-building")];
+  const points = [...single, ...shown.filter((i) => clusterKind(i) && apart(i)), ...shown.filter((i) => i.component === "teardrop-building")];
   return {
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
     // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
