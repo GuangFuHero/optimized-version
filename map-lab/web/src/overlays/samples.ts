@@ -59,7 +59,7 @@ function drops(at: At, specs: Spec[]): SampleData {
 function clusterRow(at: At, kind: "ticket" | "station", y: number, xs: number[], counts: number[], glows: GlowLevel[] = []): SampleData {
   const titles = kind === "ticket" ? ["三樓需要輪椅協助", "清運淤泥", "屋頂漏水", "需要發電機"] : ["光復國小收容所", "供水站", "醫療站", "沐浴站"];
   const clusters = counts.map((count, i) => ({ position: at(xs[i], y), count, kind, glow: glows[i], tip: clusterTip(count, titles, kind) }));
-  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster · ${sizeOf(n)} (${n})${glows[i] ? ` · ${glows[i]} inside (glows)` : ""}`, 44)) };
+  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster ${sizeOf(n)} (${n})${glows[i] ? ` · ${glows[i]} glow` : ""}`, 44)) };
 }
 
 const merge = (...parts: SampleData[]): SampleData => ({
@@ -75,20 +75,20 @@ export const SAMPLES = {
     const waiting = (id: string, x: number, taskType: string | undefined, priority: string, caption: string, extra: Partial<Spec> = {}) => t(id, "teardrop-ticket-urgent", x, -210, caption, { fields: { taskType, priority }, ...extra });
     const going = (id: string, x: number, taskType: string | undefined, caption: string) => t(id, "teardrop-ticket-in-progress", x, -120, caption, { label: "清運淤泥", fields: { taskType, priority: "critical" } });
     const states = drops(at, [
-      waiting("a", -360, "rescue", "critical", "waiting · rescue · critical"),
-      waiting("b", -180, "supply", "high", "waiting · supply · high"),
-      waiting("c", 0, "medical", "medium", "waiting · medical · medium (no glow)"),
-      waiting("d", 180, "hr", "low", "waiting · hr · low (no glow)"),
-      waiting("e", 360, undefined, "critical", "waiting · no type (burst) · critical"),
-      going("f", -360, "rescue", "in progress · rescue (critical, no glow)"),
-      going("g", -180, "supply", "in progress · supply"),
-      going("i", 0, "medical", "in progress · medical"),
-      going("j", 180, "hr", "in progress · hr"),
-      going("k", 360, undefined, "in progress · no type"),
-      t("sel", "teardrop-ticket-urgent", -360, -30, "waiting, selected", { selected: true, fields: { taskType: "medical", priority: "critical" } }),
-      t("sel2", "teardrop-ticket-in-progress", -180, -30, "in progress, selected", { label: "清運淤泥", selected: true, fields: { taskType: "hr" } }),
-      t("dim", "teardrop-ticket-in-progress", 0, -30, "dimmed (done)", { label: "清運淤泥", dimmed: true, fields: { taskType: "supply" } }),
-      t("h", "teardrop-ticket-urgent", -300, 70, "hover or tap: the tooltip", { fields: { taskType: "rescue", priority: "high" } }),
+      waiting("a", -330, "rescue", "critical", "waiting · rescue · critical"),
+      waiting("b", -150, "supply", "high", "waiting · supply · high"),
+      waiting("c", 30, "medical", "medium", "waiting · medical · medium"),
+      waiting("d", 210, "hr", "low", "waiting · hr · low"),
+      waiting("e", 390, undefined, "critical", "waiting · no type · critical"),
+      going("f", -420, "rescue", "in progress · rescue (no glow)"),
+      going("g", -240, "supply", "in progress · supply"),
+      going("i", -60, "medical", "in progress · medical"),
+      going("j", 120, "hr", "in progress · hr"),
+      going("k", 300, undefined, "in progress · no type"),
+      t("sel", "teardrop-ticket-urgent", -330, -30, "waiting, selected", { selected: true, fields: { taskType: "medical", priority: "critical" } }),
+      t("sel2", "teardrop-ticket-in-progress", -150, -30, "in progress, selected", { label: "清運淤泥", selected: true, fields: { taskType: "hr" } }),
+      t("dim", "teardrop-ticket-in-progress", 30, -30, "dimmed (done)", { label: "清運淤泥", dimmed: true, fields: { taskType: "supply" } }),
+      t("h", "teardrop-ticket-urgent", -350, 100, "hover or tap: the tooltip", { fields: { taskType: "rescue", priority: "high" } }),
     ]);
     const stack = clusterRow(at, "ticket", 70, [60], [5], ["critical"]);
     stack.clusters![0].tip = clusterTip(5, ["任務單 09", "任務單 10", "任務單 11", "任務單 12", "任務單 13"]);

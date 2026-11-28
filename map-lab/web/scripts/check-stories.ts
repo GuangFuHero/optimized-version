@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { launchBrowser } from "./browser.ts";
 
 // Opens every story of a running Storybook in a headless browser and fails on any console error.
-// `--shot <story id>=<file>` also saves that story's stage (the drawn overlays over their backdrop); `--backdrop` picks the basemap crop.
+// `--shot <story id>=<file>` also saves that story's stage (the drawn overlays over their backdrop); `--backdrop` picks the basemap crop (or `all`: light, dark and satellite side by side).
 const { values } = parseArgs({
   options: {
     url: { type: "string", default: "http://localhost:16795/" },
@@ -20,7 +20,7 @@ const browser = await launchBrowser(values.gpu!);
 let failed = false;
 try {
   for (const id of ids) {
-    const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+    const page = await browser.newPage({ viewport: { width: values.backdrop === "all" ? 3000 : 1100, height: 700 } });
     const errors: string[] = [];
     page.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(m.text()));
     page.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
@@ -29,10 +29,10 @@ try {
     const stage = page.locator("[data-stage]");
     // A story that crashes before it draws fails with what the page reported, and the next story is still checked.
     try {
-      await stage.waitFor({ timeout: 30000 });
+      await stage.first().waitFor({ timeout: 30000 });
       // Layers load their icons asynchronously; give them time to be drawn.
       await page.waitForTimeout(3000);
-      if (shots.has(id)) await stage.screenshot({ path: resolve(shots.get(id)!) });
+      if (shots.has(id)) await page.locator("[data-stages]").or(stage).first().screenshot({ path: resolve(shots.get(id)!) });
     } catch (error) {
       errors.push(`the story did not draw: ${(error as Error).message.split("\n")[0]}`);
     }

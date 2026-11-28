@@ -53,18 +53,12 @@ interface Props {
   description?: string;
 }
 
-/** The overlays drawn by the shared code in a deck.gl view over a basemap crop, with the controls' edits applied and a Save button. */
-export function Stage({ args, initialArgs, backdrop, data, description }: Props) {
-  const [saved, setSaved] = useState<OverlayStyle>(BUNDLED_STYLE);
-  const [status, setStatus] = useState("");
-  // The args the file already has: a control only counts as moved when it differs from these, and a save makes the saved args the new ones.
-  const [baseline, setBaseline] = useState(initialArgs);
-  useEffect(() => void loadOverlayStyle().then(setSaved), []);
-  const edited = useMemo(() => withControls(saved, args, baseline), [saved, args, baseline]);
-  // On the dark backdrop the dark settings are laid over the style.
+/** The backdrops "all" shows side by side. */
+const ALL_BACKDROPS = ["light", "dark", "satellite"];
+
+/** The sample drawn by the shared code in a deck.gl view over one basemap crop; on the dark one the style's dark settings are laid over it. */
+function Canvas({ edited, sample, backdrop, touch }: { edited: OverlayStyle; sample: SampleData; backdrop: string; touch: boolean }) {
   const style = useMemo(() => (backdrop === "dark" ? withDark(edited) : edited), [edited, backdrop]);
-  const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
-  const sample = useMemo(() => data(sampleProjector(), samples), [JSON.stringify(samples)]);
   const glowPhase = useGlowPhase(style);
   const built = useMemo(
     () => [
@@ -76,10 +70,34 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
   );
   const layers = useMemo(() => withGlowPhase(built, style, glowPhase), [built, style, glowPhase]);
   // The tooltip of what the pointer is over, or with touch mode on of what was tapped: the same box as in map-lab.
-  const [touch, setTouch] = useState(false);
   const viewport = useMemo(() => new WebMercatorViewport({ ...SAMPLE_VIEW, ...SAMPLE_SIZE }), []);
   const tooltip = useTooltip({ data: sample, style, project: (position) => viewport.project(position), touchMode: touch });
   const image = BACKDROPS[backdrop];
+  return (
+    <div data-stage data-backdrop={backdrop} style={{ position: "relative", flex: "none", width: SAMPLE_SIZE.width, height: SAMPLE_SIZE.height, background: image ? `url(${image}) center/cover` : "#e5e5e5" }}>
+      <DeckGL views={view} viewState={{ ...SAMPLE_VIEW }} controller={false} layers={layers} style={{ position: "absolute", inset: "0" }} onHover={tooltip.onHover} onClick={tooltip.onClick} />
+      {tooltip.element}
+      {(sample.tipKeys ?? []).map((key) => {
+        // The tooltips a story shows all the time, to name the hover state.
+        const found = findTip(sample, key, style);
+        const xy = found && viewport.project(found.position);
+        return found && xy ? <OverlayTooltip key={key} tip={found.tip} x={xy[0]} y={xy[1] - found.lift} style={style} /> : null;
+      })}
+    </div>
+  );
+}
+
+/** The overlays on the chosen backdrop (or, with "all", on light, dark and satellite side by side), with the controls' edits applied and a Save button. */
+export function Stage({ args, initialArgs, backdrop, data, description }: Props) {
+  const [saved, setSaved] = useState<OverlayStyle>(BUNDLED_STYLE);
+  const [status, setStatus] = useState("");
+  // The args the file already has: a control only counts as moved when it differs from these, and a save makes the saved args the new ones.
+  const [baseline, setBaseline] = useState(initialArgs);
+  useEffect(() => void loadOverlayStyle().then(setSaved), []);
+  const edited = useMemo(() => withControls(saved, args, baseline), [saved, args, baseline]);
+  const samples = Object.fromEntries(Object.entries(args).filter(([name]) => argPath(name).startsWith("sample.")).map(([name, v]) => [argPath(name), v]));
+  const sample = useMemo(() => data(sampleProjector(), samples), [JSON.stringify(samples)]);
+  const [touch, setTouch] = useState(false);
   const save = async () => {
     try {
       // The file may have changed since this page loaded it (map-lab, the MCP server, another tab): the edits go onto what is there now.
@@ -94,28 +112,16 @@ export function Stage({ args, initialArgs, backdrop, data, description }: Props)
   };
   return (
     <div>
-      <div data-stage style={{ position: "relative", width: SAMPLE_SIZE.width, height: SAMPLE_SIZE.height, background: image ? `url(${image}) center/cover` : "#e5e5e5" }}>
-        <DeckGL
-          views={view}
-          viewState={{ ...SAMPLE_VIEW }}
-          controller={false}
-          layers={layers}
-          style={{ position: "absolute", inset: "0" }}
-          onHover={tooltip.onHover}
-          onClick={tooltip.onClick}
-        />
-        {tooltip.element}
-        {(sample.tipKeys ?? []).map((key) => {
-          // The tooltips a story shows all the time, to name the hover state.
-          const found = findTip(sample, key, style);
-          const xy = found && viewport.project(found.position);
-          return found && xy ? <OverlayTooltip key={key} tip={found.tip} x={xy[0]} y={xy[1] - found.lift} style={style} /> : null;
-        })}
+      {/* Touch mode remounts the canvases, which closes any open tooltip. */}
+      <div data-stages style={{ display: "flex", gap: 12, overflowX: "auto" }} key={String(touch)}>
+        {(backdrop === "all" ? ALL_BACKDROPS : [backdrop]).map((b) => (
+          <Canvas key={b} edited={edited} sample={sample} backdrop={b} touch={touch} />
+        ))}
       </div>
       <p style={{ font: "13px sans-serif" }}>
         <button onClick={save}>Save to overlays/app.json</button> {status}{" "}
         <label style={{ marginLeft: 12 }}>
-          <input type="checkbox" checked={touch} onChange={(e) => { setTouch(e.target.checked); tooltip.clear(); }} /> touch mode (a click is a tap)
+          <input type="checkbox" checked={touch} onChange={(e) => setTouch(e.target.checked)} /> touch mode (a click is a tap)
         </label>
       </p>
       {description && <p data-description style={{ font: "13px/1.5 sans-serif", maxWidth: SAMPLE_SIZE.width, whiteSpace: "pre-line" }}>{description}</p>}
