@@ -27,6 +27,9 @@
     },
     "selected": "#2592B9",
     "dimmedAlpha": 0.45,
+    "dimmedGrey": 0,
+    "dimmedFill": "#94A3B8",
+    "dimmedInk": "#475569",
     "clusterTint": 0.55,
     "clusterText": "#111111",
     "area": {
@@ -246,7 +249,11 @@
       },
       "clusterTint": 0,
       "shadowStrength": 0,
-      "clusterText": "#1E293B"
+      "clusterText": "#1E293B",
+      "dimmedAlpha": 0.9,
+      "dimmedGrey": 1,
+      "dimmedFill": "#94A3B8",
+      "dimmedInk": "#475569"
     },
     "teardrop": {
       "ringColor": "#0B0F19",
@@ -268,6 +275,11 @@
     }
   },
   "satellite": {
-    "tokens": {}
+    "tokens": {
+      "dimmedAlpha": 0.9,
+      "dimmedGrey": 1,
+      "dimmedFill": "#CBD5E1",
+      "dimmedInk": "#64748B"
+    }
   }
 }

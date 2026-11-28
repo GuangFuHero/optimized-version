@@ -395,6 +395,28 @@ describe("the dark map's look", () => {
     expect(opacities(BUNDLED_STYLE)).toEqual(["0.3", "0.2"]);
     expect(opacities(withBasemap(BUNDLED_STYLE, "dark"))).toEqual(["0", "0"]);
   });
+  it("a dimmed pin is grey on dark and satellite (a grey fill at high alpha, a grey glyph), and only faded on light", () => {
+    const pin = (kind: "ticket-urgent" | "ticket-in-progress" | "station" | "building", style: typeof BUNDLED_STYLE) => {
+      const layers = createOverlayLayers({ teardrops: [{ position: [0, 0] as [number, number], kind, dimmed: true, taskType: "rescue", stationType: "water" }] }, style);
+      return decoded(spritesOf(layers, "overlay-teardrops")[0].url);
+    };
+    for (const kind of ["ticket-urgent", "ticket-in-progress", "station", "building"] as const) {
+      const light = pin(kind, BUNDLED_STYLE);
+      expect(light, kind).toContain(`<g opacity="${BUNDLED_STYLE.tokens.dimmedAlpha}"`);
+      expect(light, kind).not.toContain(BUNDLED_STYLE.tokens.dimmedFill);
+      for (const basemap of ["dark", "satellite"] as const) {
+        const style = withBasemap(BUNDLED_STYLE, basemap);
+        const svg = pin(kind, style);
+        expect(svg, `${kind} ${basemap}`).toContain(`fill="${style.tokens.dimmedFill}"`);
+        expect(svg, `${kind} ${basemap}`).toContain(style.tokens.dimmedInk);
+        expect(svg, `${kind} ${basemap}`).toContain(`<g opacity="${style.tokens.dimmedAlpha}"`);
+        expect(svg, `${kind} ${basemap}`).not.toContain(style.tokens.kind.ticket);
+      }
+    }
+    expect(withBasemap(BUNDLED_STYLE, "dark").tokens.dimmedFill).toBe("#94A3B8");
+    expect(withBasemap(BUNDLED_STYLE, "satellite").tokens.dimmedFill).toBe("#CBD5E1");
+    expect(withBasemap(BUNDLED_STYLE, "dark").tokens.dimmedAlpha).toBeGreaterThan(BUNDLED_STYLE.tokens.dimmedAlpha);
+  });
   it("is chosen by the basemap: the sidebar's style key first, else the style's name; dark and satellite are told apart, anything else is light", () => {
     expect(basemapOf("dark", "map-lab light")).toBe("dark");
     expect(basemapOf("satellite")).toBe("satellite");

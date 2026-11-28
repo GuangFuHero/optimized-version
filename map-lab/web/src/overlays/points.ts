@@ -2,7 +2,7 @@ import { IconLayer } from "@deck.gl/layers";
 import { GLYPHS } from "./glyphs.ts";
 import type { GlowLevel } from "./h3.ts";
 import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
-import type { OverlayStyle } from "./style.ts";
+import { mix, type OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
 
 type LngLat = [number, number];
@@ -80,8 +80,10 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
   const t = style.teardrop;
   const { kind: name } = item;
   const kind = name === "station" || name === "building" ? name : "ticket";
-  const fill = style.tokens.kind[kind];
-  const onFill = style.tokens.onKind[kind];
+  // Where "dimmed" means grey (the dark and satellite maps, `tokens.dimmedGrey`) a dimmed pin takes the dimmed fill and ink; on the light map it only fades.
+  const grey = item.dimmed ? style.tokens.dimmedGrey : 0;
+  const fill = grey ? mix(style.tokens.kind[kind], style.tokens.dimmedFill, grey) : style.tokens.kind[kind];
+  const onFill = grey ? mix(style.tokens.onKind[kind], style.tokens.dimmedInk, grey) : style.tokens.onKind[kind];
   const centreY = t.anchorY - teardropGeometry({ ...item, selected: false }, style).centre;
   const scale = item.selected ? t.selectedScale : 1;
   // A drop grows about its tip (the anchor), a square about its middle.
@@ -95,7 +97,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     // The type icon is 14 px in the default 26 px drop and grows and shrinks with it, as the burst does.
     const iconSize = (14 * t.drop.size) / 26;
     // Waiting (not yet in progress): a drop filled with the ticket colour and a light icon; in progress: a light drop outlined in the ticket colour, with the icon in it.
-    const waiting = name === "ticket-urgent";
+    const waiting = name === "ticket-urgent" || grey > 0;
     const [dropFill, inkColour] = waiting ? [fill, onFill] : [onFill, fill];
     const edge = waiting ? ring : `stroke="${fill}" stroke-width="${t.outlineWidth}"`;
     const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - iconSize / 2, centreY - iconSize / 2, iconSize, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;

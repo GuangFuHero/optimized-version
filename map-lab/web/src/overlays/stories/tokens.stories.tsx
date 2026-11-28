@@ -17,7 +17,7 @@ const GROUPS: { title: string; note: string; keys: string[] }[] = [
   { title: "Shadows", note: "The shadow under a ticket, a station and a building, and under its clusters; shadowStrength scales it (0 is no shadow).", keys: ["shadow", "shadowStrength"] },
   { title: "Text on a kind", note: "The icon's colour on its kind's colour.", keys: ["onKind"] },
   { title: "Glow and selected", note: "The glow of a critical and of a high-priority waiting ticket (and of a cluster holding one); selected is the ring of the picked item.", keys: ["glow", "selected"] },
-  { title: "Dimmed and clusters", note: "dimmedAlpha fades a finished ticket; clusterTint is how far toward white the top of a cluster's gradient lies (0 is the kind's colour itself); clusterText is the count's colour.", keys: ["dimmedAlpha", "clusterTint", "clusterText"] },
+  { title: "Dimmed and clusters", note: "dimmedAlpha fades a finished ticket, and dimmedGrey (0 to 1) takes it toward the grey dimmedFill with the glyph in dimmedInk (1 on the dark and satellite maps, where fading makes it vanish; 0 on light); clusterTint is how far toward white the top of a cluster's gradient lies (0 is the kind's colour itself); clusterText is the count's colour.", keys: ["dimmedAlpha", "dimmedGrey", "dimmedFill", "dimmedInk", "clusterTint", "clusterText"] },
   { title: "Areas", note: "The stripes and edge of a 危險區 and the colours of a 責任區 and a 標示區.", keys: ["area"] },
 ];
 
