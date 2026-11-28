@@ -1,6 +1,7 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { gridDisk, latLngToCell } from "h3-js";
 import type { OverlayData } from "./index.ts";
+import { sizeOf } from "./clusters.ts";
 import { itemsToOverlayData, type ComponentKey, type SceneItem } from "./scene.ts";
 import { clusterTip, stationTypeWord } from "./tooltip.ts";
 
@@ -57,8 +58,7 @@ function drops(at: At, specs: Spec[]): SampleData {
 function clusterRow(at: At, kind: "ticket" | "station", y: number, xs: number[], counts: number[], urgentAt?: number): SampleData {
   const titles = kind === "ticket" ? ["三樓需要輪椅協助", "清運淤泥", "屋頂漏水", "需要發電機"] : ["光復國小收容所", "供水站", "醫療站", "沐浴站"];
   const clusters = counts.map((count, i) => ({ position: at(xs[i], y), count, kind, urgent: i === urgentAt, tip: clusterTip(count, titles, kind) }));
-  const size = (n: number) => (n < 10 ? "small" : n < 100 ? "medium" : "large");
-  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster · ${size(n)} (${n})${i === urgentAt ? " · urgent inside (glows)" : ""}`, 44)) };
+  return { clusters, captions: counts.map((n, i) => under(at, xs[i], y, `${kind} cluster · ${sizeOf(n)} (${n})${i === urgentAt ? " · urgent inside (glows)" : ""}`, 44)) };
 }
 
 const merge = (...parts: SampleData[]): SampleData => ({
