@@ -43,10 +43,13 @@ async def lifespan(app: FastAPI):
     """Manage application startup and shutdown lifecycle."""
     # --- startup (previously @app.on_event("startup")) ---
     app.state.redis = create_redis_client(settings.REDIS_URL)
+    app.state.tile_redis = create_redis_client(settings.TILE_REDIS_URL)
     yield
     # --- shutdown (previously @app.on_event("shutdown")) ---
     if hasattr(app.state, "redis"):
         await app.state.redis.aclose()
+    if hasattr(app.state, "tile_redis"):
+        await app.state.tile_redis.aclose()
 
 
 # The interactive docs and the schema they read are served only in development. Tooling that needs
