@@ -39,7 +39,7 @@ cd web && npx pnpm@11.24.0 dev:lan
 
 Find the Mac's address with `ipconfig getifaddr en0` and open `http://<address>:15790` on a phone on the same Wi-Fi. macOS may ask whether to allow incoming connections for node; allow it. Only port 15790 is exposed: the tile server listens on 127.0.0.1 and is reached through Vite's proxy.
 
-Over plain http on a LAN address the page is not a secure context, so the browser offers no WebGPU and the map uses WebGL 2; the readout says so (see "Graphics"). Drag two fingers vertically to tilt and twist them to rotate.
+Over plain http on a LAN address the page is not a secure context, so the browser offers fewer features; the map draws with WebGL 2 as everywhere. Drag two fingers vertically to tilt and twist them to rotate.
 
 ## Working with the supervisor
 
@@ -56,7 +56,7 @@ Everything lives under `data/live/` (not committed):
 claude mcp add maplab -- uv run --directory /Users/hsunchao/.herdr/worktrees/optimized-version/exp-map-lab/map-lab --project server python -m server.mcp_server --api http://localhost:18790 --web http://localhost:15790/
 ```
 
-(`--api` and `--web` also come from `MAPLAB_API` and `MAPLAB_WEB`; `--gpu` renders with the Mac's GPU.) Read-only tools: `maplab_get_state` (what the tab shows; the editor text only when it differs from the saved style), `maplab_list_snapshots`, `maplab_get_snapshot` (the PNG with its note and state), `maplab_list_styles`, `maplab_get_style` and `maplab_render` (a headless picture of any view, style, building source, layer toggles, terrain and graphics API (`gpu`: `webgpu` or `webgl`; the text says which one drew it), from the tab's current state by default; it touches neither the tab nor a style file). Tools that change what HC sees: `maplab_set_layer_property`, `maplab_put_style` and `maplab_undo_style` write a style file, which reaches the open tab (or its "Style changed on disk" banner), and `maplab_goto` moves the map. Writes are validated first, with the sidebar's own validator (`web/scripts/validate-style.ts`), and an invalid style is refused; properties tangram.gl does not draw come back as warnings. The server keeps the file each write replaces under `data/live/style-history/` (HC's Save included), and undo restores them one by one.
+(`--api` and `--web` also come from `MAPLAB_API` and `MAPLAB_WEB`; `--gpu` renders with the Mac's GPU.) Read-only tools: `maplab_get_state` (what the tab shows; the editor text only when it differs from the saved style), `maplab_list_snapshots`, `maplab_get_snapshot` (the PNG with its note and state), `maplab_list_styles`, `maplab_get_style` and `maplab_render` (a headless picture of any view, style, building source, layer toggles and terrain, from the tab's current state by default; it touches neither the tab nor a style file). Tools that change what HC sees: `maplab_set_layer_property`, `maplab_put_style` and `maplab_undo_style` write a style file, which reaches the open tab (or its "Style changed on disk" banner), and `maplab_goto` moves the map. Writes are validated first, with the sidebar's own validator (`web/scripts/validate-style.ts`), and an invalid style is refused; properties tangram.gl does not draw come back as warnings. The server keeps the file each write replaces under `data/live/style-history/` (HC's Save included), and undo restores them one by one.
 
 `python -m server.check_mcp --api http://localhost:18791 --web http://localhost:15791/` (from `map-lab/`, with one tab open) calls every tool against a running stack and saves the pictures under `data/mcp-check/`.
 
@@ -68,7 +68,7 @@ curl -X PUT localhost:18790/live/goto -H 'content-type: application/json' -d '{"
 cd web && npx pnpm@11.24.0 render ../data/live/latest.json /tmp/out.png
 ```
 
-`render <state.json> <out.png>` takes `--style <file>` (draw that file instead of the state's editor text), `--width`/`--height` (default: the state's canvas plus the sidebar), `--url` (default `http://localhost:15790/`), `--gpu` (the Mac's GPU instead of SwiftShader), `--backend webgpu|webgl` (the app's `?gpu=` choice; default `auto`; `webgpu` implies `--gpu`) and `--page` (save the whole page, readout included, instead of the canvas). It exits non-zero and lists the problems when the editor text is invalid; use `--style` then. It saves only the map canvas and prints the graphics backend it got. Render and screenshot runs cannot reach `/live/*`, so they never overwrite `state.json` or receive `goto`.
+`render <state.json> <out.png>` takes `--style <file>` (draw that file instead of the state's editor text), `--width`/`--height` (default: the state's canvas plus the sidebar), `--url` (default `http://localhost:15790/`), `--gpu` (the Mac's GPU instead of SwiftShader), `--page` (save the whole page, readout included, instead of the canvas). It exits non-zero and lists the problems when the editor text is invalid; use `--style` then. It saves only the map canvas and prints the GL renderer it got. Render and screenshot runs cannot reach `/live/*`, so they never overwrite `state.json` or receive `goto`.
 
 `goto` takes zoom 0–22, latitude ±85, longitude ±180, bearing and pitch 0–60, and answers how many browsers received it. Editing `styles/<name>.json` on disk reaches the open browsers too: a tab whose editor has no unsaved edits loads the new text, otherwise it shows a "Style changed on disk" banner (Load / Keep mine).
 
@@ -76,7 +76,7 @@ cd web && npx pnpm@11.24.0 render ../data/live/latest.json /tmp/out.png
 
 The sidebar's "3D terrain" checkbox lifts the ground: deck.gl's `TerrainLayer` draws the Mapterhorn elevation tiles as a mesh, and the basemap is draped on it, so the hills rise and the 3D buildings stand on the slope they are built on. The slider scales the ground's height from 1× to 3×; building heights stay real. Both apply at once, they are not style edits. With the checkbox off the app draws exactly the flat map, with no terrain layer. The camera orbits the ground under the view centre, whose height is read from the elevation tile there. The checkbox is not in the URL hash.
 
-It works on WebGL 2 only (see "Graphics" for WebGPU). tangram.gl has no terrain support, so `web/src/terrainLayers.ts` copies the layers it builds with deck.gl's terrain extension added. Known limits:
+tangram.gl has no terrain support, so `web/src/terrainLayers.ts` copies the layers it builds with deck.gl's terrain extension added. Known limits:
 
 - Terrain costs frame rate (`pnpm measure-fps` compares it with the flat map). Dashed lines used to make deck.gl redraw the whole draped map every frame, even at rest; they are drawn solid while terrain is on (see "Terrain and line layers").
 - Label placement was written for the flat map: with terrain more labels show than on the flat map and neighbours can overlap.
@@ -85,58 +85,37 @@ It works on WebGL 2 only (see "Graphics" for WebGPU). tangram.gl has no terrain 
 
 `pnpm screenshot` takes `--terrain` and `--exaggeration` and drives the sidebar like a person would; `render` does the same for a saved state.
 
-## Graphics: WebGPU or WebGL 2
+## Graphics: WebGL 2 only
 
-The sidebar's **Graphics** switch (Auto / WebGPU / WebGL2) is the `gpu` query parameter: `?gpu=webgpu`, `?gpu=webgl`, none for Auto. The `#zoom/lat/lon/bearing/pitch` hash is unchanged. Choosing another value reloads the page (the view is in the hash; unsaved editor text asks for confirmation first).
-
-- **What runs.** WebGPU runs only when the browser has `navigator.gpu` and gives an adapter *and* the device can be created; otherwise the app uses WebGL 2 and says why. The readout, the sidebar and the live state (`backend`, and `gpu: {requested, backend, fallback}`) report the device that was created, not the choice: e.g. `webgl2 (WebGPU unavailable: not a secure context)`.
-- **Auto is WebGL 2 for now** (`AUTO_USES_WEBGPU` in `web/src/gpu.ts`): the flat basemap does not draw correctly on WebGPU (below), so Auto does not pick it. `?gpu=webgpu` still does.
-- **On a phone over http** the page is not a secure context, so `navigator.gpu` is missing and the readout shows `webgl2 (WebGPU unavailable: not a secure context)` whatever the choice. A browser without a GPU adapter (SwiftShader) shows `WebGPU unavailable: no GPU adapter`.
-- **Headless runs.** `render`, `measure-fps` and `check-webgpu` take `--backend webgpu|webgl`; `webgpu` needs the real GPU (SwiftShader has no adapter) and no extra Chromium flag.
-
-### WebGPU test results
-
-Desktop Chromium with the Apple M4 GPU (`web/scripts/check-webgpu.ts`, `--backend webgpu`, deck.gl 9.4 and tangram.gl as published; nothing patched). Most items also log `luma.gl: Illegal parameter depthTest in WebGPU` once or more, which did not stop drawing.
-
-| Item | Result |
-|---|---|
-| Flat basemap, whole `light` style | **Broken**: the tab crashes about a second after the first frame. The line layers' shader does not compile (`Error while parsing WGSL: :762:1 error: unexpected token`, in `instanceDashArrays`); a style with only line layers crashes the same way. |
-| Fills and background only | Works, flat and tilted to 60° (at a pitch above 60°, outside deck.gl's range, nothing is drawn). |
-| Labels | Works, flat and tilted. |
-| 3D buildings (fill-extrusion) | Works when the style has no line layers; with the whole style the tab crashes as above. |
-| Hillshade | **Broken**: draws nothing (no error beyond the depth-test message). |
-| Terrain mesh (no basemap layers) | Works: the shaded relief is drawn. |
-| Draped basemap | **Not supported**: `Error while parsing WGSL: :983:5 error: unresolved value 'terrain'` (deck.gl's terrain extension has no WGSL); the page shows luma.gl's shader-error overlay (`docs/screenshots/m6-webgpu-terrain.png`). |
-| Buildings standing on terrain | **Not supported**: the same error (the whole style also crashes). |
-| Sample areas, flat | Works, under the labels. |
-| Sample areas, draped | **Not supported**: the same `terrain` error. |
-| Share view snapshot | Works: the PNG holds what the canvas shows. |
-
-`docs/screenshots/m6-webgpu-flat.png` is WebGPU with the `light` style minus its line layers, so roads are missing. `m6-webgl-terrain.png` is the same view on WebGL 2 with terrain on.
+map-lab draws with WebGL 2. There is no WebGPU switch; a link with `?gpu=webgpu` (or any other `gpu` parameter) opens the map on WebGL 2 as usual, because nothing reads the parameter. In the headless scripts and the MCP server, `--gpu` means the Mac's real GPU through ANGLE/Metal instead of SwiftShader: that is still WebGL. WebGPU was tried in a spike and dropped; see "Releases and the WebGPU spike".
 
 ### Frame rate
 
-`pnpm measure-fps --gpu --backend <webgl|webgpu> [--style file]`: 1280×800, Apple M4 GPU, the Hualien view at zoom 14 tilted 60°, rotated by dragging for 4 s, sample areas on. "p95 frame time (= 5th-percentile fps)" is the frame time that 95% of frames beat. Every row that reaches 60 fps is capped by the display's 60 Hz refresh (the median is 16.7 ms), so it shows only that the GPU kept up.
+`pnpm measure-fps --gpu [--style file] [--terrain on]`: 1280×800, Apple M4 GPU, rotated by dragging for 4 s, sample areas on, three runs per row (the run with the median fps is shown, with the fps spread over the three). The view is Hualien (23.98, 121.60) tilted 60°. The p95 is the frame time that 95% of frames beat; a median of 16.7 ms is the 60 Hz display's refresh, which also caps the rate.
 
-| Backend, style | Terrain off: fps, median, p95 | Terrain on: fps, median, p95 |
-|---|---|---|
-| WebGL 2, `light` | 57.9, 16.7 ms, 17.5 ms | 17.5, 50.1 ms, 66.9 ms |
-| WebGL 2, `light` without line layers | 60.0, 16.7 ms, 17.4 ms | 60.0, 16.7 ms, 17.3 ms |
-| WebGPU, `light` without line layers | 53.3, 16.7 ms, 17.6 ms | not supported (`unresolved value 'terrain'`) |
-| WebGPU, `light` | not supported (the tab crashes) | not supported |
+| View | Style | Terrain | Before (deck.gl 10 alpha, tangram.gl master): fps, median, p95 | After (releases): fps, median, p95 |
+|---|---|---|---|---|
+| zoom 14 | `light` | off | 46.6, 16.7 ms, 33.4 ms | 55.9, 16.7 ms, 17.5 ms |
+| zoom 14 | `light` | on | 33.7, 17.2 ms, 66.6 ms | 41.4, 16.7 ms, 50.0 ms |
+| zoom 14 | `light-terrain` | off | 56.1, 16.7 ms, 17.6 ms | 57.3, 16.7 ms, 17.4 ms |
+| zoom 14 | `light-terrain` | on | 43.8, 16.7 ms, 49.9 ms | 53.7, 16.7 ms, 33.3 ms |
+| zoom 12 | `light` | on | 32.3, 16.7 ms, 100.0 ms | 32.0, 16.7 ms, 116.6 ms |
+| zoom 12 | `light-terrain` | on | 34.1, 16.7 ms, 100.0 ms | 32.0, 16.7 ms, 116.7 ms |
+| zoom 16 | `light` | on | 45.7, 16.7 ms, 50.0 ms | 45.6, 16.7 ms, 33.4 ms |
+| zoom 16 | `light-terrain` | on | 44.3, 16.7 ms, 51.0 ms | 46.7, 16.7 ms, 34.3 ms |
 
-Taking the line layers out lifts WebGL 2 with terrain from 17.5 fps to the 60 fps cap. The WebGPU run has the same median and p95 as WebGL 2 but a lower average rate (53.3 fps). The WebGL 2 `light` terrain-on row is from before dashed lines were drawn solid under terrain; it now measures 47.6 fps (see "Terrain and line layers").
+Spread of the three runs is under 1 fps except zoom 12 (31.7–40.1 before, 31.9–39.5 after for `light`). With the releases, flat `light` is 9 fps faster and `light-terrain` with terrain 10 fps faster than on the alpha stack, and zoom 12 and 16 are the same.
 
 ## Sample areas
 
 The sidebar's **Sample areas (made-up)** checkbox (default on) draws one deck.gl `GeoJsonLayer` of three made-up polygons, one around Guangfu and two around Hualien City, from `web/src/sample-areas.json`. They are test data, not real boundaries: every feature has `sample: true` and a "made-up sample area" note, and the credit line "Sample areas: made-up test data" shows while the layer is on. The checkbox is in the live state (`sampleAreas`) and `render` replays it.
 
 - **Under the labels.** tangram.gl draws its labels as sublayers of `BasemapLayer`, so a separate deck.gl layer would sit over all of them. `web/src/underLabels.ts` subclasses `BasemapLayer` and inserts the layer into the sublayer list just before the first label layer (`MVTLabelLayer`); shapes listed after the first label, if a style has any, still draw over the areas.
-- **On terrain** the same layer gets deck.gl's `_TerrainExtension` (draped), like the basemap, so it lies on the ground. On WebGPU this is not supported (above).
+- **On terrain** the same layer gets deck.gl's `_TerrainExtension` (draped), like the basemap, so it lies on the ground.
 
 ## Terrain and line layers
 
-Benchmark for every number here: `pnpm measure-fps --gpu --backend webgl --terrain on --runs 3 --hash 14/23.98/121.60/0/60` (1280×800, Apple M4 GPU, Hualien at zoom 14 tilted 60°, rotated by dragging, sample areas on, tiles loaded before each run). Each row is the run with the median fps of three; "spread" is the lowest and highest fps of the three. Frame times are multiples of the 16.7 ms refresh of a 60 Hz display, which also caps the rate.
+Benchmark for every number here: `pnpm measure-fps --gpu --terrain on --runs 3 --hash 14/23.98/121.60/0/60` (1280×800, Apple M4 GPU, Hualien at zoom 14 tilted 60°, rotated by dragging, sample areas on, tiles loaded before each run). Each row is the run with the median fps of three; "spread" is the lowest and highest fps of the three. Frame times are multiples of the 16.7 ms refresh of a 60 Hz display, which also caps the rate.
 
 ### What costs the frame rate
 
@@ -200,133 +179,11 @@ At zoom 12, even with no lines, the rate is 39 fps with slow frames, so lines ar
 
 `pnpm count-draws --terrain` counts draw calls per frame (still and rotating) for a style file.
 
-## deck.gl 10 / tangram.gl master spike
+## Releases and the WebGPU spike
 
-A trial of the unreleased stack, to see what an upgrade would give. Nothing here is decided; the numbers are from this branch only and `exp/map-lab` is unchanged.
+map-lab runs on the published releases: deck.gl 9.4.2, luma.gl 9.4.2, loaders.gl 4.5.5, `@deck.gl-community/geo-layers` and `editable-layers` 9.4.10 and `@tangram.gl/basemap-layers` 0.0.1, all from npm; `pnpm install` in `web/` is the whole setup. `web/pnpm-workspace.yaml` only keeps `allowBuilds`.
 
-**Result in one line: wait for releases.** On the stack that can be installed today, WebGL 2 (what ships) got 13 to 21% slower and the bundle 44% larger, none of our workarounds could be deleted, and WebGPU draws the whole `light` style now but still does not drape on terrain.
-
-### What was installed
-
-- **tangram.gl** `818679cb698f2bae5008a69b5704520f2292b4ff` (visgl/tangram.gl master, shallow clone), `@tangram.gl/basemap-layers` 0.0.1 built from it. npm only has 0.0.0-stage, 0.0.0 and 0.0.1 (all from before this).
-- **deck.gl** `@deck.gl/core`, `extensions`, `geo-layers`, `layers`, `react` and `@deck.gl-community/geo-layers` 10.0.0-alpha.1; **luma.gl** `core` and `engine` 10.0.0-alpha.14; **loaders.gl** `core` 5.0.0-beta.8; math.gl 5.0.0-beta.8. These are the exact versions tangram.gl master peers on. The final `@deck.gl/mesh-layers` and `widgets` come in as alpha.1 and the app's other versions (Vite 8, React 19, TypeScript 7, Playwright 1.57) are unchanged.
-- `web/pnpm-workspace.yaml` pins math.gl, loaders.gl, `@deck.gl/mesh-layers` and `@deck.gl/widgets` to those versions, because their ranges also match newer releases that break: math.gl 5.0.3 changes its entry points, and `@deck.gl/geo-layers` alpha.1 depends on `mesh-layers` alpha.2, which drags in loaders.gl rc and luma.gl beta.
-
-To reproduce (from `map-lab/`; nothing is installed system-wide; node and yarn come from `npx`):
-
-```
-git clone --depth 1 https://github.com/visgl/tangram.gl data/tangram.gl && git -C data/tangram.gl checkout 818679cb698f2bae5008a69b5704520f2292b4ff
-cd data/tangram.gl
-export PATH=$(npx -y -p node@24.14.0 node -p 'path.dirname(process.execPath)'):$PATH   # .nvmrc: 24.14.0
-export YARN_ENABLE_GLOBAL_CACHE=false YARN_CACHE_FOLDER=$PWD/../yarn-cache             # keep yarn's cache under data/
-yarn() { npx -y -p @yarnpkg/cli-dist@4.18.0 yarn "$@"; }                               # packageManager: yarn@4.18.0
-yarn workspaces focus @tangram.gl/basemap-layers tangram-basemap-draped-terrain-example
-yarn workspace @tangram.gl/basemap-layers build
-cd ../../web && npx pnpm@11.24.0 install        # reads file:../data/tangram.gl/modules/basemap-layers
-```
-
-The focused install and build take about 1.4 GB of disk (`data/tangram.gl/node_modules` 972 MB, yarn's cache 842 MB) and 20 seconds. The clone and its build are under `data/`, which git ignores.
-
-### The background, checked
-
-| Claim | Checked |
-|---|---|
-| npm has only `@tangram.gl/basemap-layers` 0.0.1 built on deck.gl 9.4.2 | Verified: 0.0.0-stage, 0.0.0, 0.0.1 |
-| master's basemap-layers peers on deck.gl 10.0.0-alpha.1; npm has deck.gl 10.0.0-alpha.2 | Verified, with a catch: its peers are deck.gl alpha.1 and luma.gl alpha.14. deck.gl alpha.2 (24 Nov) depends on luma.gl beta.3 and loaders.gl rc.2, so it does not match what tangram.gl master is built against |
-| deck.gl added WGSL for PathStyleExtension (#11025) and TerrainExtension (#10751, #11169, #11205) | Verified: all four merged (4, 17, 18 and 18 Nov). Catch: alpha.1 was published on 12 Nov, so it has the PathStyleExtension WGSL but none of the three terrain ones; alpha.2 (24 Nov) is the first release that can have them |
-| tangram.gl replaced PathStyleExtension dashes with `line-dash-extension.ts` (#305), hillshade on WebGPU (#263), "close the WebGPU paint gaps" (#265), draped-terrain example (#273) | Verified: merged 24, 20, 19 and 20 Nov. `line-dash-extension.ts` exists, but `globe-layers.ts` still also uses `PathStyleExtension` for some dashes. The example adds `TerrainExtension` to every sublayer by cloning, like our `terrainLayers.ts` |
-| deck.gl's PathStyleExtension still recomputes dash offsets when the projection changes at zoom 12 and up (the round-5 loop) | Verified in the source (`PathLayer.getPathProjectionScale`), and by running it, below |
-
-### API changes needed (the whole list)
-
-- `web/package.json`: the deck.gl, luma.gl and loaders.gl versions above; `@tangram.gl/basemap-layers` as a `file:` dependency; `@luma.gl/webgpu` removed (luma.gl 10 has no such package for these versions).
-- `web/pnpm-workspace.yaml` (new): the overrides above.
-- `web/src/MapPane.tsx`: `webgpuAdapter` is imported from `@luma.gl/core/webgpu` (the adapter moved into luma.gl core). deck.gl's own WebGL adapter is `@luma.gl/core/webgl` now.
-- `web/vite.config.ts`: `@luma.gl/webgpu` dropped from the list of deduplicated packages.
-
-Everything else compiled and ran unchanged: `tsc` is clean, all 155 vitest tests, the server and MCP tests, and `render`, `screenshot`, `measure-fps`, `count-draws` and `check-webgpu`. deck.gl 10 alpha.2's `@deck.gl/react` has a new API (named `DeckGL` export, no `DeckGLRef`), which `MapPane` would have to be ported to.
-
-### WebGPU results (`pnpm check-webgpu --backend webgpu`, real GPU)
-
-| Item | Round 4 | This spike |
-|---|---|---|
-| Flat basemap, whole `light` style | Broken: the tab crashes | **Works**: fills, roads and labels |
-| Fills and background | Works | Works |
-| Lines only | Broken: crash | **Works** |
-| Labels | Works | Works |
-| 3D buildings | Works without line layers; crash with the whole style | **Works** with the whole style |
-| Hillshade | Broken: nothing drawn | **Works** (a faint relief) |
-| Terrain mesh alone | Works | Works |
-| Draped basemap | Not supported: `unresolved value 'terrain'` | **Broken, silently**: the basemap is drawn as a flat sheet, not draped (no relief at Jiufen); console: `Binding terrainUniforms not set: Not found in shader layout`, `Blending is enabled but color format (TextureFormat::RGBA32Float) is not blendable` |
-| Buildings standing on terrain | Not supported | **Broken**: drawn, but not on the ground (same warnings) |
-| Sample areas, flat | Works | Works |
-| Sample areas, draped | Not supported | **Broken**: not drawn at all in the check (empty style, terrain on; `terrainUniforms not set`); in the Hualien picture below they show, but flat |
-| Share view snapshot | Works | Works |
-
-Why the terrain rows stay broken: the installed deck.gl alpha.1 predates the terrain WGSL (see above). The pair that has it is deck.gl alpha.2 with luma.gl beta.3; I tried that with tangram.gl master (peers not met), and the app did not start: `@deck.gl/react` alpha.2 needs a port, and Vite's dependency scan failed on mixed math.gl versions (`"./arrow-geometry/native-geometry" is not exported`). I stopped there (not tried further).
-
-### Frame rate (same method as the round-5 tables: `measure-fps --gpu --runs 3`, 1280×800, Hualien at pitch 60° rotating; median run, fps spread over three runs)
-
-WebGL 2, zoom 14, terrain off / on. Round 5 numbers were re-measured on the round-5 app in the same session:
-
-| Style | Round 5 off | Round 5 on | This spike off | This spike on |
-|---|---|---|---|---|
-| `light` | 57.7 (p95 17.7 ms) | 47.6 (p95 50.0 ms) | 49.0 (48.9–49.2; p95 33.6 ms) | 37.4 (36.7–37.6; p95 50.0 ms) |
-| `light-terrain` | 58.8 (p95 17.4 ms) | 56.4 (p95 17.6 ms) | 57.4 (56.6–57.9; p95 17.5 ms) | 49.0 (48.4–49.5; p95 33.4 ms) |
-
-WebGPU, this spike only (round 4 had no whole-style WebGPU run; with lines it crashed):
-
-| Style | Terrain off | Terrain on |
-|---|---|---|
-| `light` | 32.7 (31.7–35.7; p95 83.4 ms) | 29.3 (27.9–30.4; p95 83.4 ms), but not draped |
-| `light-terrain` | 44.7 (44.6–44.7; p95 50.3 ms) | 35.7 (35.2–36.1; p95 82.3 ms), but not draped |
-
-Other zooms, terrain on (round 5 → this spike, fps, p95 in brackets):
-
-| View | WebGL 2 `light` | WebGL 2 `light-terrain` | WebGPU `light` | WebGPU `light-terrain` |
-|---|---|---|---|---|
-| zoom 12 | 34.6 → 32.3 (131.6 → 100.0 ms) | 35.8 → 34.0 (116.8 → 116.7 ms) | 24.4 (149.9 ms) | 27.0 (150.2 ms) |
-| zoom 16 | 44.6 → 44.5 (49.9 → 50.2 ms) | 43.3 → 43.9 (50.8 → 66.5 ms) | 29.7 (116.7 ms) | 32.1 (116.6 ms) |
-
-All medians are 16.7 ms (the 60 Hz refresh) except one (17.0 ms), so the p95 is what differs. Draw calls per frame at the benchmark view, flat `light`, rotating: 276 in round 5, 346 here.
-
-### Is the dash redraw loop gone? No
-
-With `lineDashes.ts` switched off (`light`, terrain on), the view at rest draws 650 screen and 625 offscreen calls in 3 offscreen passes every frame (43 frames in 3 s), as in round 5, and the rate is 13.5 fps (13.4–13.7). With the workaround on, the view at rest draws nothing, and rotating draws 332 screen and 34 offscreen calls. The `PathLayer` code that tracks the camera for dashed lines at zoom 12 and up is still in alpha.1.
-
-### Pictures (`docs/screenshots/m-upgrade-*.png`; all `--gpu`, terrain on, `light`, whole page so the readout shows the backend)
-
-- `m-upgrade-webgl-hualien.png`: WebGL 2, Hualien at zoom 14, pitch 60°. Identical to the round-5 app's picture of the same view in everything I can see: terrain, hills at the top, roads, labels, the two sample areas draped.
-- `m-upgrade-webgl-jiufen.png`: WebGL 2, Jiufen at zoom 16, pitch 60°. The draped map on the steep slopes (the facets of the 38 m terrain are as visible as before). The only difference from the round-5 app's picture: the road label 金仔山步道 at the bottom edge is missing and a few labels moved.
-- `m-upgrade-webgpu-hualien.png`: WebGPU, the same view. All the map draws, the readout says `webgpu`, and the sample areas are drawn (as a flat sheet over a flat city), so it looks like the WebGL 2 picture; round 4 could not draw this at all.
-- `m-upgrade-webgpu-jiufen.png`: WebGPU, Jiufen. The basemap is a flat sheet with no relief: the mountains of the WebGL 2 picture are not there, which is the missing drape.
-
-### What got worse
-
-- **WebGL 2 speed**: flat `light` 57.7 → 49.0 fps, with terrain 47.6 → 37.4; `light-terrain` with terrain 56.4 → 49.0. About 25% more draw calls (276 → 346).
-- **Bundle** (`vite build`): 2.35 → 3.38 MB of JavaScript (0.69 → 0.99 MB gzipped), +44%.
-- **First load** (dev server, warm tile cache, time to a finished flat map, four loads): about 1.45 s → 1.9 s.
-- **WebGPU** is 22% to 33% slower than WebGL 2 on the same style, with 80 to 150 ms slow frames at p95.
-- **Install**: a local build of tangram.gl, a `file:` dependency, an override file, and pinned alpha versions; nothing publishable.
-- One missing label at Jiufen, and a WebGPU error (`RGBA32Float is not blendable`) when terrain is on.
-- The tests did not change.
-
-### What we could delete
-
-| Code | Tried? | Result |
-|---|---|---|
-| `web/src/lineDashes.ts` (`withoutDashes`) | Yes | **No**: the loop is still there without it (above) |
-| `TerrainBasemapLayer` and `withTerrain` for the basemap | Yes: `BasemapLayer`'s new `extensions` prop, with `getStyleLayerProps` for the height range | **No**: at Jiufen the ground near the camera is not covered by the basemap, and the draped `light` ran at 34.7 fps instead of 37.4 (separate sublayers) |
-| `web/src/underLabels.ts` | Yes: `insertLayers` with `beforeId` | **Probably**: the sample areas drew under the labels in the same place on WebGL 2; not tried on WebGPU, and the inserted layer needs its own terrain extension |
-| `AUTO_USES_WEBGPU` (the guard in `gpu.ts`) | Measured, not changed | **No**: WebGPU draws the flat map but does not drape and is slower |
-| the sample layer, as a GeoJSON source in the style (`sourceData`) | Not tried | – |
-
-### Recommendation: wait for releases
-
-- The upgrade that matters to us, WebGPU terrain, is in deck.gl alpha.2 (WGSL for the terrain extension), which tangram.gl master is not yet built against and which also rewrites `@deck.gl/react`. Alpha.1 can not do it.
-- Where we ship (WebGL 2) it is slower, bigger and no simpler.
-- What is better is real but is for later: the whole `light` style, buildings and hillshade now draw on WebGPU, where round 4 crashed.
-- Revisit when tangram.gl publishes a release on a deck.gl 10 release that includes the terrain WGSL; then try `TerrainBasemapLayer` and the dash loop again with `lineDashes.ts` off, and the WebGPU table with terrain.
+A spike tried deck.gl 10 alpha with a local build of tangram.gl master, to see whether WebGPU was ready, and was reverted. On WebGL 2 it was 13 to 21% slower and the bundle 44% larger; the `lineDashes.ts` workaround still had to stay (the dash redraw loop is in deck.gl's `PathLayer`, alpha included); WebGPU drew the whole `light` style but could not drape on terrain, because deck.gl's terrain extension had no WGSL in the alpha that tangram.gl master was built on. Revisit when tangram.gl publishes a release on a deck.gl 10 release that has the terrain WGSL.
 
 ## Contour lines
 
@@ -343,7 +200,7 @@ It needs the tile server running: the script asks it for the `dem` tiles over th
 - **Style** (all presets, from `web/scripts/style.ts`): the `contours` line layer (width 0.4 / 0.7 / 1.1 / 1.6 px for rank 0 / 1 / 2 / 3; the lines from 100 m up are darker) and `contours_labels` (the height with its unit, e.g. "500 m" (`["concat", ["to-string", ["get", "ele"]], " m"]`), on the 100 m-and-up lines at every zoom the tiles have lines, from 11; the cause of the missing labels at zoom 11–12 was tangram.gl's line placement, which skips a label wherever the line bends more than `text-max-angle` (default 45°) under it, and the low-zoom lines are very wiggly; not collision (labels still did not appear with `text-allow-overlap` and `text-ignore-placement` on). So `text-max-angle` is 90 (was 45), `text-size` 11 (was 10) and the halo 1.5 px (was 1) so the labels read; that gives about 15 labels per screen at zoom 11 and about 35 at zoom 12 in the Guangfu view, without crowding (180° gave over a hundred and a jumble); see `m-contour-labels-*.png`), right above `hillshade`. The rank is a tile property because the style needs only a `match` on it. The credit is the DEM's.
 - **Toggle:** the 「等高線」 checkbox under Overlays hides every layer of the `contours` source at once (`withoutContours` in `web/src/mapLayers.ts`). Like Sample areas it is an app control: it applies at once and does not touch the editor text. The layer list's visibility switches edit the style text, which marks the editor unsaved, waits for the 3 s apply delay and would need 2 clicks. It is in the live state (`contours`), and `render` and `maplab_render` (`contours` argument) honour it.
 - **Zoom 13 → 14:** the 50 m lines that are not multiples of 20 m (50, 150, 250 …) disappear and the 20 m lines appear in between, so the lines get about 2.5 times denser while the labelled 100 m lines stay where they were.
-- Frame rate (`measure-fps --gpu --backend webgl --terrain on --runs 3`, Hualien z14 pitch 60°, on this branch's stack): `light` with contours 27.3 fps (24.9–30.8), without 24.2 (24.1–25.1): no measurable cost (one extra line layer and one label layer).
+- Frame rate (`measure-fps --gpu --terrain on --runs 3`, Hualien z14 pitch 60°): `light` with contours 27.3 fps (24.9–30.8), without 24.2 (24.1–25.1): no measurable cost (one extra line layer and one label layer).
 
 Pictures: `docs/screenshots/m-contours-g12.png`, `-g13`, `-g14`, `-g15` (Guangfu, flat), `-gtilt` (terrain on, tilted), `-jiufen` (terrain on), `-off` (toggle off).
 
@@ -476,6 +333,8 @@ The MCP server has `maplab_list_items`, `maplab_place_item`, `maplab_move_item`,
 Round 16 pictures: `docs/screenshots/m-overlays16-*.png` (tokens; ticket, station and building on light, dark and satellite).
 
 **Round 17 (HC's tweak).** The 責任區 / 標示區 fill is coloured only in a band along the outline. `area.team.fadeEnd` and `area.mark.fadeEnd` (the hidden 標示區 uses the mark one) are the share of the way from the outline to the deepest point where the fill is fully clear: whole up to `fadeStart`, a straight fade from `fadeStart` to `fadeEnd`, clear inside. The defaults are now `fadeStart` 0 and `fadeEnd` 0.4 (they were 0.33 and an implicit 1). A `fadeEnd` at or below `fadeStart` counts as just above it (`fadeValue` clamps, never an error). The fade picture is cached per outline and per start and end. Hazard stripes are unchanged. **Tuning a setting in map-lab (round 17, part 2).** The right panel has a **Style** section for the kind of the picked item (or of the component last clicked in the list): the same controls as that kind's Storybook story (ticket, station, building, H3 cell, and one list for all the areas: each kind's `fillAlpha`, `fadeStart`, `fadeEnd`, the hazard's `fillAlpha`, the colours, edge widths and so on). Moving a control changes the map at once. **Save** writes `overlays/app.json` (through `PUT /overlays/app`, which keeps the old file in the history; only the controls you moved are written, onto the file as it is then, so another change to the file since is kept). **Reset** goes back to the saved file while there are unsaved edits, and with none it undoes the last save (`POST /overlays/app/undo`, once per press). The list is one table, `CONTROLS` in `web/src/overlays/controls.ts` (path, type, min, max, step); a story turns it into Storybook controls (`argTypesOf` in `stories/stage.tsx`) and adds its `sample.*` controls, which change the sample and not the style, so they are not in the panel. A change to the file from outside (Storybook, the MCP tools) replaces the unsaved edits.
+
+**Round 23 (official releases, WebGL 2 only).** The app is back on deck.gl 9.4.2 with `@tangram.gl/basemap-layers` 0.0.1 from npm (see "Releases and the WebGPU spike"), and the Graphics switch, `?gpu=` handling, the scripts' `--backend` option, `check-webgpu` and the MCP `maplab_render` `gpu` parameter are removed (see "Graphics: WebGL 2 only"). The readout and the live state no longer name a graphics API. tangram.gl 0.0.1 lacked nothing map-lab uses; compared with the alpha stack it draws a few more labels (e.g. contour heights and road names at Jiufen) and its 3D building walls are a little lighter. Before/after pictures (`--gpu`, same view and size): `docs/screenshots/m-overlays23-{light,dark,satellite,terrain,scene}-{before,after}.png`; the Ticket and Areas stories `m-overlays23-{ticket,areas}-all.png`; `m-overlays23-area-edit.png` is an area drawn (four corners, double-click to finish) and one corner dragged in the app.
 
 **Round 22 (the building badge).** The count badge is now centred over its square, whatever the count's width (before, its right end sat 2 px in from the square's right edge, so a one-digit badge was about 3 px right of centre and a three-digit one 4 px left). `teardrop.badge.offsetX` and `offsetY` (px, right and down, 0 by default) move it from there: 0 is the centred position with today's 2 px overlap of the square's top edge (`BADGE_OVERLAP` stays as the vertical 0 point). The badge's reach (glow, tooltip lift) follows the vertical offset only (a sideways offset does not change it), and the badge, its 1.5 px line included, is held inside the sprite's room (16 px around the 42 px box), the drawing and the reach reading the same held position, so no offset cuts it off or lifts the glow above it. The badge can rise about 7 px from its centred position (at the 30 px square and 16 px badge its top is 8 px above the 42 px box when centred, and the sprite has only 16 px of room above the box, less half the badge's 1.5 px line), so the `offsetY` control starts at −8; going down or sideways has more room (±20 fits). That guarantee holds at `selectedScale` 1 (HC's setting): a larger `selectedScale` scales the whole body, so a badge held at the limit can be cut when its building is selected. The settings are in the Building story controls and map-lab's Style panel, and `maplab_set_overlay_style` sets them like any existing path (`teardrop.badge.offsetX` = 3). Dark and satellite have no twins. The number is centred in the pill: measured by drawing each badge's `<text>` alone at 8× in the headless browser and comparing its ink box to the pill's rectangle, the digits sat 0.44 to 0.56 px below the pill's centre (the old `+ 0.5` nudge pushed them down) and within -0.6 to +0.2 px sideways; with the nudge removed they are within -0.06 to +0.06 px vertically for 1, 12, 123 (sideways unchanged; a lone "1" reads 0.6 px left because of the glyph's own side space). Pictures: `docs/screenshots/m-overlays22-building-all.png`, `-badge-zoom-before.png` / `-badge-zoom-after.png` (4× crops of 1, 12 and 123 from `scenes/scene-badge.json`, with the square's centre line in red) and `-storybook-controls.png`.
 
