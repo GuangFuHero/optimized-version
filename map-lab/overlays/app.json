@@ -55,7 +55,7 @@
       "radius": 6
     },
     "station": {
-      "size": 24,
+      "size": 30,
       "radius": 7
     },
     "badge": {
@@ -65,7 +65,7 @@
       "textColor": "#0F172A",
       "background": "#FFFFFF"
     },
-    "selectedScale": 1.18,
+    "selectedScale": 1,
     "anchorY": 36
   },
   "draftPoint": {
