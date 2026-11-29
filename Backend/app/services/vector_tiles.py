@@ -25,6 +25,7 @@ from pmtiles.tile import (
     zxy_to_tileid,
 )
 
+from app.services import contour_tiles
 from app.services.tile_proxy import upstream_headers
 
 HEADER_LENGTH = 127
@@ -97,6 +98,11 @@ SOURCES: dict[str, Source] = {
         parse_version=_etag,
         etag_versioned=True,
     ),
+}
+
+# Media type and content encoding each source sends; contours are traced, not read from an archive.
+TILE_FORMATS = {name: (source.media_type, source.encoding) for name, source in SOURCES.items()} | {
+    "contours": ("application/vnd.mapbox-vector-tile", "gzip")
 }
 
 _LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in SOURCES}
@@ -271,31 +277,70 @@ async def _store(redis, name: str, version: str, z: int, x: int, y: int, data: b
         pass  # Redis down: the tile is served uncached
 
 
-async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
-    """The tile's bytes as stored in the archive, or b"" for an empty tile.
+async def _archive_tile(redis, name: str, version: str, z: int, x: int, y: int) -> bytes:
+    """The tile from the cache, else read from its archive and stored; raises UpstreamError."""
+    cached = await _cached(redis, name, version, z, x, y)
+    if cached is not None:
+        return cached
+    async with _client() as client:
+        archive = _Archive(redis, name, SOURCES[name], version, client)
+        header, root = await archive.header_and_root()
+        if z > header["max_zoom"]:
+            raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{header['max_zoom']})")
+        data = await archive.tile(header, root, z, x, y) or b""
+    await _store(redis, name, version, z, x, y, data)
+    return data
 
-    Raises TileOutOfRange for a position outside the grid or above the archive's deepest zoom. When upstream
+
+async def _previous_tile(redis, name: str, previous: str | None, z: int, x: int, y: int) -> bytes:
+    """The previous version's copy of the tile, or b"" when there is none."""
+    return (await _cached(redis, name, previous, z, x, y) or b"") if previous else b""
+
+
+async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
+    """A contour tile, traced from the DEM tiles of the current DEM version when it is not cached."""
+    if z < contour_tiles.MIN_ZOOM:
+        return b""
+    if z > contour_tiles.MAX_ZOOM:
+        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{contour_tiles.MAX_ZOOM})")
+    version, previous = await _resolve_version(redis, "dem", SOURCES["dem"])
+    if version is None:
+        return b""
+    cached = await _cached(redis, "contours", version, z, x, y)
+    if cached is not None:
+        return cached
+    try:
+        wanted = contour_tiles.dem_tiles(z, x, y)
+        results = await asyncio.gather(
+            *(_archive_tile(redis, "dem", version, contour_tiles.DEM_ZOOM, tx, ty) for tx, ty in wanted),
+            return_exceptions=True,
+        )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+        data = await asyncio.to_thread(
+            contour_tiles.contour_tile, dict(zip(wanted, results, strict=True)), z, x, y
+        )
+    except UpstreamError:
+        return await _previous_tile(redis, "contours", previous, z, x, y)
+    await _store(redis, "contours", version, z, x, y, data)
+    return data
+
+
+async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
+    """The tile's bytes as stored in the archive (traced, for contours), or b"" for an empty tile.
+
+    Raises TileOutOfRange for a position outside the grid or above the source's deepest zoom. When upstream
     fails, the previous version's copy of the tile is served if there is one, and nothing is recorded.
     """
     if not (0 <= x < 1 << z and 0 <= y < 1 << z):
         raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
-    source = SOURCES[name]
-    version, previous = await _resolve_version(redis, name, source)
+    if name == "contours":
+        return await _contour_tile(redis, z, x, y)
+    version, previous = await _resolve_version(redis, name, SOURCES[name])
     if version is None:
         return b""
-    cached = await _cached(redis, name, version, z, x, y)
-    if cached is not None:
-        return cached
     try:
-        async with _client() as client:
-            archive = _Archive(redis, name, source, version, client)
-            header, root = await archive.header_and_root()
-            if z > header["max_zoom"]:
-                raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{header['max_zoom']})")
-            data = await archive.tile(header, root, z, x, y) or b""
+        return await _archive_tile(redis, name, version, z, x, y)
     except UpstreamError:
-        if previous is None:
-            return b""
-        return await _cached(redis, name, previous, z, x, y) or b""
-    await _store(redis, name, version, z, x, y, data)
-    return data
+        return await _previous_tile(redis, name, previous, z, x, y)
