@@ -7,15 +7,14 @@ from app.services.tile_proxy import (
     fetch_tile,
     get_attribution,
 )
-from app.services.vector_tiles import SOURCES as VECTOR_SOURCES
-from app.services.vector_tiles import TileOutOfRange, get_vector_tile
+from app.services.vector_tiles import TILE_FORMATS, TileOutOfRange, get_vector_tile
 
 router = APIRouter()
 
 VALID_SOURCES = {
     "satellite": {"nasa_gibs", "eox", "nlsc"},
     "road": {"osm"},
-    "vector": {"basemap", "buildings"},
+    "vector": {"basemap", "buildings", "contours"},
     "terrain": {"dem"},
 }
 
@@ -50,7 +49,7 @@ async def get_tile(
     **source** — one of:
     - satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)
     - road: `osm` (image/png)
-    - vector: `basemap`, `buildings` (gzip-compressed Mapbox vector tiles)
+    - vector: `basemap`, `buildings`, `contours` (gzip-compressed Mapbox vector tiles; contours z11–14)
     - terrain: `dem` (image/webp elevation tiles)
 
     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at
@@ -65,16 +64,16 @@ async def get_tile(
     """
     _validate(type_, source, z)
 
-    if source in VECTOR_SOURCES:
+    if source in TILE_FORMATS:
         try:
             data = await get_vector_tile(request.app.state.tile_redis, source, z, x, y)
         except TileOutOfRange as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if not data:
             return Response(status_code=204)
-        config = VECTOR_SOURCES[source]
-        headers = {"Content-Encoding": config.encoding} if config.encoding else {}
-        return Response(content=data, media_type=config.media_type, headers=headers)
+        media_type, encoding = TILE_FORMATS[source]
+        headers = {"Content-Encoding": encoding} if encoding else {}
+        return Response(content=data, media_type=media_type, headers=headers)
 
     redis_client = request.app.state.tile_redis
     tile_bytes, content_type = await fetch_tile(

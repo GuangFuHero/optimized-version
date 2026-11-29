@@ -8,9 +8,12 @@ import time
 from unittest.mock import patch
 
 import httpx
+import mapbox_vector_tile
+import numpy as np
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport
+from PIL import Image
 from pmtiles.tile import Compression, TileType, tileid_to_zxy, zxy_to_tileid
 from pmtiles.writer import Writer, build_roots_leaves
 
@@ -517,3 +520,146 @@ async def test_tiles_are_cached_only_in_the_tile_redis(tile_env):
     # The shared Redis is a guard that fails the test on any use; the tile Redis holds all four key kinds.
     prefixes = {key.split(b":")[0] for key in await redis.keys("*")}
     assert prefixes == {b"version", b"index", b"tile", b"blob"}
+
+
+def terrarium_webp(metres: np.ndarray) -> bytes:
+    """A 512-pixel Terrarium tile of the given elevations, stored losslessly."""
+    value = metres + 32768
+    whole = np.floor(value)
+    rgb = np.stack([whole // 256, whole % 256, np.floor((value - whole) * 256)], axis=-1).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(rgb, "RGB").save(buf, "WEBP", lossless=True)
+    return buf.getvalue()
+
+
+def ramp_tiles() -> dict[tuple[int, int, int], bytes]:
+    """Zoom-12 tiles x 195-205, y 90-110: 1000 m at pixel column 102400, rising 1 m per pixel."""
+    tiles = {}
+    for tx in range(195, 206):
+        columns = 1000 + tx * 512 + np.arange(512) - 102400
+        webp = terrarium_webp(np.tile(columns, (512, 1)))
+        tiles.update({(12, tx, ty): webp for ty in range(90, 111)})
+    return tiles
+
+
+def contour_path(z: int, x: int, y: int) -> str:
+    """The contour tile URL."""
+    return f"/api/v1/map/tile/vector/contours/{z}/{x}/{y}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("z", "x", "y", "interval", "dem_x", "dem_y"),
+    [
+        (11, 100, 50, 100, range(199, 203), range(99, 103)),
+        (12, 200, 100, 100, range(199, 202), range(99, 102)),
+        (13, 400, 200, 50, range(199, 201), range(99, 101)),
+        (14, 800, 400, 20, range(199, 201), range(99, 101)),
+    ],
+)
+async def test_contour_tile_is_traced_at_the_zoom_interval_from_the_dem_tiles_around_it(
+    tile_env, z, x, y, interval, dem_x, dem_y
+):
+    """Contour tile is traced at the zoom interval from the dem tiles around it."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+
+    response = await ac.get(contour_path(z, x, y))
+
+    assert response.status_code == 200
+    assert response.headers["content-encoding"] == "gzip"
+    assert response.headers["content-type"] == "application/vnd.mapbox-vector-tile"
+    features = mapbox_vector_tile.decode(response.content)["contour"]["features"]
+    levels = sorted({f["properties"]["ele"] for f in features})
+    assert levels
+    assert all(level % interval == 0 for level in levels)
+    assert {b - a for a, b in zip(levels, levels[1:], strict=False)} <= {interval}
+    asked = {key.decode().split(":", 3)[3] for key in await redis.keys('tile:dem:"etag-1":*')}
+    assert asked == {f"12/{tx}/{ty}" for tx in dem_x for ty in dem_y}
+
+
+@pytest.mark.asyncio
+async def test_contour_tile_is_stored_under_the_dem_version_and_served_without_requests_next_time(tile_env):
+    """Contour tile is stored under the dem version and served without requests next time."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+
+    first = await ac.get(contour_path(11, 100, 50))
+    features = mapbox_vector_tile.decode(first.content)["contour"]["features"]
+    assert {f["properties"]["ele"]: f["properties"]["rank"] for f in features}[1000] == 3
+    assert {f["properties"]["ele"]: f["properties"]["rank"] for f in features}[1500] == 2
+    sha = (await redis.hgetall('tile:contours:"etag-1":11/100/50'))[b"sha"]
+    assert "contour" in mapbox_vector_tile.decode(gzip.decompress(await redis.get(b"blob:" + sha)))
+    assert await redis.exists("version:contours") == 0
+
+    seen = len(upstream.requests)
+    second = await ac.get(contour_path(11, 100, 50))
+    assert second.content == first.content
+    assert len(upstream.requests) == seen
+
+
+@pytest.mark.asyncio
+async def test_flat_sea_has_no_contour_tile_but_a_record(tile_env):
+    """Flat sea has no contour tile but a record."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', {(12, 200, 100): terrarium_webp(np.zeros((512, 512)))})
+
+    response = await ac.get(contour_path(12, 200, 100))
+
+    assert response.status_code == 204
+    assert (await redis.hgetall('tile:contours:"etag-1":12/200/100'))[b"sha"] == b""
+    assert len(await redis.keys("blob:*")) == 1  # the elevation tile only
+
+
+@pytest.mark.asyncio
+async def test_contours_stop_at_zoom_14(tile_env):
+    """Contours stop at zoom 14."""
+    ac, upstream, _ = tile_env
+
+    response = await ac.get(contour_path(15, 0, 0))
+
+    assert response.status_code == 400
+    assert "out of range (0-14)" in response.json()["detail"]
+    assert upstream.requests == []
+
+
+@pytest.mark.asyncio
+async def test_contours_below_zoom_11_are_empty_without_any_request(tile_env):
+    """Contours below zoom 11 are empty without any request."""
+    ac, upstream, redis = tile_env
+
+    response = await ac.get(contour_path(10, 0, 0))
+
+    assert response.status_code == 204
+    assert upstream.requests == []
+    assert await redis.keys("*") == []
+
+
+@pytest.mark.asyncio
+async def test_dem_failure_serves_the_previous_versions_contours(tile_env):
+    """Dem failure serves the previous versions contours."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    first = await ac.get(contour_path(14, 800, 400))
+    upstream.publish("dem", '"etag-2"', ramp_tiles())
+    upstream.fail_archives = True
+    await age_version_check(redis, "dem", 8)
+
+    response = await ac.get(contour_path(14, 800, 400))
+
+    assert response.content == first.content
+    assert await redis.keys('tile:contours:"etag-2":*') == []
+
+
+@pytest.mark.asyncio
+async def test_dem_failure_without_a_previous_version_is_empty_and_retried(tile_env):
+    """Dem failure without a previous version is empty and retried."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    upstream.fail_archives = True
+
+    assert (await ac.get(contour_path(14, 800, 400))).status_code == 204
+    assert await redis.keys("tile:contours:*") == []
+
+    upstream.fail_archives = False
+    assert (await ac.get(contour_path(14, 800, 400))).status_code == 200
