@@ -3,7 +3,7 @@ import { formatColor, parseColor } from "../src/layers.ts";
 import { toDark } from "./dark.ts";
 import { toSatellite } from "./satellite.ts";
 
-const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundaries"]);
+const REMOVED_LAYERS = new Set(["roads_shields", "roads_labels_minor", "boundaries", "places_subplace"]);
 
 // Landmarks the pois layer labels: the kinds people navigate by, each from the zoom the data gives it (stations 13, schools 13-15, hospitals 14, police 14-16, ...).
 const LANDMARK_KINDS = ["station", "bus_station", "ferry_terminal", "aerodrome", "university", "school", "hospital", "townhall", "police", "fire_station", "courthouse"];
@@ -14,6 +14,82 @@ const COUNTY_MAXZOOM = 16;
 // Below this zoom the terrain preset draws no road casings.
 const TERRAIN_CASING_MINZOOM = 15;
 const PLACE_LABEL = "#6195a0";
+
+/**
+ * Place labels by tier: the one table to tune. `from` is the zoom a tier starts at (the data's own min_zoom is ignored), `size` its text size at `from` and at zoom 16
+ * (in between linear), `medium` the heavier weight, and each style's text color, halo width and (satellite only) text opacity; the halo color is one per style.
+ * Which place is in which tier is `placeTierExpression` below.
+ */
+type PlaceColors = { text: string; halo: number; opacity?: number };
+type PlaceTier = { from: number; size: [number, number]; medium: boolean; light: PlaceColors; muted: PlaceColors; dark: PlaceColors; satellite: PlaceColors };
+/** In tier order (an array, because an object would put "3.5" last). */
+const PLACE_TIERS: [string, PlaceTier][] = [
+  // 1 city / county
+  ["1", { from: 4, size: [13, 20], medium: true, light: { text: "#3E5C66", halo: 1.5 }, muted: { text: "#50585C", halo: 1.5 }, dark: { text: "#D6E7EB", halo: 1.5 }, satellite: { text: "#FFFFFF", halo: 2, opacity: 1 } }],
+  // 2 town, district (neighbourhood suburb)
+  ["2", { from: 10, size: [12, 16], medium: true, light: { text: "#4F7F8A", halo: 1.5 }, muted: { text: "#666E72", halo: 1.5 }, dark: { text: "#AFCFD6", halo: 1.5 }, satellite: { text: "#FFFFFF", halo: 1.75, opacity: 1 } }],
+  // 3 village, macrohood quarter
+  ["3", { from: 12, size: [11, 14], medium: false, light: { text: "#6195A0", halo: 1.25 }, muted: { text: "#8D9599", halo: 1.25 }, dark: { text: "#8DB7C0", halo: 1.25 }, satellite: { text: "#F1F5F9", halo: 1.5, opacity: 0.95 } }],
+  // 3.5 hamlet or locality with a wikidata property
+  ["3.5", { from: 12, size: [10.5, 13], medium: false, light: { text: "#6F9EA8", halo: 1.25 }, muted: { text: "#959DA1", halo: 1.25 }, dark: { text: "#7EA8B1", halo: 1.25 }, satellite: { text: "#EAF0F5", halo: 1.5, opacity: 0.92 } }],
+  // 4 hamlet or locality without wikidata
+  ["4", { from: 13, size: [10, 12], medium: false, light: { text: "#7FA7B0", halo: 1 }, muted: { text: "#9EA5A9", halo: 1 }, dark: { text: "#6F98A1", halo: 1 }, satellite: { text: "#E2E8F0", halo: 1.25, opacity: 0.88 } }],
+  // 5 neighbourhood, isolated dwelling, farm
+  ["5", { from: 14, size: [10, 11], medium: false, light: { text: "#8A9BA0", halo: 1 }, muted: { text: "#A7ADB0", halo: 1 }, dark: { text: "#6B7A7E", halo: 1 }, satellite: { text: "#CBD5E1", halo: 1, opacity: 0.85 } }],
+];
+const PLACE_HALO = { light: "#FFFFFF", muted: "#FFFFFF", dark: "#161616", satellite: "#0F1419" };
+type PlaceStyle = keyof typeof PLACE_HALO;
+const PLACE_KINDS = ["locality", "neighbourhood", "macrohood"];
+const PLACE_ZOOM_END = 16;
+// Sort keys are the tier (a lower one is placed first, so it wins a collision) times this, plus the data's own sort_key, which orders places within a tier.
+const PLACE_TIER_STEP = 1e8;
+
+const isLocality = ["==", ["get", "kind"], "locality"];
+/** The tier ("1" ... "5") of a place from its kind, kind_detail and whether it has a wikidata property; any other kind_detail takes the tier of a small place (locality) or a minor one (neighbourhood). */
+export const placeTierExpression = [
+  "case",
+  isLocality,
+  ["match", ["get", "kind_detail"], "city", "1", "town", "2", "village", "3", ["hamlet", "locality"], ["case", ["has", "wikidata"], "3.5", "4"], ["isolated_dwelling", "farm"], "5", "4"],
+  ["match", ["get", "kind_detail"], "suburb", "2", "quarter", "3", "5"],
+];
+/** A value per tier: `match` on the tier, the last tier (5) as the fallback, so the layer's row in the sidebar has one swatch per tier, labelled 1, 2, 3, 3.5, 4 and "other" (5). */
+const perTier = (value: (tier: PlaceTier) => unknown) => ["match", placeTierExpression, ...PLACE_TIERS.slice(0, -1).flatMap(([name, tier]) => [name, value(tier)]), value(PLACE_TIERS.at(-1)![1])];
+
+/** The places layer's paint for one style: a `match` on the tier for each value that varies. */
+function placePaint(style: PlaceStyle) {
+  const colors = (tier: PlaceTier) => tier[style];
+  const paint: Record<string, unknown> = {
+    "text-color": perTier((tier) => colors(tier).text),
+    "text-halo-color": PLACE_HALO[style],
+    "text-halo-width": perTier((tier) => colors(tier).halo),
+  };
+  if (style === "satellite") paint["text-opacity"] = perTier((tier) => colors(tier).opacity);
+  return paint;
+}
+
+/** Layout and filter of the places layer: the tier sets when a place shows, its size, weight and collision order. */
+function placeLayer<T extends { layout?: unknown; paint?: unknown }>(layer: T, style: PlaceStyle): T {
+  const zooms = [...new Set([...PLACE_TIERS.map(([, tier]) => tier.from), PLACE_ZOOM_END])].sort((a, b) => a - b);
+  const sizeAt = (tier: PlaceTier, zoom: number) => {
+    const t = Math.min(Math.max((zoom - tier.from) / (PLACE_ZOOM_END - tier.from), 0), 1);
+    return Number((tier.size[0] + (tier.size[1] - tier.size[0]) * t).toFixed(3));
+  };
+  return {
+    ...layer,
+    filter: ["all", ["in", ["get", "kind"], ["literal", PLACE_KINDS]], [">=", ["zoom"], perTier((tier) => tier.from)]],
+    layout: {
+      ...(layer.layout as object),
+      "symbol-sort-key": ["+", ["*", ["to-number", placeTierExpression], PLACE_TIER_STEP], ["coalesce", ["get", "sort_key"], ["get", "min_zoom"]]],
+      "text-font": perTier((tier) => ["literal", [tier.medium ? "Noto Sans Medium" : "Noto Sans Regular"]]),
+      "text-size": ["interpolate", ["linear"], ["zoom"], ...zooms.flatMap((zoom) => [zoom, perTier((tier) => sizeAt(tier, zoom))])],
+      // The neighbourhood and macrohood labels the layer took over from places_subplace keep their narrower wrapping, letter spacing and capitals (for Latin names).
+      "text-max-width": ["case", isLocality, 10, 7],
+      "text-letter-spacing": ["case", isLocality, 0, 0.1],
+      "text-transform": ["case", isLocality, "none", "uppercase"],
+    },
+    paint: { ...(layer.paint as object), ...placePaint(style) },
+  } as T;
+}
 const HIGHWAY_LABEL = "#4e4e4e";
 
 type Preset = {
@@ -33,6 +109,8 @@ type Preset = {
   landuseParkAlpha?: Record<string, number>;
   /** `layout.visibility` set on a layer: the layer toggles of the sidebar leave "visible" entries behind, and "none" hides the layer. */
   visibility?: Record<string, "visible" | "none">;
+  /** The place label colors to take from PLACE_TIERS (light's by default). */
+  placeColors?: "muted";
 };
 
 const withAlpha = (color: string, alpha: number) => {
@@ -82,7 +160,6 @@ const light: Preset = {
     landuse_aerodrome: "visible",
     landuse_runway: "visible",
     pois: "visible",
-    places_subplace: "visible",
     places_region: "visible",
     places_locality: "visible",
     places_country: "none",
@@ -114,6 +191,7 @@ const light: Preset = {
 
 // The same layers in greys, for a basemap that stays out of the way of an alert layer.
 const muted: Preset = {
+  placeColors: "muted",
   contourColor: "rgba(128, 128, 128, 0.3)",
   contourIndexColor: "rgba(128, 128, 128, 0.6)",
   highwayLabel: "#6e6e6e",
@@ -162,14 +240,20 @@ export type PresetName = keyof typeof PRESETS | "dark" | "satellite";
 
 const isCasing = (layer: { id: string; type: string }) => layer.type === "line" && layer.id.includes("casing");
 
+/** `style` with the places layer's paint for `place` instead of the one the dark or satellite rule derived: HC's explicit colors. */
+const withPlacePaint = <T extends { layers: any[] }>(style: T, place: PlaceStyle): T => ({
+  ...style,
+  layers: style.layers.map((layer) => (layer.id === "places_locality" ? { ...layer, paint: { ...layer.paint, ...placePaint(place) } } : layer)),
+});
+
 export function buildStyle(name: PresetName = "light"): ReturnType<typeof buildLight> {
-  if (name === "dark") return toDark(buildLight("light"));
-  if (name === "satellite") return toSatellite(buildLight("light"));
+  if (name === "dark") return withPlacePaint(toDark(buildLight("light")), "dark");
+  if (name === "satellite") return withPlacePaint(toSatellite(buildLight("light")), "satellite");
   return buildLight(name);
 }
 
 function buildLight(name: keyof typeof PRESETS) {
-  const { flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor, landuseAlpha, landuseParkAlpha, visibility } = PRESETS[name] as Preset;
+  const { placeColors, flavor, highwayLabel, buildingColor, hillshadeAboveForest, casingMinzoom, contourColor, contourIndexColor, landuseAlpha, landuseParkAlpha, visibility } = PRESETS[name] as Preset;
   const styleLayers = layers("protomaps", flavor, { lang: "zh-Hant" })
     .filter((layer) => !REMOVED_LAYERS.has(layer.id))
     // A casing that ends below the new minzoom is never drawn, so it goes.
@@ -207,6 +291,8 @@ function buildLight(name: keyof typeof PRESETS) {
           paint: { ...layer.paint, "text-color": [colors[0], ...branches, civic], "text-halo-color": "#ffffff" },
         };
       }
+      // One layer for every tiered place (the flavor draws neighbourhoods and macrohoods in places_subplace, which collides on its own).
+      if (layer.id === "places_locality") return placeLayer(layer, placeColors ?? "light");
       // The extrusions below replace the flat footprints from this zoom on.
       if (layer.id === "buildings") return { ...layer, maxzoom: EXTRUSION_MINZOOM };
       return layer;

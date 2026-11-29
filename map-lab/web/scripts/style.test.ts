@@ -4,7 +4,8 @@ import { attributions } from "../src/attribution.ts";
 import { parseColor } from "../src/layers.ts";
 import { darkColor } from "./dark.ts";
 import { evaluate } from "../src/problems.ts";
-import { buildStyle, PRESET_NAMES, type PresetName } from "./style.ts";
+import { createExpression, featureFilter } from "@maplibre/maplibre-gl-style-spec";
+import { buildStyle, placeTierExpression, PRESET_NAMES, type PresetName } from "./style.ts";
 
 const style = buildStyle();
 const layer = (id: string) => style.layers.find((l) => l.id === id) as any;
@@ -138,7 +139,6 @@ describe("generated light style", () => {
     expect(JSON.stringify(layer("landuse_park").paint["fill-color"])).toContain("#e6f3d6");
     expect(layer("roads_highway").paint["line-color"]).toBe("#f4d2c5");
     expect(layer("roads_major").paint["line-color"]).toBe("#f4f4f4");
-    expect(layer("places_locality").paint["text-color"]).toBe("#6195a0");
   });
 
   it("colors highway labels darker than arterial labels", () => {
@@ -272,8 +272,8 @@ describe("generated light style", () => {
       expect(attributions(light as never)).not.toContain("© 內政部國土測繪中心");
     });
 
-    it("has white text with a dark halo on every symbol layer", () => {
-      for (const layer of satellite.layers.filter((l: any) => l.type === "symbol") as any[]) {
+    it("has white text with a dark halo on every symbol layer (the places layer has its own tier colors)", () => {
+      for (const layer of satellite.layers.filter((l: any) => l.type === "symbol" && l.id !== "places_locality") as any[]) {
         expect(layer.paint["text-halo-color"]).toBe("#14181c");
         expect(layer.paint["text-color"]).toMatch(/^(#ffffff|rgba\(255, 255, 255, [\d.]+\))$/);
       }
@@ -370,5 +370,79 @@ describe("generated light style", () => {
     const muted = buildStyle("muted");
     expect(muted.layers.map((l) => l.id)).toEqual(style.layers.map((l) => l.id));
     expect((muted.layers.find((l) => l.id === "water") as any).paint["fill-color"]).toBe("#e3e6e8");
+  });
+});
+
+describe("place label tiers", () => {
+  const evaluateAt = (expression: unknown, zoom: number, properties: Record<string, unknown>) => {
+    const compiled = createExpression(expression as never);
+    if (compiled.result !== "success") throw new Error(JSON.stringify(compiled.value));
+    return compiled.value.evaluate({ zoom }, { type: 1, properties } as never);
+  };
+  const tierOf = (kind: string, kind_detail: string, wikidata?: string) => evaluateAt(placeTierExpression, 0, { kind, kind_detail, ...(wikidata ? { wikidata } : {}) });
+
+  it("puts each kind, kind_detail and wikidata combination in its tier", () => {
+    expect(tierOf("locality", "city", "Q1867")).toBe("1");
+    expect(tierOf("locality", "town", "Q708010")).toBe("2");
+    expect(tierOf("neighbourhood", "suburb")).toBe("2");
+    expect(tierOf("locality", "village")).toBe("3");
+    expect(tierOf("macrohood", "quarter")).toBe("3");
+    expect(tierOf("locality", "hamlet", "Q4918747")).toBe("3.5");
+    expect(tierOf("locality", "locality", "Q1")).toBe("3.5");
+    expect(tierOf("locality", "hamlet")).toBe("4");
+    expect(tierOf("locality", "locality")).toBe("4");
+    expect(tierOf("neighbourhood", "neighbourhood")).toBe("5");
+    expect(tierOf("locality", "isolated_dwelling")).toBe("5");
+    expect(tierOf("locality", "farm")).toBe("5");
+    // A kind_detail the tiles do not carry today takes the tier of a small place (locality) or a minor one (neighbourhood).
+    expect(tierOf("locality", "something_new")).toBe("4");
+    expect(tierOf("neighbourhood", "something_new")).toBe("5");
+  });
+
+  it("shows a place only from its tier's zoom, and a lower tier is placed after a higher one", () => {
+    const places = layer("places_locality");
+    const shows = (zoom: number, properties: Record<string, unknown>) => featureFilter(places.filter).filter({ zoom }, { type: 1, properties } as never);
+    expect(shows(3, { kind: "locality", kind_detail: "city" })).toBe(false);
+    expect(shows(4, { kind: "locality", kind_detail: "city" })).toBe(true);
+    expect(shows(9, { kind: "locality", kind_detail: "town" })).toBe(false);
+    expect(shows(10, { kind: "locality", kind_detail: "town" })).toBe(true);
+    expect(shows(11, { kind: "locality", kind_detail: "hamlet", wikidata: "Q1" })).toBe(false);
+    expect(shows(12, { kind: "locality", kind_detail: "hamlet", wikidata: "Q1" })).toBe(true);
+    expect(shows(12, { kind: "locality", kind_detail: "hamlet" })).toBe(false);
+    expect(shows(13, { kind: "locality", kind_detail: "hamlet" })).toBe(true);
+    expect(shows(13, { kind: "neighbourhood", kind_detail: "neighbourhood" })).toBe(false);
+    expect(shows(14, { kind: "neighbourhood", kind_detail: "neighbourhood" })).toBe(true);
+    expect(shows(14, { kind: "region", kind_detail: "state" })).toBe(false);
+    const key = (properties: Record<string, unknown>) => evaluateAt(places.layout["symbol-sort-key"], 14, properties);
+    // A district (tier 2) with a late sort_key still comes before a hamlet (tier 4) with an early one.
+    expect(key({ kind: "neighbourhood", kind_detail: "suburb", sort_key: 1157000 })).toBeLessThan(key({ kind: "locality", kind_detail: "hamlet", sort_key: -1281469 }));
+    expect(key({ kind: "locality", kind_detail: "hamlet", sort_key: 5 })).toBeLessThan(key({ kind: "locality", kind_detail: "hamlet", sort_key: 6 }));
+  });
+
+  it("sizes, colors and weights each tier from the table, in every style", () => {
+    const places = layer("places_locality");
+    const props = (kind: string, kind_detail: string) => ({ kind, kind_detail });
+    expect(evaluateAt(places.layout["text-size"], 4, props("locality", "city"))).toBe(13);
+    expect(evaluateAt(places.layout["text-size"], 16, props("locality", "city"))).toBe(20);
+    expect(evaluateAt(places.layout["text-size"], 13, props("locality", "hamlet"))).toBe(10);
+    expect(evaluateAt(places.layout["text-size"], 16, props("locality", "hamlet"))).toBe(12);
+    expect(evaluateAt(places.layout["text-font"], 10, props("locality", "town"))).toEqual(["Noto Sans Medium"]);
+    expect(evaluateAt(places.layout["text-font"], 13, props("locality", "hamlet"))).toEqual(["Noto Sans Regular"]);
+    const color = (name: PresetName, zoom: number, p: Record<string, unknown>) => {
+      const paint = (buildStyle(name).layers.find((l: any) => l.id === "places_locality") as any).paint;
+      return [evaluateAt(paint["text-color"], zoom, p), evaluateAt(paint["text-halo-width"], zoom, p), paint["text-halo-color"], paint["text-opacity"] && evaluateAt(paint["text-opacity"], zoom, p)];
+    };
+    expect(color("light", 14, props("locality", "city"))).toEqual(["#3E5C66", 1.5, "#FFFFFF", undefined]);
+    expect(color("dark", 14, props("locality", "hamlet")).slice(1, 3)).toEqual([1, "#161616"]);
+    expect(color("satellite", 14, props("locality", "hamlet"))[3]).toBe(0.88);
+    expect(color("satellite", 14, { kind: "neighbourhood", kind_detail: "neighbourhood" })[3]).toBe(0.85);
+  });
+
+  it("is one layer for every tiered place, with the neighbourhood-only wrapping per kind", () => {
+    expect(style.layers.map((l: any) => l.id)).not.toContain("places_subplace");
+    const places = layer("places_locality");
+    expect(evaluateAt(places.layout["text-letter-spacing"], 14, { kind: "macrohood" })).toBe(0.1);
+    expect(evaluateAt(places.layout["text-letter-spacing"], 14, { kind: "locality" })).toBe(0);
+    expect(evaluateAt(places.layout["text-max-width"], 14, { kind: "neighbourhood" })).toBe(7);
   });
 });
