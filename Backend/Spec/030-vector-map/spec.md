@@ -59,7 +59,7 @@
 - **FR-007**: 圖磚以「紀錄＋內容」存放：紀錄記下來源、版本、z/x/y 對應哪份內容；內容以雜湊存一份。相同內容（版本間沒變的圖磚、海面等重複圖磚）只存一次；空圖磚只記紀錄。
 - **FR-008**: 圖磚快取用**獨立的 Redis**，有自己的記憶體上限，滿了丟掉最少用的資料；登入、session、驗證碼所用的 Redis 不變。
 - **FR-009**: 對每個上游同時最多 8 個請求，User-Agent 用現有的 `UPSTREAM_USER_AGENT` 設定；上游給了 `ETag`／`Last-Modified` 時，重新取得用條件式請求（`If-None-Match`、`If-Modified-Since`）。
-- **FR-010**: 向量圖磚以 gzip 原樣回傳並帶 `Content-Encoding: gzip`；回應帶瀏覽器快取標頭，網址含資料版本。
+- **FR-010**: 向量圖磚以 gzip 原樣回傳並帶 `Content-Encoding: gzip`。快取只在後端：回應不帶瀏覽器快取標頭（和現在的圖磚端點一樣），網址不含資料版本。
 - **FR-011**: 不設備援來源：某個來源失敗時不改用其他來源。
 
 ### Functional Requirements — 衛星
