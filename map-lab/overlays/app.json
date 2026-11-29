@@ -26,7 +26,7 @@
       "high": "#F59E0B"
     },
     "selected": "#2592B9",
-    "dimmedAlpha": 0.45,
+    "dimmedAlpha": 0.5,
     "dimmedGrey": 0,
     "dimmedFill": "#94A3B8",
     "dimmedInk": "#475569",
@@ -45,10 +45,10 @@
   "teardrop": {
     "alpha": 1,
     "ringColor": "#FFFFFF",
-    "ringWidth": 2,
+    "ringWidth": 1.5,
     "outlineWidth": 2,
     "drop": {
-      "size": 26
+      "size": 28
     },
     "square": {
       "size": 26,
@@ -67,8 +67,8 @@
     },
     "selectedScale": 1,
     "icon": {
-      "size": 15,
-      "lineWidth": 1.4
+      "size": 16,
+      "lineWidth": 2
     },
     "anchorY": 36
   },
@@ -80,7 +80,7 @@
     "haloWidth": 4
   },
   "cluster": {
-    "ringWidth": 3,
+    "ringWidth": 2,
     "ringColor": "#FFFFFF",
     "weight": 800,
     "sizes": {
