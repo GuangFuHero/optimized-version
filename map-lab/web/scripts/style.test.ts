@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { attributions } from "../src/attribution.ts";
-import { parseColor } from "../src/layers.ts";
+import { listLayers, parseColor } from "../src/layers.ts";
 import { darkColor } from "./dark.ts";
 import { evaluate } from "../src/problems.ts";
-import { listLayers } from "../src/layers.ts";
 import { createExpression, featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { buildStyle, placeTierExpression, PRESET_NAMES, type PresetName } from "./style.ts";
 
@@ -436,6 +435,11 @@ describe("place label tiers", () => {
     expect(color("light", 14, props("locality", "city"))).toEqual(["#3E5C66", 1.5, "#FFFFFF", undefined]);
     expect(color("light-terrain", 14, props("locality", "city"))).toEqual(["#3E5C66", 1.5, "#FFFFFF", undefined]);
     expect(color("muted", 14, props("locality", "city"))).toEqual(["#50585C", 1.5, "#FFFFFF", undefined]);
+    const tierColors = { light: ["#3E5C66", "#8A9BA0"], muted: ["#50585C", "#A7ADB0"], dark: ["#D6E7EB", "#6B7A7E"], satellite: ["#FFFFFF", "#CBD5E1"] };
+    for (const [name, [first, last]] of Object.entries(tierColors)) {
+      expect(color(name as PresetName, 14, props("locality", "city"))[0]).toBe(first);
+      expect(color(name as PresetName, 14, props("neighbourhood", "neighbourhood"))[0]).toBe(last);
+    }
     expect(color("dark", 14, props("locality", "hamlet")).slice(1, 3)).toEqual([1, "#161616"]);
     expect(color("satellite", 14, props("locality", "hamlet"))[3]).toBe(0.88);
     expect(color("satellite", 14, { kind: "neighbourhood", kind_detail: "neighbourhood" })[3]).toBe(0.85);
