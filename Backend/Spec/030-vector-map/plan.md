@@ -18,6 +18,7 @@
 | 5 | 清理 | 移除 Leaflet、OpenStreetMap 點陣圖磚（瀏覽器直取與後端轉抓）、EOX；`MAP_TERMS.md` 移除這些服務 | 沒有程式再引用它們 |
 | 6 | 設計分支 | 設計師把地圖樣式記進設計分支 | — |
 | 之後 | 舊裝置 | 不支援 WebGL 2 的替代地圖 | — |
+| 之後 | 第二個底圖來源 | 向量底圖加一個 Protomaps 以外的來源，讓 `MAP_TERMS.md`「至少留兩個不同來源的底圖」的建議做得到 | — |
 
 完成後才告知團隊。
 
@@ -55,9 +56,9 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 
 | 類型 | 來源 | 取得方式 | 範圍 |
 |---|---|---|---|
-| `vector/basemap` | Protomaps daily build（全球 139.7 GB） | PMTiles range read；版本 = build 日期，查 Protomaps 的 build 清單取最新 | 全球，z0–15 |
-| `vector/buildings` | Overture buildings PMTiles（181.4 GB） | 同上；版本 = Overture release | 全球 |
-| `terrain/dem` | Mapterhorn 全球高程 PMTiles（355.6 GB） | 同上；版本 = 檔案 ETag | 全球 |
+| `vector/basemap` | Protomaps daily build（全球 139.7 GB） | PMTiles range read；版本 = build 日期，最新一版查 `https://build-metadata.protomaps.dev/builds.json` | 全球，z0–15 |
+| `vector/buildings` | Overture buildings PMTiles（181.4 GB） | 同上；版本 = Overture release，最新一版查 STAC 目錄 `https://stac.overturemaps.org/` 的 `latest` | 全球 |
+| `terrain/dem` | Mapterhorn 全球高程 PMTiles（355.6 GB） | 同上；檔名沒有版本，版本 = 檔案 ETag | 全球，z0–12（更深的層級在分區檔，不用） |
 | `vector/contours` | 由 `terrain/dem` 描線 | map-lab `pipeline/contours.py` 的邏輯：z12 高程＋邊界，100／50／20 m | 全球，z11–14 |
 | `vector/counties` | Overture `division_boundary`（region、land） | DuckDB 依範圍讀 GeoParquet（map-lab 建全臺約 3 秒、下載 16.5 MiB） | 全球，z7–12 |
 | `satellite` | 國土測繪中心 `PHOTO_MIX`（預設）或 NASA GIBS（HLS，z12） | 逐塊代理，快取規則照現在 | 臺灣、澎湖、金門、馬祖 |
@@ -83,12 +84,19 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 
 `contourpy`（BSD）、`mapbox-vector-tile`（MIT）、`duckdb`（MIT）；PMTiles 讀取沿用 map-lab 的 `server/reader.py`（或 `pmtiles` 套件，BSD）。
 
-### 待查（階段 0 開頭）
+### 上游的規定
 
-- Overture 與 Mapterhorn 是否允許伺服器逐塊讀取它們的檔案。
-- Protomaps 文件不建議直接連結 build 檔，且日期版的檔案約一週後刪除；本設計靠快取把請求壓到每塊每版本一次，並靠 7 天的版本檢查換到新 build。
+| 來源 | 檔案保留多久 | 對伺服器讀取的說法 |
+|---|---|---|
+| Protomaps | 日期版的 build 留一週，另留每個 patch 版本的最新一版 | 文件不建議直接連結 build 檔，建議複製到自己的儲存空間。本設計照樣逐塊讀，靠快取壓到每塊每版本一次，並靠 7 天的版本檢查換到新 build；`MAP_TERMS.md` 寫明這個取捨 |
+| Overture | 公開的 release 最多留 60 天（兩個月度 release） | 沒有限制；文件說這些圖磚不是為正式底圖設計的 |
+| Mapterhorn | 沒有寫 | 明文允許自行存放與快取；建議大量下載用 `pmtiles extract` |
+
+三者都沒有寫速率限制或 User-Agent 規定；每個上游最多 8 個請求是本專案自己的限制。
+
+### 待查
+
 - 等高線、縣市界每塊的產生時間。
-- `MAP_TERMS.md` 給部署者的建議是「至少留兩個不同來源的底圖」，一個被限流時可以切換；本設計不設備援來源，向量底圖只有 Protomaps 一個來源。要在 `MAP_TERMS.md` 說明這個取捨，或改變決定。
 
 ## 授權
 
