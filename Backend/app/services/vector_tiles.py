@@ -1,0 +1,301 @@
+"""Vector and terrain tiles read from upstream PMTiles archives, cached per source version in the tile Redis.
+
+Each source has a current version, found by asking upstream at most once a week. A tile is read from the
+archive once per version and kept as a record pointing at a content-addressed blob.
+"""
+
+import asyncio
+import hashlib
+import re
+import time
+import zlib
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import httpx
+from pmtiles.tile import (
+    Compression,
+    Entry,
+    HeaderDict,
+    MagicNumberNotFound,
+    SpecVersionUnsupported,
+    deserialize_directory,
+    deserialize_header,
+    find_tile,
+    zxy_to_tileid,
+)
+
+from app.services.tile_proxy import upstream_headers
+
+HEADER_LENGTH = 127
+# The header and root directory almost always fit in the first 16 KiB of an archive.
+FIRST_READ = 16384
+MAX_DIRECTORY_DEPTH = 4
+VERSION_CHECK_SECONDS = 7 * 86400
+MAX_CONCURRENT_REQUESTS = 8
+UPSTREAM_TIMEOUT = 10.0
+
+
+class UpstreamError(Exception):
+    """The archive or its version could not be read."""
+
+
+class TileOutOfRange(Exception):
+    """The requested tile does not exist in the archive's zoom range or grid; the message says why."""
+
+
+def _newest_protomaps_build(response: httpx.Response) -> str:
+    keys = [b["key"] for b in response.json() if re.fullmatch(r"\d{8}\.pmtiles", b["key"])]
+    return max(keys).removesuffix(".pmtiles")
+
+
+def _overture_latest_release(response: httpx.Response) -> str:
+    return response.json()["latest"]
+
+
+def _etag(response: httpx.Response) -> str:
+    return response.headers["etag"]
+
+
+@dataclass(frozen=True)
+class Source:
+    """Where a source's archive and its newest version are found."""
+
+    archive_url: str  # `{version}` is replaced by the source's current version
+    media_type: str
+    encoding: str | None
+    discovery_url: str
+    discovery_method: str
+    parse_version: Callable[[httpx.Response], str]
+    # True when the archive has no version in its name: the version is its ETag, which reads must match.
+    etag_versioned: bool = False
+
+
+SOURCES: dict[str, Source] = {
+    "basemap": Source(
+        archive_url="https://build.protomaps.com/{version}.pmtiles",
+        media_type="application/vnd.mapbox-vector-tile",
+        encoding="gzip",
+        discovery_url="https://build-metadata.protomaps.dev/builds.json",
+        discovery_method="GET",
+        parse_version=_newest_protomaps_build,
+    ),
+    "buildings": Source(
+        archive_url="https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/{version}/buildings.pmtiles",
+        media_type="application/vnd.mapbox-vector-tile",
+        encoding="gzip",
+        discovery_url="https://stac.overturemaps.org/",
+        discovery_method="GET",
+        parse_version=_overture_latest_release,
+    ),
+    "dem": Source(
+        archive_url="https://download.mapterhorn.com/planet.pmtiles",
+        media_type="image/webp",
+        encoding=None,
+        discovery_url="https://download.mapterhorn.com/planet.pmtiles",
+        discovery_method="HEAD",
+        parse_version=_etag,
+        etag_versioned=True,
+    ),
+}
+
+_LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in SOURCES}
+
+
+async def _try(call, default=None):
+    """Await a Redis call; if Redis is unavailable, return `default` so the cache is skipped."""
+    try:
+        return await call
+    except Exception:
+        return default
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT, headers=upstream_headers())
+
+
+async def _check_version(redis, name: str, source: Source, record: dict[str, str]) -> dict[str, str]:
+    """Ask upstream for the newest version and store it; on any failure return `record` unchanged."""
+    headers = {}
+    if record.get("etag"):
+        headers["If-None-Match"] = record["etag"]
+    if record.get("last_modified"):
+        headers["If-Modified-Since"] = record["last_modified"]
+    try:
+        async with _LIMITERS[name], _client() as client:
+            response = await client.request(source.discovery_method, source.discovery_url, headers=headers)
+        if response.status_code == 304 and record.get("current"):
+            updates = {"checked": str(int(time.time()))}
+            version = record["current"]
+        elif response.status_code == 200:
+            version = source.parse_version(response)
+            if not version or not isinstance(version, str):
+                raise UpstreamError("no version in the response")
+            updates = {
+                "checked": str(int(time.time())),
+                "etag": response.headers.get("etag", ""),
+                "last_modified": response.headers.get("last-modified", ""),
+            }
+        else:
+            raise UpstreamError(f"upstream answered {response.status_code}")
+    except (httpx.HTTPError, UpstreamError, ValueError, KeyError, TypeError):
+        return record
+    if version != record.get("current"):
+        updates["current"] = version
+        if record.get("current"):
+            updates["previous"] = record["current"]
+    await _try(redis.hset(f"version:{name}", mapping=updates))
+    return record | updates
+
+
+async def _resolve_version(redis, name: str, source: Source) -> tuple[str | None, str | None]:
+    """The source's current and previous versions, checking upstream first when the record is a week old."""
+    raw = await _try(redis.hgetall(f"version:{name}"), {})
+    record = {k.decode(): v.decode() for k, v in raw.items()}
+    if not record.get("current") or time.time() - int(record.get("checked", "0")) > VERSION_CHECK_SECONDS:
+        record = await _check_version(redis, name, source, record)
+    return record.get("current"), record.get("previous")
+
+
+class _Archive:
+    """One PMTiles archive at one version, whose header and directories are read upstream once."""
+
+    def __init__(self, redis, name: str, source: Source, version: str, client: httpx.AsyncClient):
+        self._redis = redis
+        self._name = name
+        self._client = client
+        self._url = source.archive_url.format(version=version)
+        self._etag = version if source.etag_versioned else None
+        self._index_key = f"index:{name}:{version}"
+
+    async def _read(self, offset: int, length: int) -> bytes:
+        headers = {
+            "Range": f"bytes={offset}-{offset + length - 1}",
+            # Tile bytes must reach us exactly as stored.
+            "Accept-Encoding": "identity",
+        }
+        if self._etag:
+            headers["If-Match"] = self._etag
+        try:
+            async with _LIMITERS[self._name]:
+                response = await self._client.get(self._url, headers=headers)
+        except httpx.HTTPError as exc:
+            raise UpstreamError(f"upstream request failed: {exc!r}") from exc
+        if response.status_code != 206:
+            raise UpstreamError(f"upstream answered {response.status_code}")
+        if self._etag and response.headers.get("etag", self._etag) != self._etag:
+            raise UpstreamError("the archive has changed since its version was read")
+        return response.content
+
+    async def _read_exact(self, offset: int, length: int) -> bytes:
+        data = await self._read(offset, length)
+        if len(data) != length:
+            raise UpstreamError(f"short read at {offset}: {len(data)} of {length}")
+        return data
+
+    @staticmethod
+    def _parse_directory(header: HeaderDict, raw: bytes) -> list[Entry]:
+        # pmtiles only decodes gzip directories, which is what the archives use.
+        if header["internal_compression"] != Compression.GZIP:
+            raise UpstreamError("only gzip-compressed directories are supported")
+        try:
+            return deserialize_directory(raw)
+        except (OSError, zlib.error, ValueError) as exc:
+            raise UpstreamError(f"bad directory: {exc}") from exc
+
+    async def header_and_root(self) -> tuple[HeaderDict, list[Entry]]:
+        stored = await _try(self._redis.hmget(self._index_key, "header", "root"), [None, None])
+        if stored[0] and stored[1]:
+            header_bytes, root_bytes = stored
+        else:
+            first = await self._read(0, FIRST_READ)
+            header_bytes = first[:HEADER_LENGTH]
+            try:
+                header = deserialize_header(header_bytes)
+            except (MagicNumberNotFound, SpecVersionUnsupported, ValueError) as exc:
+                raise UpstreamError(f"not a PMTiles v3 archive: {exc!r}") from exc
+            end = header["root_offset"] + header["root_length"]
+            if end <= len(first):
+                root_bytes = first[header["root_offset"] : end]
+            else:
+                root_bytes = await self._read_exact(header["root_offset"], header["root_length"])
+            await _try(
+                self._redis.hset(self._index_key, mapping={"header": header_bytes, "root": root_bytes})
+            )
+        header = deserialize_header(header_bytes)
+        return header, self._parse_directory(header, root_bytes)
+
+    async def _leaf(self, header: HeaderDict, offset: int, length: int) -> list[Entry]:
+        field = f"leaf:{offset}:{length}"
+        raw = await _try(self._redis.hget(self._index_key, field))
+        if raw is None:
+            raw = await self._read_exact(offset, length)
+            await _try(self._redis.hset(self._index_key, field, raw))
+        return self._parse_directory(header, raw)
+
+    async def tile(self, header: HeaderDict, root: list[Entry], z: int, x: int, y: int) -> bytes | None:
+        """The tile's stored bytes, or None when the archive has no tile there."""
+        if z < header["min_zoom"]:
+            return None
+        tile_id = zxy_to_tileid(z, x, y)
+        entries = root
+        for _ in range(MAX_DIRECTORY_DEPTH):
+            entry = find_tile(entries, tile_id)
+            if entry is None:
+                return None
+            if entry.run_length > 0:
+                return await self._read_exact(header["tile_data_offset"] + entry.offset, entry.length)
+            entries = await self._leaf(header, header["leaf_directory_offset"] + entry.offset, entry.length)
+        raise UpstreamError("directory nesting too deep")
+
+
+async def _cached(redis, name: str, version: str, z: int, x: int, y: int) -> bytes | None:
+    """The stored tile (b"" for an empty one), or None when there is no record or its blob was evicted."""
+    record = await _try(redis.hgetall(f"tile:{name}:{version}:{z}/{x}/{y}"), {})
+    if b"sha" not in record:
+        return None
+    if not record[b"sha"]:
+        return b""
+    return await _try(redis.get(b"blob:" + record[b"sha"]))
+
+
+async def _store(redis, name: str, version: str, z: int, x: int, y: int, data: bytes) -> None:
+    sha = hashlib.sha256(data).hexdigest().encode() if data else b""
+    try:
+        if data:
+            await redis.set(b"blob:" + sha, data, nx=True)
+        await redis.hset(
+            f"tile:{name}:{version}:{z}/{x}/{y}", mapping={"sha": sha, "fetched": str(int(time.time()))}
+        )
+    except Exception:
+        pass  # Redis down: the tile is served uncached
+
+
+async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
+    """The tile's bytes as stored in the archive, or b"" for an empty tile.
+
+    Raises TileOutOfRange for a position outside the grid or above the archive's deepest zoom. When upstream
+    fails, the previous version's copy of the tile is served if there is one, and nothing is recorded.
+    """
+    if not (0 <= x < 1 << z and 0 <= y < 1 << z):
+        raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
+    source = SOURCES[name]
+    version, previous = await _resolve_version(redis, name, source)
+    if version is None:
+        return b""
+    cached = await _cached(redis, name, version, z, x, y)
+    if cached is not None:
+        return cached
+    try:
+        async with _client() as client:
+            archive = _Archive(redis, name, source, version, client)
+            header, root = await archive.header_and_root()
+            if z > header["max_zoom"]:
+                raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{header['max_zoom']})")
+            data = await archive.tile(header, root, z, x, y) or b""
+    except UpstreamError:
+        if previous is None:
+            return b""
+        return await _cached(redis, name, previous, z, x, y) or b""
+    await _store(redis, name, version, z, x, y, data)
+    return data
