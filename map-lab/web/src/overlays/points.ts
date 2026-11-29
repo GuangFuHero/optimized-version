@@ -107,7 +107,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     const { size, radius } = kind === "station" ? t.station : t.square;
     const x = MIDDLE - size / 2;
     const y = centreY - size / 2;
-    const inner = kind === "station" ? glyph(item.stationType ?? "other", MIDDLE - t.icon.size / 2, centreY - t.icon.size / 2, t.icon.size, onFill, t.icon.lineWidth) : glyph("building", MIDDLE - t.icon.size / 2, centreY - t.icon.size / 2, t.icon.size, onFill, t.icon.lineWidth);
+    const inner = glyph(kind === "station" ? (item.stationType ?? "other") : "building", MIDDLE - t.icon.size / 2, centreY - t.icon.size / 2, t.icon.size, onFill, t.icon.lineWidth);
     const outline = selection(`<rect x="${x - 4.5}" y="${y - 4.5}" width="${size + 9}" height="${size + 9}" rx="${radius + 4.5}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`);
     const count = item.count ?? 0;
     let badge = "";
