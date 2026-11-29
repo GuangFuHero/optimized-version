@@ -35,7 +35,6 @@ interface Props {
   terrain: TerrainState;
   sampleAreas: boolean;
   contours: boolean;
-  /** The graphics API asked for in the URL. */
   /** A view the supervisor asked to fly to; `seq` tells repeated requests for the same view apart. */
   goto: { view: View; seq: number } | null;
   overlayStyle: OverlayStyle | null;

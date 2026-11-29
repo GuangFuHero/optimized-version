@@ -3,8 +3,8 @@ import { causeLine, describeRenderFailure, looksLikeCause } from "./renderFailur
 
 describe("causeLine", () => {
   it("keeps the first line and drops luma.gl's styling", () => {
-    const text = "luma.gl: %cShader color: white; background: red; padding: 2px 6px; border-radius: 3px; Shader compilation error: :762:1 unexpected token\nin vec2 x;";
-    expect(causeLine(text)).toBe("luma.gl: Shader Shader compilation error: :762:1 unexpected token");
+    const text = "luma.gl: %cERROR color: white; background: red; padding: 2px 6px; border-radius: 3px; Shader compilation error in fragment shader: 0:12: 'foo' : undeclared identifier\nin vec2 x;";
+    expect(causeLine(text)).toBe("luma.gl: ERROR Shader compilation error in fragment shader: 0:12: 'foo' : undeclared identifier");
   });
   it("is null for an empty message and cuts a long one", () => {
     expect(causeLine("  \n")).toBeNull();
