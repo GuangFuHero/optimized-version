@@ -94,20 +94,20 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
   let body: string;
   if (kind === "ticket") {
     const r = t.drop.size / 2;
-    const k = r / 15;
-    // The type icon is 14 px in the default 26 px drop and grows and shrinks with it, as the burst does.
-    const iconSize = (14 * t.drop.size) / 26;
+    // The burst is 14 px wide at `icon.size` 14 in the default 26 px drop; it, like the type icon (`icon.size` px in that drop), grows and shrinks with the drop and follows `icon.size`.
+    const k = (r / 15) * (t.icon.size / 14);
+    const iconSize = (t.icon.size * t.drop.size) / 26;
     // Waiting (not yet in progress): a drop filled with the ticket colour and a light icon; in progress: a light drop outlined in the ticket colour, with the icon in it.
     const waiting = name === "ticket-urgent" || grey > 0;
     const [dropFill, inkColour] = waiting ? [fill, onFill] : [onFill, fill];
     const edge = waiting ? ring : `stroke="${fill}" stroke-width="${t.outlineWidth}"`;
-    const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - iconSize / 2, centreY - iconSize / 2, iconSize, inkColour) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
+    const icon = `ticket-${item.taskType}` in GLYPHS ? glyph(`ticket-${item.taskType}`, MIDDLE - iconSize / 2, centreY - iconSize / 2, iconSize, inkColour, t.icon.lineWidth) : `<path transform="translate(${MIDDLE} ${centreY}) scale(${k}) translate(-18 -18.75)" d="${BURST_GLYPH}" fill="${inkColour}"/>`;
     body = `<g transform="translate(${MIDDLE} ${centreY}) rotate(-45)">${selection(`<path d="${dropPath(r + 4)}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`)}<path d="${dropPath(r)}" fill="${dropFill}" ${edge}/></g>${icon}`;
   } else {
     const { size, radius } = kind === "station" ? t.station : t.square;
     const x = MIDDLE - size / 2;
     const y = centreY - size / 2;
-    const inner = kind === "station" ? glyph(item.stationType ?? "other", MIDDLE - 6.5, centreY - 6.5, 13, onFill) : glyph("building", MIDDLE - 7.5, centreY - 7.5, 15, onFill);
+    const inner = kind === "station" ? glyph(item.stationType ?? "other", MIDDLE - t.icon.size / 2, centreY - t.icon.size / 2, t.icon.size, onFill, t.icon.lineWidth) : glyph("building", MIDDLE - t.icon.size / 2, centreY - t.icon.size / 2, t.icon.size, onFill, t.icon.lineWidth);
     const outline = selection(`<rect x="${x - 4.5}" y="${y - 4.5}" width="${size + 9}" height="${size + 9}" rx="${radius + 4.5}" fill="none" stroke="${style.tokens.selected}" stroke-width="3"/>`);
     const count = item.count ?? 0;
     let badge = "";

@@ -66,6 +66,10 @@
       "background": "#FFFFFF"
     },
     "selectedScale": 1,
+    "icon": {
+      "size": 15,
+      "lineWidth": 1.4
+    },
     "anchorY": 36
   },
   "draftPoint": {

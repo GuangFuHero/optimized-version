@@ -6,6 +6,7 @@ const preview: Preview = {
     backdrop: { description: "Basemap behind the overlays", toolbar: { title: "Backdrop", items: ["light", "dark", "satellite", "all", "none"], dynamicTitle: true } },
   },
   initialGlobals: { backdrop: "light" },
-  parameters: { layout: "padded" },
+  // The story's own "Save to overlays/app.json" is the only save: the built-in "Update story" would rewrite the story file and reset the controls.
+  parameters: { layout: "padded", controls: { disableSaveFromUI: true } },
 };
 export default preview;

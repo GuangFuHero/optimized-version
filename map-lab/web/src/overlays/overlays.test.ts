@@ -75,15 +75,43 @@ describe("the controls change the built layers", () => {
     expect(icon()).toContain("M16.8 25V20.8");
     for (const type of types) expect(icon(type)).not.toContain("M16.8 25V20.8");
   });
-  it("a ticket's type icon scales with the drop: 14 px at the default size, and in proportion at others", () => {
-    const iconSize = (size: number) => {
-      const style = setIn(BUNDLED_STYLE, "teardrop.drop.size", size);
-      const svg = decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "ticket-urgent", taskType: "rescue" }] }, style))[0].url);
-      return Number(/<svg x="[^"]*" y="[^"]*" width="([^"]*)"/.exec(svg)![1]);
+  describe("the icon size and line width", () => {
+    const icon = (kind: "ticket-urgent" | "station" | "building", style: typeof BUNDLED_STYLE, taskType?: string) => {
+      const svg = decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind, taskType }] }, style))[0].url);
+      const [, size, stroke] = /<svg x="[^"]*" y="[^"]*" width="([^"]*)"[^>]*stroke-width="([^"]*)"/.exec(svg) ?? [];
+      return { svg, size: Number(size), stroke: Number(stroke) };
     };
-    expect(iconSize(BUNDLED_STYLE.teardrop.drop.size)).toBeCloseTo(14);
-    expect(iconSize(44)).toBeCloseTo((14 * 44) / 26);
-    expect(iconSize(16)).toBeCloseTo((14 * 16) / 26);
+    it("are 15 px and 1.4 px by default, on every map", () => {
+      expect(BUNDLED_STYLE.teardrop.icon).toEqual({ size: 15, lineWidth: 1.4 });
+      for (const part of ["dark", "satellite"] as const) expect(withBasemap(BUNDLED_STYLE, part).teardrop.icon).toEqual({ size: 15, lineWidth: 1.4 });
+    });
+    it("a ticket's type icon is icon.size px in the default drop and scales with the drop; its line stays lineWidth px on screen", () => {
+      const at = (drop: number, size = 15, lineWidth = 1.4) => icon("ticket-urgent", setIn(setIn(setIn(BUNDLED_STYLE, "teardrop.drop.size", drop), "teardrop.icon.size", size), "teardrop.icon.lineWidth", lineWidth), "rescue");
+      expect(at(BUNDLED_STYLE.teardrop.drop.size).size).toBeCloseTo(15);
+      expect(at(44).size).toBeCloseTo((15 * 44) / 26);
+      expect(at(16).size).toBeCloseTo((15 * 16) / 26);
+      expect(at(26, 20).size).toBeCloseTo(20);
+      for (const [drop, size, lineWidth] of [[26, 15, 1.4], [44, 15, 1.4], [26, 20, 2]]) {
+        const found = at(drop, size, lineWidth);
+        expect(found.stroke).toBeCloseTo((lineWidth * 24) / found.size);
+      }
+    });
+    it("a station's and a building's icon are icon.size px with the same on-screen line", () => {
+      for (const kind of ["station", "building"] as const) {
+        const style = setIn(setIn(BUNDLED_STYLE, "teardrop.icon.size", 18), "teardrop.icon.lineWidth", 1.8);
+        expect(icon(kind, BUNDLED_STYLE).size, kind).toBe(15);
+        expect(icon(kind, BUNDLED_STYLE).stroke, kind).toBeCloseTo((1.4 * 24) / 15);
+        expect(icon(kind, style).size, kind).toBe(18);
+        expect(icon(kind, style).stroke, kind).toBeCloseTo((1.8 * 24) / 18);
+      }
+    });
+    it("the no-type burst follows icon.size, in proportion", () => {
+      const scale = (size: number) => Number(/scale\(([\d.]+)\) translate\(-18/.exec(icon("ticket-urgent", setIn(BUNDLED_STYLE, "teardrop.icon.size", size)).svg)![1]);
+      expect(scale(30) / scale(15)).toBeCloseTo(2);
+    });
+    it("the controls are in the ticket, station and building lists", () => {
+      for (const list of [CONTROLS.ticket, CONTROLS.station, CONTROLS.building]) for (const path of ["teardrop.icon.size", "teardrop.icon.lineWidth"]) expect(list.map((c) => c.path)).toContain(path);
+    });
   });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
     const item = { position: [0, 0] as [number, number], kind: "ticket-urgent" as const };

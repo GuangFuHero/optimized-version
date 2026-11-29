@@ -51,7 +51,7 @@ export function sprite(content: string, width: number, height: number, ax: numbe
   return made;
 }
 
-/** A Lucide glyph (24×24 shapes) as a `size`-pixel `<svg>` at (x, y) in the drawing around it, stroked in `color`. */
-export function glyph(name: string, x: number, y: number, size: number, color: string) {
-  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? ""}</svg>`;
+/** A Lucide glyph (24×24 shapes) as a `size`-pixel `<svg>` at (x, y) in the drawing around it, stroked in `color` with a line `lineWidth` px wide as drawn (so 24 / size times that in the glyph's own units). */
+export function glyph(name: string, x: number, y: number, size: number, color: string, lineWidth: number) {
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${(lineWidth * 24) / size}" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] ?? ""}</svg>`;
 }
