@@ -46,7 +46,7 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
   3. 否 → 取得內容
        PMTiles 來源：索引（每版本讀一次，存 Redis）→ 讀這塊的位元組範圍
        等高線：取高程圖磚（同樣走快取）＋相鄰一圈 → 描線 → 編碼
-       縣市界：Overture division_boundary 依圖磚範圍查詢 → 編碼
+       縣市界：資料庫的 pg_duckdb 依圖磚範圍查 Overture division_boundary → 編碼
        衛星：照現在逐塊代理（只限臺灣範圍）
   4. 存 blob:{sha}（已存在就不重存）＋ 寫紀錄 → 回傳
   上游失敗：有舊紀錄就回舊內容；沒有就回空圖磚
@@ -60,7 +60,7 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 | `vector/buildings` | Overture buildings PMTiles（181.4 GB） | 同上；版本 = Overture release，最新一版查 STAC 目錄 `https://stac.overturemaps.org/` 的 `latest` | 全球 |
 | `terrain/dem` | Mapterhorn 全球高程 PMTiles（355.6 GB） | 同上；檔名沒有版本，版本 = 檔案 ETag | 全球，z0–12（更深的層級在分區檔，不用） |
 | `vector/contours` | 由 `terrain/dem` 描線 | map-lab `pipeline/contours.py` 的邏輯：z12 高程＋邊界，100／50／20 m | 全球，z11–14 |
-| `vector/counties` | Overture `division_boundary`（region、land） | DuckDB 依範圍讀 GeoParquet（map-lab 建全臺約 3 秒、下載 16.5 MiB） | 全球，z7–12 |
+| `vector/counties` | Overture `division_boundary`（region、land） | 資料庫的 pg_duckdb（在 PostgreSQL 裡跑 DuckDB）依範圍讀遠端 GeoParquet，回傳 WKB，後端編碼（map-lab 用 DuckDB 建全臺約 3 秒、下載 16.5 MiB） | 全球，z7–12 |
 | `satellite` | 國土測繪中心 `PHOTO_MIX`（預設）或 NASA GIBS（HLS，z12） | 逐塊代理，快取規則照現在 | 臺灣、澎湖、金門、馬祖 |
 
 縣市界不用 Protomaps 的 `boundaries`：它的縣市線缺內陸交界（map-lab 已比對）。Overture 在臺灣的縣市線全部只來自 OpenStreetMap；臺灣以外的線可能另有來源（geoBoundaries、Esri、LINZ），出處要依每條線的 `sources` 列出。
@@ -82,7 +82,9 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 
 ### 套件（`uv add`）
 
-`contourpy`（BSD）、`mapbox-vector-tile`（MIT）、`duckdb`（MIT）；PMTiles 讀取沿用 map-lab 的 `server/reader.py`（或 `pmtiles` 套件，BSD）。
+`contourpy`（BSD）、`mapbox-vector-tile`（MIT）、`pillow`（HPND，解等高線用的 WebP 高程圖磚）；PMTiles 讀取沿用 map-lab 的 `server/reader.py`（或 `pmtiles` 套件，BSD）。
+
+資料庫映像加裝 pg_duckdb（MIT），要放進 `shared_preload_libraries`，所以 staging 資料庫要重啟一次；它內建 httpfs，執行時不必下載擴充。
 
 ### 上游的規定
 
@@ -139,6 +141,7 @@ deck.gl、luma.gl、loaders.gl、tangram.gl、editable-layers、React 是 MIT；
 | 紀錄＋內容雜湊 | 版本間沒變的圖磚、重複的海面圖磚只存一份 |
 | 等高線、縣市界即時產生並快取 | 和其他來源同一條流程，不必另存大檔（等高線預建檔 93 MB） |
 | 縣市界用 Overture | Protomaps 的縣市線缺內陸交界 |
+| 縣市界經資料庫的 pg_duckdb 查詢 | 只讀圖磚範圍；後端不必另裝 DuckDB 或在執行時下載擴充 |
 | 衛星只留國土測繪中心與 NASA GIBS、限臺灣 | EOX 只准非商業用途；目前只需要臺灣 |
 | 出處常駐一行＋出處頁 | 只用 ⓘ 不符 OpenStreetMap 規定；Copernicus 全文太長放不進角落 |
 | 地圖顏色沿用 map-lab，其他介面用設計系統 | 設計師已同意 map-lab 的樣子 |
@@ -149,5 +152,6 @@ deck.gl、luma.gl、loaders.gl、tangram.gl、editable-layers、React 是 MIT；
 - **無障礙**：Leaflet 的標記是 HTML 元素，鍵盤與讀屏器能用；deck.gl 全畫在 canvas 上，不能。列表頁是替代入口。
 - **測試**：前端現有的地圖畫布測試檢查 Leaflet 的 HTML，測試環境跑不了 WebGL；改為檢查「哪些圖層拿到什麼資料」，加上截圖比對。
 - **下載量**：deck.gl＋tangram.gl 比 Leaflet 大很多；維持延遲載入，階段 2 在手機上量首次載入並訂預算。
+- **縣市界查詢在主資料庫跑**：每個沒快取的縣市圖磚在存工單的資料庫裡跑一次遠端查詢，結果進圖磚 Redis 後就不再查。
 - **第一次看某區較慢**：PMTiles 要 2–3 次往返才拿到一塊，之後就在快取。
 - **傾斜不好發現**：之後可加「重設視角」按鈕。
