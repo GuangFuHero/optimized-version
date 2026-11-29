@@ -14,7 +14,7 @@ export interface Sprite {
 
 const RASTER = 2;
 /** Room around a drawing for its shadow and outline. */
-const PAD = 16;
+export const PAD = 16;
 const cache = new Map<string, Sprite>();
 
 export const escapeXml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -63,7 +63,9 @@
       "textSize": 11,
       "weight": 800,
       "textColor": "#0F172A",
-      "background": "#FFFFFF"
+      "background": "#FFFFFF",
+      "offsetX": 0,
+      "offsetY": 0
     },
     "selectedScale": 1,
     "icon": {

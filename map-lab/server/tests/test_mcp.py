@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -353,6 +354,16 @@ async def test_overlay_style_is_set_with_history_and_undone(session):
     assert not (await call(session, "undo_overlay_style")).isError
     assert json.loads(text_of(await call(session, "get_overlay_style")))["pin"]["ringWidth"] == 2
     assert (await call(session, "undo_overlay_style")).isError
+
+
+@pytest.mark.anyio
+async def test_the_building_badge_offsets_of_the_real_style_file_can_be_set(session):
+    real = Path(__file__).resolve().parents[2] / "overlays" / "app.json"
+    (session.root / "overlays" / "app.json").write_text(real.read_text())
+    for path, value in (("teardrop.badge.offsetX", 3), ("teardrop.badge.offsetY", -2.5)):
+        assert not (await call(session, "set_overlay_style", path=path, value=value)).isError
+    badge = json.loads(text_of(await call(session, "get_overlay_style")))["teardrop"]["badge"]
+    assert (badge["offsetX"], badge["offsetY"]) == (3, -2.5)
 
 
 @pytest.mark.anyio

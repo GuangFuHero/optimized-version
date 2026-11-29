@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.409,
+  "latitude": 23.6443,
+  "zoom": 19.5,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "style": "light",
+ "clusterAppearance": "gradient",
+ "items": [
+  {
+   "id": "b1",
+   "component": "teardrop-building",
+   "position": [
+    121.40888,
+    23.6443
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 1
+  },
+  {
+   "id": "b2",
+   "component": "teardrop-building",
+   "position": [
+    121.409,
+    23.6443
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 12
+  },
+  {
+   "id": "b3",
+   "component": "teardrop-building",
+   "position": [
+    121.40912,
+    23.6443
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 123
+  }
+ ]
+}

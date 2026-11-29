@@ -1,7 +1,7 @@
 import { IconLayer } from "@deck.gl/layers";
 import { GLYPHS } from "./glyphs.ts";
 import type { GlowLevel } from "./h3.ts";
-import { glyph, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
+import { glyph, PAD, sprite, textWidth, escapeXml, type Sprite } from "./sprite.ts";
 import { mix, type OverlayStyle } from "./style.ts";
 import type { Tip } from "./tooltip.ts";
 
@@ -51,7 +51,7 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
 }
 
 const BOX = 42;
-/** How far a count badge overlaps the top edge of its square, in pixels. */
+/** How far a count badge overlaps the top edge of its square, in pixels, when `teardrop.badge.offsetY` is 0 (the badge is centred over the square, whatever its width, when `offsetX` is 0). */
 const BADGE_OVERLAP = 2;
 
 /** Whether a building has its count badge: `building.showCount` is on and it has open tickets. The drawing and the reach (tooltip, glow) both ask this. */
@@ -71,8 +71,8 @@ export function teardropGeometry(item: TeardropItem, style: OverlayStyle) {
     return { centre: r * Math.SQRT2 * scale, reach: (item.selected ? r + 5.5 : r) * scale };
   }
   const half = (item.kind === "station" ? t.station.size : t.square.size) / 2;
-  // The badge stands on the square's top edge and reaches its height less its overlap above it; the selection ring is 6 px out.
-  const badge = showsBadge(item, style) ? half + t.badge.height - BADGE_OVERLAP : 0;
+  // The badge stands on the square's top edge and reaches its height less its overlap (and `offsetY`, positive is down) above it; the selection ring is 6 px out.
+  const badge = showsBadge(item, style) ? half + t.badge.height - BADGE_OVERLAP - t.badge.offsetY : 0;
   return { centre: t.anchorY - MIDDLE, reach: Math.max(item.selected ? half + 6 : half, badge) * scale };
 }
 
@@ -114,10 +114,12 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     if (showsBadge(item, style)) {
       const b = t.badge;
       const w = Math.max(b.height, textWidth(String(count), b.textSize, b.weight) + 8);
-      const [bx, by] = [x + size - w / 2 - 2, y - b.height / 2 + BADGE_OVERLAP];
+      // Centred over the square, moved by the offsets, and kept inside the sprite's room so that no offset cuts it off.
+      const within = (centre: number, extent: number) => Math.min(Math.max(centre, extent / 2 - PAD), BOX + PAD - extent / 2);
+      const [bx, by] = [within(MIDDLE + b.offsetX, w), within(y - b.height / 2 + BADGE_OVERLAP + b.offsetY, b.height)];
       badge =
         `<rect x="${bx - w / 2}" y="${by - b.height / 2}" width="${w}" height="${b.height}" rx="${b.height / 2}" fill="${b.background}" stroke="${fill}" stroke-width="1.5"/>` +
-        `<text x="${bx}" y="${by + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${b.textSize}" font-weight="${b.weight}" fill="${b.textColor}">${count}</text>`;
+        `<text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${b.textSize}" font-weight="${b.weight}" fill="${b.textColor}">${count}</text>`;
     }
     body = `${outline}<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" ${ring}/>${inner}${badge}`;
   }

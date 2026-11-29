@@ -132,6 +132,8 @@ export const CONTROLS: Record<"areas" | "ticket" | "station" | "building" | "cel
     number("teardrop.icon.size", 8, 30),
     number("teardrop.icon.lineWidth", 0.5, 3, 0.1),
     number("teardrop.badge.height", 10, 28),
+    number("teardrop.badge.offsetX", -20, 20, 0.5),
+    number("teardrop.badge.offsetY", -20, 20, 0.5),
     number("teardrop.badge.textSize", 8, 18),
     color("teardrop.ringColor"),
     number("teardrop.ringWidth", 0, 6, 0.5),

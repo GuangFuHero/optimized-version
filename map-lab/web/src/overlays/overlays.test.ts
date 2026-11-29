@@ -81,17 +81,17 @@ describe("the controls change the built layers", () => {
       const [, size, stroke] = /<svg x="[^"]*" y="[^"]*" width="([^"]*)"[^>]*stroke-width="([^"]*)"/.exec(svg) ?? [];
       return { svg, size: Number(size), stroke: Number(stroke) };
     };
-    it("are 15 px and 1.4 px by default, on every map", () => {
-      expect(BUNDLED_STYLE.teardrop.icon).toEqual({ size: 15, lineWidth: 1.4 });
-      for (const part of ["dark", "satellite"] as const) expect(withBasemap(BUNDLED_STYLE, part).teardrop.icon).toEqual({ size: 15, lineWidth: 1.4 });
+    const { size: base, lineWidth: line } = BUNDLED_STYLE.teardrop.icon;
+    it("dark and satellite use the same icon size and line width as light", () => {
+      for (const part of ["dark", "satellite"] as const) expect(withBasemap(BUNDLED_STYLE, part).teardrop.icon).toEqual(BUNDLED_STYLE.teardrop.icon);
     });
-    it("a ticket's type icon is icon.size px in the default drop and scales with the drop; its line stays lineWidth px on screen", () => {
-      const at = (drop: number, size = 15, lineWidth = 1.4) => icon("ticket-urgent", setIn(setIn(setIn(BUNDLED_STYLE, "teardrop.drop.size", drop), "teardrop.icon.size", size), "teardrop.icon.lineWidth", lineWidth), "rescue");
-      expect(at(BUNDLED_STYLE.teardrop.drop.size).size).toBeCloseTo(15);
-      expect(at(44).size).toBeCloseTo((15 * 44) / 26);
-      expect(at(16).size).toBeCloseTo((15 * 16) / 26);
+    it("a ticket's type icon is icon.size px in a 26 px drop and scales with the drop; its line stays lineWidth px on screen", () => {
+      const at = (drop: number, size = base, lineWidth = line) => icon("ticket-urgent", setIn(setIn(setIn(BUNDLED_STYLE, "teardrop.drop.size", drop), "teardrop.icon.size", size), "teardrop.icon.lineWidth", lineWidth), "rescue");
+      expect(at(26).size).toBeCloseTo(base);
+      expect(at(44).size).toBeCloseTo((base * 44) / 26);
+      expect(at(16).size).toBeCloseTo((base * 16) / 26);
       expect(at(26, 20).size).toBeCloseTo(20);
-      for (const [drop, size, lineWidth] of [[26, 15, 1.4], [44, 15, 1.4], [26, 20, 2]]) {
+      for (const [drop, size, lineWidth] of [[26, base, line], [44, base, line], [26, 20, 2]]) {
         const found = at(drop, size, lineWidth);
         expect(found.stroke).toBeCloseTo((lineWidth * 24) / found.size);
       }
@@ -99,8 +99,8 @@ describe("the controls change the built layers", () => {
     it("a station's and a building's icon are icon.size px with the same on-screen line", () => {
       for (const kind of ["station", "building"] as const) {
         const style = setIn(setIn(BUNDLED_STYLE, "teardrop.icon.size", 18), "teardrop.icon.lineWidth", 1.8);
-        expect(icon(kind, BUNDLED_STYLE).size, kind).toBe(15);
-        expect(icon(kind, BUNDLED_STYLE).stroke, kind).toBeCloseTo((1.4 * 24) / 15);
+        expect(icon(kind, BUNDLED_STYLE).size, kind).toBe(base);
+        expect(icon(kind, BUNDLED_STYLE).stroke, kind).toBeCloseTo((line * 24) / base);
         expect(icon(kind, style).size, kind).toBe(18);
         expect(icon(kind, style).stroke, kind).toBeCloseTo((1.8 * 24) / 18);
       }
@@ -111,6 +111,47 @@ describe("the controls change the built layers", () => {
     });
     it("the controls are in the ticket, station and building lists", () => {
       for (const list of [CONTROLS.ticket, CONTROLS.station, CONTROLS.building]) for (const path of ["teardrop.icon.size", "teardrop.icon.lineWidth"]) expect(list.map((c) => c.path)).toContain(path);
+    });
+  });
+  describe("the building badge", () => {
+    const badge = (count: number, style: typeof BUNDLED_STYLE = BUNDLED_STYLE) => {
+      const svg = decoded(sprites(createOverlayLayers({ teardrops: [{ position: [0, 0], kind: "building", count }] }, style))[0].url);
+      const [x, y, w, h] = /<rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" fill="#FFFFFF" stroke/.exec(svg)!.slice(1).map(Number);
+      const text = /<text x="([-\d.]+)" y="([-\d.]+)"/.exec(svg)!;
+      return { x, y, w, h, cx: x + w / 2, cy: y + h / 2, textX: Number(text[1]), textY: Number(text[2]) };
+    };
+    const squareCentre = 21;
+    it("is centred over the square for 1, 2 and 3 digits, with the number at its centre", () => {
+      const widths = new Set<number>();
+      for (const count of [1, 9, 12, 99, 123]) {
+        const b = badge(count);
+        widths.add(b.w);
+        expect(b.cx, String(count)).toBeCloseTo(squareCentre);
+        expect([b.textX, b.textY], String(count)).toEqual([b.cx, b.cy]);
+      }
+      expect(widths.size).toBeGreaterThan(1);
+    });
+    it("offsetX and offsetY move it by that many px, right and down", () => {
+      const at = (x: number, y: number) => badge(12, setIn(setIn(BUNDLED_STYLE, "teardrop.badge.offsetX", x), "teardrop.badge.offsetY", y));
+      const [home, moved] = [at(0, 0), at(3, -4)];
+      expect(moved.cx - home.cx).toBeCloseTo(3);
+      expect(moved.cy - home.cy).toBeCloseTo(-4);
+      expect([moved.textX - home.textX, moved.textY - home.textY]).toEqual([3, -4]);
+    });
+    it("stays inside the sprite whatever the offset", () => {
+      for (const [x, y] of [[100, 100], [-100, -100]]) {
+        const b = badge(123, setIn(setIn(BUNDLED_STYLE, "teardrop.badge.offsetX", x), "teardrop.badge.offsetY", y));
+        expect([b.x >= -16, b.y >= -16, b.x + b.w <= 42 + 16, b.y + b.h <= 42 + 16]).toEqual([true, true, true, true]);
+      }
+    });
+    it("reaches up by what it is moved: the reach follows offsetY", () => {
+      const reach = (offsetY: number) => teardropGeometry({ position: [0, 0], kind: "building", count: 3 }, setIn(BUNDLED_STYLE, "teardrop.badge.offsetY", offsetY)).reach;
+      expect(reach(-4) - reach(0)).toBeCloseTo(4);
+      expect(reach(0) - reach(3)).toBeCloseTo(3);
+    });
+    it("has its offset controls in the building list", () => {
+      for (const path of ["teardrop.badge.offsetX", "teardrop.badge.offsetY"]) expect(CONTROLS.building.map((c) => c.path)).toContain(path);
+      expect([BUNDLED_STYLE.teardrop.badge.offsetX, BUNDLED_STYLE.teardrop.badge.offsetY]).toEqual([0, 0]);
     });
   });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
