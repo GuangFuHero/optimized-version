@@ -1,9 +1,8 @@
 import { chromium, type Browser, type Page } from "playwright";
-import { searchWithChoice, type GpuChoice } from "../src/gpu.ts";
 
 /**
  * SwiftShader gives the app a software WebGL 2, and `gpu` uses the Mac's GPU (Chromium's new headless mode
- * through ANGLE/Metal) instead. Only the GPU launch has a WebGPU adapter, and it needs no extra flag.
+ * through ANGLE/Metal) instead; both are WebGL.
  */
 export function launchBrowser(gpu: boolean): Promise<Browser> {
   return chromium.launch(
@@ -73,17 +72,11 @@ export function waitForRedraw(page: Page): Promise<unknown> {
   );
 }
 
-/** The app's URL with the graphics choice as a query parameter (none keeps the app's own `auto`) and the view as the hash. */
-export function appUrl(base: string, backend: GpuChoice | undefined, hash: string): string {
+/** The app's URL with the view as the hash. */
+export function appUrl(base: string, hash: string): string {
   const url = new URL(base);
-  url.search = searchWithChoice(url.search, backend ?? "auto");
   url.hash = hash.replace(/^#/, "");
   return url.href;
-}
-
-/** The graphics API in use as the readout shows it, e.g. "webgl2" or "webgl2 (WebGPU unavailable: no GPU adapter)". */
-export async function backendInUse(page: Page): Promise<string> {
-  return ((await page.locator(".readout").textContent()) ?? "").split(" · ").at(-1)!;
 }
 
 export function glRenderer(page: Page): Promise<string> {

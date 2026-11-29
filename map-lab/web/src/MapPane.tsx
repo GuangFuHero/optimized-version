@@ -1,7 +1,6 @@
 import { LinearInterpolator, MapView, type LayerManager } from "@deck.gl/core";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import type { StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
-import { webgpuAdapter } from "@luma.gl/core/webgpu";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { attributions } from "./attribution.ts";
 import { formatHash, parseHash, type View } from "./hash.ts";
@@ -18,7 +17,6 @@ import { gridCells, guestResolution, isTicket } from "./overlays/h3.ts";
 import { createOverlayLayers, type OverlayStyle } from "./overlays/index.ts";
 import { draggedPosition, grabOffset, itemsToOverlayData, pickedId, pointerPosition, viewportOf, type ComponentKey, type SceneItem } from "./overlays/scene.ts";
 import { SAMPLE_CREDIT } from "./sampleAreas.ts";
-import { planAfterDeviceFailure, planGpu, probeWebGpu, reportGpu, type GpuChoice, type GpuPlan, type GpuReport } from "./gpu.ts";
 import { ShareView } from "./ShareView.tsx";
 import type { LiveState, MapState } from "./liveState.ts";
 import { formatReadout, resetNorth, toggle3D } from "./view.ts";
@@ -38,8 +36,6 @@ interface Props {
   sampleAreas: boolean;
   contours: boolean;
   /** The graphics API asked for in the URL. */
-  gpuRequested: GpuChoice;
-  onGpu(report: GpuReport): void;
   /** A view the supervisor asked to fly to; `seq` tells repeated requests for the same view apart. */
   goto: { view: View; seq: number } | null;
   overlayStyle: OverlayStyle | null;
@@ -70,11 +66,8 @@ interface Props {
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 
-export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, onGpu, goto, overlayStyle, items, selectedId, clusterAppearance, guestView, h3Grid, touchMode, drawing, invalidId, onDrawn, onReshape, onAddCorner, onCancelDrawing, onSelect, onMove, onPlace, getState, onState }: Props) {
+export function MapPane({ style, terrain, sampleAreas, contours, goto, overlayStyle, items, selectedId, clusterAppearance, guestView, h3Grid, touchMode, drawing, invalidId, onDrawn, onReshape, onAddCorner, onCancelDrawing, onSelect, onMove, onPlace, getState, onState }: Props) {
   const [viewState, setViewState] = useState<View>(() => parseHash(window.location.hash) ?? HUALIEN);
-  const [plan, setPlan] = useState<GpuPlan | null>(null);
-  const [gpu, setGpu] = useState<GpuReport | null>(null);
-  const backend = gpu?.backend ?? null;
   const deckRef = useRef<DeckGLRef>(null);
   const settleTimer = useRef<number>(0);
   // Set while a Share view capture waits for the next frame to be drawn.
@@ -140,10 +133,6 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
     onPlace(component, pointerPosition(viewportNow(), event.clientX - box.left, event.clientY - box.top));
   };
 
-  useEffect(() => {
-    probeWebGpu(navigator, window.isSecureContext).then((probe) => setPlan(planGpu(gpuRequested, probe)));
-  }, [gpuRequested]);
-
   const markLoading = () => {
     window.clearTimeout(settleTimer.current);
     settleTimer.current = 0;
@@ -205,10 +194,10 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
   onStateRef.current = onState;
   useEffect(() => {
     const { zoom, latitude, longitude, bearing, pitch } = viewState;
-    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, backend, gpu, terrain, sampleAreas, contours });
-  }, [viewState, gpu, terrain, sampleAreas, contours]);
+    onStateRef.current({ view: { zoom, latitude, longitude, bearing, pitch }, terrain, sampleAreas, contours });
+  }, [viewState, terrain, sampleAreas, contours]);
 
-  // Neither WebGL nor WebGPU keeps the picture once a frame is shown, so this redraws and reads the canvas in the same task as that draw.
+  // WebGL does not keep the picture once a frame is shown, so this redraws and reads the canvas in the same task as that draw.
   const capture = () =>
     new Promise<Blob>((resolve, reject) => {
       const deck = deckRef.current?.deck;
@@ -230,70 +219,56 @@ export function MapPane({ style, terrain, sampleAreas, contours, gpuRequested, o
 
   return (
     <div className="map" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-      {plan && (
-        <DeckGL
-          key={plan.type}
-          ref={deckRef}
-          deviceProps={plan.type === "webgpu" ? { type: "webgpu", adapters: [webgpuAdapter] } : undefined}
-          onError={(error) => {
-            // Creating the WebGPU device failed before any frame: start again with WebGL 2.
-            if (plan.type === "webgpu" && !gpu) setPlan(planAfterDeviceFailure(plan, error));
-            else console.error(error);
-          }}
-          views={views}
-          // deck.gl's picking pass fails on draped layers, so with terrain on nothing can be picked: placed items cannot be selected or dragged.
-          _pickable={!terrain.on}
-          viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
-          layers={[...layers, ...(terrain.on ? drapeOnTerrain(editLayers, terrain.exaggeration) : editLayers)]}
-          onDeviceInitialized={(device) => {
-            const report = reportGpu(plan, device.type);
-            setGpu(report);
-            onGpu(report);
-          }}
-          onViewStateChange={({ viewState: next }) => {
-            const { zoom, latitude, longitude, bearing, pitch } = next as View;
-            // The camera height comes from the ground under the centre, not from the controller.
-            const { position: _position, ...flat } = next as View & { position?: number[] };
-            setViewState(flat as View);
-            window.history.replaceState(null, "", formatHash({ zoom, latitude, longitude, bearing, pitch }));
-            markLoading();
-          }}
-          onAfterRender={afterRender}
-          onHover={(info, event) => {
-            setOverItem(draggable(info.object) !== null);
-            tooltip.onHover(info, event);
-          }}
-          onClick={(info, event) => {
-            if (drawing) return;
-            tooltip.onClick(info, event);
-            if (info.layer?.id === "overlay-area-midpoints") return onAddCorner(info.index);
-            // A click on a corner handle is for the area editor, not a pick.
-            if ((info as { isGuide?: boolean }).isGuide || info.layer?.id.startsWith("overlay-area-edit")) return;
-            onSelect(pickedId(info.object));
-          }}
-          onDragStart={(info, event) => {
-            const item = draggable(info.object);
-            if (!item) return false;
-            dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };
-            onSelect(item.id);
-            return true;
-          }}
-          onDrag={(info) => {
-            if (!dragging.current) return false;
-            onMove(dragging.current.id, draggedPosition(viewportNow(), dragging.current.grab, info.x, info.y));
-            return true;
-          }}
-          onDragEnd={() => {
-            const was = dragging.current;
-            dragging.current = null;
-            return !!was;
-          }}
-        />
-      )}
+      <DeckGL
+        ref={deckRef}
+        views={views}
+        // deck.gl's picking pass fails on draped layers, so with terrain on nothing can be picked: placed items cannot be selected or dragged.
+        _pickable={!terrain.on}
+        viewState={terrain.on ? { ...viewState, position: [0, 0, groundHeight * terrain.exaggeration] } : viewState}
+        layers={[...layers, ...(terrain.on ? drapeOnTerrain(editLayers, terrain.exaggeration) : editLayers)]}
+        onViewStateChange={({ viewState: next }) => {
+          const { zoom, latitude, longitude, bearing, pitch } = next as View;
+          // The camera height comes from the ground under the centre, not from the controller.
+          const { position: _position, ...flat } = next as View & { position?: number[] };
+          setViewState(flat as View);
+          window.history.replaceState(null, "", formatHash({ zoom, latitude, longitude, bearing, pitch }));
+          markLoading();
+        }}
+        onAfterRender={afterRender}
+        onHover={(info, event) => {
+          setOverItem(draggable(info.object) !== null);
+          tooltip.onHover(info, event);
+        }}
+        onClick={(info, event) => {
+          if (drawing) return;
+          tooltip.onClick(info, event);
+          if (info.layer?.id === "overlay-area-midpoints") return onAddCorner(info.index);
+          // A click on a corner handle is for the area editor, not a pick.
+          if ((info as { isGuide?: boolean }).isGuide || info.layer?.id.startsWith("overlay-area-edit")) return;
+          onSelect(pickedId(info.object));
+        }}
+        onDragStart={(info, event) => {
+          const item = draggable(info.object);
+          if (!item) return false;
+          dragging.current = { id: item.id, grab: grabOffset(viewportNow(), item.position, info.x - ((event as { deltaX?: number }).deltaX ?? 0), info.y - ((event as { deltaY?: number }).deltaY ?? 0)) };
+          onSelect(item.id);
+          return true;
+        }}
+        onDrag={(info) => {
+          if (!dragging.current) return false;
+          onMove(dragging.current.id, draggedPosition(viewportNow(), dragging.current.grab, info.x, info.y));
+          return true;
+        }}
+        onDragEnd={() => {
+          const was = dragging.current;
+          dragging.current = null;
+          return !!was;
+        }}
+      />
       {tooltip.element}
       <div className="map-overlay">
         <div className="controls">
-          <span className="readout">{formatReadout(viewState, gpu)}</span>
+          <span className="readout">{formatReadout(viewState)}</span>
           <button onClick={() => moveTo(toggle3D(viewState))}>3D</button>
           <button onClick={() => moveTo(resetNorth(viewState))} title="Reset north">
             ⟲

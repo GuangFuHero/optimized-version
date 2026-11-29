@@ -3,17 +3,14 @@ import type { Browser } from "playwright";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { parseBackendOption } from "../src/gpu.ts";
 import { frameStats, summarizeRuns, type FrameStats } from "../src/frameStats.ts";
-import { appUrl, backendInUse, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
+import { appUrl, launchBrowser, openPage, setTerrain, waitForMap } from "./browser.ts";
 
 const { values } = parseArgs({
   options: {
     url: { type: "string", default: "http://localhost:15790/" },
     hash: { type: "string", multiple: true },
     gpu: { type: "boolean", default: false },
-    // webgpu or webgl; without it the app chooses. webgpu needs the real GPU, so it implies --gpu.
-    backend: { type: "string" },
     // A style file to draw instead of the saved "light".
     style: { type: "string" },
     seconds: { type: "string", default: "4" },
@@ -24,7 +21,6 @@ const { values } = parseArgs({
     terrain: { type: "string", multiple: true, default: ["off", "on"] },
   },
 });
-const backend = parseBackendOption(values.backend);
 const styleText = values.style ? readFileSync(resolve(values.style), "utf8") : null;
 
 /** Opens the app, lets the map and its tiles finish loading, rotates the view by dragging and returns the frame times. */
@@ -32,7 +28,7 @@ async function measureOnce(browser: Browser, hash: string, terrain: boolean): Pr
   const page = await openPage(browser, { width: 1280, height: 800 });
   const shaderErrors: string[] = [];
   page.on("console", (m) => {
-    if (m.type() === "error" && /WGSL|Shader compilation/.test(m.text())) shaderErrors.push(m.text().split("\n")[0].replace(/%c|color: white; background: red; padding: 2px 6px; border-radius: 3px;/g, "").trim());
+    if (m.type() === "error" && /Shader compilation/.test(m.text())) shaderErrors.push(m.text().split("\n")[0].replace(/%c|color: white; background: red; padding: 2px 6px; border-radius: 3px;/g, "").trim());
   });
   if (styleText) {
     await page.route(
@@ -41,12 +37,12 @@ async function measureOnce(browser: Browser, hash: string, terrain: boolean): Pr
     );
   }
   try {
-    await page.goto(appUrl(values.url!, backend, hash));
+    await page.goto(appUrl(values.url!, hash));
     await waitForMap(page);
     if (terrain) await setTerrain(page, { on: true, exaggeration: Number(values.exaggeration) });
     await new Promise((done) => setTimeout(done, 2000));
     await waitForMap(page);
-    if (shaderErrors.length > 0) return `not supported on ${await backendInUse(page)}: ${shaderErrors[0]}`;
+    if (shaderErrors.length > 0) return `failed: ${shaderErrors[0]}`;
     await page.evaluate(() => {
       const g = globalThis as any;
       g.__frameTimes = [];
@@ -78,7 +74,7 @@ async function measureOnce(browser: Browser, hash: string, terrain: boolean): Pr
 
 const format = (stats: FrameStats) => `${stats.fps.toFixed(1)} fps, median ${stats.medianMs.toFixed(1)} ms, p95 ${stats.p95Ms.toFixed(1)} ms`;
 
-const browser = await launchBrowser(values.gpu! || backend === "webgpu");
+const browser = await launchBrowser(values.gpu!);
 try {
   for (const hash of values.hash ?? []) {
     for (const terrain of values.terrain!.map((value) => value === "on")) {
@@ -95,7 +91,7 @@ try {
       }
       if (results.length === Number(values.runs)) {
         const { median, minFps, maxFps } = summarizeRuns(results);
-        console.log(`${label} (${backend ?? "auto"}): ${format(median)}${results.length > 1 ? `; fps ${minFps.toFixed(1)}–${maxFps.toFixed(1)} over ${results.length} runs` : ""}`);
+        console.log(`${label}: ${format(median)}${results.length > 1 ? `; fps ${minFps.toFixed(1)}–${maxFps.toFixed(1)} over ${results.length} runs` : ""}`);
       }
     }
   }

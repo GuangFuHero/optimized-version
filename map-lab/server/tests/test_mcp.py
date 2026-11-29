@@ -31,8 +31,7 @@ class FakeRenderLab(MapLab):
             return await super().run_node(args, stdin, timeout)
         self.renders.append({"args": args, "state": json.loads(open(args[1]).read())})
         open(args[2], "wb").write(PNG)
-        backend = args[args.index("--backend") + 1] if "--backend" in args else "auto"
-        return 0, f"backend: {'webgl2' if backend != 'webgpu' else 'webgpu'} (asked for {backend})", ""
+        return 0, "GL renderer: fake", ""
 
 
 @pytest.fixture
@@ -227,22 +226,6 @@ async def test_render_options_override_the_state_and_use_a_preset_or_a_full_styl
 
 
 @pytest.mark.anyio
-async def test_render_passes_the_gpu_choice_and_reports_the_backend_used(session):
-    default = await call(session, "render")
-    assert "--backend" not in session.lab.renders[-1]["args"]
-    assert "asked for auto" in text_of(default)
-    for gpu in ("webgpu", "webgl"):
-        result = await call(session, "render", gpu=gpu)
-        args = session.lab.renders[-1]["args"]
-        assert args[args.index("--backend") + 1] == gpu
-        assert f"asked for {gpu}" in text_of(result)
-    runs = len(session.lab.renders)
-    for bad in ("auto", "webgl2", "WebGPU", ""):
-        assert (await call(session, "render", gpu=bad)).isError
-    assert len(session.lab.renders) == runs
-
-
-@pytest.mark.anyio
 async def test_render_draws_the_sample_areas_as_the_browser_has_them(session):
     await call(session, "render")
     assert session.lab.renders[-1]["state"]["sampleAreas"] is True
@@ -284,8 +267,8 @@ async def test_render_failure_is_an_error_with_the_script_output(session):
 @pytest.mark.anyio
 async def test_render_failure_reports_the_script_s_last_render_failed_line_not_the_stack_trace(session):
     stderr = "\n".join(
-        ["[browser] luma.gl: Error while parsing WGSL"] * 100
-        + ["render failed: the page crashed on webgpu (first console error: Error while parsing WGSL: :762:1)"]
+        ["[browser] luma.gl: Shader compilation error"] * 100
+        + ["render failed: the page crashed (first console error: Shader compilation error: :762:1)"]
         + ["node:internal/modules/run_main:107", "    at Proxy.emit (node_modules/playwright-core/lib/client/eventEmitter.js:66:29)", "Node.js v26.0.0"]
     )
 
@@ -295,10 +278,10 @@ async def test_render_failure_reports_the_script_s_last_render_failed_line_not_t
         return await FakeRenderLab.run_node(session.lab, args, stdin, timeout)
 
     session.lab.run_node = crashing
-    result = await call(session, "render", gpu="webgpu")
+    result = await call(session, "render")
     assert result.isError
     message = text_of(result)
-    assert message.endswith("render failed: the page crashed on webgpu (first console error: Error while parsing WGSL: :762:1)")
+    assert message.endswith("render failed: the page crashed (first console error: Shader compilation error: :762:1)")
     assert "node:internal" not in message and "Proxy.emit" not in message and len(message) < 300
 
 

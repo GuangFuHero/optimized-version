@@ -8,8 +8,6 @@ import { BuildingsSwitch } from "./BuildingsSwitch.tsx";
 import type { TerrainState } from "./elevation.ts";
 import { TerrainControls } from "./TerrainControls.tsx";
 import { SampleAreasControl } from "./SampleAreasControl.tsx";
-import { GpuSwitch } from "./GpuSwitch.tsx";
-import type { GpuChoice, GpuReport } from "./gpu.ts";
 import { readBuildingsSource, setBuildingsSource } from "./buildingsSource.ts";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 import { LayerList } from "./LayerList.tsx";
@@ -36,11 +34,9 @@ interface Props {
   onSampleAreas(on: boolean): void;
   contours: boolean;
   onContours(on: boolean): void;
-  gpuRequested: GpuChoice;
-  gpu: GpuReport | null;
 }
 
-export function Sidebar({ onStyle, changedStyle, requestedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, contours, onContours, gpuRequested, gpu }: Props) {
+export function Sidebar({ onStyle, changedStyle, requestedStyle, onState, terrain, onTerrain, sampleAreas, onSampleAreas, contours, onContours }: Props) {
   const editor = useRef<EditorHandle>(null);
   const [names, setNames] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -216,7 +212,6 @@ export function Sidebar({ onStyle, changedStyle, requestedStyle, onState, terrai
       />
       <TerrainControls terrain={terrain} onChange={onTerrain} />
       <SampleAreasControl sampleAreas={sampleAreas} onSampleAreas={onSampleAreas} contours={contours} onContours={onContours} />
-      <GpuSwitch requested={gpuRequested} report={gpu} unsaved={baseText !== null && text !== baseText} />
       <LayerList
         rows={rows}
         disabled={problems.length > 0 || !settled}

@@ -48,7 +48,7 @@ try {
       (route) => (route.request().method() === "GET" ? route.fulfill({ body: styleText, contentType: "application/json" }) : route.continue()),
     );
   }
-  await page.goto(appUrl(values.url!, "webgl", values.hash!));
+  await page.goto(appUrl(values.url!, values.hash!));
   await waitForMap(page);
   if (values.terrain) await setTerrain(page, { on: true, exaggeration: 1 });
   await new Promise((done) => setTimeout(done, 2000));

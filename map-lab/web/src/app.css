@@ -42,7 +42,6 @@
 .option-group label { display: flex; gap: 4px; align-items: center; }
 .option-group input[type="range"] { width: 90px; }
 .option-group { flex-wrap: wrap; }
-.gpu-fallback { flex-basis: 100%; color: #8a5a00; font-size: 12px; }
 .panel { width: 240px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px; box-sizing: border-box; border-left: 1px solid #ccc; overflow: auto; }
 .panel h2 { margin: 0; font-size: 13px; text-transform: uppercase; color: #555; }
 .panel-hint, .panel-note { margin: 0; color: #555; font-size: 12px; }

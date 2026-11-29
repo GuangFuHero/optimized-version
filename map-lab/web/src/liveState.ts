@@ -1,5 +1,4 @@
 import type { TerrainState } from "./elevation.ts";
-import type { GpuReport } from "./gpu.ts";
 import type { View } from "./hash.ts";
 import type { LayerRow } from "./layers.ts";
 import type { SceneItem } from "./overlays/scene.ts";
@@ -22,9 +21,6 @@ export interface SidebarState {
 
 export interface MapState {
   view: View;
-  /** The graphics API in use, taken from the created device; `gpu` also holds what was asked for and why it differs. */
-  backend: string | null;
-  gpu: GpuReport | null;
   terrain: TerrainState;
   sampleAreas: boolean;
   contours: boolean;
@@ -69,8 +65,6 @@ export function buildState(sidebar: SidebarState, map: MapState, env: Environmen
     problems: sidebar.problems,
     buildingSource: sidebar.buildingSource,
     layers: sidebar.layers,
-    backend: map.backend,
-    gpu: map.gpu,
     terrain: map.terrain,
     sampleAreas: map.sampleAreas,
     contours: map.contours,

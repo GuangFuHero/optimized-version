@@ -51,7 +51,6 @@
     "render": "node scripts/render.ts",
     "measure-fps": "node scripts/measure-fps.ts",
     "check-stories": "node scripts/check-stories.ts",
-    "check-webgpu": "node scripts/check-webgpu.ts",
     "count-draws": "node scripts/count-draws.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

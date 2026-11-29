@@ -5,9 +5,8 @@ import { formatHash } from "../src/hash.ts";
 import { parseStateFile } from "../src/liveState.ts";
 import { adjustStyleText } from "../src/styleText.ts";
 import { evaluate } from "../src/problems.ts";
-import { parseBackendOption } from "../src/gpu.ts";
 import { causeLine, describeRenderFailure, looksLikeCause } from "../src/renderFailure.ts";
-import { appUrl, backendInUse, glRenderer, launchBrowser, openPage, setContours, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
+import { appUrl, glRenderer, launchBrowser, openPage, setContours, setSampleAreas, setTerrain, waitForMap } from "./browser.ts";
 
 const SIDEBAR_WIDTH = 360;
 // The components panel beside the map (not shown on a phone); the same 240 px as `.panel` in src/app.css.
@@ -28,16 +27,13 @@ const { values, positionals } = parseArgs({
     height: { type: "string" },
     url: { type: "string", default: "http://localhost:15790/" },
     gpu: { type: "boolean", default: false },
-    // webgpu or webgl; without it the app chooses (auto). webgpu needs the real GPU, so it implies --gpu.
-    backend: { type: "string" },
     // Save the whole page (sidebar, readout and credit included) instead of the map canvas alone.
     page: { type: "boolean", default: false },
   },
 });
-const backend = parseBackendOption(values.backend);
 const [statePath, outPath] = positionals;
 if (!statePath || !outPath) {
-  console.error("usage: render <state.json> <out.png> [--style <file>] [--scene <file>] [--width W --height H] [--url URL] [--gpu] [--backend webgpu|webgl] [--page]");
+  console.error("usage: render <state.json> <out.png> [--style <file>] [--scene <file>] [--width W --height H] [--url URL] [--gpu] [--page]");
   process.exit(2);
 }
 
@@ -62,7 +58,7 @@ const phone = state.device === "phone";
 const width = Number(values.width ?? (phone ? canvas.width : canvas.width + SIDEBAR_WIDTH + PANEL_WIDTH));
 const height = Number(values.height ?? (phone ? Math.round(canvas.height / (1 - PHONE_SIDEBAR_SHARE)) : canvas.height));
 
-const browser = await launchBrowser(values.gpu! || backend === "webgpu");
+const browser = await launchBrowser(values.gpu!);
 let firstError: string | null = null;
 let firstCause: string | null = null;
 try {
@@ -82,13 +78,12 @@ try {
     const scene = JSON.parse(readFileSync(values.scene, "utf8"));
     await page.addInitScript((scene) => ((globalThis as any).__initialScene = scene), scene);
   }
-  await page.goto(appUrl(values.url!, backend, formatHash(state.view)));
+  await page.goto(appUrl(values.url!, formatHash(state.view)));
   await waitForMap(page);
   await setSampleAreas(page, state.sampleAreas ?? true);
   await setContours(page, state.contours ?? true);
   if (state.terrain?.on) await setTerrain(page, state.terrain);
   console.log(`GL renderer: ${await glRenderer(page)}`);
-  console.log(`backend: ${await backendInUse(page)}`);
   const target = page.locator(".map canvas");
   if (values.page) {
     await page.screenshot({ path: resolve(outPath) });
@@ -101,7 +96,7 @@ try {
     console.log(`saved ${resolve(outPath)} (map ${Math.round(box!.width)}×${Math.round(box!.height)} CSS px at ${canvas.devicePixelRatio}x)`);
   }
 } catch (error) {
-  const report = describeRenderFailure(error as Error, backend ?? "auto", firstCause ?? firstError);
+  const report = describeRenderFailure(error as Error, firstCause ?? firstError);
   if (!report) throw error;
   console.error(report);
   process.exitCode = 1;

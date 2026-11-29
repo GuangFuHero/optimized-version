@@ -8,18 +8,18 @@ export function causeLine(text: string): string | null {
 
 /** Whether a console error is likely the cause of a crash: a shader error, not a failed request or a parameter warning. */
 export function looksLikeCause(line: string): boolean {
-  return /WGSL|shader/i.test(line);
+  return /shader/i.test(line);
 }
 
 /**
  * The one-line report for a failure a render is expected to have (the page crashed, or the map never
  * finished loading), or null for any other error, which is a bug in the script and keeps its stack trace.
  */
-export function describeRenderFailure(error: Error, backend: string, firstError: string | null): string | null {
+export function describeRenderFailure(error: Error, firstError: string | null): string | null {
   const what = /crashed/.test(error.message)
-    ? `the page crashed on ${backend}`
+    ? "the page crashed"
     : /Timeout/.test(error.message)
-      ? `the map did not finish loading on ${backend}`
+      ? "the map did not finish loading"
       : null;
   if (!what) return null;
   return `render failed: ${what}${firstError ? ` (first console error: ${firstError})` : ""}`;

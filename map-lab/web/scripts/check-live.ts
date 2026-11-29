@@ -73,7 +73,7 @@ try {
     }, png.toString("base64"));
     console.log(
       `share: latest.png ${stats.width}×${stats.height}, ${png.length} bytes, ${stats.colours} distinct colours; ` +
-        `state: backend ${record.state.backend}, device ${record.state.device}, canvas ${JSON.stringify(record.state.canvas)}, ` +
+        `state: device ${record.state.device}, canvas ${JSON.stringify(record.state.canvas)}, ` +
         `view ${JSON.stringify(record.state.view)}, note ${JSON.stringify(record.note)}`,
     );
   }

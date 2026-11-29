@@ -12,7 +12,6 @@ import { createDebouncer } from "./debounce.ts";
 import type { View } from "./hash.ts";
 import { useLiveEvents } from "./liveEvents.ts";
 import { buildState, newClientId, type MapState, type SidebarState } from "./liveState.ts";
-import { parseGpuChoice, type GpuReport } from "./gpu.ts";
 import { MapPane } from "./MapPane.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 
@@ -22,7 +21,6 @@ const SEND_DELAY_MS = 1000;
 const SEND_MAX_WAIT_MS = 1000;
 
 const clientId = newClientId();
-const gpuRequested = parseGpuChoice(window.location.search);
 
 function currentCanvas() {
   const canvas = document.querySelector<HTMLCanvasElement>(".map canvas");
@@ -35,7 +33,6 @@ export function App() {
   const [terrain, setTerrain] = useState<TerrainState>(TERRAIN_OFF);
   const [sampleAreas, setSampleAreas] = useState(true);
   const [contours, setContours] = useState(true);
-  const [gpu, setGpu] = useState<GpuReport | null>(null);
   const [overlaysSeq, setOverlaysSeq] = useState(0);
   // What is drawn (the file with the panel's edits) and the file as last read or written.
   const [overlayStyle, setOverlayStyle] = useState<OverlayStyle | null>(null);
@@ -210,8 +207,6 @@ export function App() {
         onSampleAreas={setSampleAreas}
         contours={contours}
         onContours={setContours}
-        gpuRequested={gpuRequested}
-        gpu={gpu}
         onState={(state) => {
           sidebarState.current = state;
           setStyleKey(state.style);
@@ -223,8 +218,6 @@ export function App() {
         terrain={terrain}
         sampleAreas={sampleAreas}
         contours={contours}
-        gpuRequested={gpuRequested}
-        onGpu={setGpu}
         goto={goto}
         overlayStyle={lookStyle}
         items={items}
