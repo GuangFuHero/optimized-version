@@ -44,6 +44,19 @@ services:
     networks:
       - app-network
 
+  tile-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Separate from `redis` above, which is noeviction and holds sign-in data; tiles are a disposable LRU cache.
+    command: redis-server --appendonly no --save "" --maxmemory ${TILE_REDIS_MAXMEMORY:-1gb} --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - app-network
+
   backend:
     build: .
     image: disaster-backend:latest
@@ -51,12 +64,16 @@ services:
     # No --reload, no source bind-mount: uses the Dockerfile CMD (uvicorn app.main:app :8000).
     env_file:
       - .env
+    environment:
+      - TILE_REDIS_URL=redis://tile-redis:6379
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      tile-redis:
         condition: service_healthy
     networks:
       - app-network
