@@ -4,6 +4,7 @@ import { attributions } from "../src/attribution.ts";
 import { parseColor } from "../src/layers.ts";
 import { darkColor } from "./dark.ts";
 import { evaluate } from "../src/problems.ts";
+import { listLayers } from "../src/layers.ts";
 import { createExpression, featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { buildStyle, placeTierExpression, PRESET_NAMES, type PresetName } from "./style.ts";
 
@@ -433,9 +434,15 @@ describe("place label tiers", () => {
       return [evaluateAt(paint["text-color"], zoom, p), evaluateAt(paint["text-halo-width"], zoom, p), paint["text-halo-color"], paint["text-opacity"] && evaluateAt(paint["text-opacity"], zoom, p)];
     };
     expect(color("light", 14, props("locality", "city"))).toEqual(["#3E5C66", 1.5, "#FFFFFF", undefined]);
+    expect(color("light-terrain", 14, props("locality", "city"))).toEqual(["#3E5C66", 1.5, "#FFFFFF", undefined]);
+    expect(color("muted", 14, props("locality", "city"))).toEqual(["#50585C", 1.5, "#FFFFFF", undefined]);
     expect(color("dark", 14, props("locality", "hamlet")).slice(1, 3)).toEqual([1, "#161616"]);
     expect(color("satellite", 14, props("locality", "hamlet"))[3]).toBe(0.88);
     expect(color("satellite", 14, { kind: "neighbourhood", kind_detail: "neighbourhood" })[3]).toBe(0.85);
+  });
+
+  it("gives the places layer's sidebar row one swatch per tier", () => {
+    expect(listLayers(style as never).find((row) => row.id === "places_locality")!.swatches.map((swatch) => swatch.label)).toEqual(["1", "2", "3", "3.5", "4", "other"]);
   });
 
   it("is one layer for every tiered place, with the neighbourhood-only wrapping per kind", () => {

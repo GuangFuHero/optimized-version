@@ -137,7 +137,6 @@ function withHighways(flavor: Flavor, highway: string): Flavor {
 function withPlaceLabels(flavor: Flavor, color: string): Flavor {
   return {
     ...flavor,
-    city_label: color,
     subplace_label: color,
     state_label: color,
     country_label: color,
