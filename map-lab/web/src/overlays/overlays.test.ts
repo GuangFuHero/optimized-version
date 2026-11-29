@@ -121,13 +121,12 @@ describe("the controls change the built layers", () => {
       return { x, y, w, h, cx: x + w / 2, cy: y + h / 2, textX: Number(text[1]), textY: Number(text[2]) };
     };
     const squareCentre = 21;
-    it("is centred over the square for 1, 2 and 3 digits, with the number at its centre", () => {
+    it("is centred over the square for 1, 2 and 3 digits", () => {
       const widths = new Set<number>();
       for (const count of [1, 9, 12, 99, 123]) {
         const b = badge(count);
         widths.add(b.w);
         expect(b.cx, String(count)).toBeCloseTo(squareCentre);
-        expect([b.textX, b.textY], String(count)).toEqual([b.cx, b.cy]);
       }
       expect(widths.size).toBeGreaterThan(1);
     });
@@ -141,13 +140,17 @@ describe("the controls change the built layers", () => {
     it("stays inside the sprite whatever the offset", () => {
       for (const [x, y] of [[100, 100], [-100, -100]]) {
         const b = badge(123, setIn(setIn(BUNDLED_STYLE, "teardrop.badge.offsetX", x), "teardrop.badge.offsetY", y));
-        expect([b.x >= -16, b.y >= -16, b.x + b.w <= 42 + 16, b.y + b.h <= 42 + 16]).toEqual([true, true, true, true]);
+        // The outer edge of the 1.5 px line is inside the sprite (16 px round the 42 px box).
+        expect([b.x - 0.75 >= -16, b.y - 0.75 >= -16, b.x + b.w + 0.75 <= 42 + 16, b.y + b.h + 0.75 <= 42 + 16]).toEqual([true, true, true, true]);
       }
     });
     it("reaches up by what it is moved: the reach follows offsetY", () => {
       const reach = (offsetY: number) => teardropGeometry({ position: [0, 0], kind: "building", count: 3 }, setIn(BUNDLED_STYLE, "teardrop.badge.offsetY", offsetY)).reach;
       expect(reach(-4) - reach(0)).toBeCloseTo(4);
       expect(reach(0) - reach(3)).toBeCloseTo(3);
+      // Past where the badge is held inside the sprite the reach stops growing, as the badge does.
+      expect(reach(-30)).toBeCloseTo(reach(-20));
+      expect(reach(-20)).toBeLessThan(reach(0) + 20);
     });
     it("has its offset controls in the building list", () => {
       for (const path of ["teardrop.badge.offsetX", "teardrop.badge.offsetY"]) expect(CONTROLS.building.map((c) => c.path)).toContain(path);

@@ -51,12 +51,25 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
 }
 
 const BOX = 42;
-/** How far a count badge overlaps the top edge of its square, in pixels, when `teardrop.badge.offsetY` is 0 (the badge is centred over the square, whatever its width, when `offsetX` is 0). */
+/** How far a count badge overlaps the top edge of its square, in pixels, when `teardrop.badge.offsetY` is 0. */
 const BADGE_OVERLAP = 2;
+/** The width of the line round a count badge. */
+const BADGE_STROKE = 1.5;
 
 /** Whether a building has its count badge: `building.showCount` is on and it has open tickets. The drawing and the reach (tooltip, glow) both ask this. */
 const showsBadge = (item: TeardropItem, style: OverlayStyle) => item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0;
 const MIDDLE = BOX / 2;
+
+/**
+ * The count badge of a building, as its width and the sprite point of its middle: centred over the square (whatever the count's width) when `teardrop.badge.offsetX` is 0, moved by the offsets
+ * (right and down), and held where the whole badge, line included, stays inside the sprite's room. The drawing and the reach both read it, so they agree past that limit.
+ */
+function badgeBox(item: TeardropItem, style: OverlayStyle, half: number) {
+  const b = style.teardrop.badge;
+  const w = Math.max(b.height, textWidth(String(item.count ?? 0), b.textSize, b.weight) + 8);
+  const within = (centre: number, extent: number) => Math.min(Math.max(centre, (extent + BADGE_STROKE) / 2 - PAD), BOX + PAD - (extent + BADGE_STROKE) / 2);
+  return { w, x: within(MIDDLE + b.offsetX, w), y: within(MIDDLE - half - b.height / 2 + BADGE_OVERLAP + b.offsetY, b.height) };
+}
 
 /**
  * Where a teardrop's drawing is: `centre` is how many pixels above the point it stands on the middle of its body is, and `reach` how far the body (with the selection ring and the
@@ -71,8 +84,8 @@ export function teardropGeometry(item: TeardropItem, style: OverlayStyle) {
     return { centre: r * Math.SQRT2 * scale, reach: (item.selected ? r + 5.5 : r) * scale };
   }
   const half = (item.kind === "station" ? t.station.size : t.square.size) / 2;
-  // The badge stands on the square's top edge and reaches its height less its overlap (and `offsetY`, positive is down) above it; the selection ring is 6 px out.
-  const badge = showsBadge(item, style) ? half + t.badge.height - BADGE_OVERLAP - t.badge.offsetY : 0;
+  // The badge's top is how far above the square's middle (as moved by `offsetY`, positive is down); the selection ring is 6 px out.
+  const badge = showsBadge(item, style) ? MIDDLE - badgeBox(item, style, half).y + t.badge.height / 2 : 0;
   return { centre: t.anchorY - MIDDLE, reach: Math.max(item.selected ? half + 6 : half, badge) * scale };
 }
 
@@ -113,12 +126,9 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     let badge = "";
     if (showsBadge(item, style)) {
       const b = t.badge;
-      const w = Math.max(b.height, textWidth(String(count), b.textSize, b.weight) + 8);
-      // Centred over the square, moved by the offsets, and kept inside the sprite's room so that no offset cuts it off.
-      const within = (centre: number, extent: number) => Math.min(Math.max(centre, extent / 2 - PAD), BOX + PAD - extent / 2);
-      const [bx, by] = [within(MIDDLE + b.offsetX, w), within(y - b.height / 2 + BADGE_OVERLAP + b.offsetY, b.height)];
+      const { w, x: bx, y: by } = badgeBox(item, style, size / 2);
       badge =
-        `<rect x="${bx - w / 2}" y="${by - b.height / 2}" width="${w}" height="${b.height}" rx="${b.height / 2}" fill="${b.background}" stroke="${fill}" stroke-width="1.5"/>` +
+        `<rect x="${bx - w / 2}" y="${by - b.height / 2}" width="${w}" height="${b.height}" rx="${b.height / 2}" fill="${b.background}" stroke="${fill}" stroke-width="${BADGE_STROKE}"/>` +
         `<text x="${bx}" y="${by}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${b.textSize}" font-weight="${b.weight}" fill="${b.textColor}">${count}</text>`;
     }
     body = `${outline}<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${fill}" ${ring}/>${inner}${badge}`;
