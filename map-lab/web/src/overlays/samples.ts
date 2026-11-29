@@ -118,6 +118,7 @@ export const SAMPLES = {
       b("d", 165, -90, "selected", 3, { selected: true }),
       b("e", 330, -90, "dimmed", 3, { dimmed: true }),
       b("h", -165, 110, "hover or tap: the tooltip", 3),
+      b("f", 0, 110, "123 件 (widest badge)", 123),
     ]);
     return { ...states, captions: [...states.captions!, under(at, 165, 110, "a building is never in a cluster", 0)], tipKeys: ["h"] };
   },
