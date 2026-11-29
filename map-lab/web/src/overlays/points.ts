@@ -50,11 +50,11 @@ export function icons<T extends { position: LngLat }>(id: string, items: T[], sp
   });
 }
 
-const BOX = 42;
+export const BOX = 42;
 /** How far a count badge overlaps the top edge of its square, in pixels, when `teardrop.badge.offsetY` is 0. */
 const BADGE_OVERLAP = 2;
 /** The width of the line round a count badge. */
-const BADGE_STROKE = 1.5;
+export const BADGE_STROKE = 1.5;
 
 /** Whether a building has its count badge: `building.showCount` is on and it has open tickets. The drawing and the reach (tooltip, glow) both ask this. */
 const showsBadge = (item: TeardropItem, style: OverlayStyle) => item.kind === "building" && style.building.showCount && (item.count ?? 0) > 0;

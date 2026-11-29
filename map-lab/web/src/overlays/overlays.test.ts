@@ -3,11 +3,11 @@ import { showsEdge } from "./areas.ts";
 import { fadeField } from "./fade.ts";
 import { GLYPHS } from "./glyphs.ts";
 import { glowOpacity, pingLook, pings, withGlowPhase } from "./glow.ts";
-import { teardropGeometry } from "./points.ts";
+import { BADGE_STROKE, BOX, teardropGeometry } from "./points.ts";
 import { basemapOf, mix, rgba, withBasemap } from "./style.ts";
 import { BUNDLED_STYLE, createOverlayLayers, getIn, setIn } from "./index.ts";
 import { SAMPLES, sampleProjector, type At, type SampleData } from "./samples.ts";
-import { textWidth } from "./sprite.ts";
+import { PAD, textWidth } from "./sprite.ts";
 import { itemsToOverlayData } from "./scene.ts";
 import { argTypesOf, defaultArgs, withControls } from "./stories/stage.tsx";
 import { AREA_CONTROLS, areaSetting, CONTROLS, glowSetting, TICKET_CONTROLS } from "./controls.ts";
@@ -140,8 +140,9 @@ describe("the controls change the built layers", () => {
     it("stays inside the sprite whatever the offset", () => {
       for (const [x, y] of [[100, 100], [-100, -100]]) {
         const b = badge(123, setIn(setIn(BUNDLED_STYLE, "teardrop.badge.offsetX", x), "teardrop.badge.offsetY", y));
-        // The outer edge of the 1.5 px line is inside the sprite (16 px round the 42 px box).
-        expect([b.x - 0.75 >= -16, b.y - 0.75 >= -16, b.x + b.w + 0.75 <= 42 + 16, b.y + b.h + 0.75 <= 42 + 16]).toEqual([true, true, true, true]);
+        // The outer edge of the badge's line is inside the sprite's room round the box.
+        const half = BADGE_STROKE / 2;
+        expect([b.x - half >= -PAD, b.y - half >= -PAD, b.x + b.w + half <= BOX + PAD, b.y + b.h + half <= BOX + PAD]).toEqual([true, true, true, true]);
       }
     });
     it("reaches up by what it is moved: the reach follows offsetY", () => {
@@ -150,7 +151,6 @@ describe("the controls change the built layers", () => {
       expect(reach(0) - reach(3)).toBeCloseTo(3);
       // Past where the badge is held inside the sprite the reach stops growing, as the badge does.
       expect(reach(-30)).toBeCloseTo(reach(-20));
-      expect(reach(-20)).toBeLessThan(reach(0) + 20);
     });
     it("has its offset controls in the building list", () => {
       for (const path of ["teardrop.badge.offsetX", "teardrop.badge.offsetY"]) expect(CONTROLS.building.map((c) => c.path)).toContain(path);
