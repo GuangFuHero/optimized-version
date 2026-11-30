@@ -25,10 +25,19 @@ os.environ["ENV"] = "testing"
 from app.core.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import county_tiles  # noqa: E402
+from app.services.address import NON_STRICT_SSL  # noqa: E402
 
 BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
 STAC_URL = "https://stac.overturemaps.org/"
 DEM_URL = "https://download.mapterhorn.com/planet.pmtiles"
+GIBS_DATES_URL = (
+    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/"
+    "HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/GoogleMapsCompatible_Level12/all/all.xml"
+)
+SATELLITE_TILE_PREFIXES = (
+    "https://wmts.nlsc.gov.tw/",
+    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/HLS_S30",
+)
 
 MVT = gzip.compress(b"vector tile")
 WEBP = b"RIFF-webp-elevation"
@@ -92,6 +101,29 @@ class FakeUpstream:
         self.overture_latest: str | None = None
         self.fail_discovery = False
         self.fail_archives = False
+        self.client_kwargs: list[dict] = []
+        self.satellite_body = b"JPEG-1"
+        self.satellite_status = 200
+        self.satellite_fails = False
+
+    def satellite_reads(self) -> list[httpx.Request]:
+        """Requests for satellite tile images."""
+        return [r for r in self.requests if str(r.url).startswith(SATELLITE_TILE_PREFIXES)]
+
+    def _satellite(self, request: httpx.Request) -> httpx.Response:
+        if self.satellite_fails:
+            raise httpx.ConnectError("unreachable")
+        if self.satellite_status != 200:
+            return httpx.Response(self.satellite_status)
+        etag = f'"{hash(self.satellite_body)}"'
+        if request.headers.get("if-none-match") == etag:
+            return httpx.Response(304)
+        headers = {
+            "ETag": etag,
+            "Last-Modified": "Sat, 28 Nov 2026 09:00:00 GMT",
+            "Content-Type": "image/jpeg",
+        }
+        return httpx.Response(200, content=self.satellite_body, headers=headers)
 
     def publish(self, source: str, version: str, tiles: dict[tuple[int, int, int], bytes]) -> None:
         """Make `version` of `source` the newest one, with an archive holding `tiles`."""
@@ -119,6 +151,10 @@ class FakeUpstream:
         """Answer one upstream request."""
         self.requests.append(request)
         url = str(request.url)
+        if url == GIBS_DATES_URL:
+            return httpx.Response(200, text="<Domain>2026-11-20/2026-11-28/P1D</Domain>")
+        if url.startswith(SATELLITE_TILE_PREFIXES):
+            return self._satellite(request)
         if url in (BUILDS_URL, STAC_URL) or (url == DEM_URL and "range" not in request.headers):
             return self._discovery(request, url)
         if url not in self.archives or self.fail_archives:
@@ -185,7 +221,8 @@ async def tile_env(redis, monkeypatch):
         monkeypatch.setattr(
             httpx,
             "AsyncClient",
-            lambda **kwargs: real_client(transport=httpx.MockTransport(upstream.handler), **kwargs),
+            lambda **kwargs: upstream.client_kwargs.append(kwargs)
+            or real_client(transport=httpx.MockTransport(upstream.handler), **kwargs),
         )
         yield ac, upstream, redis
 
@@ -841,3 +878,218 @@ def test_county_tile_bounds_widen_the_tile_by_the_buffer():
     assert east == pytest.approx(-180 + 360 / 128 * (1 + pad))
     assert north == pytest.approx(row_latitude(64 - pad, 128))
     assert south == pytest.approx(row_latitude(65 + pad, 128))
+
+
+SATELLITE_SOURCES = ["nlsc", "nasa_gibs"]
+GIBS_DATE = "2026-11-27"
+
+
+@pytest.fixture
+def satellite(tile_env, monkeypatch, request):
+    """tile_env with the satellite setting at the parametrized source, plus that source's version."""
+    source = request.param
+    monkeypatch.setattr(settings, "SATELLITE_SOURCE", source)
+    ac, upstream, redis = tile_env
+    return ac, upstream, redis, "PHOTO_MIX" if source == "nlsc" else GIBS_DATE
+
+
+def tile_containing(lon: float, lat: float, z: int) -> tuple[int, int]:
+    """The (x, y) of the tile at zoom z that contains the point."""
+    n = 2**z
+    x = int((lon + 180) / 360 * n)
+    y = int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+    return x, y
+
+
+def satellite_path(z: int, x: int, y: int) -> str:
+    """The source-free satellite tile URL."""
+    return f"/api/v1/map/tile/satellite/{z}/{x}/{y}"
+
+
+HUALIEN = (10, 857, 442)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_satellite_miss_reads_upstream_then_hit_makes_no_request(satellite):
+    """Satellite miss reads upstream then hit makes no request."""
+    ac, upstream, redis, version = satellite
+
+    first = await ac.get(satellite_path(*HUALIEN))
+
+    assert first.status_code == 200
+    assert first.content == b"JPEG-1"
+    assert first.headers["content-type"] == "image/jpeg"
+    assert "cache-control" not in first.headers
+    source = settings.SATELLITE_SOURCE
+    record = await redis.hgetall(f"tile:{source}:{version}:10/857/442")
+    assert record[b"content_type"] == b"image/jpeg"
+    assert float(record[b"expires"]) > time.time()
+    assert record[b"etag"] and record[b"last_modified"]
+    assert await redis.get(b"blob:" + record[b"sha"]) == b"JPEG-1"
+    assert len(upstream.satellite_reads()) == 1
+
+    seen = len(upstream.requests)
+    second = await ac.get(satellite_path(*HUALIEN))
+    assert second.content == b"JPEG-1"
+    assert len(upstream.requests) == seen
+    assert len(upstream.satellite_reads()) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+@pytest.mark.parametrize(
+    ("place", "lon", "lat", "served"),
+    [
+        ("Taiwan", 121.42, 23.66, True),
+        ("Penghu", 119.58, 23.57, True),
+        ("Orchid Island", 121.55, 22.05, True),
+        ("Kinmen", 118.32, 24.45, True),
+        ("Matsu", 120.2, 26.15, True),
+        ("mainland next to Kinmen", 118.0, 24.5, False),
+        ("Yonaguni", 123.0, 24.45, False),
+        ("Okinawa", 127.7, 26.3, False),
+    ],
+)
+async def test_satellite_serves_only_taiwan(satellite, place, lon, lat, served):
+    """Satellite serves only taiwan."""
+    ac, upstream, redis, _ = satellite
+    x, y = tile_containing(lon, lat, 12)
+
+    response = await ac.get(satellite_path(12, x, y))
+
+    assert response.status_code == (200 if served else 204), place
+    if not served:
+        assert upstream.requests == []
+        assert await redis.keys("*") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_expired_satellite_tile_is_asked_for_with_its_validators(satellite):
+    """Expired satellite tile is asked for with its validators; a 304 keeps the blob and renews expires."""
+    ac, upstream, redis, version = satellite
+    key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
+    await ac.get(satellite_path(*HUALIEN))
+    record = await redis.hgetall(key)
+    await redis.hset(key, "expires", "1")
+
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.content == b"JPEG-1"
+    conditional = upstream.satellite_reads()[-1]
+    assert conditional.headers["if-none-match"] == record[b"etag"].decode()
+    assert conditional.headers["if-modified-since"] == record[b"last_modified"].decode()
+    renewed = await redis.hgetall(key)
+    assert float(renewed[b"expires"]) > time.time()
+    assert renewed[b"sha"] == record[b"sha"]
+    assert len(await redis.keys("blob:*")) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_expired_satellite_tile_with_new_content_is_stored_again(satellite):
+    """Expired satellite tile with new content is stored again."""
+    ac, upstream, redis, version = satellite
+    key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
+    await ac.get(satellite_path(*HUALIEN))
+    await redis.hset(key, "expires", "1")
+    upstream.satellite_body = b"JPEG-2"
+
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.content == b"JPEG-2"
+    assert await redis.get(b"blob:" + (await redis.hget(key, "sha"))) == b"JPEG-2"
+    assert float(await redis.hget(key, "expires")) > time.time()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+@pytest.mark.parametrize("failure", ["unreachable", "server error"])
+async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, failure):
+    """Expired satellite tile is served when upstream fails."""
+    ac, upstream, redis, version = satellite
+    key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
+    await ac.get(satellite_path(*HUALIEN))
+    await redis.hset(key, "expires", "1")
+    upstream.satellite_fails = failure == "unreachable"
+    upstream.satellite_status = 503
+
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.status_code == 200
+    assert response.content == b"JPEG-1"
+    assert await redis.hget(key, "expires") == b"1"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_satellite_miss_with_upstream_failure_is_empty_and_retried(satellite):
+    """Satellite miss with upstream failure is empty and retried."""
+    ac, upstream, redis, _ = satellite
+    upstream.satellite_status = 503
+
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
+    assert await redis.keys("tile:*:*:10/*") == []
+
+    upstream.satellite_status = 200
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_satellite_zoom_limit_follows_the_source(satellite):
+    """Satellite zoom limit follows the source."""
+    ac, upstream, _, _ = satellite
+    x, y = tile_containing(121.42, 23.66, 13)
+
+    response = await ac.get(satellite_path(13, x, y))
+
+    if settings.SATELLITE_SOURCE == "nasa_gibs":
+        assert response.status_code == 400
+        assert "out of range (0-12)" in response.json()["detail"]
+        assert upstream.requests == []
+    else:
+        assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_satellite_requests_use_the_platform_user_agent_and_the_sources_tls(satellite):
+    """Satellite requests use the platform user agent and the sources tls."""
+    ac, upstream, _, _ = satellite
+
+    await ac.get(satellite_path(*HUALIEN))
+
+    assert upstream.requests
+    assert {r.headers["user-agent"] for r in upstream.requests} == {settings.UPSTREAM_USER_AGENT}
+    assert all("referer" not in r.headers for r in upstream.requests)
+    expected = NON_STRICT_SSL if settings.SATELLITE_SOURCE == "nlsc" else True
+    assert [kwargs["verify"] for kwargs in upstream.client_kwargs if "verify" in kwargs] == [expected]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_the_setting_picks_the_provider_and_its_attribution(satellite):
+    """The setting picks the provider and its attribution."""
+    ac, upstream, _, _ = satellite
+    host = {"nlsc": "wmts.nlsc.gov.tw", "nasa_gibs": "gibs.earthdata.nasa.gov"}[settings.SATELLITE_SOURCE]
+
+    await ac.get(satellite_path(*HUALIEN))
+    attribution = await ac.get("/api/v1/map/attribution/satellite")
+
+    assert upstream.satellite_reads()[0].url.host == host
+    assert attribution.status_code == 200
+    assert attribution.json()["source"] == settings.SATELLITE_SOURCE
+
+
+@pytest.mark.asyncio
+async def test_satellite_tiles_come_from_upstream_when_the_tile_redis_is_down(tile_env):
+    """Satellite tiles come from upstream when the tile redis is down."""
+    ac, upstream, _ = tile_env
+    app.state.tile_redis = DownRedis()
+
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.status_code == 200
+    assert response.content == b"JPEG-1"
