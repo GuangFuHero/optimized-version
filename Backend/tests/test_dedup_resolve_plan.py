@@ -459,6 +459,7 @@ def test_cancelling_every_need_is_refused():
     [
         ({"title": " "}, "title is required"),
         ({"title": "長" * 201}, "at most 200"),
+        ({"description": "長" * 301}, "description must be at most 300"),
         ({"contact_name": ""}, "contact_name is required"),
         ({"priority": None}, "priority is required"),
     ],
