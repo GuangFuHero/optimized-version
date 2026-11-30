@@ -1,4 +1,4 @@
-"""Vector and terrain tiles read from upstream PMTiles archives, cached per source version in the tile Redis.
+"""Vector, terrain and Taiwan satellite tiles, cached per source version in the tile Redis.
 
 Each source has a current version, found by asking upstream at most once a week. A tile is read from the
 archive once per version and kept as a record pointing at a content-addressed blob.
@@ -6,7 +6,6 @@ archive once per version and kept as a record pointing at a content-addressed bl
 
 import asyncio
 import hashlib
-import math
 import re
 import time
 import zlib
@@ -32,7 +31,6 @@ from app.services import contour_tiles, county_tiles
 from app.services.tile_proxy import (
     NON_STRICT_SSL,
     SOURCE_REGISTRY,
-    cache_ttl_from_headers,
     resolve_tile_date,
     upstream_headers,
 )
@@ -60,7 +58,10 @@ def _newest_protomaps_build(response: httpx.Response) -> str:
 
 
 def _overture_latest_release(response: httpx.Response) -> str:
-    return response.json()["latest"]
+    latest = response.json()["latest"]
+    if not (isinstance(latest, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", latest)):
+        raise ValueError("not an Overture release")
+    return latest
 
 
 def _etag(response: httpx.Response) -> str:
@@ -195,15 +196,17 @@ class _Archive:
         if self._etag:
             headers["If-Match"] = self._etag
         try:
-            async with _LIMITERS[self._name]:
-                response = await self._client.get(self._url, headers=headers)
+            async with (
+                _LIMITERS[self._name],
+                self._client.stream("GET", self._url, headers=headers) as response,
+            ):
+                if response.status_code != 206:
+                    raise UpstreamError(f"upstream answered {response.status_code}")
+                if self._etag and response.headers.get("etag", self._etag) != self._etag:
+                    raise UpstreamError("the archive has changed since its version was read")
+                return await response.aread()
         except httpx.HTTPError as exc:
             raise UpstreamError(f"upstream request failed: {exc!r}") from exc
-        if response.status_code != 206:
-            raise UpstreamError(f"upstream answered {response.status_code}")
-        if self._etag and response.headers.get("etag", self._etag) != self._etag:
-            raise UpstreamError("the archive has changed since its version was read")
-        return response.content
 
     async def _read_exact(self, offset: int, length: int) -> bytes:
         data = await self._read(offset, length)
@@ -372,15 +375,11 @@ TAIWAN_BOXES = [
 ]
 
 
-def _latitude(row: float, n: int) -> float:
-    return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / n))))
-
-
 def _in_taiwan(z: int, x: int, y: int) -> bool:
     """Whether tile z/x/y meets one of TAIWAN_BOXES."""
     n = 2**z
     west, east = x / n * 360 - 180, (x + 1) / n * 360 - 180
-    north, south = _latitude(y, n), _latitude(y + 1, n)
+    north, south = county_tiles.row_latitude(y, n), county_tiles.row_latitude(y + 1, n)
     return any(west < e and east > w and south < t and north > s for w, s, e, t in TAIWAN_BOXES)
 
 
@@ -395,11 +394,10 @@ async def _satellite_response(name: str, config, url: str, headers: dict[str, st
 
 
 async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
-    """(image bytes, content type) of a satellite tile from the configured source; (b"", None) when empty.
+    """(bytes, content type) of a Taiwan satellite tile from the configured source; empty is (b"", None).
 
-    Only Taiwan is served. A stored tile is used until its `expires` time, then asked for again with its
-    validators; when upstream fails or answers anything but 200 or 304, the expired copy is served.
-    Raises TileOutOfRange above the source's deepest zoom.
+    An expired tile is asked for again with its validators and kept if upstream fails; raises TileOutOfRange
+    above the source's deepest zoom.
     """
     name = settings.SATELLITE_SOURCE
     config = SOURCE_REGISTRY[("satellite", name)]
@@ -432,18 +430,13 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
         or (response.status_code == 304 and copy is None)
     ):
         return stale
-    ttl = (
-        cache_ttl_from_headers(response.headers, config.cache_ttl)
-        if config.cache_from_headers
-        else config.cache_ttl
-    )
     # A 304 keeps the validators it does not repeat; a 200 is new content, so only its own count.
     kept = record if response.status_code == 304 else {}
     validators = {
         "etag": response.headers.get("etag", kept.get(b"etag", b"").decode()),
         "last_modified": response.headers.get("last-modified", kept.get(b"last_modified", b"").decode()),
     }
-    expires = {"expires": str(time.time() + ttl)}
+    expires = {"expires": str(time.time() + config.cache_ttl)}
     if response.status_code == 304:
         await _try(redis.hset(key, mapping={**expires, **validators}))
         return copy, content_type
@@ -462,10 +455,10 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
 
 
 async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
-    """The tile's bytes (as archived, or generated for contours and counties); b"" for an empty tile.
+    """The tile's bytes, as archived or generated; b"" for an empty tile.
 
-    Raises TileOutOfRange for a position outside the grid or above the source's deepest zoom. When upstream
-    fails, the previous version's copy of the tile is served if there is one, and nothing is recorded.
+    Raises TileOutOfRange outside the grid or above the source's deepest zoom; when upstream fails, the
+    previous version's copy is served.
     """
     if not (0 <= x < 1 << z and 0 <= y < 1 << z):
         raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")

@@ -8,6 +8,8 @@ import mapbox_vector_tile
 import numpy as np
 import shapely
 
+from app.core.config import settings
+
 MIN_ZOOM, MAX_ZOOM = 7, 12
 LAYER = "county"
 EXTENT = 4096
@@ -33,28 +35,36 @@ def configure(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("SET allow_community_extensions = false")
 
 
+def row_latitude(row: float, n: int) -> float:
+    """Latitude in degrees at tile row `row` of an n-row world; rows past the edges count as the edges."""
+    return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * min(max(row, 0), n) / n))))
+
+
 def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
     """(west, south, east, north) in degrees of tile z/x/y widened by the tile buffer."""
     n = 2**z
     pad = BUFFER / EXTENT
 
-    def lat(row: float) -> float:
-        return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * min(max(row, 0), n) / n))))
-
     return (
         (x - pad) / n * 360 - 180,
-        lat(y + 1 + pad),
+        row_latitude(y + 1 + pad, n),
         (x + 1 + pad) / n * 360 - 180,
-        lat(y - pad),
+        row_latitude(y - pad, n),
     )
+
+
+def open_connection() -> duckdb.DuckDBPyConnection:
+    """A capped in-memory connection that identifies itself with the platform User-Agent."""
+    con = duckdb.connect(config={"custom_user_agent": settings.UPSTREAM_USER_AGENT})
+    configure(con)
+    return con
 
 
 def fetch_wkb(release: str, bounds: tuple[float, float, float, float]) -> list[bytes]:
     """The WKB of each region land border of `release` whose box meets `bounds` (west, south, east, north)."""
     west, south, east, north = bounds
-    con = duckdb.connect()
+    con = open_connection()
     try:
-        configure(con)
         con.execute("LOAD httpfs")
         con.execute("SET s3_region = 'us-west-2'")
         con.execute(f"SET http_timeout = {HTTP_TIMEOUT_SECONDS}")
