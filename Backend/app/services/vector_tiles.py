@@ -12,6 +12,7 @@ import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import duckdb
 import httpx
 from pmtiles.tile import (
     Compression,
@@ -25,7 +26,7 @@ from pmtiles.tile import (
     zxy_to_tileid,
 )
 
-from app.services import contour_tiles
+from app.services import contour_tiles, county_tiles
 from app.services.tile_proxy import upstream_headers
 
 HEADER_LENGTH = 127
@@ -100,12 +101,13 @@ SOURCES: dict[str, Source] = {
     ),
 }
 
-# Media type and content encoding each source sends; contours are traced, not read from an archive.
+# Media type and content encoding each source sends; contours and counties are generated, not archived.
 TILE_FORMATS = {name: (source.media_type, source.encoding) for name, source in SOURCES.items()} | {
-    "contours": ("application/vnd.mapbox-vector-tile", "gzip")
+    "contours": ("application/vnd.mapbox-vector-tile", "gzip"),
+    "counties": ("application/vnd.mapbox-vector-tile", "gzip"),
 }
 
-_LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in SOURCES}
+_LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "counties"]}
 
 
 async def _try(call, default=None):
@@ -327,8 +329,29 @@ async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
     return data
 
 
+async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
+    """A county tile for the current Overture release, queried from Overture's data when it is not cached."""
+    if z < county_tiles.MIN_ZOOM:
+        return b""
+    if z > county_tiles.MAX_ZOOM:
+        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{county_tiles.MAX_ZOOM})")
+    version, previous = await _resolve_version(redis, "buildings", SOURCES["buildings"])
+    if version is None:
+        return b""
+    cached = await _cached(redis, "counties", version, z, x, y)
+    if cached is not None:
+        return cached
+    try:
+        async with _LIMITERS["counties"]:
+            data = await asyncio.to_thread(county_tiles.county_tile, version, z, x, y)
+    except duckdb.Error:
+        return await _previous_tile(redis, "counties", previous, z, x, y)
+    await _store(redis, "counties", version, z, x, y, data)
+    return data
+
+
 async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
-    """The tile's bytes as stored in the archive (traced, for contours), or b"" for an empty tile.
+    """The tile's bytes (as archived, or generated for contours and counties); b"" for an empty tile.
 
     Raises TileOutOfRange for a position outside the grid or above the source's deepest zoom. When upstream
     fails, the previous version's copy of the tile is served if there is one, and nothing is recorded.
@@ -337,6 +360,8 @@ async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
         raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
     if name == "contours":
         return await _contour_tile(redis, z, x, y)
+    if name == "counties":
+        return await _county_tile(redis, z, x, y)
     version, previous = await _resolve_version(redis, name, SOURCES[name])
     if version is None:
         return b""

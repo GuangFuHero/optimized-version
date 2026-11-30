@@ -2,16 +2,19 @@
 
 import gzip
 import io
+import math
 import os
 import re
 import time
 from unittest.mock import patch
 
+import duckdb
 import httpx
 import mapbox_vector_tile
 import numpy as np
 import pytest
 import pytest_asyncio
+import shapely
 from httpx import ASGITransport
 from PIL import Image
 from pmtiles.tile import Compression, TileType, tileid_to_zxy, zxy_to_tileid
@@ -21,6 +24,7 @@ os.environ["ENV"] = "testing"
 
 from app.core.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services import county_tiles  # noqa: E402
 
 BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
 STAC_URL = "https://stac.overturemaps.org/"
@@ -663,3 +667,177 @@ async def test_dem_failure_without_a_previous_version_is_empty_and_retried(tile_
 
     upstream.fail_archives = False
     assert (await ac.get(contour_path(14, 800, 400))).status_code == 200
+
+
+RELEASE = "2026-11-18.0"
+
+
+def row_latitude(row: float, n: int) -> float:
+    """Latitude in degrees at tile row `row` of an n-row world."""
+    return math.degrees(2 * math.atan(math.exp(math.pi * (1 - 2 * row / n))) - math.pi / 2)
+
+
+def crossing_line(z: int, x: int, y: int) -> bytes:
+    """WKB of a line from a quarter to three quarters across tile z/x/y, in degrees."""
+    n = 2**z
+    lon = lambda column: column / n * 360 - 180  # noqa: E731
+    line = shapely.LineString(
+        [(lon(x + 0.25), row_latitude(y + 0.25, n)), (lon(x + 0.75), row_latitude(y + 0.75, n))]
+    )
+    return shapely.to_wkb(line)
+
+
+def county_path(z: int, x: int, y: int) -> str:
+    """The county tile URL."""
+    return f"/api/v1/map/tile/vector/counties/{z}/{x}/{y}"
+
+
+@pytest.fixture
+def county_queries(monkeypatch):
+    """Replace the DuckDB query: records each (release, bounds) and returns what `result` holds."""
+
+    class Queries:
+        calls: list = []
+        result: list = []
+        error: Exception | None = None
+
+    queries = Queries()
+    queries.calls = []
+
+    def fetch(release, bounds):
+        queries.calls.append((release, bounds))
+        if queries.error:
+            raise queries.error
+        return queries.result
+
+    monkeypatch.setattr(county_tiles, "fetch_wkb", fetch)
+    return queries
+
+
+@pytest.mark.asyncio
+async def test_county_tile_is_queried_once_for_the_tile_bounds_then_served_from_the_cache(
+    tile_env, county_queries
+):
+    """County tile is queried once for the tile bounds then served from the cache."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.result = [crossing_line(8, 214, 110)]
+
+    first = await ac.get(county_path(8, 214, 110))
+
+    assert first.status_code == 200
+    assert first.headers["content-encoding"] == "gzip"
+    assert first.headers["content-type"] == "application/vnd.mapbox-vector-tile"
+    assert len(mapbox_vector_tile.decode(first.content)["county"]["features"]) == 1
+    [(release, (west, south, east, north))] = county_queries.calls
+    pad = 1 / 64
+    assert release == RELEASE
+    assert west == pytest.approx((214 - pad) / 256 * 360 - 180)
+    assert east == pytest.approx((214 + 1 + pad) / 256 * 360 - 180)
+    assert north == pytest.approx(row_latitude(110 - pad, 256))
+    assert south == pytest.approx(row_latitude(110 + 1 + pad, 256))
+    assert await redis.exists(f"tile:counties:{RELEASE}:8/214/110") == 1
+    assert await redis.exists("version:counties") == 0
+
+    second = await ac.get(county_path(8, 214, 110))
+    assert second.content == first.content
+    assert len(county_queries.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_counties_stop_at_zoom_12(tile_env, county_queries):
+    """Counties stop at zoom 12."""
+    ac, upstream, _ = tile_env
+
+    response = await ac.get(county_path(13, 0, 0))
+
+    assert response.status_code == 400
+    assert "out of range (0-12)" in response.json()["detail"]
+    assert upstream.requests == []
+    assert county_queries.calls == []
+
+
+@pytest.mark.asyncio
+async def test_counties_below_zoom_7_are_empty_without_a_query(tile_env, county_queries):
+    """Counties below zoom 7 are empty without a query."""
+    ac, upstream, redis = tile_env
+
+    response = await ac.get(county_path(6, 0, 0))
+
+    assert response.status_code == 204
+    assert upstream.requests == []
+    assert county_queries.calls == []
+    assert await redis.keys("*") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lines", [[], [crossing_line(8, 100, 100)]], ids=["no border", "border elsewhere"])
+async def test_county_tile_without_a_border_is_empty_with_a_record(tile_env, county_queries, lines):
+    """County tile without a border is empty with a record."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.result = lines
+
+    response = await ac.get(county_path(8, 214, 110))
+
+    assert response.status_code == 204
+    assert (await redis.hgetall(f"tile:counties:{RELEASE}:8/214/110"))[b"sha"] == b""
+    assert await redis.keys("blob:*") == []
+
+
+@pytest.mark.asyncio
+async def test_duckdb_failure_serves_the_previous_releases_county_tile(tile_env, county_queries):
+    """Duckdb failure serves the previous releases county tile."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.result = [crossing_line(8, 214, 110)]
+    first = await ac.get(county_path(8, 214, 110))
+    upstream.publish("buildings", "2026-12-16.0", {(2, 1, 1): MVT})
+    county_queries.error = duckdb.IOException("S3 is unreachable")
+    await age_version_check(redis, "buildings", 8)
+
+    response = await ac.get(county_path(8, 214, 110))
+
+    assert response.content == first.content
+    assert await redis.keys("tile:counties:2026-12-16.0:*") == []
+
+
+@pytest.mark.asyncio
+async def test_duckdb_failure_without_a_previous_release_is_empty_and_retried(tile_env, county_queries):
+    """Duckdb failure without a previous release is empty and retried."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.error = duckdb.IOException("S3 is unreachable")
+
+    assert (await ac.get(county_path(8, 214, 110))).status_code == 204
+    assert await redis.keys("tile:counties:*") == []
+
+    county_queries.error = None
+    county_queries.result = [crossing_line(8, 214, 110)]
+    assert (await ac.get(county_path(8, 214, 110))).status_code == 200
+
+
+def test_county_connection_is_capped_and_never_installs_extensions():
+    """County connection is capped and never installs extensions."""
+    con = duckdb.connect()
+    county_tiles.configure(con)
+
+    def setting(name):
+        return con.execute(f"SELECT current_setting('{name}')").fetchone()[0]
+
+    assert setting("threads") == 2
+    assert setting("memory_limit").startswith("244")  # 256 MB, shown in MiB
+    assert setting("autoinstall_known_extensions") is False
+    assert setting("autoload_known_extensions") is False
+    assert setting("allow_community_extensions") is False
+
+
+def test_county_tile_bounds_widen_the_tile_by_the_buffer():
+    """County tile bounds widen the tile by the buffer."""
+    west, south, east, north = county_tiles.tile_bounds(7, 0, 64)
+
+    pad = 1 / 64
+    assert west == pytest.approx(-180 - 360 / 128 * pad)
+    assert east == pytest.approx(-180 + 360 / 128 * (1 + pad))
+    assert north == pytest.approx(row_latitude(64 - pad, 128))
+    assert south == pytest.approx(row_latitude(65 + pad, 128))

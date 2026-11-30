@@ -32,6 +32,7 @@ dependencies = [
     "pillow>=13.0.0",
     "contourpy>=1.4.0",
     "mapbox-vector-tile>=2.2.0",
+    "duckdb>=2.0.1",
 ]
 
 [dependency-groups]
