@@ -6,6 +6,7 @@ archive once per version and kept as a record pointing at a content-addressed bl
 
 import asyncio
 import hashlib
+import math
 import re
 import time
 import zlib
@@ -26,8 +27,15 @@ from pmtiles.tile import (
     zxy_to_tileid,
 )
 
+from app.core.config import settings
 from app.services import contour_tiles, county_tiles
-from app.services.tile_proxy import upstream_headers
+from app.services.tile_proxy import (
+    NON_STRICT_SSL,
+    SOURCE_REGISTRY,
+    cache_ttl_from_headers,
+    resolve_tile_date,
+    upstream_headers,
+)
 
 HEADER_LENGTH = 127
 # The header and root directory almost always fit in the first 16 KiB of an archive.
@@ -107,7 +115,9 @@ TILE_FORMATS = {name: (source.media_type, source.encoding) for name, source in S
     "counties": ("application/vnd.mapbox-vector-tile", "gzip"),
 }
 
-_LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "counties"]}
+_LIMITERS = {
+    name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "counties", "nlsc", "nasa_gibs"]
+}
 
 
 async def _try(call, default=None):
@@ -267,13 +277,16 @@ async def _cached(redis, name: str, version: str, z: int, x: int, y: int) -> byt
     return await _try(redis.get(b"blob:" + record[b"sha"]))
 
 
-async def _store(redis, name: str, version: str, z: int, x: int, y: int, data: bytes) -> None:
+async def _store(
+    redis, name: str, version: str, z: int, x: int, y: int, data: bytes, extra: dict[str, str] | None = None
+) -> None:
     sha = hashlib.sha256(data).hexdigest().encode() if data else b""
     try:
         if data:
             await redis.set(b"blob:" + sha, data, nx=True)
         await redis.hset(
-            f"tile:{name}:{version}:{z}/{x}/{y}", mapping={"sha": sha, "fetched": str(int(time.time()))}
+            f"tile:{name}:{version}:{z}/{x}/{y}",
+            mapping={"sha": sha, "fetched": str(int(time.time())), **(extra or {})},
         )
     except Exception:
         pass  # Redis down: the tile is served uncached
@@ -348,6 +361,104 @@ async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
         return await _previous_tile(redis, "counties", previous, z, x, y)
     await _store(redis, "counties", version, z, x, y, data)
     return data
+
+
+# Longitude/latitude boxes (west, south, east, north) of Taiwan with Penghu, Green and Orchid Islands, Kinmen
+# and Matsu: the only places satellite tiles are served.
+TAIWAN_BOXES = [
+    (119.25, 21.85, 122.10, 25.35),
+    (118.13, 24.37, 118.50, 24.53),
+    (119.83, 25.92, 120.53, 26.40),
+]
+
+
+def _latitude(row: float, n: int) -> float:
+    return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / n))))
+
+
+def _in_taiwan(z: int, x: int, y: int) -> bool:
+    """Whether tile z/x/y meets one of TAIWAN_BOXES."""
+    n = 2**z
+    west, east = x / n * 360 - 180, (x + 1) / n * 360 - 180
+    north, south = _latitude(y, n), _latitude(y + 1, n)
+    return any(west < e and east > w and south < t and north > s for w, s, e, t in TAIWAN_BOXES)
+
+
+async def _satellite_response(name: str, config, url: str, headers: dict[str, str]) -> httpx.Response | None:
+    """Upstream's answer for a satellite tile, or None when the request fails."""
+    verify = True if config.strict_x509 else NON_STRICT_SSL
+    try:
+        async with _LIMITERS[name], httpx.AsyncClient(timeout=UPSTREAM_TIMEOUT, verify=verify) as client:
+            return await client.get(url, headers=headers)
+    except httpx.HTTPError:
+        return None
+
+
+async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
+    """(image bytes, content type) of a satellite tile from the configured source; (b"", None) when empty.
+
+    Only Taiwan is served. A stored tile is used until its `expires` time, then asked for again with its
+    validators; when upstream fails or answers anything but 200 or 304, the expired copy is served.
+    Raises TileOutOfRange above the source's deepest zoom.
+    """
+    name = settings.SATELLITE_SOURCE
+    config = SOURCE_REGISTRY[("satellite", name)]
+    if config.max_zoom is not None and z > config.max_zoom:
+        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{config.max_zoom})")
+    if not (0 <= x < 1 << z and 0 <= y < 1 << z):
+        raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
+    if not _in_taiwan(z, x, y):
+        return b"", None
+    version = await resolve_tile_date(redis, name, config.dates_url) if config.dates_url else "PHOTO_MIX"
+    if version is None:
+        return b"", None
+    key = f"tile:{name}:{version}:{z}/{x}/{y}"
+    record = await _try(redis.hgetall(key), {})
+    copy = await _try(redis.get(b"blob:" + record[b"sha"])) if record.get(b"sha") else None
+    content_type = record.get(b"content_type", b"").decode() or config.image_format
+    if copy is not None and time.time() < float(record.get(b"expires", b"0")):
+        return copy, content_type
+    headers = upstream_headers()
+    if copy is not None and record.get(b"etag"):
+        headers["If-None-Match"] = record[b"etag"].decode()
+    if copy is not None and record.get(b"last_modified"):
+        headers["If-Modified-Since"] = record[b"last_modified"].decode()
+    url = config.url_template.format(z=z, x=x, y=y, date=version)
+    stale = (copy, content_type) if copy is not None else (b"", None)
+    response = await _satellite_response(name, config, url, headers)
+    if (
+        response is None
+        or response.status_code not in (200, 304)
+        or (response.status_code == 304 and copy is None)
+    ):
+        return stale
+    ttl = (
+        cache_ttl_from_headers(response.headers, config.cache_ttl)
+        if config.cache_from_headers
+        else config.cache_ttl
+    )
+    # A 304 keeps the validators it does not repeat; a 200 is new content, so only its own count.
+    kept = record if response.status_code == 304 else {}
+    validators = {
+        "etag": response.headers.get("etag", kept.get(b"etag", b"").decode()),
+        "last_modified": response.headers.get("last-modified", kept.get(b"last_modified", b"").decode()),
+    }
+    expires = {"expires": str(time.time() + ttl)}
+    if response.status_code == 304:
+        await _try(redis.hset(key, mapping={**expires, **validators}))
+        return copy, content_type
+    content_type = response.headers.get("content-type", config.image_format)
+    await _store(
+        redis,
+        name,
+        version,
+        z,
+        x,
+        y,
+        response.content,
+        {"content_type": content_type, **expires, **validators},
+    )
+    return response.content, content_type
 
 
 async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:

@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables and .env file."""
 
 import os
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -92,6 +93,9 @@ class Settings(BaseSettings):
     UPSTREAM_USER_AGENT: str = os.getenv(
         "UPSTREAM_USER_AGENT", "GuangFuHero/1.0 (+https://github.com/GuangFuHero/optimized-version)"
     )
+
+    # Which provider serves the satellite layer: the National Land Surveying and Mapping Center or NASA GIBS.
+    SATELLITE_SOURCE: Literal["nlsc", "nasa_gibs"] = os.getenv("SATELLITE_SOURCE", "nlsc")
 
     # Where a Google or LINE sign-in sends the browser back to: the site's or the back office's own URL,
     # by the `app` it was started for (ADR-331). Local values by default, like APP_BASE_URL.

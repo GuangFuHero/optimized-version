@@ -2,12 +2,13 @@
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app.core.config import settings
 from app.schemas.map import AttributionResponse
 from app.services.tile_proxy import (
     fetch_tile,
     get_attribution,
 )
-from app.services.vector_tiles import TILE_FORMATS, TileOutOfRange, get_vector_tile
+from app.services.vector_tiles import TILE_FORMATS, TileOutOfRange, get_satellite_tile, get_vector_tile
 
 router = APIRouter()
 
@@ -31,6 +32,22 @@ def _validate(type_: str, source: str, z: int) -> None:
             status_code=400,
             detail=f"Zoom level z={z} is out of range (0-19)",
         )
+
+
+@router.get("/tile/satellite/{z}/{x}/{y}")
+async def get_satellite_tile_for_taiwan(z: int, x: int, y: int, request: Request):
+    """The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
+
+    Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204). The image keeps its Content-Type.
+    """
+    _validate("satellite", settings.SATELLITE_SOURCE, z)
+    try:
+        data, content_type = await get_satellite_tile(request.app.state.tile_redis, z, x, y)
+    except TileOutOfRange as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not data:
+        return Response(status_code=204)
+    return Response(content=data, media_type=content_type)
 
 
 @router.get("/tile/{type_}/{source}/{z}/{x}/{y}")
@@ -88,6 +105,12 @@ async def get_tile(
     )
 
     return Response(content=tile_bytes, media_type=content_type)
+
+
+@router.get("/attribution/satellite", response_model=AttributionResponse)
+async def get_satellite_attribution():
+    """Attribution of the configured satellite provider."""
+    return get_attribution("satellite", settings.SATELLITE_SOURCE)
 
 
 @router.get("/attribution/{type_}/{source}", response_model=AttributionResponse)
