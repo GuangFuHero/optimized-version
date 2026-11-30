@@ -75,6 +75,9 @@ TASK_TYPES = frozenset({"rescue", "supply", "medical", "hr"})
 # `tickets.title` and `ticket_tasks.task_name` are both String(200).
 TICKET_TITLE_MAX_LENGTH = 200
 TASK_NAME_MAX_LENGTH = 200
+# A ticket's description is free text the reporter writes for the volunteers. The column is unbounded,
+# so the limit is the product's: 300 characters, as the help-request form sets it.
+TICKET_DESCRIPTION_MAX_LENGTH = 300
 # Photo links a citizen may file with a request — the site's own limit, the same number its
 # form stops at (the prototype's TK_PHOTO_MAX in wg-photos.jsx). A ticket's cap, so attaching
 # them one at a time stops there too (attach_ticket_photo).
@@ -160,6 +163,7 @@ async def validate_ticket(
     empty disaster-field form, telling the reporter nothing was asked of them.
     """
     await require_scope(actor, Perm.TICKET_ADD, db)
+    check_description(description)
     photo_links = _checked_photo_links(photo_urls)
     if building_map_uuid:
         geometry, secondary_location = await place_ticket(db, building_map_uuid, geometry, secondary_location)
@@ -297,6 +301,12 @@ async def create_ticket(
     return ticket
 
 
+def check_description(description: str | None) -> None:
+    """Refuse a ticket description longer than the product allows; None and empty pass."""
+    if description is not None and len(description) > TICKET_DESCRIPTION_MAX_LENGTH:
+        raise ValueError(f"description must be at most {TICKET_DESCRIPTION_MAX_LENGTH} characters")
+
+
 def _validate_help_request_task(task: dict) -> None:
     """Refuse a need the public site could not have meant: its kind, a name, and its size."""
     if task["task_type"] not in TASK_TYPES:
@@ -380,6 +390,7 @@ async def validate_help_request(
         raise ValueError("title is required")
     if len(title) > TICKET_TITLE_MAX_LENGTH:
         raise ValueError(f"title must be at most {TICKET_TITLE_MAX_LENGTH} characters")
+    check_description(description)
     if not tasks:
         raise ValueError("At least one task is required")
     if len(tasks) > HELP_REQUEST_NEED_MAX:
@@ -506,6 +517,7 @@ async def update_ticket(
     if not ticket:
         raise ValueError("Ticket not found")
     await require_scope(actor, Perm.TICKET_EDIT, db, resource=ticket)
+    check_description(changes.get("description"))
     # Locked before anything is read, so the address's change check compares against what is current.
     ticket = await lock_ticket(db, uuid)
     if ticket is None or ticket.delete_at is not None:
