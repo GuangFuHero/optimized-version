@@ -14,7 +14,7 @@ router = APIRouter()
 VALID_SOURCES = {
     "satellite": {"nasa_gibs", "eox", "nlsc"},
     "road": {"osm"},
-    "vector": {"basemap", "buildings", "contours"},
+    "vector": {"basemap", "buildings", "contours", "counties"},
     "terrain": {"dem"},
 }
 
@@ -49,7 +49,7 @@ async def get_tile(
     **source** — one of:
     - satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)
     - road: `osm` (image/png)
-    - vector: `basemap`, `buildings`, `contours` (gzip-compressed Mapbox vector tiles; contours z11–14)
+    - vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles
     - terrain: `dem` (image/webp elevation tiles)
 
     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at
