@@ -1760,7 +1760,7 @@ export interface paths {
      * Get Satellite Tile For Taiwan
      * @description The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
      *
-     *     Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204). The image keeps its Content-Type.
+     *     Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).
      */
     get: operations['get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get'];
     put?: never;
