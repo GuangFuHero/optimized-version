@@ -6061,7 +6061,7 @@
           "地圖圖磚"
         ],
         "summary": "Get Satellite Tile For Taiwan",
-        "description": "The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.\n\nTiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204). The image keeps its Content-Type.",
+        "description": "The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.\n\nTiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).",
         "operationId": "get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get",
         "parameters": [
           {

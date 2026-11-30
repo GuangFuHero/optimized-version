@@ -38,7 +38,7 @@ def _validate(type_: str, source: str, z: int) -> None:
 async def get_satellite_tile_for_taiwan(z: int, x: int, y: int, request: Request):
     """The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
 
-    Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204). The image keeps its Content-Type.
+    Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).
     """
     _validate("satellite", settings.SATELLITE_SOURCE, z)
     try:
