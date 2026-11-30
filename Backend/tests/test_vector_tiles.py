@@ -1,5 +1,6 @@
 """Tests for vector and terrain tiles read from PMTiles archives; every upstream is mocked."""
 
+import asyncio
 import gzip
 import io
 import math
@@ -101,6 +102,7 @@ class FakeUpstream:
         self.overture_latest: str | None = None
         self.fail_discovery = False
         self.fail_archives = False
+        self.ignore_ranges = False
         self.client_kwargs: list[dict] = []
         self.satellite_body = b"JPEG-1"
         self.satellite_status = 200
@@ -164,6 +166,8 @@ class FakeUpstream:
             headers["ETag"] = self.etags[url]
             if request.headers.get("if-match", self.etags[url]) != self.etags[url]:
                 return httpx.Response(412)
+        if self.ignore_ranges:
+            return httpx.Response(200, content=self.archives[url])
         start, end = map(int, re.fullmatch(r"bytes=(\d+)-(\d+)", request.headers["range"]).groups())
         return httpx.Response(206, content=self.archives[url][start : end + 1], headers=headers)
 
@@ -1093,3 +1097,69 @@ async def test_satellite_tiles_come_from_upstream_when_the_tile_redis_is_down(ti
 
     assert response.status_code == 200
     assert response.content == b"JPEG-1"
+
+
+@pytest.mark.asyncio
+async def test_a_full_answer_to_a_range_request_is_an_upstream_failure(tile_env):
+    """A full answer to a range request is an upstream failure."""
+    ac, upstream, redis = tile_env
+    upstream.publish("basemap", "20261129", {(2, 1, 1): MVT})
+    upstream.ignore_ranges = True
+
+    response = await ac.get(path("basemap", 2, 1, 1))
+
+    assert response.status_code == 204
+    assert await redis.keys("tile:*") == []
+    assert await redis.keys("index:*") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("latest", ["latest", "2026-11", "2026-11-18", "../2026-11-18.0", 20261118, None])
+async def test_an_overture_latest_that_is_not_a_release_is_a_discovery_failure(tile_env, latest):
+    """An overture latest that is not a release is a discovery failure."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", "2026-11-18.0", {(2, 1, 1): MVT})
+    upstream.overture_latest = latest
+
+    response = await ac.get(path("buildings", 2, 1, 1))
+
+    assert response.status_code == 204
+    assert await redis.keys("*") == []
+
+
+@pytest.mark.asyncio
+async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
+    """At most eight upstream requests run at once per source."""
+    ac, upstream, _ = tile_env
+    tiles = {(3, x, y): gzip.compress(b"%d/%d" % (x, y)) for x in range(8) for y in range(8)}
+    upstream.publish("basemap", "20261129", tiles)
+    await ac.get(path("basemap", 3, 0, 0))
+    in_flight = peak = 0
+    handle = upstream.handler
+
+    async def slow(request):
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.02)
+        in_flight -= 1
+        return handle(request)
+
+    upstream.handler = slow
+
+    responses = await asyncio.gather(
+        *(ac.get(path("basemap", 3, x, y)) for x in range(8) for y in range(1, 8))
+    )
+
+    assert {r.status_code for r in responses} == {200}
+    assert peak == 8
+
+
+def test_county_connection_sends_the_platform_user_agent():
+    """County connection sends the platform user agent."""
+    con = county_tiles.open_connection()
+
+    assert (
+        con.execute("SELECT current_setting('custom_user_agent')").fetchone()[0]
+        == settings.UPSTREAM_USER_AGENT
+    )
