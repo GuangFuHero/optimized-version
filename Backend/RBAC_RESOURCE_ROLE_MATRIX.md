@@ -66,7 +66,7 @@
 | station.view | all（公開） | all | all | all | all | all |
 | **station.view_pii** | —（遮罩） | own | all | all | team | team |
 | **station.view_history** | — | own | all | all | team | team |
-| station.add | — | all | — | all | all | all |
+| station.add | — | —（ADR-464：站點只在後台建立） | — | all | all | all |
 | station.contribute | — | all | — | all | all | all |
 | station.edit | — | own | — | all | team | team |
 | station.delete | — | own | — | all | team | own |
@@ -77,7 +77,7 @@
 | station.import | — | — | — | all | all | all（僅 gov）|
 
 > **站點跟著指派的 team 走，不跟 zone（ADR-285）。** `team` ＝指派給當前身分那一隊的站點
-> （`stations.team_uuid`）；以 team 身分建立的站會自動指派給該隊，民眾建的站為未指派。
+> （`stations.team_uuid`）；以 team 身分建立的站會自動指派給該隊；民眾不能建站（ADR-464），舊資料裡民眾建的站為未指派。
 > **active 的 gov team 身分在上表的 `team` 視同 `all`**——gov 管所有站點，不論指派給誰或未指派，
 > admin 與 member 皆然（`app/core/security.py:resolve_scope`，`GOV_TEAM_WIDENED_PERMS`）；ngo 的 `team`
 > 只到自己的站。`station.assign` 與 `work_zone.assign` 同一套：seed 發出、執行時擋掉非 gov team

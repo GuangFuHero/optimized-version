@@ -42,7 +42,8 @@ ROLES_DATA = [
             Perm.MAP_VIEW: "all",
             Perm.STATION_VIEW: "all",
             Perm.STATION_VIEW_PII: "own",  # only your own station's contact info; others masked
-            Perm.STATION_ADD: "all",  # ADR-049: anyone (incl. citizens) can register a station
+            # No station.add (ADR-464): stations are created in the back office only. A citizen
+            # still suggests changes to any station through station.contribute.
             Perm.STATION_CONTRIBUTE: "all",  # open crowd-sourcing: property/rating on any station
             Perm.STATION_EDIT: "own",
             Perm.STATION_DELETE: "own",

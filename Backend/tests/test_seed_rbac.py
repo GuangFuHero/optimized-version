@@ -94,6 +94,13 @@ def test_every_actionable_role_covers_the_citizen_baseline():
         assert not missing, f"{role_name} is missing citizen capabilities: {missing}"
 
 
+def test_a_citizen_suggests_station_changes_but_creates_no_station():
+    """ADR-464: stations are created in the back office only; the site keeps station.contribute."""
+    grants = _grants_of("user")
+    assert Perm.STATION_ADD not in grants
+    assert grants[Perm.STATION_CONTRIBUTE] == "all"
+
+
 # --- Role requests (Spec/019): who may apply, who decides -------------------------------------
 
 
