@@ -1202,6 +1202,22 @@ async def test_a_corrupt_elevation_tile_serves_the_previous_versions_contours(ti
 
 
 @pytest.mark.asyncio
+async def test_an_elevation_tile_of_the_wrong_size_serves_the_previous_versions_contours(tile_env):
+    """An elevation tile of the wrong size serves the previous versions contours."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    first = await ac.get(contour_path(14, 800, 400))
+    small = terrarium_webp(np.zeros((256, 256)))
+    upstream.publish("dem", '"etag-2"', {key: small for key in ramp_tiles()})
+    await age_version_check(redis, "dem", 8)
+
+    response = await ac.get(contour_path(14, 800, 400))
+
+    assert response.content == first.content
+    assert await redis.keys('tile:contours:"etag-2":*') == []
+
+
+@pytest.mark.asyncio
 async def test_bad_county_geometry_is_an_upstream_failure(tile_env, county_queries):
     """Bad county geometry is an upstream failure."""
     ac, upstream, redis = tile_env
