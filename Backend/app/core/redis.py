@@ -24,19 +24,15 @@ _BACKOFF_BASE_SECONDS = 0.01
 _BACKOFF_CAP_SECONDS = 0.2
 
 
-def create_redis_client(
-    url: str, *, socket_timeout: float | None = None, connect_timeout: float | None = None
-):
+def create_redis_client(url: str):
     """Build the shared async Redis client.
 
     One place, so the application and anything else that needs a client get the same retry
-    behaviour rather than each rediscovering it. The timeouts default to none; the tile cache sets short ones.
+    behaviour rather than each rediscovering it.
     """
     return aioredis.from_url(
         url,
         decode_responses=False,
-        socket_timeout=socket_timeout,
-        socket_connect_timeout=connect_timeout,
         retry=Retry(
             ExponentialBackoff(cap=_BACKOFF_CAP_SECONDS, base=_BACKOFF_BASE_SECONDS),
             _RETRY_ATTEMPTS,

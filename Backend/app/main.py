@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from redis import asyncio as aioredis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,8 +44,10 @@ async def lifespan(app: FastAPI):
     """Manage application startup and shutdown lifecycle."""
     # --- startup (previously @app.on_event("startup")) ---
     app.state.redis = create_redis_client(settings.REDIS_URL)
-    # A tile Redis that does not answer must cost a second, not the operating system's connect timeout.
-    app.state.tile_redis = create_redis_client(settings.TILE_REDIS_URL, socket_timeout=1, connect_timeout=1)
+    # A tile Redis that does not answer costs a second per call: short timeouts and no retries.
+    app.state.tile_redis = aioredis.from_url(
+        settings.TILE_REDIS_URL, decode_responses=False, socket_timeout=1, socket_connect_timeout=1
+    )
     yield
     # --- shutdown (previously @app.on_event("shutdown")) ---
     if hasattr(app.state, "redis"):
