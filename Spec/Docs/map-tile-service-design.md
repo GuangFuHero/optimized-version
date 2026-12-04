@@ -10,7 +10,7 @@
 
 A public tile proxy service that fetches map tiles from upstream sources (satellite and road), caches them in Redis (7 days by default), and returns them to the frontend. An attribution endpoint returns structured metadata so the frontend can render correct attribution per source.
 
-Vector, terrain and source-free satellite tiles (below) use a separate pipeline with its own cache, the tile Redis; `Backend/Spec/030-vector-map/plan.md` describes it. The rest of this document describes the `satellite/{source}` and `road/osm` routes.
+Vector, terrain and source-free satellite tiles use a separate pipeline with its own cache, the tile Redis; `Backend/Spec/030-vector-map/plan.md` describes it. The rest of this document describes the `satellite/{source}` and `road/osm` routes.
 
 ---
 
