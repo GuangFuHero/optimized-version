@@ -55,8 +55,6 @@ All endpoints are **public** (no JWT required). The last two do not name a sourc
 - `x` or `y` outside the grid of `z` (`vector`/`terrain` sources and the source-free satellite route) → HTTP 400
 - A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, and a source-free satellite tile outside Taiwan → HTTP 204 with no body
 
-`vector` and `terrain` tiles are sent as stored, gzip-compressed vector tiles with `Content-Encoding: gzip` or WebP elevation tiles, without browser caching headers. `Backend/Spec/030-vector-map/plan.md` lists their upstream sources and zoom ranges.
-
 ---
 
 ## Upstream Source Registry
@@ -113,9 +111,6 @@ Sorting params before building the key ensures the same params in any order reso
 - Bypass cache entirely, fetch upstream directly
 - Degrade gracefully — do not raise 500
 
-### Tile Redis (new types)
-`vector`, `terrain` and the source-free satellite route keep tiles in the separate tile Redis as a record per tile (`tile:{source}:{version}:{z}/{x}/{y}`) pointing at a content-addressed `blob:{sha}`. They never write to the shared Redis. When upstream fails they serve the previous version's copy, or an empty tile (204).
-
 ### Blank Tile
 A hardcoded 1×1 transparent PNG constant (67 bytes) in `tile_proxy.py`. No filesystem read required.
 
@@ -161,8 +156,6 @@ Returns structured metadata for a given `type`/`source` combination. Used by the
 
 `logo_url` is `null` when `requires_logo` is `false`.
 
-`GET /attribution/satellite` returns the entry of the source that `SATELLITE_SOURCE` picks.
-
 ### Attribution Data per Source
 
 | source | name | attribution_text | license | commercial_use | requires_logo | logo_url |
@@ -183,12 +176,9 @@ app/
 │   └── endpoints/
 │       └── map.py              # tile + attribution route handlers
 ├── core/
-│   └── config.py               # add REDIS_URL, TILE_REDIS_URL and SATELLITE_SOURCE settings
+│   └── config.py               # add REDIS_URL setting
 ├── services/
-│   ├── tile_proxy.py           # upstream fetch + Redis cache logic + blank tile constant
-│   ├── vector_tiles.py         # tile Redis pipeline: versions, PMTiles reads, records and blobs, satellite route
-│   ├── contour_tiles.py        # contour lines traced from elevation tiles
-│   └── county_tiles.py         # county lines queried with DuckDB and encoded
+│   └── tile_proxy.py           # upstream fetch + Redis cache logic + blank tile constant
 └── schemas/
     └── map.py                  # AttributionResponse Pydantic model
 ```
@@ -237,9 +227,6 @@ environment:
 | `z` outside 0–19 | HTTP 400 |
 | Upstream timeout / 5xx | 1×1 transparent PNG, `Content-Type: image/png` |
 | Upstream 404 | 1×1 transparent PNG, `Content-Type: image/png` |
-| `z` above the deepest zoom of a `vector`/`terrain` source or of the configured satellite source, or `x`/`y` outside the grid | HTTP 400 |
-| Upstream failure for a `vector`/`terrain` tile or on the source-free satellite route | The previous copy if there is one, else HTTP 204 |
-| Empty tile, or a source-free satellite tile outside Taiwan | HTTP 204 |
 | Redis unavailable | Bypass cache, fetch upstream directly |
 
 ---
