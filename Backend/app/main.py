@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     app.state.redis = create_redis_client(settings.REDIS_URL)
     # A tile Redis that does not answer costs a second per call: short timeouts and no retries.
     app.state.tile_redis = aioredis.from_url(
-        settings.TILE_REDIS_URL, socket_timeout=1, socket_connect_timeout=1
+        settings.TILE_REDIS_URL, decode_responses=False, socket_timeout=1, socket_connect_timeout=1
     )
     yield
     # --- shutdown (previously @app.on_event("shutdown")) ---

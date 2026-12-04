@@ -6,6 +6,7 @@ import io
 import math
 import os
 import re
+import threading
 import time
 from unittest.mock import patch
 
@@ -1211,8 +1212,8 @@ async def test_bad_county_geometry_is_an_upstream_failure(tile_env, county_queri
 
 
 @pytest.mark.asyncio
-async def test_only_the_tile_redis_client_has_short_timeouts(monkeypatch):
-    """Only the tile redis client has short timeouts."""
+async def test_only_the_tile_redis_client_has_short_timeouts_and_no_retries(monkeypatch):
+    """Only the tile redis client has short timeouts and no retries."""
     monkeypatch.setattr(app.state, "redis", None, raising=False)
     monkeypatch.setattr(app.state, "tile_redis", None, raising=False)
 
@@ -1221,5 +1222,93 @@ async def test_only_the_tile_redis_client_has_short_timeouts(monkeypatch):
         tile = app.state.tile_redis.connection_pool.connection_kwargs
 
     assert (tile["socket_timeout"], tile["socket_connect_timeout"]) == (1, 1)
-    assert shared["socket_timeout"] is None
-    assert shared["socket_connect_timeout"] is None
+    assert "retry" not in tile
+    assert "socket_timeout" not in shared
+    assert "socket_connect_timeout" not in shared
+    assert "retry" in shared
+
+
+@pytest.mark.asyncio
+async def test_contours_come_from_upstream_when_the_tile_redis_is_down(tile_env):
+    """Contours come from upstream when the tile redis is down."""
+    ac, upstream, _ = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    app.state.tile_redis = DownRedis()
+
+    response = await ac.get(contour_path(14, 800, 400))
+
+    assert response.status_code == 200
+    assert mapbox_vector_tile.decode(response.content)["contour"]["features"]
+
+
+@pytest.mark.asyncio
+async def test_counties_come_from_upstream_when_the_tile_redis_is_down(tile_env, county_queries):
+    """Counties come from upstream when the tile redis is down."""
+    ac, upstream, _ = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.result = [crossing_line(8, 214, 110)]
+    app.state.tile_redis = DownRedis()
+
+    response = await ac.get(county_path(8, 214, 110))
+
+    assert response.status_code == 200
+    assert len(mapbox_vector_tile.decode(response.content)["county"]["features"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_at_most_four_county_queries_run_at_once(tile_env, monkeypatch):
+    """At most four county queries run at once."""
+    ac, upstream, _ = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    lock = threading.Lock()
+    running = peak = 0
+
+    def slow_query(release, bounds):
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return []
+
+    monkeypatch.setattr(county_tiles, "fetch_wkb", slow_query)
+    await ac.get(county_path(8, 0, 0))
+
+    responses = await asyncio.gather(*(ac.get(county_path(8, x, 1)) for x in range(12)))
+
+    assert {r.status_code for r in responses} == {204}
+    assert peak == 4
+
+
+def test_the_county_query_returns_only_the_borders_whose_box_meets_the_tile(tmp_path):
+    """The county query returns only the borders whose box meets the tile."""
+    parquet = tmp_path / "borders.parquet"
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE borders (subtype VARCHAR, class VARCHAR,"
+        " bbox STRUCT(xmin DOUBLE, xmax DOUBLE, ymin DOUBLE, ymax DOUBLE), geometry BLOB)"
+    )
+    boxes = {
+        "inside": ("region", "land", (121.3, 121.5, 23.5, 23.7)),
+        "straddling": ("region", "land", (121.0, 121.35, 23.0, 23.6)),
+        "far away": ("region", "land", (100.0, 101.0, 10.0, 11.0)),
+        "coast": ("region", "maritime", (121.3, 121.5, 23.5, 23.7)),
+        "country": ("country", "land", (121.3, 121.5, 23.5, 23.7)),
+    }
+    for name, (subtype, class_, (west, east, south, north)) in boxes.items():
+        con.execute(
+            "INSERT INTO borders VALUES (?, ?, {'xmin': ?, 'xmax': ?, 'ymin': ?, 'ymax': ?}, ?)",
+            [subtype, class_, west, east, south, north, name.encode()],
+        )
+    con.execute(f"COPY borders TO '{parquet}' (FORMAT parquet)")
+    tile_west, tile_south, tile_east, tile_north = 121.29, 23.56, 121.64, 23.89
+
+    def run(west, south, east, north):
+        # The same parameter order as fetch_wkb.
+        rows = con.execute(county_tiles.QUERY, [str(parquet), east, west, north, south]).fetchall()
+        return sorted(bytes(geometry) for (geometry,) in rows)
+
+    assert run(tile_west, tile_south, tile_east, tile_north) == [b"inside", b"straddling"]
+    assert run(110.0, 30.0, 111.0, 31.0) == []

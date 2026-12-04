@@ -418,7 +418,10 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     _check_tile_range(z, x, y, config.max_zoom)
     if not _in_taiwan(z, x, y):
         return b"", None
-    version = await resolve_tile_date(redis, name, config.dates_url) if config.dates_url else "PHOTO_MIX"
+    version = "PHOTO_MIX"
+    if config.dates_url:
+        async with _LIMITERS[name]:
+            version = await resolve_tile_date(redis, name, config.dates_url)
     if version is None:
         return b"", None
     key = f"tile:{name}:{version}:{z}/{x}/{y}"
