@@ -1208,3 +1208,18 @@ async def test_bad_county_geometry_is_an_upstream_failure(tile_env, county_queri
 
     county_queries.result = [crossing_line(8, 214, 110)]
     assert (await ac.get(county_path(8, 214, 110))).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_only_the_tile_redis_client_has_short_timeouts(monkeypatch):
+    """Only the tile redis client has short timeouts."""
+    monkeypatch.setattr(app.state, "redis", None, raising=False)
+    monkeypatch.setattr(app.state, "tile_redis", None, raising=False)
+
+    async with app.router.lifespan_context(app):
+        shared = app.state.redis.connection_pool.connection_kwargs
+        tile = app.state.tile_redis.connection_pool.connection_kwargs
+
+    assert (tile["socket_timeout"], tile["socket_connect_timeout"]) == (1, 1)
+    assert shared["socket_timeout"] is None
+    assert shared["socket_connect_timeout"] is None
