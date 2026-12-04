@@ -417,8 +417,7 @@ async def _satellite_response(name: str, config, url: str, headers: dict[str, st
 async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
     """(bytes, content type) of a Taiwan satellite tile from the configured source; empty is (b"", None).
 
-    An expired tile is asked for again with its validators and kept if upstream fails; raises TileOutOfRange
-    above the source's deepest zoom.
+    An expired tile is asked for again with its validators and kept if upstream fails.
     """
     name = settings.SATELLITE_SOURCE
     config = SOURCE_REGISTRY[("satellite", name)]
