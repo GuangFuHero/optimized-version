@@ -31,6 +31,8 @@ def rank(elevation: int) -> int:
 def decode(webp: bytes) -> np.ndarray:
     """Terrarium pixels to elevations in metres."""
     rgb = np.asarray(Image.open(io.BytesIO(webp)).convert("RGB"), dtype=np.float64)
+    if rgb.shape[:2] != (DEM_SIZE, DEM_SIZE):
+        raise OSError("unexpected elevation tile size")
     return (rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768).astype(np.float32)
 
 
