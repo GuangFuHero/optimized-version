@@ -297,18 +297,19 @@ async def test_empty_tile_is_204_and_recorded_without_blob(tile_env, source):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("source", ALL_SOURCES)
-async def test_zoom_past_the_archive_maximum_is_400_without_a_tile_read(tile_env, source):
-    """Zoom past the archive maximum is 400 without a tile read."""
+@pytest.mark.parametrize(("source", "deepest"), [("basemap", 15), ("buildings", 14), ("dem", 12)])
+async def test_zoom_past_the_source_maximum_is_400_without_any_request(tile_env, source, deepest):
+    """Zoom past the source maximum is 400 without any request."""
     ac, upstream, redis = tile_env
     _, version, _, data, _, _ = CASES[source]
     upstream.publish(source, version, {(2, 1, 1): data})
 
-    response = await ac.get(path(source, 3, 0, 0))
+    response = await ac.get(path(source, deepest + 1, 0, 0))
+
     assert response.status_code == 400
-    assert "out of range (0-2)" in response.json()["detail"]
-    assert len(upstream.tile_reads()) == 1  # only the header and root directory
-    assert await redis.keys("tile:*") == []
+    assert f"out of range (0-{deepest})" in response.json()["detail"]
+    assert upstream.requests == []
+    assert await redis.keys("*") == []
 
 
 @pytest.mark.asyncio
@@ -577,11 +578,11 @@ def terrarium_webp(metres: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def ramp_tiles() -> dict[tuple[int, int, int], bytes]:
-    """Zoom-12 tiles x 195-205, y 90-110: 1000 m at pixel column 102400, rising 1 m per pixel."""
+def ramp_tiles(base: float = 1000) -> dict[tuple[int, int, int], bytes]:
+    """Zoom-12 tiles x 195-205, y 90-110: `base` metres at pixel column 102400, rising 1 m per pixel."""
     tiles = {}
     for tx in range(195, 206):
-        columns = 1000 + tx * 512 + np.arange(512) - 102400
+        columns = base + tx * 512 + np.arange(512) - 102400
         webp = terrarium_webp(np.tile(columns, (512, 1)))
         tiles.update({(12, tx, ty): webp for ty in range(90, 111)})
     return tiles
@@ -1163,3 +1164,47 @@ def test_county_connection_sends_the_platform_user_agent():
         con.execute("SELECT current_setting('custom_user_agent')").fetchone()[0]
         == settings.UPSTREAM_USER_AGENT
     )
+
+
+@pytest.mark.asyncio
+async def test_contours_follow_elevations_above_6000_metres(tile_env):
+    """Contours follow elevations above 6000 metres."""
+    ac, upstream, _ = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles(base=6100))
+
+    response = await ac.get(contour_path(14, 800, 400))
+
+    features = mapbox_vector_tile.decode(response.content)["contour"]["features"]
+    levels = {f["properties"]["ele"] for f in features}
+    assert {6120, 6160, 6200, 6220} <= levels
+    assert min(levels) >= 6100
+    assert max(levels) <= 6240
+
+
+@pytest.mark.asyncio
+async def test_a_corrupt_elevation_tile_serves_the_previous_versions_contours(tile_env):
+    """A corrupt elevation tile serves the previous versions contours."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    first = await ac.get(contour_path(14, 800, 400))
+    upstream.publish("dem", '"etag-2"', {key: b"not an image" for key in ramp_tiles()})
+    await age_version_check(redis, "dem", 8)
+
+    response = await ac.get(contour_path(14, 800, 400))
+
+    assert response.content == first.content
+    assert await redis.keys('tile:contours:"etag-2":*') == []
+
+
+@pytest.mark.asyncio
+async def test_bad_county_geometry_is_an_upstream_failure(tile_env, county_queries):
+    """Bad county geometry is an upstream failure."""
+    ac, upstream, redis = tile_env
+    upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
+    county_queries.result = [b"not a geometry"]
+
+    assert (await ac.get(county_path(8, 214, 110))).status_code == 204
+    assert await redis.keys("tile:counties:*") == []
+
+    county_queries.result = [crossing_line(8, 214, 110)]
+    assert (await ac.get(county_path(8, 214, 110))).status_code == 200

@@ -21,9 +21,6 @@ SAMPLES = 256
 BORDER = 4
 UNIT = EXTENT / SAMPLES
 SIMPLIFY = 2.0
-# Elevations are held as 0.1 m steps above this offset, so that they fit 16 bits.
-OFFSET_M = 500
-SEA = round(OFFSET_M * 10)
 
 
 def rank(elevation: int) -> int:
@@ -32,10 +29,9 @@ def rank(elevation: int) -> int:
 
 
 def decode(webp: bytes) -> np.ndarray:
-    """Terrarium pixels to elevation steps (see OFFSET_M)."""
+    """Terrarium pixels to elevations in metres."""
     rgb = np.asarray(Image.open(io.BytesIO(webp)).convert("RGB"), dtype=np.float64)
-    metres = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
-    return np.clip(np.round((metres + OFFSET_M) * 10), 0, 65535).astype(np.uint16)
+    return (rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768).astype(np.float32)
 
 
 def _grid(z: int, x: int, y: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -67,7 +63,7 @@ class Dem:
 
     def window(self, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
         """Elevations in metres of the DEM pixels x0 <= x < x1, y0 <= y < y1 (pixels of the zoom-12 world)."""
-        out = np.full((y1 - y0, x1 - x0), SEA, dtype=np.uint16)
+        out = np.zeros((y1 - y0, x1 - x0), dtype=np.float32)
         for ty in range(y0 // DEM_SIZE, (y1 - 1) // DEM_SIZE + 1):
             for tx in range(x0 // DEM_SIZE, (x1 - 1) // DEM_SIZE + 1):
                 tile = self.tiles.get((tx, ty))
@@ -76,7 +72,7 @@ class Dem:
                 ox, oy = tx * DEM_SIZE, ty * DEM_SIZE
                 a, b, c, d = max(x0, ox), max(y0, oy), min(x1, ox + DEM_SIZE), min(y1, oy + DEM_SIZE)
                 out[b - y0 : d - y0, a - x0 : c - x0] = tile[b - oy : d - oy, a - ox : c - ox]
-        return out / 10 - OFFSET_M
+        return out
 
     def sample(self, z: int, x: int, y: int) -> np.ndarray:
         """Elevations in metres on tile z/x/y's grid plus BORDER samples each side, interpolated bilinearly.
