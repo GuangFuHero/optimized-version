@@ -42,6 +42,8 @@ FIRST_READ = 16384
 MAX_DIRECTORY_DEPTH = 4
 VERSION_CHECK_SECONDS = 7 * 86400
 MAX_CONCURRENT_REQUESTS = 8
+# Each county query reads with two threads, so four of them are about eight requests at once.
+COUNTY_CONCURRENT_QUERIES = 4
 UPSTREAM_TIMEOUT = 10.0
 
 
@@ -126,8 +128,8 @@ MAX_ZOOMS = {name: source.max_zoom for name, source in SOURCES.items()} | {
     "counties": county_tiles.MAX_ZOOM,
 }
 
-_LIMITERS = {
-    name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "counties", "nlsc", "nasa_gibs"]
+_LIMITERS = {name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "nlsc", "nasa_gibs"]} | {
+    "counties": asyncio.Semaphore(COUNTY_CONCURRENT_QUERIES)
 }
 
 
@@ -246,6 +248,7 @@ class _Archive:
         stored = await _try(self._redis.hmget(self._index_key, "header", "root"), [None, None])
         if stored[0] and stored[1]:
             header_bytes, root_bytes = stored
+            header = deserialize_header(header_bytes)
         else:
             first = await self._read(0, FIRST_READ)
             header_bytes = first[:HEADER_LENGTH]
@@ -261,7 +264,6 @@ class _Archive:
             await _try(
                 self._redis.hset(self._index_key, mapping={"header": header_bytes, "root": root_bytes})
             )
-        header = deserialize_header(header_bytes)
         return header, self._parse_directory(header, root_bytes)
 
     async def _leaf(self, header: HeaderDict, offset: int, length: int) -> list[Entry]:
