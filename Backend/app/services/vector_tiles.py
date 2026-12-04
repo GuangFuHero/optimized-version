@@ -25,6 +25,7 @@ from pmtiles.tile import (
     find_tile,
     zxy_to_tileid,
 )
+from shapely.errors import ShapelyError
 
 from app.core.config import settings
 from app.services import contour_tiles, county_tiles
@@ -78,6 +79,7 @@ class Source:
     discovery_url: str
     discovery_method: str
     parse_version: Callable[[httpx.Response], str]
+    max_zoom: int  # deeper requests are refused without asking upstream
     # True when the archive has no version in its name: the version is its ETag, which reads must match.
     etag_versioned: bool = False
 
@@ -90,6 +92,7 @@ SOURCES: dict[str, Source] = {
         discovery_url="https://build-metadata.protomaps.dev/builds.json",
         discovery_method="GET",
         parse_version=_newest_protomaps_build,
+        max_zoom=15,
     ),
     "buildings": Source(
         archive_url="https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/{version}/buildings.pmtiles",
@@ -98,6 +101,7 @@ SOURCES: dict[str, Source] = {
         discovery_url="https://stac.overturemaps.org/",
         discovery_method="GET",
         parse_version=_overture_latest_release,
+        max_zoom=14,
     ),
     "dem": Source(
         archive_url="https://download.mapterhorn.com/planet.pmtiles",
@@ -106,6 +110,7 @@ SOURCES: dict[str, Source] = {
         discovery_url="https://download.mapterhorn.com/planet.pmtiles",
         discovery_method="HEAD",
         parse_version=_etag,
+        max_zoom=12,
         etag_versioned=True,
     ),
 }
@@ -303,8 +308,6 @@ async def _archive_tile(redis, name: str, version: str, z: int, x: int, y: int) 
     async with _client() as client:
         archive = _Archive(redis, name, SOURCES[name], version, client)
         header, root = await archive.header_and_root()
-        if z > header["max_zoom"]:
-            raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{header['max_zoom']})")
         data = await archive.tile(header, root, z, x, y) or b""
     await _store(redis, name, version, z, x, y, data)
     return data
@@ -339,7 +342,7 @@ async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
         data = await asyncio.to_thread(
             contour_tiles.contour_tile, dict(zip(wanted, results, strict=True)), z, x, y
         )
-    except UpstreamError:
+    except (UpstreamError, OSError):  # OSError: a corrupt elevation tile
         return await _previous_tile(redis, "contours", previous, z, x, y)
     await _store(redis, "contours", version, z, x, y, data)
     return data
@@ -360,7 +363,7 @@ async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
     try:
         async with _LIMITERS["counties"]:
             data = await asyncio.to_thread(county_tiles.county_tile, version, z, x, y)
-    except duckdb.Error:
+    except (duckdb.Error, ShapelyError):
         return await _previous_tile(redis, "counties", previous, z, x, y)
     await _store(redis, "counties", version, z, x, y, data)
     return data
@@ -457,9 +460,11 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
 async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
     """The tile's bytes, as archived or generated; b"" for an empty tile.
 
-    Raises TileOutOfRange outside the grid or above the source's deepest zoom; when upstream fails, the
+    Raises TileOutOfRange above the source's deepest zoom or outside the grid; when upstream fails, the
     previous version's copy is served.
     """
+    if name in SOURCES and z > SOURCES[name].max_zoom:
+        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{SOURCES[name].max_zoom})")
     if not (0 <= x < 1 << z and 0 <= y < 1 << z):
         raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
     if name == "contours":
