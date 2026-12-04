@@ -43,7 +43,8 @@ async def lifespan(app: FastAPI):
     """Manage application startup and shutdown lifecycle."""
     # --- startup (previously @app.on_event("startup")) ---
     app.state.redis = create_redis_client(settings.REDIS_URL)
-    app.state.tile_redis = create_redis_client(settings.TILE_REDIS_URL)
+    # A tile Redis that does not answer must cost a second, not the operating system's connect timeout.
+    app.state.tile_redis = create_redis_client(settings.TILE_REDIS_URL, socket_timeout=1, connect_timeout=1)
     yield
     # --- shutdown (previously @app.on_event("shutdown")) ---
     if hasattr(app.state, "redis"):
