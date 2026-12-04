@@ -121,9 +121,22 @@ TILE_FORMATS = {name: (source.media_type, source.encoding) for name, source in S
     "counties": ("application/vnd.mapbox-vector-tile", "gzip"),
 }
 
+MAX_ZOOMS = {name: source.max_zoom for name, source in SOURCES.items()} | {
+    "contours": contour_tiles.MAX_ZOOM,
+    "counties": county_tiles.MAX_ZOOM,
+}
+
 _LIMITERS = {
     name: asyncio.Semaphore(MAX_CONCURRENT_REQUESTS) for name in [*SOURCES, "counties", "nlsc", "nasa_gibs"]
 }
+
+
+def _check_tile_range(z: int, x: int, y: int, max_zoom: int | None) -> None:
+    """Raise TileOutOfRange when z is above `max_zoom` or x/y are outside the grid of z."""
+    if max_zoom is not None and z > max_zoom:
+        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{max_zoom})")
+    if not (0 <= x < 1 << z and 0 <= y < 1 << z):
+        raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
 
 
 async def _try(call, default=None):
@@ -153,7 +166,7 @@ async def _check_version(redis, name: str, source: Source, record: dict[str, str
             version = record["current"]
         elif response.status_code == 200:
             version = source.parse_version(response)
-            if not version or not isinstance(version, str):
+            if not version:
                 raise UpstreamError("no version in the response")
             updates = {
                 "checked": str(int(time.time())),
@@ -322,8 +335,6 @@ async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
     """A contour tile, traced from the DEM tiles of the current DEM version when it is not cached."""
     if z < contour_tiles.MIN_ZOOM:
         return b""
-    if z > contour_tiles.MAX_ZOOM:
-        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{contour_tiles.MAX_ZOOM})")
     version, previous = await _resolve_version(redis, "dem", SOURCES["dem"])
     if version is None:
         return b""
@@ -352,8 +363,6 @@ async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
     """A county tile for the current Overture release, queried from Overture's data when it is not cached."""
     if z < county_tiles.MIN_ZOOM:
         return b""
-    if z > county_tiles.MAX_ZOOM:
-        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{county_tiles.MAX_ZOOM})")
     version, previous = await _resolve_version(redis, "buildings", SOURCES["buildings"])
     if version is None:
         return b""
@@ -404,10 +413,7 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     """
     name = settings.SATELLITE_SOURCE
     config = SOURCE_REGISTRY[("satellite", name)]
-    if config.max_zoom is not None and z > config.max_zoom:
-        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{config.max_zoom})")
-    if not (0 <= x < 1 << z and 0 <= y < 1 << z):
-        raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
+    _check_tile_range(z, x, y, config.max_zoom)
     if not _in_taiwan(z, x, y):
         return b"", None
     version = await resolve_tile_date(redis, name, config.dates_url) if config.dates_url else "PHOTO_MIX"
@@ -463,10 +469,7 @@ async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
     Raises TileOutOfRange above the source's deepest zoom or outside the grid; when upstream fails, the
     previous version's copy is served.
     """
-    if name in SOURCES and z > SOURCES[name].max_zoom:
-        raise TileOutOfRange(f"Zoom level z={z} is out of range (0-{SOURCES[name].max_zoom})")
-    if not (0 <= x < 1 << z and 0 <= y < 1 << z):
-        raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
+    _check_tile_range(z, x, y, MAX_ZOOMS[name])
     if name == "contours":
         return await _contour_tile(redis, z, x, y)
     if name == "counties":
