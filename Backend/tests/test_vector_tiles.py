@@ -73,14 +73,17 @@ def newer(data: bytes) -> bytes:
 
 
 def build_archive(
-    tiles: dict[tuple[int, int, int], bytes], tile_type: TileType = TileType.MVT, leaf_size: int | None = None
+    tiles: dict[tuple[int, int, int], bytes],
+    tile_type: TileType = TileType.MVT,
+    leaf_size: int | None = None,
+    tile_compression: Compression = Compression.GZIP,
 ) -> bytes:
     """A PMTiles archive holding `tiles` (z, x, y -> bytes); `leaf_size` puts entries in leaves."""
     buf = io.BytesIO()
     writer = Writer(buf)
     for (z, x, y), data in sorted(tiles.items(), key=lambda item: zxy_to_tileid(*item[0])):
         writer.write_tile(zxy_to_tileid(z, x, y), data)
-    header = {"tile_type": tile_type, "tile_compression": Compression.GZIP}
+    header = {"tile_type": tile_type, "tile_compression": tile_compression}
     if leaf_size is None:
         writer.finalize(header, {})
     else:
@@ -133,7 +136,8 @@ class FakeUpstream:
         _, _, archive_url, _, _, _ = CASES[source]
         tile_type = TileType.WEBP if source == "dem" else TileType.MVT
         url = archive_url.format(version)
-        self.archives[url] = build_archive(tiles, tile_type)
+        compression = Compression.NONE if source == "dem" else Compression.GZIP
+        self.archives[url] = build_archive(tiles, tile_type, tile_compression=compression)
         if source == "basemap":
             self.builds.append(f"{version}.pmtiles")
         elif source == "buildings":
@@ -1312,3 +1316,52 @@ def test_the_county_query_returns_only_the_borders_whose_box_meets_the_tile(tmp_
 
     assert run(tile_west, tile_south, tile_east, tile_north) == [b"inside", b"straddling"]
     assert run(110.0, 30.0, 111.0, 31.0) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("source", "wrong"), [("basemap", Compression.NONE), ("dem", Compression.GZIP)])
+async def test_an_archive_with_another_tile_compression_is_an_upstream_failure(tile_env, source, wrong):
+    """An archive with another tile compression is an upstream failure."""
+    ac, upstream, redis = tile_env
+    _, version, archive_url, data, _, _ = CASES[source]
+    upstream.publish(source, version, {(2, 1, 1): data})
+    tile_type = TileType.WEBP if source == "dem" else TileType.MVT
+    upstream.archives[archive_url.format(version)] = build_archive(
+        {(2, 1, 1): data}, tile_type, tile_compression=wrong
+    )
+
+    response = await ac.get(path(source, 2, 1, 1))
+
+    assert response.status_code == 204
+    assert await redis.keys("tile:*") == []
+    assert await redis.keys("index:*") == []
+
+
+@pytest.mark.asyncio
+async def test_a_truncated_root_directory_is_an_upstream_failure(tile_env):
+    """A truncated root directory is an upstream failure."""
+    ac, upstream, redis = tile_env
+    upstream.publish("basemap", "20261129", {(2, 1, 1): MVT})
+    url = "https://build.protomaps.com/20261129.pmtiles"
+    archive = bytearray(upstream.archives[url])
+    root_length = int.from_bytes(archive[16:24], "little")
+    archive[16:24] = (root_length // 2).to_bytes(8, "little")
+    upstream.archives[url] = bytes(archive)
+
+    response = await ac.get(path("basemap", 2, 1, 1))
+
+    assert response.status_code == 204
+    assert await redis.keys("index:*") == []
+
+
+@pytest.mark.asyncio
+async def test_a_short_header_is_an_upstream_failure(tile_env):
+    """A short header is an upstream failure."""
+    ac, upstream, redis = tile_env
+    upstream.publish("basemap", "20261129", {(2, 1, 1): MVT})
+    upstream.archives["https://build.protomaps.com/20261129.pmtiles"] = b"PMTiles\x03" + bytes(20)
+
+    response = await ac.get(path("basemap", 2, 1, 1))
+
+    assert response.status_code == 204
+    assert await redis.keys("index:*") == []

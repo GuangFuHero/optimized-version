@@ -205,6 +205,7 @@ class _Archive:
         self._client = client
         self._url = source.archive_url.format(version=version)
         self._etag = version if source.etag_versioned else None
+        self._compression = Compression.GZIP if source.encoding == "gzip" else Compression.NONE
         self._index_key = f"index:{name}:{version}"
 
     async def _read(self, offset: int, length: int) -> bytes:
@@ -241,7 +242,7 @@ class _Archive:
             raise UpstreamError("only gzip-compressed directories are supported")
         try:
             return deserialize_directory(raw)
-        except (OSError, zlib.error, ValueError) as exc:
+        except (OSError, EOFError, zlib.error, ValueError) as exc:
             raise UpstreamError(f"bad directory: {exc}") from exc
 
     async def header_and_root(self) -> tuple[HeaderDict, list[Entry]]:
@@ -249,22 +250,28 @@ class _Archive:
         if stored[0] and stored[1]:
             header_bytes, root_bytes = stored
             header = deserialize_header(header_bytes)
+            fresh = False
         else:
+            fresh = True
             first = await self._read(0, FIRST_READ)
             header_bytes = first[:HEADER_LENGTH]
             try:
                 header = deserialize_header(header_bytes)
-            except (MagicNumberNotFound, SpecVersionUnsupported, ValueError) as exc:
+            except (MagicNumberNotFound, SpecVersionUnsupported, ValueError, IndexError) as exc:
                 raise UpstreamError(f"not a PMTiles v3 archive: {exc!r}") from exc
             end = header["root_offset"] + header["root_length"]
             if end <= len(first):
                 root_bytes = first[header["root_offset"] : end]
             else:
                 root_bytes = await self._read_exact(header["root_offset"], header["root_length"])
+        if header["tile_compression"] != self._compression:
+            raise UpstreamError("the archive's tile compression is not the one this source is served with")
+        root = self._parse_directory(header, root_bytes)
+        if fresh:
             await _try(
                 self._redis.hset(self._index_key, mapping={"header": header_bytes, "root": root_bytes})
             )
-        return header, self._parse_directory(header, root_bytes)
+        return header, root
 
     async def _leaf(self, header: HeaderDict, offset: int, length: int) -> list[Entry]:
         field = f"leaf:{offset}:{length}"
@@ -418,10 +425,7 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     _check_tile_range(z, x, y, config.max_zoom)
     if not _in_taiwan(z, x, y):
         return b"", None
-    version = "PHOTO_MIX"
-    if config.dates_url:
-        async with _LIMITERS[name]:
-            version = await resolve_tile_date(redis, name, config.dates_url)
+    version = await resolve_tile_date(redis, name, config.dates_url) if config.dates_url else "PHOTO_MIX"
     if version is None:
         return b"", None
     key = f"tile:{name}:{version}:{z}/{x}/{y}"
