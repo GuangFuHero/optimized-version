@@ -44,7 +44,6 @@ def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
     """(west, south, east, north) in degrees of tile z/x/y widened by the tile buffer."""
     n = 2**z
     pad = BUFFER / EXTENT
-
     return (
         (x - pad) / n * 360 - 180,
         row_latitude(y + 1 + pad, n),
