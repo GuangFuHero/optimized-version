@@ -34,7 +34,7 @@ export type ComponentKey =
 export interface SceneItem {
   id: string;
   component: ComponentKey;
-  /** [longitude, latitude]; an area's is the middle of its box, a cell's the cell's centre. */
+  /** [longitude, latitude]; an area's is the middle of its box. */
   position: LngLat;
   label?: string;
   tickets?: number;
