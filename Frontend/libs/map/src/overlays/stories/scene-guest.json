@@ -1,0 +1,480 @@
+{
+ "version": 1,
+ "view": {
+  "longitude": 121.4099,
+  "latitude": 23.6446,
+  "zoom": 13,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "style": "light",
+ "clusterAppearance": "gradient",
+ "guestView": true,
+ "h3Grid": true,
+ "items": [
+  {
+   "id": "g01",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 01",
+   "taskType": "medical",
+   "priority": "low"
+  },
+  {
+   "id": "g02",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 02",
+   "taskType": "hr",
+   "priority": "critical"
+  },
+  {
+   "id": "g03",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 03",
+   "priority": "medium"
+  },
+  {
+   "id": "g04",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 04",
+   "taskType": "rescue",
+   "priority": "high"
+  },
+  {
+   "id": "g05",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 05",
+   "taskType": "supply",
+   "priority": "low"
+  },
+  {
+   "id": "g06",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 06",
+   "taskType": "medical",
+   "priority": "critical"
+  },
+  {
+   "id": "g07",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 07",
+   "taskType": "hr",
+   "priority": "medium"
+  },
+  {
+   "id": "g08",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.41033872574867,
+    23.646991666980337
+   ],
+   "label": "任務單 08",
+   "priority": "high"
+  },
+  {
+   "id": "g09",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4188975229118,
+    23.64659667622893
+   ],
+   "label": "任務單 09",
+   "taskType": "rescue",
+   "priority": "critical"
+  },
+  {
+   "id": "g10",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4188975229118,
+    23.64659667622893
+   ],
+   "label": "任務單 10",
+   "taskType": "rescue",
+   "priority": "low"
+  },
+  {
+   "id": "g11",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4188975229118,
+    23.64659667622893
+   ],
+   "label": "任務單 11",
+   "taskType": "supply",
+   "priority": "critical"
+  },
+  {
+   "id": "g12",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4188975229118,
+    23.64659667622893
+   ],
+   "label": "任務單 12",
+   "taskType": "medical",
+   "priority": "medium"
+  },
+  {
+   "id": "g13",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4188975229118,
+    23.64659667622893
+   ],
+   "label": "任務單 13",
+   "taskType": "hr",
+   "priority": "high"
+  },
+  {
+   "id": "g14",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.39640175174173,
+    23.6407875082955
+   ],
+   "label": "任務單 14",
+   "priority": "low"
+  },
+  {
+   "id": "g15",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.40178065142779,
+    23.6473861522995
+   ],
+   "label": "任務單 15",
+   "taskType": "rescue",
+   "priority": "critical"
+  },
+  {
+   "id": "g16",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.40495927434175,
+    23.64039301455709
+   ],
+   "label": "任務單 16",
+   "taskType": "supply",
+   "priority": "medium"
+  },
+  {
+   "id": "g17",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.40495927434175,
+    23.64039301455709
+   ],
+   "label": "任務單 17",
+   "taskType": "medical",
+   "priority": "high"
+  },
+  {
+   "id": "g18",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.40495927434175,
+    23.64039301455709
+   ],
+   "label": "任務單 18",
+   "taskType": "hr",
+   "priority": "low"
+  },
+  {
+   "id": "g19",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.40495927434175,
+    23.64039301455709
+   ],
+   "label": "任務單 19",
+   "priority": "critical"
+  },
+  {
+   "id": "g20",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4220764882761,
+    23.639602511129294
+   ],
+   "label": "任務單 20",
+   "taskType": "rescue",
+   "priority": "medium"
+  },
+  {
+   "id": "g21",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4220764882761,
+    23.639602511129294
+   ],
+   "label": "任務單 21",
+   "taskType": "supply",
+   "priority": "high"
+  },
+  {
+   "id": "g22",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4220764882761,
+    23.639602511129294
+   ],
+   "label": "任務單 22",
+   "taskType": "medical",
+   "priority": "low"
+  },
+  {
+   "id": "g23",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4220764882761,
+    23.639602511129294
+   ],
+   "label": "任務單 23",
+   "taskType": "hr",
+   "priority": "critical"
+  },
+  {
+   "id": "g24",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.3932233002393,
+    23.64778013229236
+   ],
+   "label": "任務單 24",
+   "priority": "medium"
+  },
+  {
+   "id": "g25",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.3932233002393,
+    23.64778013229236
+   ],
+   "label": "任務單 25",
+   "taskType": "rescue",
+   "priority": "high"
+  },
+  {
+   "id": "g26",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.3932233002393,
+    23.64778013229236
+   ],
+   "label": "任務單 26",
+   "taskType": "supply",
+   "priority": "low"
+  },
+  {
+   "id": "g27",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.3932233002393,
+    23.64778013229236
+   ],
+   "label": "任務單 27",
+   "taskType": "medical",
+   "priority": "critical"
+  },
+  {
+   "id": "g28",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.3932233002393,
+    23.64778013229236
+   ],
+   "label": "任務單 28",
+   "taskType": "hr",
+   "priority": "medium"
+  },
+  {
+   "id": "g29",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 29",
+   "taskType": "supply",
+   "priority": "high"
+  },
+  {
+   "id": "g30",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 30",
+   "priority": "high"
+  },
+  {
+   "id": "g31",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 31",
+   "taskType": "rescue",
+   "priority": "low"
+  },
+  {
+   "id": "g32",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 32",
+   "taskType": "supply",
+   "priority": "critical"
+  },
+  {
+   "id": "g33",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 33",
+   "taskType": "medical",
+   "priority": "medium"
+  },
+  {
+   "id": "g34",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 34",
+   "taskType": "hr",
+   "priority": "high"
+  },
+  {
+   "id": "g35",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4413987977348,
+    23.65240350338317
+   ],
+   "label": "任務單 35",
+   "priority": "low"
+  },
+  {
+   "id": "g36",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.37391148913873,
+    23.634976003695286
+   ],
+   "label": "任務單 36",
+   "taskType": "rescue",
+   "priority": "critical"
+  },
+  {
+   "id": "g37",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.37391148913873,
+    23.634976003695286
+   ],
+   "label": "任務單 37",
+   "taskType": "supply",
+   "priority": "medium"
+  },
+  {
+   "id": "g38",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.37391148913873,
+    23.634976003695286
+   ],
+   "label": "任務單 38",
+   "taskType": "medical",
+   "priority": "high"
+  },
+  {
+   "id": "g39",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.37391148913873,
+    23.634976003695286
+   ],
+   "label": "任務單 39",
+   "taskType": "hr",
+   "priority": "low"
+  },
+  {
+   "id": "g40",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.47785305941234,
+    23.66440812350732
+   ],
+   "label": "任務單 40",
+   "priority": "critical"
+  },
+  {
+   "id": "g41",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.48323744649021,
+    23.6710054134472
+   ],
+   "label": "任務單 41",
+   "taskType": "rescue",
+   "priority": "medium"
+  },
+  {
+   "id": "g42",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.47785305941234,
+    23.66440812350732
+   ],
+   "label": "任務單 42",
+   "taskType": "supply",
+   "priority": "high"
+  },
+  {
+   "id": "st1",
+   "component": "teardrop-station",
+   "stationType": "shelter",
+   "label": "光復國小收容所",
+   "position": [
+    121.411077,
+    23.643877
+   ]
+  }
+ ]
+}
