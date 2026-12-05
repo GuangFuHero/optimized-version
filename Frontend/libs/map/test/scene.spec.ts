@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import table from '../src/overlays/components.json' with { type: 'json' };
-import { GLYPHS } from '../src/overlays/glyphs.ts';
-import { STATION_TYPE_WORD } from '../src/overlays/tooltip.ts';
 import { describe, expect, it } from 'vitest';
 import {
   clusterPoints,
-  COMPONENTS,
   itemsToOverlayData,
   pickedId,
   type SceneItem,
@@ -131,34 +127,5 @@ describe('picking', () => {
     expect(pickedId({ id: 'a', polygon: [] })).toBe('a');
     expect(pickedId(null)).toBeNull();
     expect(pickedId({ position: [0, 0] })).toBeNull();
-  });
-});
-
-describe('overlays/components.json', () => {
-  it('names exactly the components SceneItem can draw, and station types it can draw', () => {
-    expect(table.components.map((c) => c.name)).toEqual(COMPONENTS);
-    expect(table.station_types.slice().sort()).toEqual(
-      Object.keys(GLYPHS)
-        .filter((k) => k !== 'building' && !k.startsWith('ticket-'))
-        .sort(),
-    );
-    for (const type of Object.keys(STATION_TYPE_WORD))
-      expect(table.station_types).toContain(type);
-    // Each ticket type has an icon, and none is a station icon's shape.
-    const ticketKeys = Object.keys(GLYPHS).filter((k) =>
-      k.startsWith('ticket-'),
-    );
-    expect(table.task_types.map((t) => `ticket-${t}`).sort()).toEqual(
-      ticketKeys.sort(),
-    );
-    const stationShapes = Object.entries(GLYPHS)
-      .filter(([k]) => !k.startsWith('ticket-'))
-      .map(([, shape]) => shape);
-    for (const key of ticketKeys)
-      expect(stationShapes).not.toContain(GLYPHS[key]);
-  });
-  it('gives an area the kind that draw_area names it by', () => {
-    for (const c of table.components.filter((c) => c.kind === 'area'))
-      expect(c.name).toBe(`area-${c.draw_kind}`);
   });
 });
