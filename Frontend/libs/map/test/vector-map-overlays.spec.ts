@@ -26,10 +26,11 @@ const layersOn = (basemap: Basemap) => {
 
 const ticketDrops = (basemap: Basemap) =>
   decodeURIComponent(
-    layersOn(basemap)
-      .find((layer) => layer.id === 'overlay-teardrops')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ?.props.data.map((d: any) => d.sprite.url)
+    (
+      layersOn(basemap).find((layer) => layer.id === 'overlay-teardrops')?.props
+        .data as { sprite: { url: string } }[]
+    )
+      .map((d) => d.sprite.url)
       .join(' '),
   );
 

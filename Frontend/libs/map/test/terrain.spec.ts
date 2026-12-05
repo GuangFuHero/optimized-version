@@ -78,10 +78,10 @@ describe('terrainZRange', () => {
 });
 
 describe('createTerrainLayers', () => {
-  const [terrain, basemap] = createTerrainLayers({ id: 'basemap' }, 1) as [
-    TerrainLayer,
-    TerrainBasemapLayer,
-  ];
+  const [terrain, basemap] = createTerrainLayers(
+    { id: 'basemap' },
+    1,
+  ) as unknown as [TerrainLayer, TerrainBasemapLayer];
 
   it('reads the elevation tiles from the backend', () => {
     expect(terrain).toBeInstanceOf(TerrainLayer);
@@ -94,7 +94,7 @@ describe('createTerrainLayers', () => {
   });
   it('drapes the basemap on it under an id of its own, with the heights tile selection must expect', () => {
     expect(basemap).toBeInstanceOf(TerrainBasemapLayer);
-    expect(basemap.props.id).toBe('basemap-terrain');
+    expect((basemap as unknown as { id: string }).id).toBe('basemap-terrain');
     expect(basemap.props.zRange).toEqual([0, 3952]);
   });
 });
