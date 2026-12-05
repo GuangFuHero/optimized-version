@@ -74,13 +74,6 @@
     },
     "anchorY": 36
   },
-  "draftPoint": {
-    "size": 44,
-    "halo": "#FFFFFF",
-    "ringRadius": 13,
-    "strokeWidth": 2,
-    "haloWidth": 4
-  },
   "cluster": {
     "ringWidth": 2,
     "ringColor": "#FFFFFF",
@@ -163,59 +156,6 @@
       "width": 0,
       "color": "#FFFFFF",
       "alpha": 0.7
-    }
-  },
-  "cell": {
-    "urgent": {
-      "fill": "#D32F2F",
-      "edge": "#B71C1C"
-    },
-    "fillAlpha": 0.28,
-    "edgeWidth": 2,
-    "selected": {
-      "fillAlpha": 0.4,
-      "edgeWidth": 4,
-      "textScale": 1.12
-    },
-    "text": {
-      "color": "#0F172A",
-      "countSize": 25,
-      "unitSize": 16,
-      "weight": 800,
-      "unit": "求助"
-    },
-    "grid": {
-      "color": "#475569",
-      "alpha": 0.55,
-      "width": 1
-    }
-  },
-  "areaEdit": {
-    "stroke": "#0F172A",
-    "invalid": "#D32F2F",
-    "width": 2.5,
-    "dash": [
-      6,
-      6
-    ],
-    "fillAlpha": 0.18,
-    "vertex": {
-      "radius": 6,
-      "width": 3,
-      "fill": "#FFFFFF"
-    },
-    "corner": {
-      "size": 16,
-      "border": 3,
-      "fill": "#FFFFFF"
-    },
-    "midpoint": {
-      "size": 14,
-      "border": 1.5,
-      "color": "#64748B",
-      "fill": "#FFFFFF",
-      "glyph": "+",
-      "glyphSize": 11
     }
   },
   "glow": {
