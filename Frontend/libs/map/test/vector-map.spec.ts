@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { TerrainLayer } from '@deck.gl/geo-layers';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { BasemapLayer } from '@tangram.gl/basemap-layers';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { drawnSources } from '../src/attribution.ts';
+import { TerrainBasemapLayer } from '../src/terrain.ts';
+import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
+
+type DeckProps = {
+  layers: { id: string; props: Record<string, unknown> }[];
+  viewState: { maxPitch?: number; pitch?: number; position?: number[] };
+  _pickable?: boolean;
+};
+const deck: { props?: DeckProps } = {};
+// deck.gl needs WebGL, so the component is shown with a stand-in that only keeps what it was given.
+vi.mock('@deck.gl/react', () => ({
+  default: (props: DeckProps) => {
+    deck.props = props;
+    return null;
+  },
+}));
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+let container: HTMLElement | undefined;
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+});
+
+async function show(props: Partial<VectorMapProps> = {}) {
+  container = document.createElement('div');
+  root = createRoot(container);
+  const element = createElement(VectorMap, {
+    basemap: 'light',
+    creditsHref: '#',
+    initialViewState: { longitude: 121.4099, latitude: 23.6446, zoom: 14 },
+    ...props,
+  });
+  await act(async () => root?.render(element));
+}
+
+describe('VectorMap with 3D off', () => {
+  it('draws one flat basemap, with no building layers, and no tilt', async () => {
+    await show();
+    const layers = deck.props?.layers ?? [];
+    expect(layers).toHaveLength(1);
+    expect(layers[0]).toBeInstanceOf(BasemapLayer);
+    expect(layers[0]).not.toBeInstanceOf(TerrainBasemapLayer);
+    expect(
+      drawnSources(layers[0].props.style as StyleSpecification),
+    ).not.toContain('buildings');
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(deck.props?._pickable).toBe(true);
+  });
+});
+
+describe('VectorMap with 3D on', () => {
+  it('draws the terrain and the basemap on it, with the buildings, a tilt of up to 60 and the buildings drawn', async () => {
+    await show({ threeD: true });
+    const layers = deck.props?.layers ?? [];
+    expect(layers[0]).toBeInstanceOf(TerrainLayer);
+    expect(layers[0].props.elevationData).toBe(
+      '/api/v1/map/tile/terrain/dem/{z}/{x}/{y}',
+    );
+    expect(layers[1]).toBeInstanceOf(TerrainBasemapLayer);
+    expect(drawnSources(layers[1].props.style as StyleSpecification)).toContain(
+      'buildings',
+    );
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    expect(deck.props?.viewState.pitch).toBeUndefined();
+    expect(deck.props?._pickable).toBe(false);
+  });
+});
