@@ -26,7 +26,7 @@ import {
 } from './overlays/scene.ts';
 import { useGlowPhase } from './overlays/useGlowPhase.ts';
 import { useTooltip } from './overlays/useTooltip.tsx';
-import { fetchWithSprites } from './sprites.ts';
+import { fetchWithTiles } from './tile-cache.ts';
 import {
   type Basemap,
   basemapStyles,
@@ -195,10 +195,10 @@ export function VectorMap({
 
   // Relative tile and sprite URLs in the styles resolve against the page's origin.
   const loadOptions = useMemo(
-    () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithSprites }),
+    () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
     [],
   );
-  // The layer keeps its id across basemaps, so switching changes only the style and the tiles already loaded stay.
+  // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
   const built = useMemo<Layer[]>(() => {
     if (!fontFamily) return [];
     const basemapProps = {
