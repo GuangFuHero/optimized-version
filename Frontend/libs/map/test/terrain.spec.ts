@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 import { TerrainLayer } from '@deck.gl/geo-layers';
+import { fetchWithTiles } from '../src/tile-cache.ts';
 import {
   createTerrainLayers,
   TerrainBasemapLayer,
@@ -87,6 +88,9 @@ describe('createTerrainLayers', () => {
     expect(terrain.props.elevationData).toBe(
       '/api/v1/map/tile/terrain/dem/{z}/{x}/{y}',
     );
+  });
+  it('loads the elevation tiles through the tile memory', () => {
+    expect(terrain.props.loadOptions?.fetch).toBe(fetchWithTiles);
   });
   it('drapes the basemap on it under an id of its own, with the heights tile selection must expect', () => {
     expect(basemap).toBeInstanceOf(TerrainBasemapLayer);

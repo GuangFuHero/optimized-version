@@ -3,6 +3,7 @@ import { _TerrainExtension as TerrainExtension } from '@deck.gl/extensions';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { DEM_MAX_ZOOM, elevationDecoder, MAX_ELEVATION } from './elevation.ts';
+import { fetchWithTiles } from './tile-cache.ts';
 
 type Cloneable = {
   props: { extensions?: unknown[] };
@@ -90,6 +91,8 @@ export class TerrainBasemapLayer extends (BasemapLayer as unknown as new (
 
 // How far a triangle of the terrain mesh may stray from the elevation data, in meters.
 const MESH_MAX_ERROR = 1;
+// The elevation tiles come from the same memory as the basemap's, so a style switch does not load them again.
+const LOAD_OPTIONS = { fetch: fetchWithTiles };
 
 /**
  * The elevation mesh, and the basemap draped on it. The basemap gets its own id: tangram reuses
@@ -109,6 +112,7 @@ export function createTerrainLayers(
       maxZoom: DEM_MAX_ZOOM,
       meshMaxError: MESH_MAX_ERROR,
       elevationDecoder: elevationDecoder(exaggeration),
+      loadOptions: LOAD_OPTIONS,
       operation: 'terrain+draw',
       // Under deck.gl's default lights flat ground gets ambient + diffuse × 0.58 = 1, so it keeps the flat map's colors while slopes turn lighter or darker.
       material: {
