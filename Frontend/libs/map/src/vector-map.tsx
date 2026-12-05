@@ -74,6 +74,8 @@ export interface VectorMapProps {
   clusterAppearance?: 'gradient' | 'solid';
   /** Draws the terrain and the 3D buildings, and lets the map be tilted; off by default. */
   threeD?: boolean;
+  /** The tickets are a guest's, placed at their cell's centre by the backend: a cell's stack is never split. */
+  guestView?: boolean;
 }
 
 type View = VectorMapProps['initialViewState'] & {
@@ -92,6 +94,7 @@ export function VectorMap({
   onSelect,
   clusterAppearance = 'gradient',
   threeD = false,
+  guestView = false,
 }: VectorMapProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
@@ -167,12 +170,20 @@ export function VectorMap({
             selectedId,
             zoom: viewState.zoom,
             clusterAppearance,
+            guestView,
             style: overlayStyle,
           })
         : null,
     // The clusters change only when the zoom crosses a whole number.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, selectedId, clusterZoom, clusterAppearance, overlayStyle],
+    [
+      items,
+      selectedId,
+      clusterZoom,
+      clusterAppearance,
+      guestView,
+      overlayStyle,
+    ],
   );
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({

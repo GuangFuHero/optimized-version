@@ -169,27 +169,35 @@ export function itemsToOverlayData(
     selectedId?: string | null;
     zoom: number;
     clusterAppearance?: 'gradient' | 'solid';
+    /** The tickets are a guest's: already at their cell's centre, so a stack of them is never split. */
+    guestView?: boolean;
     invalidId?: string | null;
     style?: OverlayStyle;
   },
 ): OverlayData {
   const { selectedId, zoom } = options;
   const picked = (i: SceneItem) => i.id === selectedId;
-  // The picked teardrop leaves its cluster, as in the app.
+  // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
+  const apart = (i: SceneItem) =>
+    picked(i) && !(options.guestView && isTicket(i));
   const { clusters, single } = clusterPoints(
-    items.filter((i) => !picked(i)),
+    items.filter((i) => !apart(i)),
     zoom,
     options.clusterAppearance,
   );
   const points = [
     ...single,
-    ...items.filter((i) => clusterKind(i) && picked(i)),
+    ...items.filter((i) => clusterKind(i) && apart(i)),
     ...items.filter((i) => i.component === 'teardrop-building'),
   ];
   return {
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
-    clusters: separateClusters(clusters, zoom, (c) =>
-      clusterDiameter(c, options.style ?? BUNDLED_STYLE),
+    // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
+    clusters: separateClusters(
+      clusters,
+      zoom,
+      (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE),
+      options.guestView ? 'ticket' : undefined,
     ),
     teardrops: points.map(
       (i): TeardropItem => ({
