@@ -8,6 +8,7 @@
     "types": [],
     "strict": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "declaration": true,
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
