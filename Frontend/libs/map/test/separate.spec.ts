@@ -145,4 +145,35 @@ describe('the push-apart of ticket and station clusters', () => {
       expect(clearance(out, zoom), `zoom ${zoom}`).toBeGreaterThanOrEqual(0);
     }
   });
+
+  it("keeps a guest's ticket stack at its cell's centre when a station cluster is on it", () => {
+    // The centre of a cell, where the backend puts a guest's tickets.
+    const centre: [number, number] = [121.41033872574867, 23.646991666980337];
+    const tickets: SceneItem[] = [0, 1, 2].map((i) => ({
+      id: `t${i}`,
+      component: 'teardrop-ticket-urgent',
+      position: centre,
+    }));
+    const stations: SceneItem[] = [0, 1].map((i) => ({
+      id: `s${i}`,
+      component: 'teardrop-station',
+      position: [centre[0] + i * 0.00001, centre[1]],
+    }));
+    const all = [...tickets, ...stations];
+    const guest = itemsToOverlayData(all, {
+      zoom: 16,
+      guestView: true,
+      style: BUNDLED_STYLE,
+    });
+    const stack = found(guest.clusters?.find((c) => c.kind === 'ticket'));
+    // (A cluster's position is supercluster's own, which differs from the cell centre only in the seventh decimal.)
+    expect(stack.position[0]).toBeCloseTo(centre[0], 5);
+    expect(stack.position[1]).toBeCloseTo(centre[1], 5);
+    expect(clearance(found(guest.clusters), 16)).toBeGreaterThanOrEqual(0);
+    // Out of the guest view the same clusters are both pushed.
+    const app = itemsToOverlayData(all, { zoom: 16, style: BUNDLED_STYLE });
+    expect(
+      found(app.clusters?.find((c) => c.kind === 'ticket')).position[0],
+    ).not.toBeCloseTo(stack.position[0], 5);
+  });
 });
