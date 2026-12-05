@@ -109,3 +109,39 @@ describe('VectorMap tile requests', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('VectorMap credits', () => {
+  const stubCredit = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/v1/map/attribution/satellite'
+          ? Response.json({ attribution_text: '© 內政部國土測繪中心' })
+          : new Response(null, { status: 404 }),
+      ),
+    );
+  const flush = () => act(async () => undefined);
+
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave', async () => {
+    stubCredit();
+    await show({ basemap: 'satellite', creditsHref: '/sources' });
+    await flush();
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
+    );
+    expect(container?.querySelector('a')?.getAttribute('href')).toBe(
+      '/sources',
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('has no photo credit on the light basemap', async () => {
+    stubCredit();
+    await show({ basemap: 'light', creditsHref: '/sources' });
+    await flush();
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · 資料來源',
+    );
+    vi.unstubAllGlobals();
+  });
+});

@@ -7,11 +7,7 @@ const GAP = 4;
 const MAX_PASSES = 200;
 
 /**
- * Moves cluster discs of different kinds apart on the screen where they would overlap, so that a ticket cluster and a station cluster are both visible. Done in pixels at the
- * whole zoom the clusters were made at (the discs keep their size in pixels at any zoom, and the world only grows as the zoom rises, so a pair apart at this zoom stays apart at every
- * higher one up to the next whole zoom): each overlapping pair moves half the overlap away from each other along the line between the discs (a tie goes left for tickets and right for
- * stations), over and over until nothing overlaps, since a push can bring a disc against another. A disc that overlaps nothing keeps its place exactly. Discs of the `fixed`
- * kind never move: the other kind takes the whole push (the guest view, where a ticket's disc is at its H3 cell's centre).
+ * Pushes overlapping ticket and station discs apart in pixels, half the overlap each, until nothing overlaps. Discs of the `fixed` kind never move, so the other kind takes the whole push.
  */
 export function separateClusters(
   clusters: ClusterItem[],

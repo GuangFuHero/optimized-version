@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 type LngLat = [number, number];
 
-/**
- * How many pixels the longer side of a fade image has (enough that the fade looks smooth when drawn larger with linear filtering), the fewest the shorter side may have (so that
- * a long thin area still fades in a gradient across its width, not a step), and the most the longer side may have (the cost is the pixels times the outline's edges).
- */
+/** The longer side of a fade image has `FADE_SIZE` pixels, at most `MAX_LONG`; the shorter has at least `MIN_SHORT`, so a thin area still fades across its width. */
 const FADE_SIZE = 96;
 const MIN_SHORT = 24;
 const MAX_LONG = 768;
@@ -56,10 +53,7 @@ function inside(x: number, y: number, ring: LngLat[]) {
 }
 
 /**
- * The fill of an area that is whole at the outline and fades to nothing between `start` and `end` of the way to the deepest point inside it (`fadeValue`): for each pixel of a picture over the area, how far it is inside the
- * outline, as a share of the deepest distance anywhere inside. The deepest point is where the biggest circle that fits in the area is centred, so a long thin area fades across its
- * width and an L-shaped one along both of its arms, not to a single middle point. Distances are measured on the ground (longitude is scaled by the cosine of the latitude), and the
- * outline's pixels are partly covered, which keeps its edge smooth. A picture this small drawn bigger with linear filtering shows no steps; a thin area gets at least `MIN_SHORT` pixels across.
+ * The fill of an area as a small picture: whole at the outline, fading between `start` and `end` of the way to the deepest point inside (`fadeValue`). Depth is measured on the ground from the outline, so a thin area fades across its width.
  */
 export function fadeField(
   polygon: LngLat[],
