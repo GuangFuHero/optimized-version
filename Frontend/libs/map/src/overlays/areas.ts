@@ -20,8 +20,6 @@ export interface AreaItem {
   highlighted?: boolean;
   /** The others while one is picked: faded. */
   dimmed?: boolean;
-  /** The outline crosses itself (while being edited): drawn red. */
-  invalid?: boolean;
 }
 
 /** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
@@ -63,13 +61,11 @@ function fadeImage(
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
 const PICK_ALPHA = 1 / 255;
 
-/** An area has a boundary line only while it is picked (or crosses itself, being edited); the dark and satellite maps may add a thin one that is always there (`area.restEdge`; width 0 is off). A 標示區 only an admin sees keeps its dashed one always. Fills, stripes and labels are always there. */
-export const showsEdge = (i: AreaItem) =>
-  !!(i.highlighted || i.hidden || i.invalid);
+/** An area has a boundary line only while it is picked; a hidden 標示區 keeps its dashed one always. The dark and satellite maps may add a thin line to every area (`area.restEdge`). */
+export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden);
 
 /**
- * 危險區 (orange and white stripes: a hatch pattern deck.gl draws in the shader, kept 16 px wide at any zoom), 責任區 and 標示區 (a tinted fill that is whole at the outline and
- * fades from `area.*.fadeStart` to nothing at `area.*.fadeEnd` of the way to the deepest point inside, and an edge), with the label of each.
+ * 危險區 is drawn as stripes by a deck.gl hatch pattern; 責任區 and 標示區 as a tinted fill that fades toward the middle, with an edge. Each has its label.
  */
 export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const a = style.area;
@@ -110,9 +106,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       getLineColor: (i) => {
         const z = zoneStyle(i);
         if (!showsEdge(i)) return rgba(a.restEdge.color, a.restEdge.alpha);
-        return i.invalid
-          ? rgba(style.areaEdit.invalid)
-          : rgba(zoneColor(i), i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
+        return rgba(zoneColor(i), i.dimmed ? z.dimmedEdgeAlpha : z.edgeAlpha);
       },
       getLineWidth: (i) =>
         !showsEdge(i)
@@ -140,10 +134,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
           style.tokens.area.hazardStripe,
           i.dimmed ? a.hazard.dimmedAlpha : a.hazard.fillAlpha,
         ),
-      getLineColor: (i) =>
-        i.invalid
-          ? rgba(style.areaEdit.invalid)
-          : rgba(style.tokens.area.hazardEdge, a.hazard.edgeAlpha),
+      getLineColor: rgba(style.tokens.area.hazardEdge, a.hazard.edgeAlpha),
       getLineWidth: (i) =>
         !showsEdge(i)
           ? 0

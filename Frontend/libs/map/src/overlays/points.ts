@@ -79,8 +79,7 @@ const showsBadge = (item: TeardropItem, style: OverlayStyle) =>
 const MIDDLE = BOX / 2;
 
 /**
- * The count badge of a building, as its width and the sprite point of its middle: centred over the square (whatever the count's width) when `teardrop.badge.offsetX` is 0, moved by the offsets
- * (right and down), and held where the whole badge, line included, stays inside the sprite's room. The drawing and the reach both read it, so they agree past that limit.
+ * The count badge of a building: its width and the sprite point of its middle. It is centred over the square, moved by `teardrop.badge`'s offsets, and kept inside the sprite.
  */
 function badgeBox(item: TeardropItem, style: OverlayStyle, half: number) {
   const b = style.teardrop.badge;

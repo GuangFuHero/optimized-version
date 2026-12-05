@@ -40,9 +40,7 @@ function lay(base: unknown, over: unknown): unknown {
 export const BASEMAPS = ['light', 'dark', 'satellite'] as const;
 export type Basemap = (typeof BASEMAPS)[number];
 
-/**
- * Which basemap is showing, from the names given: a style's key ("dark", "satellite") and its own name ("map-lab dark"). Either one saying dark or satellite counts. Any other basemap is light.
- */
+/** Which basemap is showing, from a style's key or name: dark or satellite if either says so, else light. */
 export function basemapOf(...names: (string | null | undefined)[]): Basemap {
   const all = names.join(' ');
   return /\bdark\b/i.test(all)

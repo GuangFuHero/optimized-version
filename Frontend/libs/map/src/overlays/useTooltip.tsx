@@ -14,8 +14,7 @@ const isTouch = (event: unknown) => {
 };
 
 /**
- * The tooltip of the overlays. Hovering shows the tooltip of what is under the pointer. A tap (a touch on a touch screen) shows the tooltip of what it hits, and a tap elsewhere closes it; hovering does nothing for a touch. The tooltip is kept as the item it is for and
- * looked up in the current `data` on every render, so it follows the item when it moves and goes when the item is gone.
+ * The tooltip of the overlays: hovering shows the one under the pointer, and a tap shows the one it hits and a tap elsewhere closes it. It is looked up in the current `data` on every render, so it follows its item and goes when the item is gone.
  */
 export function useTooltip({
   data,
