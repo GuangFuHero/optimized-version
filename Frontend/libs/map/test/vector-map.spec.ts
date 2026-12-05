@@ -79,3 +79,33 @@ describe('VectorMap with 3D on', () => {
     expect(deck.props?._pickable).toBe(false);
   });
 });
+
+describe('VectorMap tile requests', () => {
+  it('does not fetch the visible tiles again when the basemap or the contours switch', async () => {
+    const tiles = [0, 1, 2].map(
+      (n) => `http://localhost/api/v1/map/tile/vector/basemap/14/${n}/0`,
+    );
+    const tileFetch = vi.fn(async () => new Response(new Uint8Array([1])));
+    vi.stubGlobal('fetch', tileFetch);
+    const render = async (props: Partial<VectorMapProps>) => {
+      await show(props);
+      const { fetch } = deck.props?.layers[0].props.loadOptions as {
+        fetch: typeof globalThis.fetch;
+      };
+      await Promise.all(tiles.map((tile) => fetch(tile)));
+    };
+    await render({ basemap: 'light' });
+    expect(tileFetch).toHaveBeenCalledTimes(tiles.length);
+    for (const props of [
+      { basemap: 'dark' },
+      { basemap: 'light' },
+      { basemap: 'light', contours: false },
+      { basemap: 'light', contours: true },
+    ] as const) {
+      await act(async () => root?.unmount());
+      await render(props);
+    }
+    expect(tileFetch).toHaveBeenCalledTimes(tiles.length);
+    vi.unstubAllGlobals();
+  });
+});
