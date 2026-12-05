@@ -32,6 +32,7 @@ from app.services import contour_tiles, county_tiles
 from app.services.tile_proxy import (
     NON_STRICT_SSL,
     SOURCE_REGISTRY,
+    SourceConfig,
     resolve_tile_date,
     upstream_headers,
 )
@@ -404,6 +405,25 @@ def _in_taiwan(z: int, x: int, y: int) -> bool:
     return any(west < e and east > w and south < t and north > s for w, s, e, t in TAIWAN_BOXES)
 
 
+# The source-free satellite route serves NLSC's plain photo layer: the map draws its own roads and labels.
+NLSC_PHOTO = SourceConfig(
+    url_template="https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}",
+    image_format="image/jpeg",
+    strict_x509=False,
+)
+# Outside its coverage NLSC answers with one of these two flat dark-blue pictures.
+NLSC_BLANK_PHOTOS = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
+
+
+def _is_blank_photo(response: httpx.Response) -> bool:
+    """Whether NLSC's 200 answer is no picture: an empty body, a non-image type or a blank photo."""
+    return (
+        not response.content
+        or not response.headers.get("content-type", "").startswith("image/")
+        or hashlib.md5(response.content, usedforsecurity=False).hexdigest() in NLSC_BLANK_PHOTOS
+    )
+
+
 async def _satellite_response(name: str, config, url: str, headers: dict[str, str]) -> httpx.Response | None:
     """Upstream's answer for a satellite tile, or None when the request fails."""
     verify = True if config.strict_x509 else NON_STRICT_SSL
@@ -420,15 +440,17 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     An expired tile is asked for again with its validators and kept if upstream fails.
     """
     name = settings.SATELLITE_SOURCE
-    config = SOURCE_REGISTRY[("satellite", name)]
+    config = NLSC_PHOTO if name == "nlsc" else SOURCE_REGISTRY[("satellite", name)]
     _check_tile_range(z, x, y, config.max_zoom)
     if not _in_taiwan(z, x, y):
         return b"", None
-    version = await resolve_tile_date(redis, name, config.dates_url) if config.dates_url else "PHOTO_MIX"
+    version = "PHOTO2" if name == "nlsc" else await resolve_tile_date(redis, name, config.dates_url)
     if version is None:
         return b"", None
     key = f"tile:{name}:{version}:{z}/{x}/{y}"
     record = await _try(redis.hgetall(key), {})
+    if record.get(b"sha") == b"" and time.time() < float(record.get(b"expires", b"0")):
+        return b"", None
     copy = await _try(redis.get(b"blob:" + record[b"sha"])) if record.get(b"sha") else None
     content_type = record.get(b"content_type", b"").decode() or config.image_format
     if copy is not None and time.time() < float(record.get(b"expires", b"0")):
@@ -457,6 +479,9 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     if response.status_code == 304:
         await _try(redis.hset(key, mapping={**expires, **validators}))
         return copy, content_type
+    if name == "nlsc" and _is_blank_photo(response):
+        await _store(redis, name, version, z, x, y, b"", expires)
+        return b"", None
     content_type = response.headers.get("content-type", config.image_format)
     await _store(
         redis,
