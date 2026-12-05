@@ -63,11 +63,7 @@ const withoutDashesCache = new WeakMap<
 >();
 
 /**
- * `style` with every `line-dasharray` removed, so dashed lines draw solid. deck.gl's PathLayer keeps
- * dashed lines' dash offsets in step with the camera, and while terrain is on the screen pass and the
- * terrain texture pass use different cameras: each pass undoes the other's update and asks for a redraw,
- * so the whole draped basemap is drawn again every frame, even with the view at rest.
- * The same object comes back for the same style, so deck.gl does not see a new style on every call.
+ * `style` with every `line-dasharray` removed, so dashed lines draw solid; deck.gl redraws dashed draped lines every frame. The same object comes back for the same style.
  */
 export function withoutDashes(style: StyleSpecification): StyleSpecification {
   let stripped = withoutDashesCache.get(style);

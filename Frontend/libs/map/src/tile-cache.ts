@@ -43,8 +43,7 @@ function until<T>(promise: Promise<T>, signal?: AbortSignal | null) {
 }
 
 /**
- * A `fetch` that answers tile URLs from memory when they were loaded before (so a basemap or contours switch does not download the visible tiles again), shares one request between
- * callers asking for the same tile, and passes every other URL on to `fetchWithSprites`. Only a successful response is kept; a caller that aborts stops waiting, but the request goes on.
+ * A `fetch` that answers tile URLs from memory once loaded and shares one request per tile; other URLs go to `fetchWithSprites`. Only a successful response is kept, and a caller that aborts stops waiting while the request goes on.
  */
 export async function fetchWithTiles(
   input: string | URL | Request,
