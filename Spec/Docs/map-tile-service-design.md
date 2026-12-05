@@ -53,7 +53,7 @@ All endpoints are **public** (no JWT required). The last two do not name a sourc
 - `z` outside 0–19 → HTTP 400
 - `z` above the source's deepest zoom (`vector`/`terrain` sources, and `nasa_gibs` on the source-free satellite route) → HTTP 400
 - `x` or `y` outside the grid of `z` (`vector`/`terrain` sources and the source-free satellite route) → HTTP 400
-- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, and a source-free satellite tile outside Taiwan → HTTP 204 with no body
+- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, and a source-free satellite tile outside Taiwan or an NLSC placeholder photo → HTTP 204 with no body
 
 ---
 
