@@ -17,6 +17,7 @@ import { VectorMap } from '@rescue-frontend/map';
   onSelect={setSelectedId} // the clicked item's id, or null
   clusterAppearance="gradient" // or 'solid', the admin's flat disc
   threeD // draws the terrain and 3D buildings and allows tilting; off by default
+  guestView // the tickets are a guest's, already at their cell's centre; off by default
 />;
 ```
 
