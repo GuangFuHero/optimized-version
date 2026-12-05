@@ -86,7 +86,7 @@ ui -> data-access (generated types only)
 
 ### `libs/map`
 
-共用的向量地圖元件（deck.gl 與 tangram.gl）放在這裡，標籤是 `type:map`，只可依賴 `libs/ui`。目前還沒有頁面使用它。
+共用的向量地圖元件（deck.gl 與 tangram.gl）放在這裡，標籤是 `type:map`，只可依賴 `libs/ui`。
 
 ### `libs/data-access`
 
