@@ -102,3 +102,11 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["GitHub, Inc.", "2026 Wan Guard 島嶼守望 contributors"]
 SPDX-License-Identifier = "MIT"
+
+# Third party: the map's sprite sheets, derived from the MIT-licensed tangrams/icons by way of
+# Protomaps' basemaps-assets.
+[[annotations]]
+path = "Frontend/libs/map/src/sprites/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2017 Mapzen", "Protomaps (basemaps-assets)"]
+SPDX-License-Identifier = "MIT"
