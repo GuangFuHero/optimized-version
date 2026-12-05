@@ -2,11 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { credits, drawnSources } from '../src/attribution.ts';
-import {
-  basemapStyles,
-  withoutBuildings,
-  withoutContours,
-} from '../src/styles.ts';
+import { basemapStyles, withoutSource } from '../src/styles.ts';
 
 const style = (layers: object[]) =>
   ({ version: 8, sources: {}, layers }) as never;
@@ -41,8 +37,16 @@ describe('credits', () => {
   });
 
   it('keeps the elevation credits without contours, because the shaded relief still draws from the same data', () => {
-    expect(credits(withoutContours(basemapStyles.light))).toEqual(
+    expect(credits(withoutSource(basemapStyles.light, 'contours'))).toEqual(
       credits(basemapStyles.light),
+    );
+  });
+
+  it('names the elevation credits with 3D on, because the terrain draws the elevation data', () => {
+    const noContours = withoutSource(basemapStyles.satellite, 'contours');
+    expect(credits(noContours)).not.toContain('Mapterhorn');
+    expect(credits(noContours, undefined, true)).toEqual(
+      expect.arrayContaining(['Mapterhorn', 'Copernicus']),
     );
   });
 
@@ -82,8 +86,8 @@ describe('credits', () => {
       { id: 'b', type: 'fill-extrusion', source: 'buildings' },
     ]);
     expect(credits(buildingsOnly)).toEqual(['Overture']);
-    expect(credits(withoutBuildings(buildingsOnly))).toEqual([]);
-    expect(credits(withoutBuildings(basemapStyles.light))).toContain(
+    expect(credits(withoutSource(buildingsOnly, 'buildings'))).toEqual([]);
+    expect(credits(withoutSource(basemapStyles.light, 'buildings'))).toContain(
       'Overture',
     );
   });
