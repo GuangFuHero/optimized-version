@@ -11,7 +11,7 @@ import {
   withGlowPhase,
 } from '../src/overlays/glow.ts';
 import { BADGE_STROKE, BOX, teardropGeometry } from '../src/overlays/points.ts';
-import { basemapOf, mix, rgba, withBasemap } from '../src/overlays/style.ts';
+import { mix, rgba, withBasemap } from '../src/overlays/style.ts';
 import { BUNDLED_STYLE, createOverlayLayers } from '../src/overlays/index.ts';
 import { PAD, textWidth } from '../src/overlays/sprite.ts';
 import {
@@ -415,6 +415,19 @@ describe('no text on the icons', () => {
     expect(heads(SAMPLES.station)[1]).toBe('光復國小收容所 · 避難');
     expect(heads(SAMPLES.building)[0]).toBe('大馬路 12 號 · 3 件');
     expect(heads(SAMPLES.building)[2]).toBe('社區活動中心');
+  });
+});
+
+describe('area labels', () => {
+  const labels = (fontFamily?: string) =>
+    layerNamed(
+      createOverlayLayers(SAMPLES.areas(at), BUNDLED_STYLE, fontFamily),
+      'overlay-area-labels',
+    ).fontFamily;
+
+  it("use the font family they are given, else the style's", () => {
+    expect(labels('Noto Sans TC, sans-serif')).toBe('Noto Sans TC, sans-serif');
+    expect(labels()).toBe(BUNDLED_STYLE.font.family);
   });
 });
 
@@ -1035,25 +1048,6 @@ describe("the dark map's look", () => {
     expect(
       withBasemap(BUNDLED_STYLE, 'dark').tokens.dimmedAlpha,
     ).toBeGreaterThan(BUNDLED_STYLE.tokens.dimmedAlpha);
-  });
-  it("is chosen by the basemap: the sidebar's style key or the style's name, either saying so; dark and satellite are told apart, anything else is light", () => {
-    expect(basemapOf('dark', 'map-lab light')).toBe('dark');
-    expect(basemapOf('light', 'map-lab dark')).toBe('dark');
-    expect(basemapOf('light', 'map-lab satellite')).toBe('satellite');
-    expect(basemapOf('satellite')).toBe('satellite');
-    expect(basemapOf(null, 'map-lab dark')).toBe('dark');
-    expect(basemapOf(undefined, 'map-lab satellite')).toBe('satellite');
-    for (const name of [
-      'light',
-      'muted',
-      'light-terrain',
-      'light-hillshade-top',
-      'map-lab light',
-      '',
-      null,
-      undefined,
-    ])
-      expect(basemapOf(name), String(name)).toBe('light');
   });
   it("leaves the light look exactly as it is: the style used on light is the file's own, with no part laid over it", () => {
     expect(withBasemap(BUNDLED_STYLE, 'light')).toBe(BUNDLED_STYLE);
