@@ -1,5 +1,4 @@
 {
- "version": 1,
  "view": {
   "longitude": 121.4099,
   "latitude": 23.6446,
@@ -7,10 +6,6 @@
   "bearing": 0,
   "pitch": 0
  },
- "style": "light",
- "clusterAppearance": "gradient",
- "guestView": true,
- "h3Grid": true,
  "items": [
   {
    "id": "g01",
