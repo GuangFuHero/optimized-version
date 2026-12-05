@@ -20,12 +20,14 @@ const CREDITS = [
   ['Copernicus', ['dem', 'contours']],
 ] as const;
 
-/** The short credits of the sources `style` draws, plus the satellite credit once it is known. */
+/** The short credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known. */
 export function credits(
   style: StyleSpecification,
   satellite?: string,
+  threeD = false,
 ): string[] {
   const used = drawnSources(style);
+  if (threeD) used.add('dem');
   return [
     ...CREDITS.filter(([, sources]) => sources.some((id) => used.has(id))).map(
       ([name]) => name,
