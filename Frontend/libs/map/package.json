@@ -1,0 +1,32 @@
+{
+  "name": "@rescue-frontend/map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "deck.gl and tangram.gl vector map components shared by the public site and the admin.",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@deck.gl-community/geo-layers": "~9.4.10",
+    "@deck.gl/core": "~9.4.2",
+    "@deck.gl/extensions": "~9.4.2",
+    "@deck.gl/geo-layers": "~9.4.2",
+    "@deck.gl/layers": "~9.4.2",
+    "@deck.gl/react": "~9.4.2",
+    "@loaders.gl/core": "^4.5.5",
+    "@luma.gl/core": "~9.4.2",
+    "@luma.gl/engine": "~9.4.2",
+    "@maplibre/maplibre-gl-style-spec": "^24.10.0",
+    "@tangram.gl/basemap-layers": "0.0.1"
+  }
+}
