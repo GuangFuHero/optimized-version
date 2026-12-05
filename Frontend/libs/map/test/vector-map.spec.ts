@@ -12,7 +12,13 @@ import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
-  viewState: { maxPitch?: number; pitch?: number; position?: number[] };
+  viewState: {
+    maxPitch?: number;
+    pitch?: number;
+    position?: number[];
+    onTransitionEnd?: () => void;
+    onTransitionInterrupt?: () => void;
+  };
   onViewStateChange: (change: { viewState: object }) => void;
   _pickable?: boolean;
 };
@@ -124,6 +130,47 @@ describe('VectorMap view changes', () => {
     );
     expect(deck.props?.viewState.position).toBeUndefined();
     expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
+  });
+});
+
+describe('VectorMap tilt limit after 3D', () => {
+  const view = { longitude: 121.4099, latitude: 23.6446, zoom: 14 };
+  const rerender = (threeD: boolean) =>
+    act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: view,
+          threeD,
+        }),
+      ),
+    );
+  const tiltedThenOff = async () => {
+    await show({ threeD: true });
+    await act(async () =>
+      deck.props?.onViewStateChange({ viewState: { ...view, pitch: 30 } }),
+    );
+    await rerender(false);
+  };
+
+  it('allows no tilt once 3D is off from a flat view', async () => {
+    await show({ threeD: true });
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    await rerender(false);
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+  });
+  it('keeps the limit until the level-out ends', async () => {
+    await tiltedThenOff();
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    await act(async () => deck.props?.viewState.onTransitionEnd?.());
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+  });
+  it('drops the limit when a drag interrupts the level-out', async () => {
+    await tiltedThenOff();
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    await act(async () => deck.props?.viewState.onTransitionInterrupt?.());
+    expect(deck.props?.viewState.maxPitch).toBe(0);
   });
 });
 
