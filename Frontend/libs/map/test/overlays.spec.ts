@@ -1053,9 +1053,10 @@ describe("the dark map's look", () => {
     expect(withBasemap(BUNDLED_STYLE, 'light')).toBe(BUNDLED_STYLE);
   });
   it('a file with no dark or satellite part (an old or hand-edited one) means no override: the style itself', () => {
-    const style: Partial<typeof BUNDLED_STYLE> = { ...BUNDLED_STYLE };
-    delete style.dark;
-    delete style.satellite;
+    const partial: Partial<typeof BUNDLED_STYLE> = { ...BUNDLED_STYLE };
+    delete partial.dark;
+    delete partial.satellite;
+    const style = partial as typeof BUNDLED_STYLE;
     expect(withBasemap(style, 'dark')).toBe(style);
     expect(withBasemap(style, 'satellite')).toBe(style);
     expect(withBasemap(style, 'dark').tokens.kind.ticket).toBe(
