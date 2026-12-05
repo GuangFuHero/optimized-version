@@ -11,6 +11,9 @@
  * they are scaled to the stage before use.
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import { INTRO_MS } from './captions.mjs';
 import { clamp, interpolate, spring } from './easing.mjs';
 
@@ -32,16 +35,24 @@ const MIN_BOX = 24;
 const ACCENT = { site: '0xF97316', admin: '0x38BDF8' };
 
 /**
- * `drawtext` reads `:` and `'` as syntax and a literal `\` as an escape, so each is escaped for
- * the filtergraph. The order matters: backslashes first, or the escapes added after would
- * themselves be escaped.
+ * A caption's text, as a `drawtext` option.
+ *
+ * The text is written to a file and named with `textfile=`, never put in the filtergraph itself.
+ * Inside the graph a caption would have to survive two levels of quoting -- ffmpeg reads `:` and
+ * `'` as syntax and `\` as an escape, and a filter's arguments are unquoted again before the
+ * option is parsed -- and escaping by hand for both is the kind of thing that works until a
+ * caption contains the one character that was missed. A file has no such syntax: ffmpeg reads
+ * its bytes as the text. Captions come from the stories, so this is not untrusted input, but it
+ * is written by hand and the recorder copies it verbatim.
+ *
+ * The path is ours, built from the episode id and a counter, so it needs no escaping either.
  */
-function escapeDrawtext(text) {
-  return String(text)
-    .replace(/\\/g, '\\\\\\\\')
-    .replace(/:/g, '\\:')
-    .replace(/'/g, "\\\\'")
-    .replace(/%/g, '\\%');
+function textOption(text, { dir, id, index }) {
+  const file = path.join(dir, `${id}-${index}.txt`);
+  fs.writeFileSync(file, String(text));
+  // `expansion=none` turns off the `%`/`{}` expansions drawtext applies to the text it reads, so
+  // a caption saying "100%" is drawn as written instead of being read as a strftime escape.
+  return `textfile='${file}':expansion=none`;
 }
 
 /** Seconds, as the filtergraph writes them: enough places to land on the right frame. */
@@ -107,7 +118,7 @@ function stageBox(step, viewport) {
  * The filters that draw one step: the spotlight around its target, and its caption in the dock
  * along the bottom, which is kept clear of the recording's own bottom row of controls.
  */
-function stepFilters(step, { viewport, accent, fontFile }) {
+function stepFilters(step, { viewport, accent, fontFile, text }) {
   const filters = [];
   const box = stageBox(step, viewport);
   const startMs = step.startMs + INTRO_MS;
@@ -141,13 +152,15 @@ function stepFilters(step, { viewport, accent, fontFile }) {
       `:enable='between(t,${seconds(startMs)},${seconds(endMs)})'`,
   );
   filters.push(
-    `drawtext=${fontFile}text='${escapeDrawtext(caption)}':x=(w-text_w)/2:y=${dockY}` +
+    `drawtext=${fontFile}${textOption(caption, { ...text, index: `s${step.index}-title` })}` +
+      `:x=(w-text_w)/2:y=${dockY}` +
       `:fontsize=30:fontcolor=white:borderw=2:bordercolor=black@0.8` +
       `:enable='between(t,${seconds(startMs)},${seconds(endMs)})'`,
   );
   if (step.subtitle) {
     filters.push(
-      `drawtext=${fontFile}text='${escapeDrawtext(step.subtitle)}':x=(w-text_w)/2:y=${dockY + 42}` +
+      `drawtext=${fontFile}${textOption(step.subtitle, { ...text, index: `s${step.index}-sub` })}` +
+        `:x=(w-text_w)/2:y=${dockY + 42}` +
         `:fontsize=22:fontcolor=0xD6D3D1:borderw=2:bordercolor=black@0.8` +
         `:enable='between(t,${seconds(startMs)},${seconds(endMs)})'`,
     );
@@ -156,7 +169,7 @@ function stepFilters(step, { viewport, accent, fontFile }) {
 }
 
 /** The opening and closing cards, drawn over the held first and last frame. */
-function cardFilters(timeline, { fontFile, totalMs }) {
+function cardFilters(timeline, { fontFile, totalMs, text }) {
   const outroFromMs = totalMs - OUTRO_MS;
   const lines = [
     { text: timeline.title, size: 52, dy: -40, from: 0, to: INTRO_MS },
@@ -172,10 +185,10 @@ function cardFilters(timeline, { fontFile, totalMs }) {
     `drawbox=x=0:y=0:w=${STAGE.width}:h=${STAGE.height}:color=0x0F172A@0.94:t=fill` +
       `:enable='between(t,${seconds(outroFromMs)},${seconds(totalMs)})'`,
   ];
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     if (!line.text) continue;
     filters.push(
-      `drawtext=${fontFile}text='${escapeDrawtext(line.text)}'` +
+      `drawtext=${fontFile}${textOption(line.text, { ...text, index: `card${i}` })}` +
         `:x=(w-text_w)/2:y=(h-text_h)/2+${line.dy}:fontsize=${line.size}:fontcolor=white` +
         `:enable='between(t,${seconds(line.from)},${seconds(line.to)})'`,
     );
@@ -190,10 +203,14 @@ function cardFilters(timeline, { fontFile, totalMs }) {
  * `fontPath` names a font that can draw Chinese; without one ffmpeg falls back to its default,
  * which usually cannot, and the captions come out as empty boxes.
  */
-export function buildFiltergraph(timeline, { fontPath } = {}) {
+export function buildFiltergraph(timeline, { fontPath, textDir } = {}) {
   const fontFile = fontPath ? `fontfile='${fontPath}':` : '';
   const viewport = timeline.viewport ?? { width: 1280, height: 720 };
   const totalMs = INTRO_MS + timeline.durationMs + OUTRO_MS;
+  // Where each caption's text file goes. The caller gives a directory it owns; without one the
+  // files sit beside the rendered video.
+  const text = { dir: textDir ?? path.join(process.cwd(), 'video', 'out', 'text'), id: timeline.id };
+  fs.mkdirSync(text.dir, { recursive: true });
 
   const filters = [
     `scale=${STAGE.width}:${STAGE.height}:force_original_aspect_ratio=decrease`,
@@ -201,12 +218,12 @@ export function buildFiltergraph(timeline, { fontPath } = {}) {
     `tpad=start_duration=${seconds(INTRO_MS)}:start_mode=clone` +
       `:stop_duration=${seconds(OUTRO_MS)}:stop_mode=clone`,
     `fps=${FPS}`,
-    ...cardFilters(timeline, { fontFile, totalMs }),
+    ...cardFilters(timeline, { fontFile, totalMs, text }),
   ];
 
   const accent = ACCENT[timeline.surface] ?? ACCENT.admin;
   for (const step of timeline.steps) {
-    filters.push(...stepFilters(step, { viewport, accent, fontFile }));
+    filters.push(...stepFilters(step, { viewport, accent, fontFile, text }));
   }
 
   return { filtergraph: filters.join(','), totalMs };
