@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { describe, expect, it, vi } from 'vitest';
+import { found } from './found.ts';
 import { showsEdge } from '../src/overlays/areas.ts';
 import { fadeField } from '../src/overlays/fade.ts';
 import { GLYPHS } from '../src/overlays/glyphs.ts';
@@ -47,7 +47,7 @@ const decoded = (url: string) => decodeURIComponent(url);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Props = Record<string, any>;
 const layerNamed = (layers: { id: string; props: unknown }[], id: string) =>
-  layers.find((l) => l.id === id)!.props as Props;
+  found(layers.find((l) => l.id === id)).props as Props;
 const spritesOf = (
   layers: { id: string; props: unknown }[],
   id: string,
@@ -154,12 +154,14 @@ describe('the controls change the built layers', () => {
     it('the no-type burst follows icon.size, in proportion', () => {
       const scale = (size: number) =>
         Number(
-          /scale\(([\d.]+)\) translate\(-18/.exec(
-            icon(
-              'ticket-urgent',
-              setIn(BUNDLED_STYLE, 'teardrop.icon.size', size),
-            ).svg,
-          )![1],
+          found(
+            /scale\(([\d.]+)\) translate\(-18/.exec(
+              icon(
+                'ticket-urgent',
+                setIn(BUNDLED_STYLE, 'teardrop.icon.size', size),
+              ).svg,
+            ),
+          )[1],
         );
       expect(scale(30) / scale(15)).toBeCloseTo(2);
     });
@@ -177,12 +179,14 @@ describe('the controls change the built layers', () => {
           ),
         )[0].url,
       );
-      const [x, y, w, h] =
-        /<rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" fill="#FFFFFF" stroke/
-          .exec(svg)!
-          .slice(1)
-          .map(Number);
-      const text = /<text x="([-\d.]+)" y="([-\d.]+)"/.exec(svg)!;
+      const [x, y, w, h] = found(
+        /<rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="[\d.]+" fill="#FFFFFF" stroke/.exec(
+          svg,
+        ),
+      )
+        .slice(1)
+        .map(Number);
+      const text = found(/<text x="([-\d.]+)" y="([-\d.]+)"/.exec(svg));
       return {
         x,
         y,
@@ -441,7 +445,7 @@ describe("a cluster's tooltip and the ticket colour elsewhere", () => {
           { id: 'b', component: 'teardrop-station', position: [121.4, 23.6] },
         ],
         { zoom: 14 },
-      ).clusters![0].tip!.head,
+      ).clusters?.[0].tip?.head,
     ).toBe('2 站');
   });
 });
@@ -583,9 +587,11 @@ describe("the dark map's look", () => {
     const opacities = (style: typeof BUNDLED_STYLE) =>
       ['overlay-teardrops', 'overlay-clusters'].map(
         (id) =>
-          /flood-opacity="([^"]*)"/.exec(
-            decoded(spritesOf(createOverlayLayers(item, style), id)[0].url),
-          )![1],
+          found(
+            /flood-opacity="([^"]*)"/.exec(
+              decoded(spritesOf(createOverlayLayers(item, style), id)[0].url),
+            ),
+          )[1],
       );
     expect(opacities(BUNDLED_STYLE)).toEqual(['0.3', '0.2']);
     expect(opacities(withBasemap(BUNDLED_STYLE, 'dark'))).toEqual(['0', '0']);
@@ -826,8 +832,10 @@ describe('the ring glow on the dark and satellite maps', () => {
     // Where the ring's centre is on screen, in pixels above the point the item stands on, when the layer's icon is drawn `scale` times as big about its anchor and moved by its pixel offset.
     const centreAbove = (d: Props, scale: number) => {
       const svg = decoded(d.sprite.url);
-      const y0 = Number(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg)![1]);
-      const ringY = Number(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg)![1]);
+      const y0 = Number(found(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg))[1]);
+      const ringY = Number(
+        found(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg))[1],
+      );
       const ringFromTop = (ringY - y0) * 2;
       const fromAnchor = ((d.sprite.anchorY - ringFromTop) / 2) * scale; // up, in screen px
       return fromAnchor - ping.getPixelOffset(d)[1];
@@ -847,10 +855,11 @@ describe('the ring glow on the dark and satellite maps', () => {
     const [glowDrop] = layerNamed(layers, 'overlay-glow-critical')
       .data as Props[];
     const svg = decoded(glowDrop.sprite.url);
-    const [y0] = [Number(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg)![1])];
+    const [y0] = [Number(found(/viewBox="-?[\d.]+ (-?[\d.]+)/.exec(svg))[1])];
     expect(
       (glowDrop.sprite.anchorY -
-        (Number(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg)![1]) - y0) * 2) /
+        (Number(found(/<circle cx="[^"]*" cy="([^"]*)"/.exec(svg))[1]) - y0) *
+          2) /
         2,
     ).toBeCloseTo(centre, 5);
   });

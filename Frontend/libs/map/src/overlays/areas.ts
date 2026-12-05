@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { FillStyleExtension, PathStyleExtension } from '@deck.gl/extensions';
 import { BitmapLayer, PolygonLayer, TextLayer } from '@deck.gl/layers';
 import { fadeField, type Fade } from './fade.ts';
@@ -32,8 +31,8 @@ function canvasOf(fade: Fade) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [fade.width, fade.height];
   canvas
-    .getContext('2d')!
-    .putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
+    .getContext('2d')
+    ?.putImageData(new ImageData(pixels, fade.width, fade.height), 0, 0);
   return canvas;
 }
 /**
@@ -51,14 +50,14 @@ function fadeImage(
   end: number,
 ): FadeImage {
   // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end.
-  if (!images.has(polygon)) images.set(polygon, new Map());
-  const mine = images.get(polygon)!;
+  let mine = images.get(polygon);
+  if (!mine) images.set(polygon, (mine = new Map()));
   const key = `${start}|${end}`;
   if (!mine.has(key)) {
     const fade = fadeField(polygon, start, end);
     mine.set(key, fade && { image: canvasOf(fade), bounds: fade.bounds });
   }
-  return mine.get(key)!;
+  return mine.get(key) ?? null;
 }
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
