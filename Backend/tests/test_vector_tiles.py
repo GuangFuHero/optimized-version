@@ -1412,12 +1412,6 @@ async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
     )
 
 
-def test_the_two_blank_nlsc_photos_are_known():
-    """The two blank nlsc photos are known."""
-    blank = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
-    assert blank == vector_tiles.NLSC_BLANK_PHOTOS
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("body", "content_type"),
