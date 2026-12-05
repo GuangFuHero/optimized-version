@@ -134,8 +134,8 @@ describe('picking', () => {
   });
 });
 
-describe('overlays/components.json, which the MCP tool lists', () => {
-  it('names exactly the components the page has, and station types it can draw', () => {
+describe('overlays/components.json', () => {
+  it('names exactly the components SceneItem can draw, and station types it can draw', () => {
     expect(table.components.map((c) => c.name)).toEqual(
       COMPONENTS.map((c) => c.key),
     );

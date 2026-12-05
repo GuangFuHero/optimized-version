@@ -419,7 +419,7 @@ describe('no text on the icons', () => {
 });
 
 describe('area boundary lines', () => {
-  it('shows a line only for a picked area, a self-crossing one and a hidden 標示區', () => {
+  it('shows a line only for a picked area and a hidden 標示區', () => {
     expect(showsEdge({ polygon: [], kind: 'team', label: '' })).toBe(false);
     expect(
       showsEdge({ polygon: [], kind: 'hazard', label: '', dimmed: true }),
@@ -429,9 +429,6 @@ describe('area boundary lines', () => {
     ).toBe(true);
     expect(
       showsEdge({ polygon: [], kind: 'mark', label: '', hidden: true }),
-    ).toBe(true);
-    expect(
-      showsEdge({ polygon: [], kind: 'hazard', label: '', invalid: true }),
     ).toBe(true);
   });
   it('the layers draw width 0 for the others', () => {

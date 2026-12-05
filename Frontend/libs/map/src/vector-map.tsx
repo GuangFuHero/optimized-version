@@ -133,9 +133,12 @@ export function VectorMap({
     if (!threeD) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      elevations.at(longitude, latitude, zoom).then((meters) => {
-        if (current) setGroundHeight(meters);
-      });
+      elevations
+        .at(longitude, latitude, zoom)
+        .then((meters) => {
+          if (current) setGroundHeight(meters);
+        })
+        .catch(() => undefined);
     }, ELEVATION_DELAY_MS);
     return () => {
       current = false;
@@ -265,7 +268,13 @@ export function VectorMap({
         {credits(style, satelliteCredit)
           .map((credit) => `${credit} · `)
           .join('')}
-        <Link href={creditsHref}>資料來源</Link>
+        <Link
+          href={creditsHref}
+          underline="always"
+          sx={{ color: color.brand.primary.subtle }}
+        >
+          資料來源
+        </Link>
       </Box>
     </Box>
   );

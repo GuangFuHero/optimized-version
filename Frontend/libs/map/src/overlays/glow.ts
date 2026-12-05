@@ -6,9 +6,7 @@ import { clusterDiameter, type ClusterItem } from './clusters.ts';
 import { GLOW_LEVELS, type GlowLevel } from './h3.ts';
 
 /**
- * A halo behind a waiting ticket of that priority (and a cluster holding one): a soft glow of the level's token, `glow.<level>.size` px wide around the disc, fading out. Where the level has a
- * `ringWidth` (the dark and satellite maps) a crisp ring of the same colour stands `glow.ringGap` px outside the disc, with a `glow.keylineWidth` line of `glow.keylineColor` outside it; `ringOnly`
- * draws just the ring and its keyline (what a ping spreads).
+ * A soft glow of the level's colour around a waiting ticket's disc. Where the level has a `ringWidth` a crisp ring and keyline stand outside it; `ringOnly` draws just those (what a ping spreads).
  */
 function halo(
   radius: number,
@@ -120,8 +118,7 @@ export function glowLayers(
 }
 
 /**
- * `layers` with each pulsing level's glow layer's opacity, and each pinging level's ping layer's scale and opacity, set for `phase`. Only those layers are cloned (their data and sprites are reused),
- * so an animation changes two numbers a frame; with nothing pulsing or pinging the same array comes back and nothing changes.
+ * `layers` with the pulsing glow layers' opacity and the ping layers' scale and opacity set for `phase`. Only those layers are cloned; with nothing animated the same array comes back.
  */
 export function withGlowPhase<
   L extends {

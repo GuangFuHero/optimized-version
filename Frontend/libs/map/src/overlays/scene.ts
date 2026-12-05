@@ -34,7 +34,6 @@ export const COMPONENTS = [
   },
   { key: 'teardrop-station', label: 'Station', label_zh: '站點' },
   { key: 'teardrop-building', label: 'Building (開啟空間)', label_zh: '大樓' },
-  { key: 'draft-point', label: 'Draft-point crosshair', label_zh: '選點十字' },
   { key: 'area-hazard', label: '危險區 (stripes)', label_zh: '危險區' },
   { key: 'area-team', label: '責任區', label_zh: '責任區' },
   { key: 'area-mark', label: '標示區', label_zh: '標示區' },
@@ -42,11 +41,6 @@ export const COMPONENTS = [
     key: 'area-mark-hidden',
     label: '標示區, hidden (dashed)',
     label_zh: '未公開標示區',
-  },
-  {
-    key: 'cell',
-    label: 'H3 cell 「N 求助」 (not on the public site)',
-    label_zh: '求助格',
   },
 ] as const;
 export type ComponentKey = (typeof COMPONENTS)[number]['key'];
@@ -81,9 +75,7 @@ const clusterKind = (i: SceneItem): ClusterItem['kind'] | null =>
       : null;
 
 /**
- * A cluster index per kind, so that a ticket and a station at the very same point never share a disc (the app's marker layer, leaflet.markercluster, has one group for tickets and
- * one for stations). Within a kind: a cluster lies within 80 px (supercluster's radius, here at deck.gl's 512 px tiles) of its members, at every zoom; its colour is the kind's token,
- * the same as its icon's, or the admin's flat `solid` disc; its size is by count (under 10, under 100, more).
+ * Clusters tickets with tickets and stations with stations, so a ticket and a station at one point never share a disc. A cluster lies within 80 px of its members at every zoom.
  */
 export function clusterPoints(
   items: SceneItem[],
@@ -171,7 +163,6 @@ export function itemsToOverlayData(
     clusterAppearance?: 'gradient' | 'solid';
     /** The tickets are a guest's: already at their cell's centre, so a stack of them is never split. */
     guestView?: boolean;
-    invalidId?: string | null;
     style?: OverlayStyle;
   },
 ): OverlayData {
@@ -228,7 +219,6 @@ export function itemsToOverlayData(
           label: i.label ?? '',
           hidden: i.component === 'area-mark-hidden',
           highlighted: picked(i),
-          invalid: i.id === options.invalidId,
         }),
       ),
   };
