@@ -21,17 +21,15 @@ import type {
 type LngLat = [number, number];
 
 /** The components `VectorMap` draws from `SceneItem`s; clusters are not among them, they form from the placed points. */
-export const COMPONENTS = [
-  'teardrop-ticket-urgent',
-  'teardrop-ticket-in-progress',
-  'teardrop-station',
-  'teardrop-building',
-  'area-hazard',
-  'area-team',
-  'area-mark',
-  'area-mark-hidden',
-] as const;
-export type ComponentKey = (typeof COMPONENTS)[number];
+export type ComponentKey =
+  | 'teardrop-ticket-urgent'
+  | 'teardrop-ticket-in-progress'
+  | 'teardrop-station'
+  | 'teardrop-building'
+  | 'area-hazard'
+  | 'area-team'
+  | 'area-mark'
+  | 'area-mark-hidden';
 
 export interface SceneItem {
   id: string;
