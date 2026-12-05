@@ -29,6 +29,7 @@
     "@maplibre/maplibre-gl-style-spec": "^24.10.0",
     "@mui/material": "^9.0.0",
     "@rescue-frontend/ui": "workspace:*",
-    "@tangram.gl/basemap-layers": "0.0.1"
+    "@tangram.gl/basemap-layers": "0.0.1",
+    "supercluster": "^9.1.0"
   }
 }
