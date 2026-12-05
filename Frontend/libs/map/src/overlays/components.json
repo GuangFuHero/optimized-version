@@ -39,12 +39,6 @@
       ]
     },
     {
-      "name": "draft-point",
-      "kind": "draft point",
-      "about": "The crosshair of a point being picked; it carries no text.",
-      "fields": []
-    },
-    {
       "name": "area-hazard",
       "kind": "area",
       "about": "危險區, a dangerous or closed area: striped.",
@@ -78,15 +72,6 @@
       "draw_kind": "mark-hidden",
       "fields": [
         "label"
-      ]
-    },
-    {
-      "name": "cell",
-      "kind": "cell",
-      "about": "A hand-placed 「N 求助」 H3 hexagon with a count, not used on the public site; the page snaps it to the cell under the point.",
-      "fields": [
-        "count",
-        "urgent"
       ]
     }
   ],

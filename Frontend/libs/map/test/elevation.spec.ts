@@ -82,6 +82,16 @@ describe('createElevationSampler', () => {
     expect(await sampler.at(121.55, 23.95, 14)).toBeCloseTo(100);
     expect(loaded).toEqual(['12/3430/1767']);
   });
+  it('loads a tile again after a load that failed', async () => {
+    let calls = 0;
+    const sampler = createElevationSampler(async () => {
+      if (++calls === 1) throw new Error('offline');
+      return tileOf([100, 100, 100, 100]);
+    });
+    await expect(sampler.at(121.55, 23.95, 12)).rejects.toThrow('offline');
+    expect(await sampler.at(121.55, 23.95, 12)).toBeCloseTo(100);
+    expect(calls).toBe(2);
+  });
   it('answers 0 where the tile is missing', async () => {
     expect(await createElevationSampler(async () => null).at(0, 0, 3)).toBe(0);
   });

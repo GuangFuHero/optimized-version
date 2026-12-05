@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { fetchWithTiles } from './tile-cache.ts';
+
 /** The deepest zoom of the elevation tiles. */
 export const DEM_MAX_ZOOM = 12;
 /** The tallest point in Taiwan (Yushan), which bounds the heights tile selection must expect. */
@@ -88,7 +90,12 @@ export function createElevationSampler(
       );
       const key = `${point.z}/${point.x}/${point.y}`;
       let tile = tiles.get(key);
-      if (!tile) tiles.set(key, (tile = loadTile(point)));
+      if (!tile) {
+        tile = loadTile(point);
+        tiles.set(key, tile);
+        // A failed load is not kept, so the next sample asks again.
+        tile.catch(() => tiles.delete(key));
+      }
       const pixels = await tile;
       return pixels ? elevationInTile(pixels, point.u, point.v) : 0;
     },
@@ -101,7 +108,9 @@ export async function loadDemTile({
   x,
   y,
 }: TileAddress): Promise<Pixels | null> {
-  const response = await fetch(`/api/v1/map/tile/terrain/dem/${z}/${x}/${y}`);
+  const response = await fetchWithTiles(
+    `/api/v1/map/tile/terrain/dem/${z}/${x}/${y}`,
+  );
   if (response.status !== 200) return null;
   // Color management or premultiplying would change the bytes the elevation is encoded in.
   const bitmap = await createImageBitmap(await response.blob(), {
