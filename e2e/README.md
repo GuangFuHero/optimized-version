@@ -3,6 +3,7 @@
 本目錄（`/e2e`）與根目錄的 `/video` 結合 **Playwright + `@axe-core/playwright` + ffmpeg**，用同一套劇本同時達成三件事：
 1. **全端 E2E 自動化測試**：以真實瀏覽器驗證前台（`:3000`）與管理後台（`:3001`）的 12 條核心操作路徑。
 2. **WCAG 2.1 AA 無障礙（a11y）驗證**：強制使用語意化選擇器（`getByRole`、`getByLabel`），並在每個畫面轉場執行 `axe-core` 自動掃描。
+   掃描**不含色彩對比**（WCAG 1.4.3）：`color-contrast` 規則被關掉，因為 MUI 的停用按鈕與淺色標籤刻意使用設計系統的低彩度色票。對比由設計系統自己把關（`design-tokens.spec.ts` 會驗），不在這裡檢查。
 3. **自動生成平台教學影片（MP4 + WebVTT 字幕）**：透過 [`e2e/fixtures/tutorial-recorder.ts`](fixtures/tutorial-recorder.ts) 在測試過程中記錄每個步驟的元素座標 `(x, y, width, height)`、時間戳記與 `aria-label`，再由 `/video` 把這些數值算成 ffmpeg 的濾鏡圖，在錄影上疊出**聚光燈高亮框與高對比字幕**，並同步輸出 `.vtt` 無障礙字幕檔。
 
 ---

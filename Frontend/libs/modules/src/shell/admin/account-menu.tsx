@@ -19,7 +19,7 @@ import {
 } from '@rescue-frontend/data-access/admin';
 import type { components } from '@rescue-frontend/data-access/openapi';
 
-import { Avatar, Badge, designTokens } from '@rescue-frontend/ui';
+import { Avatar, Badge, designTokens, VisuallyHidden } from '@rescue-frontend/ui';
 import {
   backOfficeIdentities,
   identityLabel,
@@ -101,22 +101,7 @@ export function AccountMenu() {
         }}
       >
         <Avatar name={name} size={36} aria-hidden="true" />
-        <Box
-          component="span"
-          sx={{
-            position: 'absolute',
-            width: 1,
-            height: 1,
-            p: 0,
-            m: -1,
-            overflow: 'hidden',
-            clip: 'rect(0, 0, 0, 0)',
-            whiteSpace: 'nowrap',
-            border: 0,
-          }}
-        >
-          帳號選單
-        </Box>
+        <VisuallyHidden>帳號選單</VisuallyHidden>
         <Box
           sx={{
             lineHeight: 1.25,
