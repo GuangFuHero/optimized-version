@@ -4,11 +4,22 @@ import { found } from './found.ts';
 import { showsEdge } from '../src/overlays/areas.ts';
 import { fadeField } from '../src/overlays/fade.ts';
 import { GLYPHS } from '../src/overlays/glyphs.ts';
-import { pingLook, pings } from '../src/overlays/glow.ts';
+import {
+  glowOpacity,
+  pingLook,
+  pings,
+  withGlowPhase,
+} from '../src/overlays/glow.ts';
 import { BADGE_STROKE, BOX, teardropGeometry } from '../src/overlays/points.ts';
 import { basemapOf, mix, rgba, withBasemap } from '../src/overlays/style.ts';
 import { BUNDLED_STYLE, createOverlayLayers } from '../src/overlays/index.ts';
 import { PAD, textWidth } from '../src/overlays/sprite.ts';
+import {
+  SAMPLES,
+  sampleProjector,
+  type At,
+  type SampleData,
+} from '../src/overlays/samples.ts';
 import { itemsToOverlayData } from '../src/overlays/scene.ts';
 import { clusterTip, tipText, type Tip } from '../src/overlays/tooltip.ts';
 
@@ -43,6 +54,7 @@ const getIn = (style: unknown, path: string) =>
       style,
     );
 
+const at = sampleProjector();
 const decoded = (url: string) => decodeURIComponent(url);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Props = Record<string, any>;
@@ -61,8 +73,30 @@ describe('the overlay style file', () => {
     expect(changed.teardrop.anchorY).toBe(BUNDLED_STYLE.teardrop.anchorY);
   });
 });
+describe('every component builds layers from the style', () => {
+  it.each(Object.keys(SAMPLES) as (keyof typeof SAMPLES)[])('%s', (group) => {
+    const layers = createOverlayLayers(SAMPLES[group](at), BUNDLED_STYLE);
+    for (const layer of layers)
+      expect(layer.props.data, layer.id).toBeDefined();
+    const filled = layers.filter((l) => (l.props.data as unknown[]).length > 0);
+    expect(filled.length).toBeGreaterThan(0);
+  });
+});
 
 describe('the controls change the built layers', () => {
+  it("colour: a ticket's drop is the ticket token, a station's square the station token, a building's the building token", () => {
+    for (const [sample, kind] of [
+      [SAMPLES.ticket, 'ticket'],
+      [SAMPLES.station, 'station'],
+      [SAMPLES.building, 'building'],
+    ] as const) {
+      const layers = createOverlayLayers(
+        sample(at),
+        setIn(BUNDLED_STYLE, `tokens.kind.${kind}`, '#00FF00'),
+      );
+      expect(decoded(sprites(layers)[0].url), kind).toContain('#00FF00');
+    }
+  });
   const sprites = (layers: { id: string; props: unknown }[]) =>
     spritesOf(layers, 'overlay-teardrops');
   it('a waiting ticket is a filled drop with a light icon, one in progress a light drop outlined in the ticket colour with the icon in it', () => {
@@ -136,6 +170,34 @@ describe('the controls change the built layers', () => {
           BUNDLED_STYLE.teardrop.icon,
         );
     });
+    it("a ticket's type icon is icon.size px in a 26 px drop and scales with the drop; its line stays lineWidth px on screen", () => {
+      const at = (drop: number, size = base, lineWidth = line) =>
+        icon(
+          'ticket-urgent',
+          setIn(
+            setIn(
+              setIn(BUNDLED_STYLE, 'teardrop.drop.size', drop),
+              'teardrop.icon.size',
+              size,
+            ),
+            'teardrop.icon.lineWidth',
+            lineWidth,
+          ),
+          'rescue',
+        );
+      expect(at(26).size).toBeCloseTo(base);
+      expect(at(44).size).toBeCloseTo((base * 44) / 26);
+      expect(at(16).size).toBeCloseTo((base * 16) / 26);
+      expect(at(26, 20).size).toBeCloseTo(20);
+      for (const [drop, size, lineWidth] of [
+        [26, base, line],
+        [44, base, line],
+        [26, 20, 2],
+      ]) {
+        const found = at(drop, size, lineWidth);
+        expect(found.stroke).toBeCloseTo((lineWidth * 24) / found.size);
+      }
+    });
     it("a station's and a building's icon are icon.size px with the same on-screen line", () => {
       for (const kind of ['station', 'building'] as const) {
         const style = setIn(
@@ -208,6 +270,23 @@ describe('the controls change the built layers', () => {
       }
       expect(widths.size).toBeGreaterThan(1);
     });
+    it('offsetX and offsetY move it by that many px, right and down', () => {
+      const at = (x: number, y: number) =>
+        badge(
+          12,
+          setIn(
+            setIn(BUNDLED_STYLE, 'teardrop.badge.offsetX', x),
+            'teardrop.badge.offsetY',
+            y,
+          ),
+        );
+      const [home, moved] = [at(0, 0), at(3, -4)];
+      expect(moved.cx - home.cx).toBeCloseTo(3);
+      expect(moved.cy - home.cy).toBeCloseTo(-4);
+      expect([moved.textX - home.textX, moved.textY - home.textY]).toEqual([
+        3, -4,
+      ]);
+    });
     it('stays inside the sprite whatever the offset', () => {
       for (const [x, y] of [
         [100, 100],
@@ -255,6 +334,88 @@ describe('the controls change the built layers', () => {
     ).toBeGreaterThan(reach(BUNDLED_STYLE));
     expect(reach(BUNDLED_STYLE, true)).toBeGreaterThan(reach(BUNDLED_STYLE));
   });
+  it("width and dash: the picked zone's edge width and the hidden zone's dash", () => {
+    const style = setIn(
+      setIn(BUNDLED_STYLE, 'area.team.highlightedWidth', 7),
+      'area.hidden.dash',
+      [3, 3],
+    );
+    const props = layerNamed(
+      createOverlayLayers(SAMPLES.areas(at), style),
+      'overlay-zones',
+    );
+    const picked = props.data.find(
+      (i: Props) => i.kind === 'team' && i.highlighted,
+    );
+    const hiddenMark = props.data.find((i: Props) => i.hidden);
+    expect(props.getLineWidth(picked)).toBe(7);
+    expect(props.getDashArray(hiddenMark)).toEqual([3, 3]);
+    expect(props.getDashArray(picked)).toEqual([0, 0]);
+  });
+  it("sample counts: a building's count is in its badge", () => {
+    const data = SAMPLES.building(at);
+    found(data.teardrops)[0].count = 77;
+    expect(
+      decoded(sprites(createOverlayLayers(data, BUNDLED_STYLE))[0].url),
+    ).toContain('>77<');
+  });
+  it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
+    const item = {
+      position: [0, 0] as [number, number],
+      kind: 'ticket-urgent' as const,
+    };
+    const reach = (style: typeof BUNDLED_STYLE, selected = false) =>
+      teardropGeometry({ ...item, selected }, style).reach;
+    expect(
+      reach(setIn(BUNDLED_STYLE, 'teardrop.drop.size', 40)),
+    ).toBeGreaterThan(reach(BUNDLED_STYLE));
+    expect(reach(BUNDLED_STYLE, true)).toBeGreaterThan(reach(BUNDLED_STYLE));
+  });
+});
+describe('no text on the icons', () => {
+  const building = (style: typeof BUNDLED_STYLE) =>
+    spritesOf(
+      createOverlayLayers(SAMPLES.building(at), style),
+      'overlay-teardrops',
+    ).map((s) => decoded(s.url));
+  it('draws no label layer at all', () => {
+    const ids = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE).map(
+      (l) => l.id,
+    );
+    expect(
+      ids.filter((id) => /teardrop/.test(id) && id.includes('label')),
+    ).toEqual([]);
+  });
+  it('a ticket and a station carry no text, only their icon', () => {
+    for (const sample of [SAMPLES.ticket, SAMPLES.station])
+      for (const s of spritesOf(
+        createOverlayLayers(sample(at), BUNDLED_STYLE),
+        'overlay-teardrops',
+      ))
+        expect(decoded(s.url)).not.toContain('<text');
+  });
+  it("the building's count is a badge, shown or hidden by building.showCount, and none for no tickets", () => {
+    const shown = building(BUNDLED_STYLE);
+    expect(shown[0]).toContain('>3<');
+    expect(shown[1]).toContain('>12<');
+    expect(shown[2]).not.toContain('<text');
+    for (const sprite of building(
+      setIn(BUNDLED_STYLE, 'building.showCount', false),
+    ))
+      expect(sprite).not.toContain('<text');
+  });
+  it("the tooltip of a ticket and a station is its name and status or station type, a building's its count", () => {
+    const heads = (sample: (at: At) => SampleData) =>
+      layerNamed(
+        createOverlayLayers(sample(at), BUNDLED_STYLE),
+        'overlay-teardrops',
+      ).data.map((d: Props) => d.item.tip.head);
+    expect(heads(SAMPLES.ticket)[0]).toBe('三樓需要輪椅協助 · 待處理');
+    expect(heads(SAMPLES.ticket)).toContain('清運淤泥 · 處理中');
+    expect(heads(SAMPLES.station)[1]).toBe('光復國小收容所 · 避難');
+    expect(heads(SAMPLES.building)[0]).toBe('大馬路 12 號 · 3 件');
+    expect(heads(SAMPLES.building)[2]).toBe('社區活動中心');
+  });
 });
 
 describe('area boundary lines', () => {
@@ -272,6 +433,79 @@ describe('area boundary lines', () => {
     expect(
       showsEdge({ polygon: [], kind: 'hazard', label: '', invalid: true }),
     ).toBe(true);
+  });
+  it('the layers draw width 0 for the others', () => {
+    const layers = createOverlayLayers(SAMPLES.areas(at), BUNDLED_STYLE);
+    const zones = layerNamed(layers, 'overlay-zones');
+    const hazard = layerNamed(layers, 'overlay-hazard');
+    for (const item of [...zones.data, ...hazard.data]) {
+      const layer = item.kind === 'hazard' ? hazard : zones;
+      expect(layer.getLineWidth(item) > 0).toBe(
+        !!(item.highlighted || item.hidden),
+      );
+    }
+  });
+});
+describe('the team and mark areas on the dark and satellite maps', () => {
+  const zones = (style: typeof BUNDLED_STYLE) =>
+    layerNamed(createOverlayLayers(SAMPLES.areas(at), style), 'overlay-zones');
+  const lightness = (hex: string) =>
+    rgba(hex)
+      .slice(0, 3)
+      .reduce((a, b) => a + b, 0);
+  it('have lighter colours and a stronger fill than on light, the same fade band, and the hidden 標示區 still dashed', () => {
+    for (const part of ['dark', 'satellite'] as const) {
+      const style = withBasemap(BUNDLED_STYLE, part);
+      expect(lightness(style.tokens.area.team)).toBeGreaterThan(
+        lightness(BUNDLED_STYLE.tokens.area.team),
+      );
+      expect(lightness(style.tokens.area.mark)).toBeGreaterThan(
+        lightness(BUNDLED_STYLE.tokens.area.mark),
+      );
+      expect(style.area.team.fillAlpha).toBeGreaterThan(
+        BUNDLED_STYLE.area.team.fillAlpha,
+      );
+      expect(style.area.mark.fillAlpha).toBeGreaterThan(
+        BUNDLED_STYLE.area.mark.fillAlpha,
+      );
+      expect([style.area.team.fadeStart, style.area.team.fadeEnd]).toEqual([
+        0, 0.4,
+      ]);
+      expect(style.tokens.area.hazardStripe).toBe(
+        BUNDLED_STYLE.tokens.area.hazardStripe,
+      );
+      const layer = zones(style);
+      const hidden = layer.data.find((i: Props) => i.hidden);
+      expect(layer.getDashArray(hidden)).toEqual(
+        BUNDLED_STYLE.area.hidden.dash,
+      );
+      // The hidden one keeps its own edge width, not the always-on edge's.
+      expect(layer.getLineWidth(hidden)).toBe(style.area.mark.edgeWidth);
+      expect(layer.getLineWidth(hidden)).not.toBe(style.area.restEdge.width);
+    }
+  });
+  it('the always-on edge is off on light and dark (nothing new is drawn) and on satellite, a thin line of its colour; turning it off there draws nothing', () => {
+    const plain = (layer: Props) =>
+      layer.data.filter((i: Props) => !i.highlighted && !i.hidden);
+    expect(BUNDLED_STYLE.area.restEdge.width).toBe(0);
+    const light = zones(BUNDLED_STYLE);
+    for (const item of plain(light)) expect(light.getLineWidth(item)).toBe(0);
+    const dark = zones(withBasemap(BUNDLED_STYLE, 'dark'));
+    for (const item of plain(dark)) expect(dark.getLineWidth(item)).toBe(0);
+    const style = withBasemap(BUNDLED_STYLE, 'satellite');
+    expect(style.area.restEdge.width).toBe(1);
+    const layer = zones(style);
+    for (const item of plain(layer)) {
+      expect(layer.getLineWidth(item)).toBe(style.area.restEdge.width);
+      expect(layer.getLineColor(item)).toEqual(
+        rgba(style.area.restEdge.color, style.area.restEdge.alpha),
+      );
+    }
+    // The picked one is as it was, and turning the edge off (width 0) draws nothing for the others.
+    const picked = layer.data.find((i: Props) => i.highlighted);
+    expect(layer.getLineWidth(picked)).toBe(style.area.team.highlightedWidth);
+    const off = zones(setIn(style, 'area.restEdge.width', 0));
+    for (const item of plain(off)) expect(off.getLineWidth(item)).toBe(0);
   });
 });
 
@@ -305,6 +539,31 @@ describe('the glow by priority', () => {
     expect(
       layers.findIndex((l) => l.id === 'overlay-glow-critical'),
     ).toBeLessThan(layers.findIndex((l) => l.id === 'overlay-teardrops'));
+  });
+  it('the samples glow exactly for their waiting critical and high tickets, and for their clusters with one', () => {
+    const layers = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
+    const sample = SAMPLES.ticket(at);
+    for (const level of ['critical', 'high'] as const) {
+      const expected =
+        found(sample.teardrops).filter((t) => t.glow === level).length +
+        found(sample.clusters).filter((c) => c.glow === level).length;
+      expect(expected, level).toBeGreaterThan(0);
+      expect(glowData(layers, level)).toHaveLength(expected);
+    }
+    for (const sampleOf of [SAMPLES.station, SAMPLES.building])
+      expect(
+        glowData(createOverlayLayers(sampleOf(at), BUNDLED_STYLE), 'critical'),
+      ).toHaveLength(0);
+  });
+  it('is behind a cluster holding such a ticket only when glow.clusters is on', () => {
+    const sample = SAMPLES.ticket(at);
+    const off = createOverlayLayers(
+      sample,
+      setIn(BUNDLED_STYLE, 'glow.clusters', false),
+    );
+    expect(glowData(off, 'critical')).toHaveLength(
+      found(sample.teardrops).filter((t) => t.glow === 'critical').length,
+    );
   });
   it("surrounds a selected ticket's ring, which is bigger than the ticket", () => {
     const radius = (selected: boolean) =>
@@ -344,6 +603,40 @@ describe('the glow by priority', () => {
       sprite(BUNDLED_STYLE, 'high').size,
     );
     expect(decoded(sprite(changed, 'high').url)).toContain('#00FF00');
+  });
+  it('pulses per level: by default only critical, between glow.minOpacity and 1', () => {
+    expect(BUNDLED_STYLE.glow.critical.pulse).toBe(true);
+    expect(BUNDLED_STYLE.glow.high.pulse).toBe(false);
+    const seen = [0, 0.25, 0.5, 0.75].map((phase) =>
+      glowOpacity(BUNDLED_STYLE, phase),
+    );
+    expect(Math.max(...seen)).toBeCloseTo(1);
+    expect(Math.min(...seen)).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    const layers = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
+    const phased = withGlowPhase(layers, BUNDLED_STYLE, 0.5);
+    expect(
+      found(phased.find((l) => l.id === 'overlay-glow-critical')).props.opacity,
+    ).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
+    // Only the pulsing level's layer is cloned.
+    expect(phased.filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual([
+      'overlay-glow-critical',
+    ]);
+    const both = setIn(
+      setIn(BUNDLED_STYLE, 'glow.high.pulse', true),
+      'glow.critical.pulse',
+      false,
+    );
+    expect(
+      withGlowPhase(layers, both, 0.5)
+        .filter((l, i) => l !== layers[i])
+        .map((l) => l.id),
+    ).toEqual(['overlay-glow-high']);
+    const none = setIn(
+      setIn(BUNDLED_STYLE, 'glow.high.pulse', false),
+      'glow.critical.pulse',
+      false,
+    );
+    expect(withGlowPhase(layers, none, 0.5)).toBe(layers);
   });
 });
 
@@ -388,6 +681,27 @@ describe('the one-line tooltip text', () => {
 });
 
 describe('pins and clusters read the same token', () => {
+  it("a ticket cluster is the ticket token's colour, the same as the ticket's drop, and a station cluster the station token's", () => {
+    for (const [kind, sample] of [
+      ['ticket', SAMPLES.ticket],
+      ['station', SAMPLES.station],
+    ] as const) {
+      const style = setIn(BUNDLED_STYLE, `tokens.kind.${kind}`, SAME);
+      expect(clusterSprite(kind, style), kind).toContain(SAME);
+      expect(
+        decoded(
+          spritesOf(
+            createOverlayLayers(sample(at), style),
+            'overlay-teardrops',
+          )[0].url,
+        ),
+        kind,
+      ).toContain(SAME);
+      // The other kind does not change.
+      const other = kind === 'ticket' ? 'station' : 'ticket';
+      expect(clusterSprite(other, style)).not.toContain(SAME);
+    }
+  });
   const SAME = '#12AB34';
   const clusterSprite = (
     kind: 'ticket' | 'station',
@@ -448,6 +762,17 @@ describe("a cluster's tooltip and the ticket colour elsewhere", () => {
       ).clusters?.[0].tip?.head,
     ).toBe('2 站');
   });
+  it('a selected ticket drop grows about its tip, so its body rises with the scale', () => {
+    const at = (selected: boolean) =>
+      teardropGeometry(
+        { position: [0, 0], kind: 'ticket-urgent', selected },
+        BUNDLED_STYLE,
+      );
+    expect(at(true).centre).toBeCloseTo(
+      at(false).centre * BUNDLED_STYLE.teardrop.selectedScale,
+      9,
+    );
+  });
 });
 
 describe('an area with no inside', () => {
@@ -501,9 +826,70 @@ describe('small things that read the style', () => {
       square.size / 2,
     );
   });
+  it("the hazard label's border is the hazard edge token", () => {
+    const props = layerNamed(
+      createOverlayLayers(
+        SAMPLES.areas(at),
+        setIn(BUNDLED_STYLE, 'tokens.area.hazardEdge', '#00FF00'),
+      ),
+      'overlay-area-labels',
+    );
+    const hazard = props.data.find((i: Props) => i.kind === 'hazard');
+    expect(props.getBorderColor(hazard).slice(0, 3)).toEqual([0, 255, 0]);
+  });
 });
 
 describe("each kind's shadow token", () => {
+  const SHADOW = '#12AB34';
+  const shadowOf = (url: string) =>
+    /flood-color="([^"]+)"/.exec(decoded(url))?.[1];
+  it('is the shadow of its icon and of its clusters, and of no other kind', () => {
+    for (const [kind, sample] of [
+      ['ticket', SAMPLES.ticket],
+      ['station', SAMPLES.station],
+      ['building', SAMPLES.building],
+    ] as const) {
+      const style = setIn(BUNDLED_STYLE, `tokens.shadow.${kind}`, SHADOW);
+      const icons = spritesOf(
+        createOverlayLayers(sample(at), style),
+        'overlay-teardrops',
+      );
+      expect(
+        icons.map((s) => shadowOf(s.url)),
+        kind,
+      ).toEqual(icons.map(() => SHADOW));
+      for (const other of ['ticket', 'station', 'building'].filter(
+        (k) => k !== kind,
+      )) {
+        const others = spritesOf(
+          createOverlayLayers(
+            SAMPLES[other as 'ticket' | 'station' | 'building'](at),
+            style,
+          ),
+          'overlay-teardrops',
+        );
+        expect(
+          others.map((s) => shadowOf(s.url)),
+          `${other} under ${kind}`,
+        ).not.toContain(SHADOW);
+      }
+      if (kind !== 'building') {
+        const clusters = (c: 'ticket' | 'station', solid: boolean) =>
+          spritesOf(
+            createOverlayLayers(
+              { clusters: [{ position: [0, 0], count: 5, kind: c, solid }] },
+              style,
+            ),
+            'overlay-clusters',
+          ).map((s) => shadowOf(s.url));
+        expect(clusters(kind, false)).toEqual([SHADOW]);
+        expect(clusters(kind, true)).toEqual([SHADOW]);
+        expect(
+          clusters(kind === 'ticket' ? 'station' : 'ticket', false),
+        ).not.toEqual([SHADOW]);
+      }
+    }
+  });
   it("is seeded from its kind's colour, darker", () => {
     const brightness = (hex: string) =>
       rgba(hex)
@@ -786,6 +1172,37 @@ describe('the ring glow on the dark and satellite maps', () => {
     expect(data).toHaveLength(2);
     for (const d of data)
       expect(decoded(d.sprite.url)).toContain(`stroke="#FF5252"`);
+  });
+  it('critical pings (a ring that spreads and fades) instead of pulsing, high stays steady', () => {
+    const style = withBasemap(BUNDLED_STYLE, 'dark');
+    expect(style.glow.critical.ping).toBe(true);
+    expect(style.glow.critical.pulse).toBe(false);
+    expect(style.glow.high.ping).toBe(false);
+    const layers = layersOf(style);
+    expect(layers.some((l) => l.id === 'overlay-ping-critical')).toBe(true);
+    expect(layers.some((l) => l.id === 'overlay-ping-high')).toBe(false);
+    // The ping's sprite is the ring alone, with no soft halo.
+    expect(glowSvg(layers, 'overlay-ping-critical')).not.toContain(
+      'radialGradient',
+    );
+    const at = (phase: number) =>
+      found(
+        withGlowPhase(layers, style, phase).find(
+          (l) => l.id === 'overlay-ping-critical',
+        ),
+      ).props as Props;
+    expect(at(0).sizeScale).toBeCloseTo(1);
+    expect(at(0).opacity).toBeCloseTo(style.glow.pingOpacity);
+    expect(at(0.5).sizeScale).toBeCloseTo(1 + (style.glow.pingScale - 1) / 2);
+    expect(at(0.5).opacity).toBeCloseTo(style.glow.pingOpacity / 2);
+    expect(at(0.99).opacity).toBeLessThan(0.05);
+    expect(at(0.99).sizeScale).toBeCloseTo(style.glow.pingScale, 1);
+    // Only the ping layer is cloned: the steady glows keep their opacity.
+    expect(
+      withGlowPhase(layers, style, 0.5)
+        .filter((l, i) => l !== layers[i])
+        .map((l) => l.id),
+    ).toEqual(['overlay-ping-critical']);
   });
   it('a level with ping on but no ring does not ping: no layer, and nothing to animate', () => {
     const style = setIn(BUNDLED_STYLE, 'glow.critical.ping', true);
