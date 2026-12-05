@@ -16,7 +16,7 @@ export interface Tip {
   more?: boolean;
 }
 
-/** A station type's word, as the app lists it (`STATION_TYPE_OPTIONS` in the Frontend's station/type-options.ts); a type outside the list is itself, no type is 「站點」. */
+/** A station type's word, as the app lists it; a type outside the list is itself, no type is 「站點」. */
 export const STATION_TYPE_WORD: Record<string, string> = {
   water: '加水',
   shelter: '避難',
@@ -33,7 +33,7 @@ export const STATION_TYPE_WORD: Record<string, string> = {
 export const stationTypeWord = (type?: string | null) =>
   type ? (STATION_TYPE_WORD[type] ?? type) : '站點';
 
-/** A ticket's status word (the Frontend's `formatTicketStatusLabel`). */
+/** The app's word for a ticket's status. */
 export const TICKET_STATUS_WORD = {
   'ticket-urgent': '待處理',
   'ticket-in-progress': '處理中',
