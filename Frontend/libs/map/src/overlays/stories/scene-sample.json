@@ -109,14 +109,6 @@
    "stationType": "water"
   },
   {
-   "id": "s011",
-   "component": "draft-point",
-   "position": [
-    121.4131187,
-    23.6442069
-   ]
-  },
-  {
    "id": "s012",
    "component": "teardrop-ticket-urgent",
    "position": [
@@ -1913,27 +1905,6 @@
     ]
    ],
    "label": "標示區 · 未公開"
-  },
-  {
-   "id": "c1",
-   "component": "cell",
-   "position": [
-    121.4144608,
-    23.6458234
-   ],
-   "cell": "8a4ba3585bb7fff",
-   "count": 12
-  },
-  {
-   "id": "c2",
-   "component": "cell",
-   "position": [
-    121.4136923,
-    23.6448807
-   ],
-   "cell": "8a4ba35858cffff",
-   "count": 27,
-   "urgent": true
   }
  ]
 }
