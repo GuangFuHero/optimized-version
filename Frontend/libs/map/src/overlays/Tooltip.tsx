@@ -36,7 +36,6 @@ export function OverlayTooltip({
         border: `${t.borderWidth}px solid ${t.border}`,
         borderRadius: t.radius,
         boxShadow: t.shadow,
-        fontFamily: style.font.family,
         fontSize: t.titleSize,
         fontWeight: t.titleWeight,
         color: t.titleColor,

@@ -67,7 +67,11 @@ export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden);
 /**
  * 危險區 is drawn as stripes by a deck.gl hatch pattern; 責任區 and 標示區 as a tinted fill that fades toward the middle, with an edge. Each has its label.
  */
-export function areaLayers(items: AreaItem[], style: OverlayStyle) {
+export function areaLayers(
+  items: AreaItem[],
+  style: OverlayStyle,
+  fontFamily = style.font.family,
+) {
   const a = style.area;
   const hazard = items.filter((i) => i.kind === 'hazard');
   const zones = items.filter((i) => i.kind !== 'hazard');
@@ -171,7 +175,7 @@ export function areaLayers(items: AreaItem[], style: OverlayStyle) {
       getText: (i) => i.label,
       getSize: label.textSize,
       getColor: rgba(label.textColor),
-      fontFamily: style.font.family,
+      fontFamily,
       fontWeight: label.weight,
       characterSet: 'auto',
       background: true,

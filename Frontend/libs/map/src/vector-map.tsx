@@ -209,7 +209,7 @@ export function VectorMap({
       fontFamily,
     };
     const overlays = data
-      ? createOverlayLayers(data, overlayStyle)
+      ? createOverlayLayers(data, overlayStyle, fontFamily)
       : [];
     return threeD
       ? [
