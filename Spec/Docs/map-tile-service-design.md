@@ -215,7 +215,7 @@ environment:
   TILE_REDIS_URL: redis://tile-redis:6379
 ```
 
-`docker-compose.staging.yml` has the same two services with `restart: unless-stopped`, no published ports, and 256 MB for the shared Redis.
+`docker-compose.staging.yml` has the same two services with `restart: unless-stopped`, no published ports, 256 MB for the shared Redis, and 512 MB for the tile Redis.
 
 ---
 
