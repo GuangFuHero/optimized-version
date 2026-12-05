@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import type { Basemap } from '../styles.ts';
 import bundled from './app.json' with { type: 'json' };
 
 /** The overlay style (`app.json`): what every overlay component reads its look from. */
@@ -34,20 +35,6 @@ function lay(base: unknown, over: unknown): unknown {
       k in over ? lay(base[k], over[k]) : base[k],
     ]),
   );
-}
-
-/** The three looks of the overlays: the style as it is on a light basemap, and the `dark` and `satellite` parts laid over it on those. */
-export const BASEMAPS = ['light', 'dark', 'satellite'] as const;
-export type Basemap = (typeof BASEMAPS)[number];
-
-/** Which basemap is showing, from a style's key or name: dark or satellite if either says so, else light. */
-export function basemapOf(...names: (string | null | undefined)[]): Basemap {
-  const all = names.join(' ');
-  return /\bdark\b/i.test(all)
-    ? 'dark'
-    : /\bsatellite\b/i.test(all)
-      ? 'satellite'
-      : 'light';
 }
 
 /** The look on a basemap: the style with that basemap's part (only the settings that differ) laid over it. On a light basemap, or when the file has no such part, the style itself comes back, untouched. */

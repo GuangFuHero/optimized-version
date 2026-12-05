@@ -6,14 +6,7 @@ import { teardropLayers, type TeardropItem } from './points.ts';
 import type { OverlayStyle } from './style.ts';
 
 export type { AreaItem, ClusterItem, TeardropItem };
-export {
-  BASEMAPS,
-  basemapOf,
-  BUNDLED_STYLE,
-  withBasemap,
-  type Basemap,
-  type OverlayStyle,
-} from './style.ts';
+export { BUNDLED_STYLE, withBasemap, type OverlayStyle } from './style.ts';
 
 /** What the overlays draw; each part is optional. */
 export interface OverlayData {
@@ -22,10 +15,14 @@ export interface OverlayData {
   teardrops?: TeardropItem[];
 }
 
-/** Every overlay component's layers, bottom to top: areas, the glows, the teardrops and the clusters. */
-export function createOverlayLayers(data: OverlayData, style: OverlayStyle) {
+/** Every overlay component's layers, bottom to top: areas, the glows, the teardrops and the clusters. The area labels use `fontFamily`, by default the style's. */
+export function createOverlayLayers(
+  data: OverlayData,
+  style: OverlayStyle,
+  fontFamily?: string,
+) {
   return [
-    ...areaLayers(data.areas ?? [], style),
+    ...areaLayers(data.areas ?? [], style, fontFamily),
     ...glowLayers(data.teardrops ?? [], data.clusters ?? [], style),
     ...teardropLayers(data.teardrops ?? [], style),
     ...clusterLayers(data.clusters ?? [], style),
