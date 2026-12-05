@@ -21,7 +21,7 @@ import { VectorMap } from '@rescue-frontend/map';
 />;
 ```
 
-The map fills its parent, so give the parent a size. It requests tiles and sprites from the page's own origin (`/api/v1/map/...`).
+The map fills its parent, so give the parent a size. It requests the tiles and the satellite credit (`/api/v1/map/...`) from the page's own origin and ships its sprites with the package.
 
 ## Storybook fixtures
 
