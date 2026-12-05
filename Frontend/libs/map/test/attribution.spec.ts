@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { describe, expect, it } from 'vitest';
+
+import { credits, drawnSources } from '../src/attribution.ts';
+import { basemapStyles, withoutContours } from '../src/styles.ts';
+
+const style = (layers: object[]) =>
+  ({ version: 8, sources: {}, layers }) as never;
+
+describe('drawnSources', () => {
+  it('lists the sources a visible layer uses, once', () => {
+    const layers = [
+      { id: '1', type: 'fill', source: 'a' },
+      { id: '2', type: 'line', source: 'a' },
+      { id: 'bg', type: 'background' },
+    ];
+    expect([...drawnSources(style(layers))]).toEqual(['a']);
+  });
+
+  it('leaves out the sources only hidden layers use', () => {
+    const layers = [
+      { id: '1', type: 'fill', source: 'a' },
+      { id: '2', type: 'fill', source: 'b', layout: { visibility: 'none' } },
+    ];
+    expect([...drawnSources(style(layers))]).toEqual(['a']);
+  });
+});
+
+describe('credits', () => {
+  it('names the sources the light style draws, in a fixed order', () => {
+    expect(credits(basemapStyles.light)).toEqual([
+      '© OpenStreetMap',
+      'Overture',
+      'Mapterhorn',
+      'Copernicus',
+    ]);
+  });
+
+  it('keeps the elevation credits without contours, because the shaded relief still draws from the same data', () => {
+    expect(credits(withoutContours(basemapStyles.light))).toEqual(
+      credits(basemapStyles.light),
+    );
+  });
+
+  it('names Mapterhorn and Copernicus only while a layer draws from elevation data', () => {
+    const noElevation = style([{ id: '1', type: 'fill', source: 'protomaps' }]);
+    expect(credits(noElevation)).toEqual(['© OpenStreetMap']);
+    expect(
+      credits(style([{ id: '1', type: 'line', source: 'contours' }])),
+    ).toEqual(['Mapterhorn', 'Copernicus']);
+  });
+
+  it('adds the satellite credit last once it is known, and only for the satellite style', () => {
+    expect(credits(basemapStyles.satellite)).toEqual([
+      '© OpenStreetMap',
+      'Overture',
+      'Mapterhorn',
+      'Copernicus',
+    ]);
+    expect(credits(basemapStyles.satellite, '© 內政部國土測繪中心')).toEqual([
+      '© OpenStreetMap',
+      'Overture',
+      'Mapterhorn',
+      'Copernicus',
+      '© 內政部國土測繪中心',
+    ]);
+    expect(credits(basemapStyles.light, '© 內政部國土測繪中心')).not.toContain(
+      '© 內政部國土測繪中心',
+    );
+  });
+
+  it('is empty without any layer', () => {
+    expect(credits(style([]))).toEqual([]);
+  });
+});
