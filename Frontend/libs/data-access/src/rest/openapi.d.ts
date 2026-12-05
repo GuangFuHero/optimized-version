@@ -1749,6 +1749,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/map/tile/satellite/{z}/{x}/{y}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Satellite Tile For Taiwan
+     * @description The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
+     *
+     *     Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).
+     */
+    get: operations['get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/map/tile/{type_}/{source}/{z}/{x}/{y}': {
     parameters: {
       query?: never;
@@ -1760,20 +1782,45 @@ export interface paths {
      * Get Tile
      * @description Proxy a map tile from an upstream source with Redis caching.
      *
-     *     **type** — `satellite` or `road`
+     *     **type** — `satellite`, `road`, `vector` or `terrain`
      *
      *     **source** — one of:
      *     - satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)
      *     - road: `osm` (image/png)
+     *     - vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles
+     *     - terrain: `dem` (image/webp elevation tiles)
      *
-     *     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19)
+     *     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at
+     *     the deepest zoom of its archive)
      *
      *     Tiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.
+     *     A vector or terrain tile is kept until its source publishes a new version, which is looked for weekly.
      *
      *     Returns the raw tile image bytes with the upstream Content-Type header.
-     *     On upstream error, returns a 1×1 transparent PNG.
+     *     On upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the
+     *     previous version's copy when there is one.
      */
     get: operations['get_tile_api_v1_map_tile__type____source___z___x___y__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/map/attribution/satellite': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Satellite Attribution
+     * @description Attribution of the configured satellite provider.
+     */
+    get: operations['get_satellite_attribution_api_v1_map_attribution_satellite_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -8301,6 +8348,39 @@ export interface operations {
       };
     };
   };
+  get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        z: number;
+        x: number;
+        y: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_tile_api_v1_map_tile__type____source___z___x___y__get: {
     parameters: {
       query?: never;
@@ -8332,6 +8412,26 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_satellite_attribution_api_v1_map_attribution_satellite_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AttributionResponse'];
         };
       };
     };

@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables and .env file."""
 
 import os
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -56,6 +57,8 @@ class Settings(BaseSettings):
     # Docker 內部連線預設: redis://redis:6379
     # 本地開發連線預設: redis://localhost:6379
     REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    # 圖磚快取專用的 Redis（allkeys-lru，與上面存登入資料的 Redis 分開）
+    TILE_REDIS_URL: str = os.getenv("TILE_REDIS_URL", "redis://localhost:6380")
 
     EMAIL_PROVIDER: str = os.getenv("EMAIL_PROVIDER", "console")  # console | smtp2go
     EMAIL_FROM: str = os.getenv("EMAIL_FROM", "no-reply@disaster-rescue.local")
@@ -90,6 +93,9 @@ class Settings(BaseSettings):
     UPSTREAM_USER_AGENT: str = os.getenv(
         "UPSTREAM_USER_AGENT", "GuangFuHero/1.0 (+https://github.com/GuangFuHero/optimized-version)"
     )
+
+    # Which provider serves the satellite layer: the National Land Surveying and Mapping Center or NASA GIBS.
+    SATELLITE_SOURCE: Literal["nlsc", "nasa_gibs"] = os.getenv("SATELLITE_SOURCE", "nlsc")
 
     # Where a Google or LINE sign-in sends the browser back to: the site's or the back office's own URL,
     # by the `app` it was started for (ADR-331). Local values by default, like APP_BASE_URL.

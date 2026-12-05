@@ -10,6 +10,8 @@
 
 A public tile proxy service that fetches map tiles from upstream sources (satellite and road), caches them in Redis (7 days by default), and returns them to the frontend. An attribution endpoint returns structured metadata so the frontend can render correct attribution per source.
 
+Vector, terrain and source-free satellite tiles use a separate pipeline with its own cache, the tile Redis; `Backend/Spec/030-vector-map/plan.md` describes it. The rest of this document describes the `satellite/{source}` and `road/osm` routes.
+
 ---
 
 ## Routes
@@ -17,9 +19,11 @@ A public tile proxy service that fetches map tiles from upstream sources (satell
 ```
 GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 GET /api/v1/map/attribution/{type}/{source}
+GET /api/v1/map/tile/satellite/{z}/{x}/{y}
+GET /api/v1/map/attribution/satellite
 ```
 
-Both endpoints are **public** (no JWT required).
+All endpoints are **public** (no JWT required). The last two do not name a source: the `SATELLITE_SOURCE` setting (`nlsc` by default, or `nasa_gibs`) picks it, and tiles are served only for Taiwan, Penghu, Kinmen and Matsu.
 
 ---
 
@@ -29,9 +33,9 @@ Both endpoints are **public** (no JWT required).
 
 | Param | Type | Values | Notes |
 |---|---|---|---|
-| `type` | path | `satellite`, `road` | Validated via enum |
-| `source` | path | `nasa_gibs`, `eox`, `nlsc`, `osm` | Must be valid for the given `type` |
-| `z` | path | int 0–19 | Standard XYZ zoom level |
+| `type` | path | `satellite`, `road`, `vector`, `terrain` | Validated via enum |
+| `source` | path | `nasa_gibs`, `eox`, `nlsc`, `osm`, `basemap`, `buildings`, `contours`, `counties`, `dem` | Must be valid for the given `type` |
+| `z` | path | int 0–19 | Standard XYZ zoom level; a `vector` or `terrain` source stops at its own deepest zoom |
 | `x` | path | int | Tile column |
 | `y` | path | int | Tile row |
 
@@ -41,10 +45,15 @@ Both endpoints are **public** (no JWT required).
 |---|---|
 | `satellite` | `nasa_gibs`, `eox`, `nlsc` |
 | `road` | `osm` |
+| `vector` | `basemap`, `buildings`, `contours`, `counties` |
+| `terrain` | `dem` |
 
 **Validation rules:**
 - Invalid `type`/`source` combo → HTTP 400
 - `z` outside 0–19 → HTTP 400
+- `z` above the source's deepest zoom (`vector`/`terrain` sources, and `nasa_gibs` on the source-free satellite route) → HTTP 400
+- `x` or `y` outside the grid of `z` (`vector`/`terrain` sources and the source-free satellite route) → HTTP 400
+- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, and a source-free satellite tile outside Taiwan or an NLSC placeholder photo → HTTP 204 with no body
 
 ---
 
@@ -71,7 +80,7 @@ Static config mapping `(type, source)` to upstream URL template:
 
 ### Cache Key
 
-All sources use a single unified key format:
+The `satellite/{source}` and `road/osm` routes use a single unified key format:
 
 ```
 tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}
@@ -119,7 +128,7 @@ EXPIRE tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}  604800   # 86400 for na
 `{sorted_params}` is `_` when no query params are provided.
 
 TTL: **7 days (604800 seconds)**; `nasa_gibs` **1 day (86400 seconds)**; `osm` as long as its `Cache-Control: max-age` or `Expires` says, **7 days** when neither is sent  
-Eviction policy: `allkeys-lru` (least-recently-used tiles evicted when memory cap reached)
+Eviction: none. This is the shared Redis, which also holds sign-in data and is configured `noeviction`, so a tile leaves it only when its TTL ends.
 
 ---
 
@@ -178,22 +187,35 @@ app/
 
 ## Docker Compose
 
-Add Redis service to `docker-compose.yml`:
+`docker-compose.yml` runs two Redis services. The shared one keeps sign-in data and the cache of the `satellite/{source}` and `road/osm` routes, so it persists and never evicts:
 
 ```yaml
 redis:
   image: redis:7-alpine
-  command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+  command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
   ports:
     - "6379:6379"
 ```
 
-Add `REDIS_URL` to the app service environment:
+The tile Redis holds the tiles of the new types. It has no volume and no persistence, and drops the least recently used tiles when full:
+
+```yaml
+tile-redis:
+  image: redis:7-alpine
+  command: redis-server --appendonly no --save "" --maxmemory ${TILE_REDIS_MAXMEMORY:-1gb} --maxmemory-policy allkeys-lru
+  ports:
+    - "6380:6379"
+```
+
+The app service environment names both:
 
 ```yaml
 environment:
   REDIS_URL: redis://redis:6379
+  TILE_REDIS_URL: redis://tile-redis:6379
 ```
+
+`docker-compose.staging.yml` has the same two services with `restart: unless-stopped`, no published ports, 256 MB for the shared Redis, and 512 MB for the tile Redis.
 
 ---
 
