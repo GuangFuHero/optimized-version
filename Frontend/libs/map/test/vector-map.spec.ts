@@ -13,6 +13,7 @@ import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
   viewState: { maxPitch?: number; pitch?: number; position?: number[] };
+  onViewStateChange: (change: { viewState: object }) => void;
   _pickable?: boolean;
 };
 const deck: { props?: DeckProps } = {};
@@ -105,6 +106,24 @@ describe('VectorMap style', () => {
       ),
     );
     expect(deck.props?.layers[0].props.style).toBe(first);
+  });
+});
+
+describe('VectorMap view changes', () => {
+  it("does not keep the controller's camera height, so the flat map is not raised after 3D", async () => {
+    await show({ threeD: false });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: {
+          longitude: 121.5,
+          latitude: 23.7,
+          zoom: 15,
+          position: [0, 0, 300],
+        },
+      }),
+    );
+    expect(deck.props?.viewState.position).toBeUndefined();
+    expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
   });
 });
 
