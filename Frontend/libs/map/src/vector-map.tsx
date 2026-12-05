@@ -244,7 +244,12 @@ export function VectorMap({
           maxPitch: threeD || levelling ? MAX_PITCH : 0,
           ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
         }}
-        onViewStateChange={({ viewState: next }) => setViewState(next as View)}
+        onViewStateChange={({ viewState: next }) => {
+          // The camera height comes from the ground under the centre, not from the controller.
+          const flat = { ...(next as View & { position?: number[] }) };
+          delete flat.position;
+          setViewState(flat);
+        }}
         onResize={setSize}
         layers={layers}
         onHover={tooltip.onHover}
