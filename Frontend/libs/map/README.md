@@ -1,3 +1,22 @@
 # @rescue-frontend/map
 
 deck.gl and tangram.gl vector map components shared by the public site and the admin. Its stories live in `libs/ui`'s Storybook.
+
+## Usage
+
+```tsx
+import { VectorMap } from '@rescue-frontend/map';
+
+<VectorMap
+  basemap="light" // 'light' | 'dark' | 'satellite'
+  contours // on by default
+  creditsHref="/credits"
+  initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }}
+/>;
+```
+
+The map fills its parent, so give the parent a size. It requests tiles and sprites from the page's own origin (`/api/v1/map/...`).
+
+## Storybook fixtures
+
+`fixtures/` holds the tiles the `VectorMap` story requests at its Guangfu view, recorded from the backend and served by Storybook at the same paths. The satellite tiles come from the backend's current satellite source.
