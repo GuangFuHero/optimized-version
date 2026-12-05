@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createElevationSampler,
+  KEPT_TILES,
   elevationDecoder,
   elevationInTile,
   terrariumMeters,
@@ -91,6 +92,23 @@ describe('createElevationSampler', () => {
     await expect(sampler.at(121.55, 23.95, 12)).rejects.toThrow('offline');
     expect(await sampler.at(121.55, 23.95, 12)).toBeCloseTo(100);
     expect(calls).toBe(2);
+  });
+  it('keeps only the most recently used tiles', async () => {
+    const loaded: string[] = [];
+    const sampler = createElevationSampler(async ({ x }) => {
+      loaded.push(`${x}`);
+      return tileOf([100, 100, 100, 100]);
+    });
+    const places = Array.from(
+      { length: KEPT_TILES + 1 },
+      (_, i) => 121 + i * 0.1,
+    );
+    for (const longitude of places) await sampler.at(longitude, 23.95, 12);
+    expect(loaded).toHaveLength(KEPT_TILES + 1);
+    await sampler.at(places[KEPT_TILES], 23.95, 12);
+    expect(loaded).toHaveLength(KEPT_TILES + 1);
+    await sampler.at(places[0], 23.95, 12);
+    expect(loaded).toHaveLength(KEPT_TILES + 2);
   });
   it('answers 0 where the tile is missing', async () => {
     expect(await createElevationSampler(async () => null).at(0, 0, 3)).toBe(0);

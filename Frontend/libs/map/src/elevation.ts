@@ -71,6 +71,9 @@ export function elevationInTile(tile: Pixels, u: number, v: number): number {
   return top * (1 - (fy - y0)) + bottom * (fy - y0);
 }
 
+/** How many decoded elevation tiles (about 1 MB each) the sampler keeps; the least recently used go first. */
+export const KEPT_TILES = 16;
+
 /** Looks up ground elevations from elevation tiles it fetches (and keeps) through `loadTile`. */
 export function createElevationSampler(
   loadTile: (tile: TileAddress) => Promise<Pixels | null>,
@@ -90,11 +93,16 @@ export function createElevationSampler(
       );
       const key = `${point.z}/${point.x}/${point.y}`;
       let tile = tiles.get(key);
-      if (!tile) {
+      if (tile) tiles.delete(key);
+      else {
         tile = loadTile(point);
-        tiles.set(key, tile);
         // A failed load is not kept, so the next sample asks again.
         tile.catch(() => tiles.delete(key));
+      }
+      tiles.set(key, tile);
+      for (const oldest of tiles.keys()) {
+        if (tiles.size <= KEPT_TILES) break;
+        tiles.delete(oldest);
       }
       const pixels = await tile;
       return pixels ? elevationInTile(pixels, point.u, point.v) : 0;
