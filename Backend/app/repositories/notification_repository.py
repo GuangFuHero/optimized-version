@@ -1,5 +1,6 @@
 """Repository for Notification CRUD, unread counting, and bulk read updates."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,6 +26,7 @@ class NotificationRepository(GenericRepository[Notification]):
         skip: int = 0,
         limit: int = 20,
         unread_only: bool = False,
+        types: Sequence[str] | None = None,
     ) -> list[Notification]:
         """List a user's notifications, urgent ones first, then newest first.
 
@@ -40,6 +42,8 @@ class NotificationRepository(GenericRepository[Notification]):
         ]
         if unread_only:
             conditions.append(self.model.read.is_(False))
+        if types is not None:
+            conditions.append(self.model.type.in_(dict.fromkeys(types)))
 
         query = (
             select(self.model)
@@ -60,6 +64,7 @@ class NotificationRepository(GenericRepository[Notification]):
         *,
         recipient_uuid: Any,
         unread_only: bool = False,
+        types: Sequence[str] | None = None,
     ) -> int:
         """Count notifications for a recipient."""
         conditions = [
@@ -68,6 +73,8 @@ class NotificationRepository(GenericRepository[Notification]):
         ]
         if unread_only:
             conditions.append(self.model.read.is_(False))
+        if types is not None:
+            conditions.append(self.model.type.in_(dict.fromkeys(types)))
 
         query = select(func.count()).select_from(self.model).where(and_(*conditions))
         return await db.scalar(query) or 0
@@ -77,16 +84,21 @@ class NotificationRepository(GenericRepository[Notification]):
         db: AsyncSession,
         *,
         recipient_uuid: Any,
+        types: Sequence[str] | None = None,
     ) -> tuple[int, bool]:
         """Return (unread_count, has_urgent) in a single optimized aggregate query."""
-        query = select(
-            func.count(self.model.uuid),
-            func.bool_or(self.model.priority == "urgent"),
-        ).where(
+        conditions = [
             self.model.recipient_uuid == recipient_uuid,
             self.model.read.is_(False),
             self.model.delete_at.is_(None),
-        )
+        ]
+        if types is not None:
+            conditions.append(self.model.type.in_(dict.fromkeys(types)))
+
+        query = select(
+            func.count(self.model.uuid),
+            func.bool_or(self.model.priority == "urgent"),
+        ).where(and_(*conditions))
         result = await db.execute(query)
         row = result.one()
         count = row[0] or 0

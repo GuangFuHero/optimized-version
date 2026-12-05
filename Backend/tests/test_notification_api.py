@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from typing import get_args
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -11,6 +12,8 @@ from app.core import security
 from app.main import app
 from app.models.auth import User
 from app.models.notification import Notification
+from app.schemas.notification import NotificationType
+from app.services.notification_service import PARAM_KEYS
 
 
 @pytest.fixture
@@ -171,3 +174,103 @@ async def test_mark_all_notifications_read(mock_user):
         assert data["updated_count"] == 5
 
     app.dependency_overrides.clear()
+
+
+def test_notification_type_whitelist_matches_param_keys():
+    """Keep the API query whitelist aligned with every notification type the service dispatches."""
+    assert set(get_args(NotificationType)) == set(PARAM_KEYS)
+
+
+@pytest.mark.asyncio
+async def test_list_notifications_forwards_types_filter(mock_user, mock_notification):
+    """Verify GET /api/v1/notifications passes repeated types query params to the repository."""
+    app.dependency_overrides[security.get_current_user] = lambda: mock_user
+    mock_db = AsyncMock()
+    app.dependency_overrides[security.get_db] = lambda: mock_db
+
+    try:
+        with (
+            patch(
+                "app.api.v1.endpoints.notifications.notification_repository.list_for_recipient",
+                new_callable=AsyncMock,
+            ) as mock_list,
+            patch(
+                "app.api.v1.endpoints.notifications.notification_repository.count_for_recipient",
+                new_callable=AsyncMock,
+            ) as mock_count,
+        ):
+            mock_list.return_value = [mock_notification]
+            mock_count.return_value = 1
+
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                res = await ac.get(
+                    "/api/v1/notifications",
+                    params=[("types", "zone_assigned"), ("types", "station_assigned")],
+                )
+
+            assert res.status_code == 200
+            assert mock_list.await_args.kwargs["types"] == ["zone_assigned", "station_assigned"]
+            assert mock_count.await_args.kwargs["types"] == ["zone_assigned", "station_assigned"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_get_unread_count_forwards_types_filter(mock_user):
+    """Verify GET /api/v1/notifications/unread-count passes types query params to the repository."""
+    app.dependency_overrides[security.get_current_user] = lambda: mock_user
+    mock_db = AsyncMock()
+    app.dependency_overrides[security.get_db] = lambda: mock_db
+
+    try:
+        with patch(
+            "app.api.v1.endpoints.notifications.notification_repository.get_unread_summary",
+            new_callable=AsyncMock,
+        ) as mock_summary:
+            mock_summary.return_value = (2, False)
+
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                res = await ac.get(
+                    "/api/v1/notifications/unread-count",
+                    params=[("types", "task_claimed"), ("types", "task_full")],
+                )
+
+            assert res.status_code == 200
+            assert res.json() == {"unread_count": 2, "has_urgent": False}
+            assert mock_summary.await_args.kwargs["types"] == ["task_claimed", "task_full"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/api/v1/notifications", "/api/v1/notifications/unread-count"])
+async def test_rejects_unknown_notification_type(mock_user, path):
+    """Reject notification types outside the whitelist with 422 before hitting the repository."""
+    app.dependency_overrides[security.get_current_user] = lambda: mock_user
+    mock_db = AsyncMock()
+    app.dependency_overrides[security.get_db] = lambda: mock_db
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            res = await ac.get(path, params=[("types", "not_a_real_type")])
+
+        assert res.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/api/v1/notifications", "/api/v1/notifications/unread-count"])
+async def test_rejects_excessive_notification_types_count(mock_user, path):
+    """Reject requests with more than 50 types query parameters."""
+    app.dependency_overrides[security.get_current_user] = lambda: mock_user
+    mock_db = AsyncMock()
+    app.dependency_overrides[security.get_db] = lambda: mock_db
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            res = await ac.get(path, params=[("types", "zone_assigned")] * 51)
+
+        assert res.status_code == 422
+    finally:
+        app.dependency_overrides.clear()

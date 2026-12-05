@@ -29,6 +29,7 @@ import {
 import { siteNotificationKeys } from './api';
 import {
   readSiteNotices,
+  SITE_NOTICE_TYPE_LIST,
   ticketOfNeed,
   type SiteNotice,
   type SiteNoticeKind,
@@ -289,6 +290,7 @@ function SiteNotifyContent({
   const claims = useQuery(siteGraphqlQuery(MyTaskAssignmentsDocument, {}));
   const { list, notices, searching } = useNotificationPages({
     listKey: siteNotificationKeys.list,
+    types: SITE_NOTICE_TYPE_LIST,
     read: readSiteNotices,
   });
   const markRead = useMarkNotificationsRead({
