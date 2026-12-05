@@ -48,7 +48,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     # Separate from `redis` above, which is noeviction and holds sign-in data; tiles are a disposable LRU cache.
-    command: redis-server --appendonly no --save "" --maxmemory ${TILE_REDIS_MAXMEMORY:-1gb} --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly no --save "" --maxmemory ${TILE_REDIS_MAXMEMORY:-512mb} --maxmemory-policy allkeys-lru
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
