@@ -2,6 +2,7 @@
 
 import asyncio
 import gzip
+import hashlib
 import io
 import math
 import os
@@ -26,7 +27,7 @@ os.environ["ENV"] = "testing"
 
 from app.core.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
-from app.services import county_tiles  # noqa: E402
+from app.services import county_tiles, vector_tiles  # noqa: E402
 from app.services.address import NON_STRICT_SSL  # noqa: E402
 
 BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
@@ -110,6 +111,7 @@ class FakeUpstream:
         self.client_kwargs: list[dict] = []
         self.satellite_body = b"JPEG-1"
         self.satellite_status = 200
+        self.satellite_content_type = "image/jpeg"
         self.satellite_fails = False
 
     def satellite_reads(self) -> list[httpx.Request]:
@@ -127,7 +129,7 @@ class FakeUpstream:
         headers = {
             "ETag": etag,
             "Last-Modified": "Sat, 28 Nov 2026 09:00:00 GMT",
-            "Content-Type": "image/jpeg",
+            "Content-Type": self.satellite_content_type,
         }
         return httpx.Response(200, content=self.satellite_body, headers=headers)
 
@@ -900,7 +902,7 @@ def satellite(tile_env, monkeypatch, request):
     source = request.param
     monkeypatch.setattr(settings, "SATELLITE_SOURCE", source)
     ac, upstream, redis = tile_env
-    return ac, upstream, redis, "PHOTO_MIX" if source == "nlsc" else GIBS_DATE
+    return ac, upstream, redis, "PHOTO2" if source == "nlsc" else GIBS_DATE
 
 
 def tile_containing(lon: float, lat: float, z: int) -> tuple[int, int]:
@@ -1381,3 +1383,67 @@ async def test_a_short_header_is_an_upstream_failure(tile_env):
 
     assert response.status_code == 204
     assert await redis.keys("index:*") == []
+
+
+@pytest.mark.asyncio
+async def test_the_new_route_asks_nlsc_for_the_plain_photo_with_y_before_x(tile_env, monkeypatch):
+    """The new route asks nlsc for the plain photo with y before x."""
+    ac, upstream, _ = tile_env
+    monkeypatch.setattr(settings, "SATELLITE_SOURCE", "nlsc")
+
+    await ac.get(satellite_path(*HUALIEN))
+
+    assert str(upstream.satellite_reads()[0].url) == (
+        "https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/10/442/857"
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
+    """The old route still asks nlsc for the mixed photo."""
+    ac, upstream, redis = tile_env
+    app.state.redis = redis
+
+    response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/857/442")
+
+    assert response.status_code == 200
+    assert str(upstream.satellite_reads()[0].url) == (
+        "https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/EPSG:3857/10/442/857"
+    )
+
+
+def test_the_two_blank_nlsc_photos_are_known():
+    """The two blank nlsc photos are known."""
+    blank = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
+    assert blank == vector_tiles.NLSC_BLANK_PHOTOS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "content_type"),
+    [(b"blank", "image/jpeg"), (b"", "image/gif"), (b"<html>no</html>", "text/html")],
+    ids=["blank photo", "empty gif", "not an image"],
+)
+async def test_nlsc_answers_that_are_no_picture_are_empty_tiles_that_are_remembered(
+    tile_env, monkeypatch, body, content_type
+):
+    """Nlsc answers that are no picture are empty tiles that are remembered."""
+    ac, upstream, redis = tile_env
+    monkeypatch.setattr(settings, "SATELLITE_SOURCE", "nlsc")
+    monkeypatch.setattr(vector_tiles, "NLSC_BLANK_PHOTOS", {hashlib.md5(b"blank").hexdigest()})
+    upstream.satellite_body = body
+    upstream.satellite_content_type = content_type
+    key = "tile:nlsc:PHOTO2:10/857/442"
+
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
+    record = await redis.hgetall(key)
+    assert record[b"sha"] == b""
+    assert float(record[b"expires"]) > time.time()
+    assert await redis.keys("blob:*") == []
+
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
+    assert len(upstream.satellite_reads()) == 1
+
+    await redis.hset(key, "expires", "1")
+    await ac.get(satellite_path(*HUALIEN))
+    assert len(upstream.satellite_reads()) == 2
