@@ -5,7 +5,7 @@ import scene from './overlays/stories/scene-sample.json' with { type: 'json' };
 import type { SceneItem } from './overlays/scene.ts';
 import { VectorMap, type VectorMapProps } from './vector-map.tsx';
 
-// Guangfu, with the basemap and the contour lines as controls. The component draws the map of the public site and the admin.
+// Guangfu, with the basemap, the contour lines and 3D as controls. The component draws the map of the public site and the admin.
 const meta = {
   title: 'Map/VectorMap',
   component: VectorMap,
@@ -13,10 +13,12 @@ const meta = {
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },
     contours: { control: 'boolean' },
+    threeD: { control: 'boolean' },
   },
   args: {
     basemap: 'light',
     contours: true,
+    threeD: false,
     creditsHref: '#',
     initialViewState: { longitude: 121.4099, latitude: 23.6446, zoom: 14 },
   } satisfies VectorMapProps,
