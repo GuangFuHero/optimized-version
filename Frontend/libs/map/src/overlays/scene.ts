@@ -20,30 +20,18 @@ import type {
 
 type LngLat = [number, number];
 
-/** The components a person can place; clusters are not among them, they form from the placed points. */
+/** The components `VectorMap` draws from `SceneItem`s; clusters are not among them, they form from the placed points. */
 export const COMPONENTS = [
-  {
-    key: 'teardrop-ticket-urgent',
-    label: 'Ticket, waiting',
-    label_zh: '待處理任務單',
-  },
-  {
-    key: 'teardrop-ticket-in-progress',
-    label: 'Ticket, in progress',
-    label_zh: '處理中任務單',
-  },
-  { key: 'teardrop-station', label: 'Station', label_zh: '站點' },
-  { key: 'teardrop-building', label: 'Building (開啟空間)', label_zh: '大樓' },
-  { key: 'area-hazard', label: '危險區 (stripes)', label_zh: '危險區' },
-  { key: 'area-team', label: '責任區', label_zh: '責任區' },
-  { key: 'area-mark', label: '標示區', label_zh: '標示區' },
-  {
-    key: 'area-mark-hidden',
-    label: '標示區, hidden (dashed)',
-    label_zh: '未公開標示區',
-  },
+  'teardrop-ticket-urgent',
+  'teardrop-ticket-in-progress',
+  'teardrop-station',
+  'teardrop-building',
+  'area-hazard',
+  'area-team',
+  'area-mark',
+  'area-mark-hidden',
 ] as const;
-export type ComponentKey = (typeof COMPONENTS)[number]['key'];
+export type ComponentKey = (typeof COMPONENTS)[number];
 
 export interface SceneItem {
   id: string;
