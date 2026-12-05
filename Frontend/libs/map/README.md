@@ -12,6 +12,10 @@ import { VectorMap } from '@rescue-frontend/map';
   contours // on by default
   creditsHref="/credits"
   initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }}
+  items={items} // SceneItem[]: tickets, stations, buildings and areas
+  selectedId={selectedId}
+  onSelect={setSelectedId} // the clicked item's id, or null
+  clusterAppearance="gradient" // or 'solid', the admin's flat disc
 />;
 ```
 
@@ -19,4 +23,4 @@ The map fills its parent, so give the parent a size. It requests tiles and sprit
 
 ## Storybook fixtures
 
-`fixtures/` holds the tiles the `VectorMap` story requests at its Guangfu view, recorded from the backend and served by Storybook at the same paths. The satellite tiles come from the backend's current satellite source.
+`fixtures/` holds the tiles the stories request at their Guangfu views, recorded from the backend and served by Storybook at the same paths. The satellite tiles come from the backend's current satellite source.

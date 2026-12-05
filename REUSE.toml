@@ -119,6 +119,21 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = ["OpenStreetMap contributors", "Protomaps"]
 SPDX-License-Identifier = "ODbL-1.0"
 
+# Building footprints from Overture Maps, which combines OpenStreetMap with the Esri, Microsoft,
+# Google and Shi et al. datasets.
+[[annotations]]
+path = "Frontend/libs/map/fixtures/api/v1/map/tile/vector/buildings/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+  "Overture Maps Foundation",
+  "OpenStreetMap contributors",
+  "Esri Community Maps contributors",
+  "Microsoft Global ML Building Footprints",
+  "Google Open Buildings",
+  "Shi et al., East Asian buildings",
+]
+SPDX-License-Identifier = "ODbL-1.0 AND CC-BY-4.0"
+
 # Elevation data from Mapterhorn: the Ministry of the Interior's 20 m DTM in Taiwan, Copernicus
 # GLO-30 elsewhere; the contours are drawn from it.
 [[annotations]]
