@@ -15,6 +15,7 @@ import type {
 import type { components } from '@rescue-frontend/data-access/openapi';
 
 import { formatTaiwanTime } from '../time';
+import type { NotificationTypeFilter } from './api';
 
 /** One notification as `GET /notifications` sends it. */
 export type NotificationRow = components['schemas']['NotificationItem'];
@@ -47,7 +48,7 @@ type Opens = 'need' | 'ticket' | 'station-reports';
  */
 const SITE_NOTICE_TYPES: Partial<
   Record<
-    string,
+    NotificationTypeFilter,
     {
       kind: SiteNoticeKind;
       opens?: Opens;
@@ -101,6 +102,11 @@ const SITE_NOTICE_TYPES: Partial<
   },
 };
 
+/** Every notification type shown in the public site's bell and drawer. */
+export const SITE_NOTICE_TYPE_LIST = Object.keys(
+  SITE_NOTICE_TYPES,
+) as readonly NotificationTypeFilter[];
+
 /** A notice as the drawer shows it: four of the row's fields as they come, the rest the site's own. */
 export interface SiteNotice
   extends Pick<NotificationRow, 'uuid' | 'title' | 'body' | 'read'> {
@@ -120,7 +126,7 @@ export function readSiteNotices(
   rows: readonly NotificationRow[],
 ): SiteNotice[] {
   return rows.flatMap((row) => {
-    const type = SITE_NOTICE_TYPES[row.type];
+    const type = SITE_NOTICE_TYPES[row.type as NotificationTypeFilter];
 
     if (!type) {
       return [];

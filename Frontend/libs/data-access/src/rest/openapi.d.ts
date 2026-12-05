@@ -5973,6 +5973,40 @@ export interface operations {
         page_size?: number;
         /** @description 僅篩選未讀通知 */
         unread_only?: boolean;
+        /** @description 僅篩選指定類型的通知，可重複傳入多個 */
+        types?:
+          | (
+              | 'station_suggestion_created'
+              | 'station_suggestion_adopted'
+              | 'station_suggestion_adopted_edited'
+              | 'station_suggestion_not_adopted'
+              | 'resource_station_updated'
+              | 'station_assigned'
+              | 'station_unassigned'
+              | 'zone_assigned'
+              | 'zone_unassigned'
+              | 'team_member_added'
+              | 'team_suspended'
+              | 'role_request_submitted'
+              | 'role_request_approved'
+              | 'role_request_rejected'
+              | 'announcement_published'
+              | 'dedup_review_pending'
+              | 'dedup_task_merged'
+              | 'dedup_task_canceled'
+              | 'dedup_ticket_contact_changed'
+              | 'dedup_ticket_merged'
+              | 'dedup_ticket_updated'
+              | 'ticket_deleted'
+              | 'task_deleted'
+              | 'task_assignment_created'
+              | 'task_assignment_removed'
+              | 'task_full'
+              | 'task_recruiting_stopped'
+              | 'task_claimed'
+              | 'ticket_audit_issue'
+            )[]
+          | null;
       };
       header?: {
         'X-WG-Realm'?: string | null;
@@ -6004,7 +6038,42 @@ export interface operations {
   };
   get_unread_count_api_v1_notifications_unread_count_get: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description 僅篩選指定類型的未讀通知，可重複傳入多個 */
+        types?:
+          | (
+              | 'station_suggestion_created'
+              | 'station_suggestion_adopted'
+              | 'station_suggestion_adopted_edited'
+              | 'station_suggestion_not_adopted'
+              | 'resource_station_updated'
+              | 'station_assigned'
+              | 'station_unassigned'
+              | 'zone_assigned'
+              | 'zone_unassigned'
+              | 'team_member_added'
+              | 'team_suspended'
+              | 'role_request_submitted'
+              | 'role_request_approved'
+              | 'role_request_rejected'
+              | 'announcement_published'
+              | 'dedup_review_pending'
+              | 'dedup_task_merged'
+              | 'dedup_task_canceled'
+              | 'dedup_ticket_contact_changed'
+              | 'dedup_ticket_merged'
+              | 'dedup_ticket_updated'
+              | 'ticket_deleted'
+              | 'task_deleted'
+              | 'task_assignment_created'
+              | 'task_assignment_removed'
+              | 'task_full'
+              | 'task_recruiting_stopped'
+              | 'task_claimed'
+              | 'ticket_audit_issue'
+            )[]
+          | null;
+      };
       header?: {
         'X-WG-Realm'?: string | null;
       };
