@@ -1,0 +1,10 @@
+Copernicus DEM GLO-30 licence
+
+© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS
+by the European Union and ESA; all rights reserved.
+
+The data is available on a free basis for the general public under the terms and conditions of
+the Copernicus DEM licence, which requires the notice above and a statement of any modification,
+and does not allow implying endorsement by the European Union, ESA or Airbus.
+
+Full text: https://spacedata.copernicus.eu/en/web/guest/collections/copernicus-digital-elevation-model/#Licencing
