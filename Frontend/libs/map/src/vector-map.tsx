@@ -30,9 +30,8 @@ import { fetchWithTiles } from './tile-cache.ts';
 import {
   type Basemap,
   basemapStyles,
-  withoutBuildings,
-  withoutContours,
   withoutDashes,
+  withoutSource,
 } from './styles.ts';
 import { createTerrainLayers, drapeOnTerrain } from './terrain.ts';
 
@@ -105,13 +104,12 @@ export function VectorMap({
     }
   }, []);
 
-  const withContours = contours
-    ? basemapStyles[basemap]
-    : withoutContours(basemapStyles[basemap]);
-  // With terrain on, dashed lines are drawn solid, see `withoutDashes`.
-  const style = threeD
-    ? withoutDashes(withContours)
-    : withoutBuildings(withContours);
+  // Contours are optional, buildings come with 3D, and with terrain on dashed lines are drawn solid.
+  const style = useMemo(() => {
+    const base = basemapStyles[basemap];
+    const shown = contours ? base : withoutSource(base, 'contours');
+    return threeD ? withoutDashes(shown) : withoutSource(shown, 'buildings');
+  }, [basemap, contours, threeD]);
   const drawsPhoto = basemap === 'satellite';
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
@@ -210,7 +208,9 @@ export function VectorMap({
       loadOptions,
       fontFamily,
     };
-    const overlays = data ? createOverlayLayers(data, overlayStyle) : [];
+    const overlays = data
+      ? createOverlayLayers(data, overlayStyle)
+      : [];
     return threeD
       ? [
           ...createTerrainLayers(basemapProps, EXAGGERATION),
@@ -265,7 +265,7 @@ export function VectorMap({
           backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
         }}
       >
-        {credits(style, satelliteCredit)
+        {credits(style, satelliteCredit, threeD)
           .map((credit) => `${credit} · `)
           .join('')}
         <Link

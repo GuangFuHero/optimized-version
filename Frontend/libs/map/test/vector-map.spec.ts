@@ -33,6 +33,7 @@ let container: HTMLElement | undefined;
 afterEach(() => {
   act(() => root?.unmount());
   container?.remove();
+  vi.unstubAllGlobals();
 });
 
 async function show(props: Partial<VectorMapProps> = {}) {
@@ -59,6 +60,51 @@ describe('VectorMap with 3D off', () => {
     ).not.toContain('buildings');
     expect(deck.props?.viewState.maxPitch).toBe(0);
     expect(deck.props?._pickable).toBe(true);
+  });
+});
+
+describe('VectorMap style', () => {
+  // The basemap is the first layer, or the second with the terrain under it.
+  const styleOf = () =>
+    deck.props?.layers.find((layer) => layer.props.style)?.props
+      .style as StyleSpecification;
+  const sourcesOf = () => drawnSources(styleOf());
+  const dashed = () =>
+    styleOf().layers.some(
+      (layer) =>
+        'line-dasharray' in ((layer as { paint?: object }).paint ?? {}),
+    );
+
+  it('draws no contour layers with contours off', async () => {
+    await show({ contours: true });
+    expect(sourcesOf()).toContain('contours');
+    await show({ contours: false });
+    expect(sourcesOf()).not.toContain('contours');
+  });
+  it('draws dashed lines solid with 3D on, and as they are with 3D off', async () => {
+    await show({ threeD: false });
+    expect(dashed()).toBe(true);
+    await show({ threeD: true });
+    expect(dashed()).toBe(false);
+  });
+  it('gives the basemap the same style object while the settings stay', async () => {
+    await show();
+    const first = deck.props?.layers[0].props.style;
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          selectedId: 'x',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+        }),
+      ),
+    );
+    expect(deck.props?.layers[0].props.style).toBe(first);
   });
 });
 
@@ -106,7 +152,6 @@ describe('VectorMap tile requests', () => {
       await render(props);
     }
     expect(tileFetch).toHaveBeenCalledTimes(tiles.length);
-    vi.unstubAllGlobals();
   });
 });
 
@@ -132,7 +177,6 @@ describe('VectorMap credits', () => {
     expect(container?.querySelector('a')?.getAttribute('href')).toBe(
       '/sources',
     );
-    vi.unstubAllGlobals();
   });
 
   it('has no photo credit on the light basemap', async () => {
@@ -142,6 +186,5 @@ describe('VectorMap credits', () => {
     expect(container?.textContent).toBe(
       '© OpenStreetMap · Overture · Mapterhorn · Copernicus · 資料來源',
     );
-    vi.unstubAllGlobals();
   });
 });
