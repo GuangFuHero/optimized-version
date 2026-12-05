@@ -51,6 +51,5 @@ export function useTooltip({
     onClick: (info: { object?: unknown }, event?: unknown) => {
       if (isTouch(event)) setTarget(tipTargetOf(info.object));
     },
-    clear: () => setTarget(null),
   };
 }
