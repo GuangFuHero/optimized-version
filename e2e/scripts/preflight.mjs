@@ -6,6 +6,7 @@
 // Usage: node e2e/scripts/preflight.mjs [--wait <seconds>]
 //   --wait  keep polling the services until they answer or the time runs out (after starting
 //           `pnpm dev` in the background, which takes a while to compile the first pages).
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -67,18 +68,23 @@ async function browserReady() {
   }
 }
 
-/** A failed download leaves the folder with only a lock file, so look for the browser itself. */
-function remotionBrowserDownloaded() {
-  const root = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
-  const walk = (dir, depth) => {
-    if (depth > 4 || !fs.existsSync(dir)) return false;
-    return fs.readdirSync(dir, { withFileTypes: true }).some((e) =>
-      e.isDirectory()
-        ? walk(path.join(dir, e.name), depth + 1)
-        : /^(chrome-headless-shell|headless_shell)(\.exe)?$/.test(e.name),
-    );
-  };
-  return walk(root, 0);
+/**
+ * An ffmpeg that can draw text, which is what `video:render` needs: the captions are drawn with
+ * `drawtext`, and a build without libfreetype leaves that filter out -- Homebrew's does.
+ */
+function ffmpegCanDrawText() {
+  for (const candidate of [process.env.FFMPEG_PATH, 'ffmpeg', '/usr/local/bin/ffmpeg'].filter(Boolean)) {
+    try {
+      const filters = execFileSync(candidate, ['-hide_banner', '-filters'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      if (/^\s*[A-Z.]+\s+drawtext\s/m.test(filters)) return true;
+    } catch {
+      // Try the next one.
+    }
+  }
+  return false;
 }
 
 const checks = [
@@ -88,7 +94,7 @@ const checks = [
     fix: 'pnpm --dir Frontend install',
   },
   {
-    name: 'root dependencies (Playwright, Remotion)',
+    name: 'root dependencies (Playwright)',
     ok: async () => fs.existsSync(path.join(repoRoot, 'node_modules', '@playwright', 'test')),
     fix: 'pnpm install',
   },
@@ -98,9 +104,10 @@ const checks = [
     fix: 'pnpm exec playwright install chromium',
   },
   {
-    name: "Remotion's browser (for pnpm video:render)",
-    ok: async () => Boolean(process.env.REMOTION_BROWSER_EXECUTABLE) || remotionBrowserDownloaded(),
-    fix: 'pnpm exec remotion browser ensure',
+    name: 'ffmpeg with drawtext (only for pnpm video:render)',
+    ok: async () => ffmpegCanDrawText(),
+    fix: '裝一個編進 libfreetype 的 ffmpeg，或用 FFMPEG_PATH 指定；只錄影、跑測試不需要',
+    optional: true,
   },
   {
     name: `backend (${BACKEND})`,
@@ -138,8 +145,10 @@ for (;;) {
 }
 
 for (const r of results) {
-  console.log(`${r.passed ? '✓' : '✗'} ${r.name}${r.passed ? '' : `\n    fix: ${r.fix}`}`);
+  const mark = r.passed ? '✓' : r.optional ? '-' : '✗';
+  console.log(`${mark} ${r.name}${r.passed ? '' : `\n    fix: ${r.fix}`}`);
 }
-const failed = results.filter((r) => !r.passed);
+// An optional piece missing does not stop the tests or a recording, only `video:render`.
+const failed = results.filter((r) => !r.passed && !r.optional);
 console.log(failed.length ? `\n${failed.length} not ready.` : '\nReady: pnpm e2e and pnpm e2e:record can run.');
 process.exit(failed.length ? 1 : 0);
