@@ -33,3 +33,59 @@ export function withoutContours(style: StyleSpecification): StyleSpecification {
     );
   return hidden;
 }
+
+const withoutBuildingsCache = new WeakMap<
+  StyleSpecification,
+  StyleSpecification
+>();
+
+/** `style` without its building layers, which are drawn only while 3D is on. */
+export function withoutBuildings(
+  style: StyleSpecification,
+): StyleSpecification {
+  let hidden = withoutBuildingsCache.get(style);
+  if (!hidden)
+    withoutBuildingsCache.set(
+      style,
+      (hidden = {
+        ...style,
+        layers: style.layers.filter(
+          (layer) => !('source' in layer && layer.source === 'buildings'),
+        ),
+      }),
+    );
+  return hidden;
+}
+
+const withoutDashesCache = new WeakMap<
+  StyleSpecification,
+  StyleSpecification
+>();
+
+/**
+ * `style` with every `line-dasharray` removed, so dashed lines draw solid. deck.gl's PathLayer keeps
+ * dashed lines' dash offsets in step with the camera, and while terrain is on the screen pass and the
+ * terrain texture pass use different cameras: each pass undoes the other's update and asks for a redraw,
+ * so the whole draped basemap is drawn again every frame, even with the view at rest.
+ * The same object comes back for the same style, so deck.gl does not see a new style on every call.
+ */
+export function withoutDashes(style: StyleSpecification): StyleSpecification {
+  let stripped = withoutDashesCache.get(style);
+  if (!stripped) {
+    stripped = {
+      ...style,
+      layers: style.layers.map((layer) => {
+        const paint = (layer as { paint?: Record<string, unknown> }).paint;
+        if (!paint || !('line-dasharray' in paint)) return layer;
+        return {
+          ...layer,
+          paint: Object.fromEntries(
+            Object.entries(paint).filter(([key]) => key !== 'line-dasharray'),
+          ),
+        } as typeof layer;
+      }),
+    };
+    withoutDashesCache.set(style, stripped);
+  }
+  return stripped;
+}

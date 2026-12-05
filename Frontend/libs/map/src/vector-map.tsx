@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { MapView, WebMercatorViewport } from '@deck.gl/core';
+import {
+  type Layer,
+  LinearInterpolator,
+  MapView,
+  WebMercatorViewport,
+} from '@deck.gl/core';
 import DeckGL from '@deck.gl/react';
 import { Box, Link } from '@mui/material';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -7,6 +12,7 @@ import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { credits } from './attribution.ts';
+import { createElevationSampler, loadDemTile } from './elevation.ts';
 import {
   createOverlayLayers,
   withBasemap,
@@ -21,14 +27,34 @@ import {
 import { useGlowPhase } from './overlays/useGlowPhase.ts';
 import { useTooltip } from './overlays/useTooltip.tsx';
 import { fetchWithSprites } from './sprites.ts';
-import { type Basemap, basemapStyles, withoutContours } from './styles.ts';
+import {
+  type Basemap,
+  basemapStyles,
+  withoutBuildings,
+  withoutContours,
+  withoutDashes,
+} from './styles.ts';
+import { createTerrainLayers, drapeOnTerrain } from './terrain.ts';
 
 const { color, spacing, typography } = designTokens;
 
 // tangram's own style type is not exported, and is looser than the style specification's.
 type BasemapStyle = ConstructorParameters<typeof BasemapLayer>[0]['style'];
 
-const VIEW = new MapView({ id: 'map', controller: true });
+// Two-finger drag on a touch screen and right- or Ctrl-drag with a mouse tilt and turn the map.
+const VIEW = new MapView({
+  id: 'map',
+  controller: { dragRotate: true, touchRotate: true },
+});
+// How long the view takes to level out when 3D is turned off.
+const TRANSITION_MS = 1000;
+// How far the map may be tilted while 3D is on.
+const MAX_PITCH = 60;
+// The ground is drawn at its true height.
+const EXAGGERATION = 1;
+// How long the view must rest before the camera follows the ground under it.
+const ELEVATION_DELAY_MS = 150;
+const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
 
 export interface VectorMapProps {
@@ -46,6 +72,8 @@ export interface VectorMapProps {
   onSelect?(id: string | null): void;
   /** Clusters shade from the kind's colour (gradient), or are the admin's flat disc (solid). */
   clusterAppearance?: 'gradient' | 'solid';
+  /** Draws the terrain and the 3D buildings, and lets the map be tilted; off by default. */
+  threeD?: boolean;
 }
 
 type View = VectorMapProps['initialViewState'] & {
@@ -63,6 +91,7 @@ export function VectorMap({
   selectedId,
   onSelect,
   clusterAppearance = 'gradient',
+  threeD = false,
 }: VectorMapProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
@@ -73,9 +102,13 @@ export function VectorMap({
     }
   }, []);
 
-  const style = contours
+  const withContours = contours
     ? basemapStyles[basemap]
     : withoutContours(basemapStyles[basemap]);
+  // With terrain on, dashed lines are drawn solid, see `withoutDashes`.
+  const style = threeD
+    ? withoutDashes(withContours)
+    : withoutBuildings(withContours);
   const drawsPhoto = basemap === 'satellite';
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
@@ -90,6 +123,38 @@ export function VectorMap({
 
   const [viewState, setViewState] = useState<View>(initialViewState);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
+  const [groundHeight, setGroundHeight] = useState(0);
+  const { latitude, longitude, zoom } = viewState;
+  useEffect(() => {
+    if (!threeD) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      elevations.at(longitude, latitude, zoom).then((meters) => {
+        if (current) setGroundHeight(meters);
+      });
+    }, ELEVATION_DELAY_MS);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [threeD, latitude, longitude, zoom]);
+  // Turning 3D off levels the view out, keeping the bearing; the tilt limit stays until it has.
+  const [levelling, setLevelling] = useState(false);
+  const wasThreeD = useRef(threeD);
+  useEffect(() => {
+    if (wasThreeD.current && !threeD) {
+      setLevelling(true);
+      setViewState((view) => ({
+        ...view,
+        pitch: 0,
+        transitionDuration: TRANSITION_MS,
+        transitionInterpolator: new LinearInterpolator(['pitch', 'bearing']),
+        onTransitionEnd: () => setLevelling(false),
+      }));
+    }
+    wasThreeD.current = threeD;
+  }, [threeD]);
   const overlayStyle = useMemo(
     () => withBasemap(BUNDLED_STYLE, basemap),
     [basemap],
@@ -123,21 +188,22 @@ export function VectorMap({
     [],
   );
   // The layer keeps its id across basemaps, so switching changes only the style and the tiles already loaded stay.
-  const built = useMemo(
-    () =>
-      fontFamily
-        ? [
-            new BasemapLayer({
-              id: 'basemap',
-              style: style as BasemapStyle,
-              loadOptions,
-              fontFamily,
-            }),
-            ...(data ? createOverlayLayers(data, overlayStyle) : []),
-          ]
-        : [],
-    [style, loadOptions, fontFamily, data, overlayStyle],
-  );
+  const built = useMemo<Layer[]>(() => {
+    if (!fontFamily) return [];
+    const basemapProps = {
+      id: 'basemap',
+      style: style as BasemapStyle,
+      loadOptions,
+      fontFamily,
+    };
+    const overlays = data ? createOverlayLayers(data, overlayStyle) : [];
+    return threeD
+      ? [
+          ...createTerrainLayers(basemapProps, EXAGGERATION),
+          ...drapeOnTerrain(overlays, EXAGGERATION),
+        ]
+      : [new BasemapLayer(basemapProps), ...overlays];
+  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD]);
   // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
   const layers = useMemo(
     () => withGlowPhase(built, overlayStyle, glowPhase),
@@ -156,7 +222,14 @@ export function VectorMap({
     >
       <DeckGL
         views={VIEW}
-        viewState={viewState}
+        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked.
+        _pickable={!threeD}
+        viewState={{
+          ...viewState,
+          // Tilting stops with 3D, but the map first levels out from wherever it is tilted.
+          maxPitch: threeD || levelling ? MAX_PITCH : 0,
+          ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
+        }}
         onViewStateChange={({ viewState: next }) => setViewState(next as View)}
         onResize={setSize}
         layers={layers}

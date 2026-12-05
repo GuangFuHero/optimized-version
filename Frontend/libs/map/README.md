@@ -16,6 +16,7 @@ import { VectorMap } from '@rescue-frontend/map';
   selectedId={selectedId}
   onSelect={setSelectedId} // the clicked item's id, or null
   clusterAppearance="gradient" // or 'solid', the admin's flat disc
+  threeD // draws the terrain and 3D buildings and allows tilting; off by default
 />;
 ```
 
