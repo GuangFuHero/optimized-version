@@ -136,9 +136,7 @@ describe('picking', () => {
 
 describe('overlays/components.json', () => {
   it('names exactly the components SceneItem can draw, and station types it can draw', () => {
-    expect(table.components.map((c) => c.name)).toEqual(
-      COMPONENTS.map((c) => c.key),
-    );
+    expect(table.components.map((c) => c.name)).toEqual(COMPONENTS);
     expect(table.station_types.slice().sort()).toEqual(
       Object.keys(GLYPHS)
         .filter((k) => k !== 'building' && !k.startsWith('ticket-'))
