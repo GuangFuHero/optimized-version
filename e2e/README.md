@@ -1,16 +1,16 @@
-# 島嶼守望：Playwright E2E 無障礙測試 ＆ Remotion 教學影片合成器
+# 島嶼守望：Playwright E2E 無障礙測試 ＆ 教學影片合成器
 
-本目錄（`/e2e`）與根目錄的 `/video` 結合 **Playwright + `@axe-core/playwright` + Remotion**，用同一套劇本同時達成三件事：
+本目錄（`/e2e`）與根目錄的 `/video` 結合 **Playwright + `@axe-core/playwright` + ffmpeg**，用同一套劇本同時達成三件事：
 1. **全端 E2E 自動化測試**：以真實瀏覽器驗證前台（`:3000`）與管理後台（`:3001`）的 12 條核心操作路徑。
 2. **WCAG 2.1 AA 無障礙（a11y）驗證**：強制使用語意化選擇器（`getByRole`、`getByLabel`），並在每個畫面轉場執行 `axe-core` 自動掃描。
-3. **自動生成平台教學影片（MP4 + WebVTT 字幕）**：透過 [`e2e/fixtures/tutorial-recorder.ts`](fixtures/tutorial-recorder.ts) 在測試過程中記錄每個步驟的元素座標 `(x, y, width, height)`、時間戳記與 `aria-label`，再由 `/video` 的 Remotion 合成器加上**平滑鏡頭縮放、聚光燈高亮框、WCAG AAA 高對比字幕卡**並同步輸出 `.vtt` 無障礙字幕檔。
+3. **自動生成平台教學影片（MP4 + WebVTT 字幕）**：透過 [`e2e/fixtures/tutorial-recorder.ts`](fixtures/tutorial-recorder.ts) 在測試過程中記錄每個步驟的元素座標 `(x, y, width, height)`、時間戳記與 `aria-label`，再由 `/video` 把這些數值算成 ffmpeg 的濾鏡圖，在錄影上疊出**聚光燈高亮框與高對比字幕**，並同步輸出 `.vtt` 無障礙字幕檔。
 
 ---
 
 ## 快速開始
 
 ```bash
-# 1. 在專案根目錄安裝 Playwright 與 Remotion 依賴（首次執行）
+# 1. 在專案根目錄安裝 Playwright（首次執行）；算圖另外需要 ffmpeg
 pnpm install
 npx playwright install chromium
 
@@ -23,15 +23,13 @@ pnpm e2e
 # 4. 執行教學錄製模式（每個步驟自動停留 1.4 秒供觀眾閱讀，並輸出 timeline.json + recording.webm + captions.vtt）
 pnpm e2e:record
 
-# 5. 開啟 Remotion Studio 互動預覽 12 支教學影片分集
-pnpm video:studio
-
-# 6. 檢查錄好的時間軸（目標有沒有框到、無障礙檢查、分集有沒有登記）
-pnpm e2e:check
-
-# 7. 將錄製好的所有分集批次算圖為 MP4 影片、.vtt 字幕檔與互動教學頁（輸出至 video/out/）
+# 5. 算成 MP4 與 .vtt 字幕檔（輸出至 video/out/）。算圖前會先檢查時間軸，沒過就不算
 pnpm video:render
-#    只要互動教學頁（不算影片，快很多）：pnpm video:html；只做某一集：在指令後面加分集 id
+#    只做某一集：在指令後面加分集 id
+#    只看某一刻而不等整支算完：pnpm video:render <id> --preview <毫秒>
+
+# 6. 看算出來的畫面對不對（每集一張對照表，輸出至 video/out/frames/）
+pnpm video:check-frames
 ```
 
 ---
@@ -56,11 +54,41 @@ pnpm video:render
 
 ---
 
-## 互動教學頁（`video/out/<id>.html`）
+## 指令分成兩組
 
-同一段錄影另外產出一個互動教學頁：舞台是原始錄影，播放器（`video/scripted-demo/player.js`）負責游標、聚光燈、旁白、章節卡與總結卡。觀眾可以上一步、下一步、點章節跳段、調速度，每切到一格即播放該步驟的真實錄影片段。`.html` 要和同名的 `.webm` 放在一起。細節見 `.claude/skills/tutorial-story/SKILL.md`。
+`e2e:*` 跑測試，只要 Playwright；`video:*` 做教學影片，兩個都要 ffmpeg。
+日常的 E2E 與無障礙檢查不需要 ffmpeg，也不需要錄影 —— 錄製與算圖是核心團隊產出教學素材時才做的事。
+
+| 指令 | 做什麼 | 需要 ffmpeg |
+|---|---|---|
+| `pnpm e2e` | E2E ＋ WCAG 檢查 | 否 |
+| `pnpm e2e:record` | 同上，但放慢並錄影，產出 `e2e/output/<id>/` | 否（Playwright 自帶） |
+| `pnpm video:render` | 檢查時間軸後算成 MP4 ＋ `.vtt` | **是** |
+| `pnpm video:check-frames` | 從算好的 MP4 抽格拼成對照表 | **是** |
+
+## 看算出來的畫面（`video/out/frames/<id>.png`）
+
+`pnpm video:check-frames` 從算好的 MP4 抽格，拼成每集一張對照表，所以檢查一集是看一張圖，不是把影片拉一遍。
+預設在每個步驟的動作之後各抽一格 —— 那正是聚光燈該落在目標上的時刻；`--at 0.3 0.6 0.9` 則改成
+依比例抽，用來看整體節奏。
+
+這是算圖前的時間軸檢查看不到的那一類問題：聚光燈框錯地方、字幕擋住目標、卡片文字被切掉。這些只有畫面看得出來。
+
+## 為什麼用 ffmpeg 而不是 Remotion
+
+Remotion 的授權不是 OSI 開源授權：個人、三人以下公司與非營利組織免費，其餘須另外購買。
+判斷自己是否符合資格這件事，會落到每一個 clone 這個 repo 的人身上，所以改用 ffmpeg —— 它的授權與本專案相容，
+而且 Playwright 錄影本來就用得到它，不必新增任何依賴。
+
+錄影是畫面本身，`/video` 只負責在上面疊東西：`video/easing.mjs` 算出每一刻的曲線值（spring 的過衝也保留），
+`video/filtergraph.mjs` 把那些數值寫成 ffmpeg 的濾鏡圖。`timeline.json` 是兩邊的交界，
+所以要換算圖工具時，`e2e/` 不受影響。
+
+算圖需要一個**支援 `drawtext` 的 ffmpeg**（也就是編進 libfreetype 的版本），否則字幕畫不出來。
+Homebrew 目前的 ffmpeg 沒有編進去；`video:render` 會自己找一個可用的，找不到時會告訴你，
+也可以用 `FFMPEG_PATH` 指定。
 
 ## TODO
 
-- **字幕拆成獨立文字檔**：現在旁白來自劇本的 `title`／`subtitle`，錄影時寫進 `timeline.json`，改一個字就要重錄。之後改成 `e2e/stories/<id>.copy.json`，只存文字、用步驟對應（之後改用步驟 id，劇本增減步驟才不會錯位），沒寫的照用劇本的。Remotion、`.vtt`、互動教學頁都讀合併後的結果，改字只要重跑 `pnpm video:render` 或 `pnpm video:html`，不用重錄。
-- **手機尺寸**：加一個 390×844 的 Playwright project，前台的劇本在手機版面另外錄一份；互動教學頁會依錄影的寬度自動換成手機外框。
+- **字幕拆成獨立文字檔**：現在旁白來自劇本的 `title`／`subtitle`，錄影時寫進 `timeline.json`，改一個字就要重錄。之後改成 `e2e/stories/<id>.copy.json`，只存文字、用步驟對應（之後改用步驟 id，劇本增減步驟才不會錯位），沒寫的照用劇本的。算圖與 `.vtt` 都讀合併後的結果，改字只要重跑 `pnpm video:render`，不用重錄。
+- **手機尺寸**：加一個 390×844 的 Playwright project，前台的劇本在手機版面另外錄一份。

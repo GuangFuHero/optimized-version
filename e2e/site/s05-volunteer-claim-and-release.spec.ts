@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('S05：志工認領任務、查看「我的任務」與確認視窗', () => {

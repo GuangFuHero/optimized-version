@@ -10,21 +10,14 @@
     "e2e:preflight": "node e2e/scripts/preflight.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:record": "RECORD_TUTORIAL=1 playwright test -c e2e/playwright.config.ts",
-    "e2e:check": "node e2e/scripts/check-timeline.mjs",
     "e2e:ui": "playwright test -c e2e/playwright.config.ts --ui",
-    "video:studio": "remotion studio video/index.ts --public-dir=video/public",
     "video:render": "node video/render-all.mjs",
-    "video:html": "node video/render-all.mjs --html-only"
+    "video:check-frames": "node video/check-frames.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.52.0",
-    "@remotion/cli": "^4.0.280",
     "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "remotion": "^4.0.280",
     "typescript": "~5.9.2"
   }
 }

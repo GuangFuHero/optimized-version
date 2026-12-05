@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('A03：任務管理看板、詳情檢視與空間分區', () => {

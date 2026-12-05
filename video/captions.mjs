@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Captions and chapters for the rendered MP4, on the video's clock.
 
 /** Where the recording starts in the rendered video: INTRO_FRAMES / fps in TutorialComposition.tsx. */

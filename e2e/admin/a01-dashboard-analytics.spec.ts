@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('A01：後台總覽儀表板與災情數據趨勢分析', () => {

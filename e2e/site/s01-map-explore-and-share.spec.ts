@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('S01：災情地圖瀏覽、圖層切換與關鍵字搜尋', () => {

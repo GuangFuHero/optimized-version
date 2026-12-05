@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
 // Checks that everything `pnpm e2e` and `pnpm e2e:record` need is up, and prints the command that
-// fixes each missing piece. The tutorial-story skill runs it first and then runs those commands.
+// fixes each missing piece. Run it before recording, then run the commands it prints.
 //
 // Usage: node e2e/scripts/preflight.mjs [--wait <seconds>]
 //   --wait  keep polling the services until they answer or the time runs out (after starting

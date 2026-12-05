@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('S04：民眾發出「請求協助（報案開單）」與無障礙表單驗證', () => {

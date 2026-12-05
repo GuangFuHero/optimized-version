@@ -51,6 +51,7 @@ GPL 授權的是程式碼，不包含名稱與 Logo 的使用權。部署自己�
 | `caniuse-lite`（前端，判斷瀏覽器支援度的資料） | CC-BY-4.0 | 沒有修改，照原樣使用 |
 | `shapely`（後端，處理地理圖形）的 Linux 安裝檔 | 內含 GEOS 函式庫，LGPL-2.1 | 沒有修改，照原樣使用 |
 | `numpy`（後端）的 Linux 安裝檔 | 內含 libgfortran（GPL-3.0-or-later WITH GCC-exception-3.1）與 libquadmath（LGPL-2.1-or-later） | 沒有修改，照原樣使用 |
+| ffmpeg（錄製教學影片時用） | LGPL-2.1-or-later；視建置選項可能為 GPL-2.0-or-later | 可選的開發工具，不在相依套件裡。核心團隊產出教學影片時自行安裝，以獨立執行檔呼叫，不與本專案程式連結、不隨產品散布。一般開發與測試不需要 |
 
 ### 字型
 

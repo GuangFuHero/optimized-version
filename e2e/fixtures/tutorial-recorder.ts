@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs/promises';

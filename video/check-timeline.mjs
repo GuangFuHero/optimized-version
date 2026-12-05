@@ -1,13 +1,18 @@
 #!/usr/bin/env node
-// Checks what `pnpm e2e:record` left in e2e/output/<episode>/ before it is rendered into a video.
-// Usage: node e2e/scripts/check-timeline.mjs [episode-id ...]   (no id: every recorded episode)
+// SPDX-License-Identifier: GPL-3.0-only
+// Checks what `pnpm e2e:record` left in e2e/output/<episode>/ before it is rendered into a video:
+// a step with no target cannot be given a spotlight, and a caption too long to read in the time
+// its step is on screen is only visible as a problem once it is on the video.
+//
+// `video:render` runs this first and stops when it fails, so this is not a command of its own:
+// a timeline that does not pass cannot be rendered, and a passing one is rendered right away.
+// Usage: node video/check-timeline.mjs [episode-id ...]   (no id: every recorded episode)
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDir = path.join(repoRoot, 'e2e', 'output');
-const catalog = fs.readFileSync(path.join(repoRoot, 'video', 'episodes.ts'), 'utf8');
 
 // A caption longer than this is hard to read in the 1.4 s a recorded step stays on screen.
 const MAX_CAPTION_CHARS = 60;
@@ -45,9 +50,6 @@ for (const id of ids) {
 
   if (!fs.existsSync(file('recording.webm'))) errors.push('no recording.webm');
   if (!fs.existsSync(file('captions.vtt'))) errors.push('no captions.vtt');
-  if (!catalog.includes(`'${id}'`)) {
-    errors.push(`not registered in video/episodes.ts (add recordedEpisode({ id: '${id}', … }))`);
-  }
   if (!timeline.steps.length) errors.push('no steps recorded');
 
   let previousEnd = 0;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { defineConfig, devices } from '@playwright/test';
 
 const SITE_URL = process.env.SITE_APP_URL ?? 'http://localhost:3000';

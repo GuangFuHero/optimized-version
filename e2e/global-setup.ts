@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 

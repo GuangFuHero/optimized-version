@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from '../fixtures/tutorial-recorder';
 
 test.describe('A06：組織權限管理：團隊成員審核、緊急公告與行前須知發布', () => {
