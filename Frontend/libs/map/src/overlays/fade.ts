@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 type LngLat = [number, number];
 
 /**
@@ -70,8 +69,8 @@ export function fadeField(
 ): Fade | null {
   const ring =
     polygon.length > 1 &&
-    polygon[0][0] === polygon.at(-1)![0] &&
-    polygon[0][1] === polygon.at(-1)![1]
+    polygon[0][0] === polygon[polygon.length - 1][0] &&
+    polygon[0][1] === polygon[polygon.length - 1][1]
       ? polygon.slice(0, -1)
       : polygon;
   const lngs = ring.map((p) => p[0]);

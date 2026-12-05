@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { describe, expect, it } from 'vitest';
+import { found } from './found.ts';
 import { fadeField, fadeValue, type Fade } from '../src/overlays/fade.ts';
 
-const field = (...args: Parameters<typeof fadeField>) => fadeField(...args)!;
+const field = (...args: Parameters<typeof fadeField>) =>
+  found(fadeField(...args));
 
 describe('fadeValue', () => {
   it('is all of the fill up to the start, nothing at the end and beyond, and a straight line between', () => {

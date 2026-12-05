@@ -21,20 +21,18 @@ export function useTooltip({
   data,
   style,
   project,
-  paused = false,
 }: {
   data: OverlayData | null;
   style: OverlayStyle | null;
   project(position: [number, number]): number[] | null;
-  paused?: boolean;
 }) {
   const [target, setTarget] = useState<string | null>(null);
-  const shown = !paused && data && style ? findTip(data, target, style) : null;
+  const shown = data && style ? findTip(data, target, style) : null;
   // An item that is gone (moved away, deleted, merged into a cluster) is forgotten, so that another item landing on its spot does not reopen the tooltip.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (target && data && style && !paused && !shown) setTarget(null);
-  }, [target, data, style, paused, shown]);
+    if (target && data && style && !shown) setTarget(null);
+  }, [target, data, style, shown]);
   const xy = shown && project(shown.position);
   const element: ReactNode =
     shown && xy && style ? (
