@@ -61,7 +61,7 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 | `terrain/dem` | Mapterhorn 全球高程 PMTiles（355.6 GB） | 同上；檔名沒有版本，版本 = 檔案 ETag | 全球，z0–12（更深的層級在分區檔，不用） |
 | `vector/contours` | 由 `terrain/dem` 描線 | map-lab `pipeline/contours.py` 的邏輯：z12 高程＋邊界，100／50／20 m | 全球，z11–14 |
 | `vector/counties` | Overture `division_boundary`（region、land） | DuckDB 在後端程序裡依範圍讀遠端 GeoParquet（map-lab 建全臺約 3 秒、下載 16.5 MiB） | 全球，z7–12 |
-| `satellite` | 國土測繪中心 `PHOTO_MIX`（預設）或 NASA GIBS（HLS，z12） | 逐塊代理，快取規則照現在 | 臺灣、澎湖、金門、馬祖 |
+| `satellite` | 國土測繪中心 `PHOTO2`（沒有印上路名與道路的正射影像，預設；舊的地圖仍用 `PHOTO_MIX`）或 NASA GIBS（HLS，z12） | 逐塊代理，快取規則照現在 | 臺灣、澎湖、金門、馬祖 |
 
 縣市界不用 Protomaps 的 `boundaries`：它的縣市線缺內陸交界（map-lab 已比對）。Overture 在臺灣的縣市線全部只來自 OpenStreetMap；臺灣以外的線可能另有來源（geoBoundaries、Esri、LINZ），出處要依每條線的 `sources` 列出。
 
