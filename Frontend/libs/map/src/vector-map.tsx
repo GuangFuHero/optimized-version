@@ -148,17 +148,19 @@ export function VectorMap({
   const wasThreeD = useRef(threeD);
   useEffect(() => {
     if (wasThreeD.current && !threeD) {
-      setLevelling(true);
+      // A flat view has no transition, so none would end; a drag ends it by interrupting.
+      setLevelling(!!viewState.pitch);
       setViewState((view) => ({
         ...view,
         pitch: 0,
         transitionDuration: TRANSITION_MS,
         transitionInterpolator: new LinearInterpolator(['pitch', 'bearing']),
         onTransitionEnd: () => setLevelling(false),
+        onTransitionInterrupt: () => setLevelling(false),
       }));
     }
     wasThreeD.current = threeD;
-  }, [threeD]);
+  }, [threeD, viewState.pitch]);
   const overlayStyle = useMemo(
     () => withBasemap(BUNDLED_STYLE, basemap),
     [basemap],
