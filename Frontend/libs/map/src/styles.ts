@@ -13,75 +13,32 @@ export const basemapStyles: Record<Basemap, StyleSpecification> = {
   satellite: satellite as unknown as StyleSpecification,
 };
 
-const withoutContoursCache = new WeakMap<
-  StyleSpecification,
-  StyleSpecification
->();
-
-/** `style` without its contour layers. */
-export function withoutContours(style: StyleSpecification): StyleSpecification {
-  let hidden = withoutContoursCache.get(style);
-  if (!hidden)
-    withoutContoursCache.set(
-      style,
-      (hidden = {
-        ...style,
-        layers: style.layers.filter(
-          (layer) => !('source' in layer && layer.source === 'contours'),
-        ),
-      }),
-    );
-  return hidden;
-}
-
-const withoutBuildingsCache = new WeakMap<
-  StyleSpecification,
-  StyleSpecification
->();
-
-/** `style` without its building layers, which are drawn only while 3D is on. */
-export function withoutBuildings(
+/** `style` without the layers drawn from `source`. */
+export function withoutSource(
   style: StyleSpecification,
+  source: string,
 ): StyleSpecification {
-  let hidden = withoutBuildingsCache.get(style);
-  if (!hidden)
-    withoutBuildingsCache.set(
-      style,
-      (hidden = {
-        ...style,
-        layers: style.layers.filter(
-          (layer) => !('source' in layer && layer.source === 'buildings'),
-        ),
-      }),
-    );
-  return hidden;
+  return {
+    ...style,
+    layers: style.layers.filter(
+      (layer) => !('source' in layer && layer.source === source),
+    ),
+  };
 }
 
-const withoutDashesCache = new WeakMap<
-  StyleSpecification,
-  StyleSpecification
->();
-
-/**
- * `style` with every `line-dasharray` removed, so dashed lines draw solid; deck.gl redraws dashed draped lines every frame. The same object comes back for the same style.
- */
+/** `style` with every `line-dasharray` removed, so dashed lines draw solid; deck.gl redraws dashed draped lines every frame. */
 export function withoutDashes(style: StyleSpecification): StyleSpecification {
-  let stripped = withoutDashesCache.get(style);
-  if (!stripped) {
-    stripped = {
-      ...style,
-      layers: style.layers.map((layer) => {
-        const paint = (layer as { paint?: Record<string, unknown> }).paint;
-        if (!paint || !('line-dasharray' in paint)) return layer;
-        return {
-          ...layer,
-          paint: Object.fromEntries(
-            Object.entries(paint).filter(([key]) => key !== 'line-dasharray'),
-          ),
-        } as typeof layer;
-      }),
-    };
-    withoutDashesCache.set(style, stripped);
-  }
-  return stripped;
+  return {
+    ...style,
+    layers: style.layers.map((layer) => {
+      const paint = (layer as { paint?: Record<string, unknown> }).paint;
+      if (!paint || !('line-dasharray' in paint)) return layer;
+      return {
+        ...layer,
+        paint: Object.fromEntries(
+          Object.entries(paint).filter(([key]) => key !== 'line-dasharray'),
+        ),
+      } as typeof layer;
+    }),
+  };
 }

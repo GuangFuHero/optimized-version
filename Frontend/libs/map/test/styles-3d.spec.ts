@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
-import {
-  basemapStyles,
-  withoutBuildings,
-  withoutDashes,
-} from '../src/styles.ts';
+import { basemapStyles, withoutDashes, withoutSource } from '../src/styles.ts';
 
 const style = {
   version: 8,
@@ -51,12 +47,9 @@ describe('withoutDashes', () => {
       'line-dasharray',
     );
   });
-  it('returns the same object for the same style', () => {
-    expect(withoutDashes(style)).toBe(result);
-  });
 });
 
-describe('withoutBuildings', () => {
+describe('withoutSource for the buildings', () => {
   const withBuildings = {
     version: 8,
     sources: {},
@@ -65,21 +58,18 @@ describe('withoutBuildings', () => {
       { id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings' },
     ],
   } as unknown as StyleSpecification;
-  const result = withoutBuildings(withBuildings);
+  const result = withoutSource(withBuildings, 'buildings');
 
   it('drops the layers drawn from the buildings source and keeps the others', () => {
     expect(result.layers.map((l) => l.id)).toEqual(['land']);
     expect(withBuildings.layers).toHaveLength(2);
-  });
-  it('returns the same object for the same style', () => {
-    expect(withoutBuildings(withBuildings)).toBe(result);
   });
   it('takes the 3D buildings out of each bundled style', () => {
     for (const style of Object.values(basemapStyles)) {
       const drawn = (s: StyleSpecification) =>
         s.layers.some((l) => 'source' in l && l.source === 'buildings');
       expect(drawn(style)).toBe(true);
-      expect(drawn(withoutBuildings(style))).toBe(false);
+      expect(drawn(withoutSource(style, 'buildings'))).toBe(false);
     }
   });
 });
