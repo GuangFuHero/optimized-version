@@ -16,6 +16,8 @@ path = [
   "SBOM/**",
   "Spec/**",
   "System_Design/**",
+  "e2e/**",
+  "video/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Wan Guard 島嶼守望 contributors"

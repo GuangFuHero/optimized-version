@@ -246,7 +246,21 @@ export function SheetLayout({
       ) : null}
 
       <Box
-        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: flushBody ? 0 : px }}
+        tabIndex={0}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          p: flushBody ? 0 : px,
+          outline: 'none',
+          // The keyboard focus ring the design system uses everywhere else (BTN-108), not a
+          // border colour: `border.accent` is 1.64:1 against the white sheet, under the 3:1 a
+          // focus indicator needs, and reads as a selected edge rather than as focus.
+          // Inset, because `focusRing.offset` has nothing to sit in on a scrolling body.
+          '&:focus-visible': {
+            boxShadow: `inset 0 0 0 ${designTokens.focusRing.width}px ${designTokens.focusRing.color}`,
+          },
+        }}
       >
         {children}
       </Box>

@@ -19,7 +19,7 @@ import {
 } from '@rescue-frontend/data-access/admin';
 import type { components } from '@rescue-frontend/data-access/openapi';
 
-import { Avatar, Badge, designTokens } from '@rescue-frontend/ui';
+import { Avatar, Badge, designTokens, VisuallyHidden } from '@rescue-frontend/ui';
 import {
   backOfficeIdentities,
   identityLabel,
@@ -85,7 +85,6 @@ export function AccountMenu() {
     <>
       <ButtonBase
         disableRipple
-        aria-label="帳號選單"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(event) => setAnchorEl(event.currentTarget)}
@@ -101,7 +100,8 @@ export function AccountMenu() {
           '&:hover': { bgcolor: color.bg.neutral.subtle },
         }}
       >
-        <Avatar name={name} size={36} />
+        <Avatar name={name} size={36} aria-hidden="true" />
+        <VisuallyHidden>帳號選單</VisuallyHidden>
         <Box
           sx={{
             lineHeight: 1.25,
