@@ -10,7 +10,15 @@ import { VectorMap, type VectorMapProps } from './vector-map.tsx';
 const meta = {
   title: 'Map/VectorMap',
   component: VectorMap,
-  parameters: { layout: 'padded' },
+  parameters: {
+    layout: 'padded',
+    docs: {
+      description: {
+        component:
+          "In Storybook the satellite photo does not show, and with 3D on the terrain stays flat and the areas' fills are missing, because Storybook's static server sends no image type for the recorded tiles; the app's backend does.",
+      },
+    },
+  },
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },
     contours: { control: 'boolean' },
