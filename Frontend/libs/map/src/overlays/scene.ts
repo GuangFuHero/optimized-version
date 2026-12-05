@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { glowLevel, isTicket, type GlowLevel } from './h3.ts';
 import { clusterDiameter } from './clusters.ts';
 import { separateClusters } from './separate.ts';
@@ -120,17 +119,11 @@ export function clusterPoints(
       [-180, -85, 180, 85],
       Math.min(Math.floor(zoom), 24),
     )) {
-      const p = feature.properties as {
-        cluster?: boolean;
-        cluster_id?: number;
-        point_count?: number;
-        glow?: GlowLevel;
-        id?: string;
-      };
-      if (p.cluster) {
-        const count = p.point_count!;
+      const p = feature.properties;
+      if ('cluster' in p) {
+        const count = p.point_count;
         const titles = index
-          .getLeaves(p.cluster_id!, TIP_MAX_TITLES)
+          .getLeaves(p.cluster_id, TIP_MAX_TITLES)
           .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
         clusters.push({
           position: feature.geometry.coordinates as LngLat,
@@ -140,7 +133,10 @@ export function clusterPoints(
           glow: p.glow,
           tip: clusterTip(count, titles, kind),
         });
-      } else single.push(byId.get(p.id!)!);
+      } else {
+        const item = byId.get(p.id);
+        if (item) single.push(item);
+      }
     }
   }
   return { clusters, single };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { WebMercatorViewport } from '@deck.gl/core';
 import { describe, expect, it } from 'vitest';
+import { found } from './found.ts';
 import { clusterDiameter, type ClusterItem } from '../src/overlays/clusters.ts';
 import { separateClusters } from '../src/overlays/separate.ts';
 import { itemsToOverlayData, type SceneItem } from '../src/overlays/scene.ts';
@@ -104,10 +104,11 @@ describe('the push-apart of ticket and station clusters', () => {
         zoom,
         style: BUNDLED_STYLE,
       });
-      expect(clusters!.length, `zoom ${zoom}`).toBeGreaterThanOrEqual(2);
-      expect(clearance(clusters!, zoom), `zoom ${zoom}`).toBeGreaterThanOrEqual(
-        0,
-      );
+      expect(found(clusters).length, `zoom ${zoom}`).toBeGreaterThanOrEqual(2);
+      expect(
+        clearance(found(clusters), zoom),
+        `zoom ${zoom}`,
+      ).toBeGreaterThanOrEqual(0);
     }
   });
   it("is the discs' sizes that count: bigger discs are pushed further", () => {

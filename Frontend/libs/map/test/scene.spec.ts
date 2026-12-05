@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
 import table from '../src/overlays/components.json' with { type: 'json' };
 import { GLYPHS } from '../src/overlays/glyphs.ts';
 import { STATION_TYPE_WORD } from '../src/overlays/tooltip.ts';
@@ -105,7 +104,10 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       ],
       { zoom: 16 },
     );
-    expect(data.teardrops!.map((t) => !!t.dimmed)).toEqual([true, false]);
+    expect((data.teardrops ?? []).map((t) => !!t.dimmed)).toEqual([
+      true,
+      false,
+    ]);
   });
   it('lets them go at a zoom where 10 m is more than 80 px', () => {
     expect(clusterPoints(items, 21).clusters).toEqual([]);
@@ -116,10 +118,10 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       { selectedId: 'b', zoom: 16 },
     );
     expect(data.clusters).toHaveLength(0);
-    expect(data.teardrops!.find((p) => p.selected)).toBeTruthy();
-    expect(data.teardrops!.filter((p) => p.kind === 'building')).toHaveLength(
-      1,
-    );
+    expect((data.teardrops ?? []).find((p) => p.selected)).toBeTruthy();
+    expect(
+      (data.teardrops ?? []).filter((p) => p.kind === 'building'),
+    ).toHaveLength(1);
   });
 });
 
