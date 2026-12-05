@@ -2,7 +2,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { credits, drawnSources } from '../src/attribution.ts';
-import { basemapStyles, withoutContours } from '../src/styles.ts';
+import {
+  basemapStyles,
+  withoutBuildings,
+  withoutContours,
+} from '../src/styles.ts';
 
 const style = (layers: object[]) =>
   ({ version: 8, sources: {}, layers }) as never;
@@ -71,5 +75,16 @@ describe('credits', () => {
 
   it('is empty without any layer', () => {
     expect(credits(style([]))).toEqual([]);
+  });
+
+  it('drops the buildings credit with the building layers, and keeps Overture while the counties draw', () => {
+    const buildingsOnly = style([
+      { id: 'b', type: 'fill-extrusion', source: 'buildings' },
+    ]);
+    expect(credits(buildingsOnly)).toEqual(['Overture']);
+    expect(credits(withoutBuildings(buildingsOnly))).toEqual([]);
+    expect(credits(withoutBuildings(basemapStyles.light))).toContain(
+      'Overture',
+    );
   });
 });
