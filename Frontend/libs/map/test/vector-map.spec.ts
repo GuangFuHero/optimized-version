@@ -175,7 +175,7 @@ describe('VectorMap tilt limit after 3D', () => {
 });
 
 describe('VectorMap with 3D on', () => {
-  it('draws the terrain and the basemap on it, with the buildings, a tilt of up to 60 and the buildings drawn', async () => {
+  it('draws the terrain and the basemap on it, with the buildings and a tilt of up to 60', async () => {
     await show({ threeD: true });
     const layers = deck.props?.layers ?? [];
     expect(layers[0]).toBeInstanceOf(TerrainLayer);
