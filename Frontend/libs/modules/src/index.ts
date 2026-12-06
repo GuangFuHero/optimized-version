@@ -133,6 +133,7 @@ export {
   useAdminMapAreas,
   ADMIN_MAP_LIVE_QUERY_LIMIT,
   AdminMapPinPanel,
+  NewTabLink,
   toAdminMapPin,
   useAdminMapLiveMarkers,
   viewOfArea,

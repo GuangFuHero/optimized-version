@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { designTokens } from '../../theme';
 
-const { color, radius, typography } = designTokens;
+const { color, focusRing, radius, spacing, typography } = designTokens;
 
 export type TimelineTone =
   | 'neutral'
@@ -77,24 +77,29 @@ export function Timeline({
             component="li"
             key={item.id}
             data-timeline-id={item.id}
-            sx={
-              item.highlighted
-                ? {
-                    display: 'grid',
-                    gridTemplateColumns: '26px minmax(0, 1fr)',
-                    columnGap: '12px',
-                    bgcolor: color.bg.primary.subtle,
-                    borderRadius: `${radius.md}px`,
-                    px: 1.5,
-                    py: 1,
-                    mx: -1.5,
-                  }
-                : {
-                    display: 'grid',
-                    gridTemplateColumns: '26px minmax(0, 1fr)',
-                    columnGap: '12px',
-                  }
-            }
+            tabIndex={item.highlighted ? -1 : undefined}
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: '26px minmax(0, 1fr)',
+              columnGap: `${spacing[3]}px`,
+              ...(item.highlighted && {
+                bgcolor: color.bg.primary.subtle,
+                borderRadius: `${radius.md}px`,
+                px: `${spacing[3]}px`,
+                mx: `-${spacing[3]}px`,
+                pt: `${spacing[2]}px`,
+                mt: `-${spacing[2]}px`,
+                ...(last && {
+                  pb: `${spacing[2]}px`,
+                  mb: `-${spacing[2]}px`,
+                }),
+                '&:focus:not(:focus-visible)': { outline: 'none' },
+                '&:focus-visible': {
+                  outline: `${focusRing.width}px solid ${focusRing.color}`,
+                  outlineOffset: focusRing.offset,
+                },
+              }),
+            }}
           >
             <Stack sx={{ alignItems: 'center' }}>
               {showIcons ? (

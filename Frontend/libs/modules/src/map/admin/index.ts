@@ -30,7 +30,7 @@ export {
   polygonSelfIntersects,
   toGeoJsonPolygon,
 } from '@rescue-frontend/leaflet/geometry';
-export { AdminMapPinPanel } from './admin-map-pin-panel';
+export { AdminMapPinPanel, NewTabLink } from './admin-map-pin-panel';
 export { holdRequest, UNDO_MS } from './hold-request';
 export {
   EMPTY_AREA_FORM,

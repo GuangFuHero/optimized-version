@@ -6,6 +6,8 @@
  * same `GET /notifications`, and each shows only the types it knows.
  */
 
+import { AnnouncementPlacement } from '@rescue-frontend/data-access/admin';
+
 import { adminHref, type AdminRoute } from '../route/admin-routes';
 import { timeAgo } from '../time';
 import { adminNoticeText } from './admin-notice-text';
@@ -59,8 +61,8 @@ type AdminNoticeDestination =
 type AdminNoticeEntry = AdminNoticeDestination & {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
-  /** When set, skips rows that do not belong in the back-office bell (e.g. public announcements). */
-  matches?: (row: AdminNoticeRow) => boolean;
+  /** When set, only rows whose `params.placement` equals this value appear in the bell. */
+  placement?: AnnouncementPlacement;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
 };
@@ -111,19 +113,22 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
     opens: 'station',
     countsOnBell: false,
   },
-  // Public announcements are shown on the site banner only; admin-only ones appear in the bell.
+  // Announcements that reach the public site use the banner; only admin-only ones appear in the bell.
   announcement_published: {
     kind: 'announcement',
     group: 'team',
     opens: 'announcement',
-    matches: (row) => row.params?.['placement'] === 'admin_page',
+    placement: AnnouncementPlacement.AdminPage,
   },
 };
 
 function entryOf(row: AdminNoticeRow): AdminNoticeEntry | null {
   const entry = ADMIN_NOTICE_TYPES[row.type];
   if (!entry) return null;
-  return entry.matches && !entry.matches(row) ? null : entry;
+  if (entry.placement && row.params?.['placement'] !== entry.placement) {
+    return null;
+  }
+  return entry;
 }
 
 /**

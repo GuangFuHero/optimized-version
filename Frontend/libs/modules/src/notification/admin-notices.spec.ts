@@ -45,13 +45,53 @@ describe('readAdminNotices', () => {
   });
 
   it('drops site-only types', () => {
-    const rows = [
-      'task_claimed',
-      'role_request_approved',
-      'announcement_published',
-    ].map((type, index) => row({ uuid: `n${index}`, type }));
+    const rows = ['task_claimed', 'role_request_approved'].map(
+      (type, index) => row({ uuid: `n${index}`, type }),
+    );
 
     expect(readAdminNotices(rows)).toEqual([]);
+  });
+
+  it('keeps admin-only announcements and drops public or unplaced ones', () => {
+    const notices = readAdminNotices([
+      row({
+        uuid: 'admin-ann',
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a1',
+        params: { placement: 'admin_page' },
+      }),
+      row({
+        uuid: 'public-ann',
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a2',
+        params: { placement: 'public_page' },
+      }),
+      row({
+        uuid: 'all-ann',
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a3',
+        params: { placement: 'all' },
+      }),
+      row({
+        uuid: 'no-params-ann',
+        type: 'announcement_published',
+      }),
+    ]);
+
+    expect(notices).toMatchObject([
+      {
+        uuid: 'admin-ann',
+        kind: 'announcement',
+        group: 'team',
+        summary: '管理平台有一則新公告',
+        detail: '點這裡查看內容',
+        href: '/announcements?announcement=a1',
+        countsOnBell: true,
+      },
+    ]);
   });
 
   it.each([
@@ -185,6 +225,49 @@ describe('adminNoticeHref', () => {
         ref_uuid: 's1',
       }),
     ).toBe('/stations');
+  });
+
+  it('opens an admin-only announcement and rejects non-admin placements', () => {
+    expect(
+      adminNoticeHref({
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a1',
+        params: { placement: 'admin_page' },
+      }),
+    ).toBe('/announcements?announcement=a1');
+    expect(
+      adminNoticeHref({
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: null,
+        params: { placement: 'admin_page' },
+      }),
+    ).toBe('/announcements');
+    expect(
+      adminNoticeHref({
+        type: 'announcement_published',
+        ref_type: 'station',
+        ref_uuid: 'a1',
+        params: { placement: 'admin_page' },
+      }),
+    ).toBe('/announcements');
+    expect(
+      adminNoticeHref({
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a2',
+        params: { placement: 'public_page' },
+      }),
+    ).toBeNull();
+    expect(
+      adminNoticeHref({
+        type: 'announcement_published',
+        ref_type: 'announcement',
+        ref_uuid: 'a3',
+        params: { placement: 'all' },
+      }),
+    ).toBeNull();
   });
 
   it('is null for a type that is not the back office’s', () => {

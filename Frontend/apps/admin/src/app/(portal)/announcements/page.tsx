@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   description: '島嶼守望管理平台緊急公告',
 };
 
+// The page reads `?announcement=` with `useQueryStates`, which needs a Suspense boundary.
 export default function Page() {
   return (
     <Suspense fallback={null}>

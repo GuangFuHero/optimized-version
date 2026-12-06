@@ -9,16 +9,15 @@ import {
   EyeOff,
   MapPinned,
 } from 'lucide-react';
-import Link from 'next/link';
-
 import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
-import { forwardRef, useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef } from 'react';
 
 import {
   ADMIN_MAP_PRIORITIES,
   AREA_KIND_LABELS,
   AREA_KIND_ORDER,
   adminHref,
+  NewTabLink,
   type RescueMapAreaKind,
   type RescueMapMarkerItem,
 } from '@rescue-frontend/modules';
@@ -32,22 +31,22 @@ import {
 import { AreaSwatch } from './area-swatch';
 import type { AdminAreaListItem } from './admin-map-area-projection';
 import {
-  useCapability,
   useCurrentUser,
   useHazardousZoneSource,
 } from '@rescue-frontend/data-access/admin';
 import { Button, designTokens } from '@rescue-frontend/ui';
 
-const { color, radius, typography } = designTokens;
+const { color, iconSize, radius, typography } = designTokens;
 
-// Opens Ticket Management in a new tab so the selected zone stays open on the map.
-const NewTabLink = forwardRef<HTMLAnchorElement, ComponentProps<typeof Link>>(
-  function NewTabLink(props, ref) {
-    return (
-      <Link ref={ref} {...props} target="_blank" rel="noopener noreferrer" />
-    );
-  },
-);
+function zoneTicketsTeamUuid(
+  teams: AdminAreaListItem['teams'],
+  activeTeamUuid: string | null | undefined,
+): string | undefined {
+  if (activeTeamUuid && teams.some((team) => team.uuid === activeTeamUuid)) {
+    return activeTeamUuid;
+  }
+  return teams.length === 1 ? teams[0].uuid : undefined;
+}
 
 function summaryOf(item: AdminAreaListItem) {
   const { tickets, stations } = item.contents;
@@ -425,19 +424,17 @@ export function AdminAreaDetailPanel({
     { enabled: isHazard },
   );
   const informationSource = source.data?.hazardousZone?.informationSource;
-  const canViewTickets = useCapability('ticket.view').data ?? false;
-  const activeTeamUuid = useCurrentUser().data?.active_identity?.team_uuid;
-  const ticketTeamUuid =
-    item.kind === 'team_zone'
-      ? activeTeamUuid && item.teams.some((t) => t.uuid === activeTeamUuid)
-        ? activeTeamUuid
-        : item.teams.length === 1
-          ? item.teams[0].uuid
-          : undefined
-      : undefined;
+  const { data: user } = useCurrentUser();
+  const canViewTickets = user?.capabilities.includes('ticket.view') ?? false;
   const zoneTicketsHref =
     item.kind === 'team_zone' && canViewTickets
-      ? adminHref('/tickets', { team: ticketTeamUuid, zone: item.id })
+      ? adminHref('/tickets', {
+          team: zoneTicketsTeamUuid(
+            item.teams,
+            user?.active_identity?.team_uuid,
+          ),
+          zone: item.id,
+        })
       : null;
 
   return (
@@ -661,7 +658,7 @@ export function AdminAreaDetailPanel({
               size="sm"
               href={zoneTicketsHref}
               LinkComponent={NewTabLink}
-              endIcon={<ExternalLink size={14} />}
+              endIcon={<ExternalLink size={iconSize.sm} />}
               sx={{ alignSelf: 'flex-start' }}
             >
               在任務管理看這一區的單

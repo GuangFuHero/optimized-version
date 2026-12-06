@@ -46,13 +46,14 @@ const TICKET_NOT_SHOWN = {
 };
 
 // A new tab: whoever is working on an area keeps it, and this pin, to come back to.
-const NewTabLink = forwardRef<HTMLAnchorElement, ComponentProps<typeof Link>>(
-  function NewTabLink(props, ref) {
-    return (
-      <Link ref={ref} {...props} target="_blank" rel="noopener noreferrer" />
-    );
-  },
-);
+export const NewTabLink = forwardRef<
+  HTMLAnchorElement,
+  ComponentProps<typeof Link>
+>(function NewTabLink(props, ref) {
+  return (
+    <Link ref={ref} {...props} target="_blank" rel="noopener noreferrer" />
+  );
+});
 
 function PanelFrame({
   heading,
