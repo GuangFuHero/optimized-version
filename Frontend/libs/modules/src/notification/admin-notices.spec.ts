@@ -45,8 +45,8 @@ describe('readAdminNotices', () => {
   });
 
   it('drops site-only types', () => {
-    const rows = ['task_claimed', 'role_request_approved'].map(
-      (type, index) => row({ uuid: `n${index}`, type }),
+    const rows = ['task_claimed', 'role_request_approved'].map((type, index) =>
+      row({ uuid: `n${index}`, type }),
     );
 
     expect(readAdminNotices(rows)).toEqual([]);
