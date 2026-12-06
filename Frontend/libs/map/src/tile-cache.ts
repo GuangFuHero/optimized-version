@@ -43,7 +43,7 @@ function until<T>(promise: Promise<T>, signal?: AbortSignal | null) {
 }
 
 /**
- * A `fetch` that answers tile URLs from memory once loaded and shares one request per tile; other URLs go to `fetchWithSprites`. Only a successful response is kept, and a caller that aborts stops waiting while the request goes on.
+ * A `fetch` that answers tile URLs from memory once loaded and shares one request per tile; other URLs go to `fetchWithSprites`. Only a response with content is kept, and a caller that aborts stops waiting while the request goes on.
  */
 export async function fetchWithTiles(
   input: string | URL | Request,
@@ -61,7 +61,7 @@ export async function fetchWithTiles(
   if (!request) {
     request = fetchWithSprites(input, { ...init, signal: undefined })
       .then(async (response) => {
-        if (!response.ok) return response;
+        if (!response.ok || response.status === 204) return response;
         const tile = {
           body: await response.arrayBuffer(),
           init: {
