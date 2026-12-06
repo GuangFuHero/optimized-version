@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { LinearInterpolator } from '@deck.gl/core';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -154,11 +155,18 @@ describe('VectorMap tilt limit after 3D', () => {
     await rerender(false);
   };
 
-  it('allows no tilt once 3D is off from a flat view', async () => {
+  it('allows no tilt once 3D is off from a flat view, and levels it out from a start deck.gl accepts', async () => {
     await show({ threeD: true });
-    expect(deck.props?.viewState.maxPitch).toBe(60);
+    const before = deck.props?.viewState;
+    expect(before?.maxPitch).toBe(60);
     await rerender(false);
     expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(() =>
+      new LinearInterpolator(['pitch', 'bearing']).initializeProps(
+        before ?? {},
+        deck.props?.viewState ?? {},
+      ),
+    ).not.toThrow();
   });
   it('keeps the limit until the level-out ends', async () => {
     await tiltedThenOff();
@@ -187,7 +195,7 @@ describe('VectorMap with 3D on', () => {
       'buildings',
     );
     expect(deck.props?.viewState.maxPitch).toBe(60);
-    expect(deck.props?.viewState.pitch).toBeUndefined();
+    expect(deck.props?.viewState.pitch).toBe(0);
     expect(deck.props?._pickable).toBe(false);
   });
 });
