@@ -23,7 +23,7 @@ GET /api/v1/map/tile/satellite/{z}/{x}/{y}
 GET /api/v1/map/attribution/satellite
 ```
 
-All endpoints are **public** (no JWT required). The last two do not name a source: the `SATELLITE_SOURCE` setting (`nlsc` by default, or `nasa_gibs`) picks it, and tiles are served only for Taiwan, Penghu, Kinmen and Matsu.
+All endpoints are **public** (no JWT required). The last two do not name a source: the `SATELLITE_SOURCE` setting (`nlsc` by default, or `nasa_gibs`) picks it, and tiles are served only inside the map's bounds (the project settings' box, else `MAP_BOUNDS`, which covers Taiwan, Penghu, Kinmen and Matsu).
 
 ---
 
@@ -53,7 +53,7 @@ All endpoints are **public** (no JWT required). The last two do not name a sourc
 - `z` outside 0–19 → HTTP 400
 - `z` above the source's deepest zoom (`vector`/`terrain` sources, and `nasa_gibs` on the source-free satellite route) → HTTP 400
 - `x` or `y` outside the grid of `z` (`vector`/`terrain` sources and the source-free satellite route) → HTTP 400
-- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, and a source-free satellite tile outside Taiwan or an NLSC placeholder photo → HTTP 204 with no body
+- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, a `vector`/`terrain` or source-free satellite tile outside the map's bounds, and an NLSC placeholder photo → HTTP 204 with no body
 
 ---
 
