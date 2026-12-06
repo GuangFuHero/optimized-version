@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  adminTicketHref,
   disasterDetailRows,
   disasterFieldRows,
   ticketDetailState,
@@ -37,12 +36,6 @@ const ticket = {
 } as unknown as DetailTicket;
 
 const LABELS = { flood: '水災' };
-
-describe('adminTicketHref', () => {
-  it('builds the deep link', () => {
-    expect(adminTicketHref('a b')).toBe('/tickets?ticket=a%20b');
-  });
-});
 
 describe('ticketDetailState', () => {
   it('treats a null ticket as missing', () => {

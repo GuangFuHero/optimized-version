@@ -5,7 +5,7 @@ import { Box, Stack } from '@mui/material';
 import { useEffect, useState } from 'react';
 import type { Map as LeafletMap } from 'leaflet';
 import { useEventCallback, useEventListener } from 'usehooks-ts';
-import { parseAsString, useQueryState } from 'nuqs';
+import { useQueryStates } from 'nuqs';
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -14,6 +14,7 @@ import {
 } from '@rescue-frontend/data-access/admin';
 import {
   ADMIN_MAP_LIVE_QUERY_LIMIT,
+  ADMIN_ROUTE_PARSERS,
   DEFAULT_ADMIN_MAP_FILTERS,
   filterMarkers,
   isFiltering,
@@ -239,7 +240,9 @@ export function AdminMapPageClient() {
       );
     }
   });
-  const [zoneParam, setZoneParam] = useQueryState('zone', parseAsString);
+  const [{ zone: zoneParam }, setMapParams] = useQueryStates(
+    ADMIN_ROUTE_PARSERS['/map'],
+  );
   const linkedAreaExists = visibleAreas.some((area) => area.id === zoneParam);
   useEffect(() => {
     if (
@@ -254,7 +257,7 @@ export function AdminMapPageClient() {
       return;
 
     if (linkedAreaExists) handleSelectArea(zoneParam);
-    void setZoneParam(null);
+    void setMapParams({ zone: null });
   }, [
     map,
     editorKind,
@@ -265,7 +268,7 @@ export function AdminMapPageClient() {
     areas.hasError,
     linkedAreaExists,
     handleSelectArea,
-    setZoneParam,
+    setMapParams,
   ]);
 
   const { draft, bounds, updateArea } = useAdminAreaEditing({

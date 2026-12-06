@@ -18,11 +18,6 @@ export type DisasterFieldConfig = Pick<
   'propertyName' | 'displayLabel' | 'dataType' | 'unit'
 >;
 
-/** A link that opens a ticket's drawer on the board, e.g. from an admin notification. */
-export function adminTicketHref(uuid: string): string {
-  return `/tickets?ticket=${encodeURIComponent(uuid)}`;
-}
-
 export type TicketDetailState = 'loading' | 'missing' | 'failed' | 'ready';
 
 /**

@@ -77,7 +77,7 @@ const navigationMessage = {
     leave:
       'Navigation: leave the page with loadPage from @rescue-frontend/modules (libs/modules/src/route/navigate.ts), which keeps the destination on this site.',
     destination:
-      'Navigation: build the destination from SITE_PATHS or ADMIN_PATHS in @rescue-frontend/modules (libs/modules/src/route/paths.ts), or a helper that does.',
+      'Navigation: build the destination from SITE_PATHS, ADMIN_PATHS (libs/modules/src/route/paths.ts), or adminHref (libs/modules/src/route/admin-routes.ts) in @rescue-frontend/modules, or a helper that does.',
     newWindow:
       'Navigation: open a share page with openPointShareLink or openShareTab from @rescue-frontend/modules (libs/modules/src/point-share/share-links.ts), which open only the share pages built there.',
   },
@@ -92,6 +92,68 @@ const navigationMessage = {
 const navigationPlugin = {
   rules: { 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') },
 };
+
+// The keys of ADMIN_ROUTE_PARSERS (libs/modules/src/route/admin-routes.ts).
+const ADMIN_QUERY_HREF = String.raw`/^\/(dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings)\?/`;
+const adminRoutesPlugin = {
+  rules: {
+    'no-restricted-imports': builtinRules.get('no-restricted-imports'),
+    'no-restricted-syntax': builtinRules.get('no-restricted-syntax'),
+  },
+};
+
+/**
+ * Admin search-param lint: back-office pages declare their query parsers once in
+ * `libs/modules/src/route/admin-routes.ts` (`ADMIN_ROUTE_PARSERS`), read them with
+ * `useQueryStates(ADMIN_ROUTE_PARSERS[route])` (or `useBoardSearchParams(route)`), and build
+ * cross-page links with `adminHref(route, params)` instead of hand-written query strings.
+ */
+export function adminSearchParamsGuardrail(files) {
+  return {
+    files,
+    ignores: ['**/*.spec.*', '**/*.test.*', '**/*.stories.*'],
+    plugins: { 'admin-routes': adminRoutesPlugin },
+    rules: {
+      'admin-routes/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'next/navigation',
+              importNames: ['useSearchParams'],
+              message:
+                'Admin search params: read query params with useQueryStates(ADMIN_ROUTE_PARSERS[route]) from @rescue-frontend/modules.',
+            },
+            {
+              name: 'nuqs',
+              allowImportNames: ['useQueryStates'],
+              message:
+                'Admin search params: define parsers in libs/modules/src/route/admin-routes.ts (ADMIN_ROUTE_PARSERS) and read them with useQueryStates(ADMIN_ROUTE_PARSERS[route]).',
+            },
+            {
+              name: 'nuqs/server',
+              message:
+                'Admin search params: define parsers and serializers in libs/modules/src/route/admin-routes.ts.',
+            },
+          ],
+        },
+      ],
+      'admin-routes/no-restricted-syntax': [
+        'error',
+        {
+          selector: `Literal[value=${ADMIN_QUERY_HREF}]`,
+          message:
+            'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
+        },
+        {
+          selector: `TemplateElement[value.raw=${ADMIN_QUERY_HREF}]`,
+          message:
+            'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
+        },
+      ],
+    },
+  };
+}
 
 /**
  * Navigation lint: a whole-page navigation goes through `loadPage`, the one place that sets the
@@ -225,6 +287,10 @@ export default [
   // libs/modules has no config of its own and lints with this file; apps add their own copy.
   navigationGuardrail(['libs/modules/**/*.ts', 'libs/modules/**/*.tsx'], 'app'),
   designSystemGuardrail(['libs/modules/**/*.ts', 'libs/modules/**/*.tsx']),
+  adminSearchParamsGuardrail([
+    'libs/modules/src/**/admin/**/*.{ts,tsx}',
+    'libs/modules/src/notification/*admin*.{ts,tsx}',
+  ]),
   {
     files: ['libs/modules/src/map/admin/**/*.{ts,tsx}'],
     rules: {

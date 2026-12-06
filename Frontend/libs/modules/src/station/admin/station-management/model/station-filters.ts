@@ -2,6 +2,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
 import { getFreshness } from '../../../../admin/shared/model/freshness';
+import type { AdminRouteParams } from '../../../../route/admin-routes';
 import type { StationRow } from './station-row';
 import {
   OPERATIONAL_STATUS_OPTIONS,
@@ -50,7 +51,7 @@ const KEYS = {
   established: 'est',
   freshness: 'fresh',
   q: 'q',
-} as const;
+} as const satisfies Record<string, keyof AdminRouteParams<'/stations'>>;
 
 export function parseStationFilters(params: URLSearchParams): StationFilters {
   const pick = <T extends string>(key: string, allowed: readonly T[]) => {

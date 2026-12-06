@@ -28,12 +28,12 @@ import {
   ROLE_DISPLAY_NAMES,
   TEAM_TYPE_DISPLAY_NAMES,
 } from '../../constants/roles';
+import { adminHref } from '../../route/admin-routes';
 import { ReasonDialog } from './dialogs';
 import { captionSx, formatDateTime, Panel } from './parts';
 import {
   applicantContact,
   decisionConflict,
-  newTeamHref,
   requestKind,
   type RequestKind,
   type RoleRequest,
@@ -304,7 +304,10 @@ export function RoleRequestQueue({ teamUuid }: { teamUuid?: string }) {
                     const teamUuid = approved.granted_team_uuid;
                     if (teamUuid) {
                       router.push(
-                        newTeamHref(teamUuid, request.applicant_uuid),
+                        adminHref('/teams', {
+                          team: teamUuid,
+                          member: request.applicant_uuid,
+                        }),
                       );
                     }
                   },

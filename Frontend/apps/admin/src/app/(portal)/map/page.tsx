@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: '島嶼守望管理平台地圖檢視',
 };
 
-// The page reads `?zone=` with `useSearchParams`, which needs a Suspense boundary.
+// The page reads `?zone=` with `useQueryStates`, which needs a Suspense boundary.
 export default function Page() {
   return (
     <Suspense fallback={null}>

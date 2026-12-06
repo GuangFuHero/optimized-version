@@ -8,6 +8,7 @@ import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { adminHref } from '../../../route/admin-routes';
 import {
   choiceGate,
   describeSuspect,
@@ -131,7 +132,7 @@ export function ImportSuspectsStep({
               很像：
               <Box
                 component={Link}
-                href={`/stations?station=${encodeURIComponent(current.related_uuid)}`}
+                href={adminHref('/stations', { station: current.related_uuid })}
                 target="_blank"
                 rel="noopener"
                 sx={{

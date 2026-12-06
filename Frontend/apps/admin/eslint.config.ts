@@ -2,6 +2,7 @@
 import nextEslintPluginNext from '@next/eslint-plugin-next';
 import nx from '@nx/eslint-plugin';
 import baseConfig, {
+  adminSearchParamsGuardrail,
   designSystemGuardrail,
   navigationGuardrail,
 } from '../../eslint.config.mjs';
@@ -15,4 +16,5 @@ export default [
   },
   navigationGuardrail(['**/*.ts', '**/*.tsx'], 'app'),
   designSystemGuardrail(['**/*.ts', '**/*.tsx']),
+  adminSearchParamsGuardrail(['**/*.ts', '**/*.tsx']),
 ];

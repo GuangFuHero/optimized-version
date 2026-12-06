@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   applicantContact,
   decisionConflict,
-  newTeamHref,
   requestKind,
   type RoleRequest,
 } from './requests';
@@ -90,11 +89,5 @@ describe('decisionConflict', () => {
     expect(decisionConflict('Something new').message).toBe(
       '無法完成審核：Something new',
     );
-  });
-});
-
-describe('newTeamHref', () => {
-  it('opens the new team on 團隊 with its applicant marked', () => {
-    expect(newTeamHref('t-1', 'u-2')).toBe('/teams?team=t-1&member=u-2');
   });
 });
