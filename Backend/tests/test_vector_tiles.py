@@ -22,11 +22,15 @@ from httpx import ASGITransport
 from PIL import Image
 from pmtiles.tile import Compression, TileType, tileid_to_zxy, zxy_to_tileid
 from pmtiles.writer import Writer, build_roots_leaves
+from sqlalchemy import update
+from sqlalchemy.exc import OperationalError
 
 os.environ["ENV"] = "testing"
 
-from app.core.config import settings  # noqa: E402
+from app.core.config import Settings, settings  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.project_settings import ProjectSettings  # noqa: E402
+from app.repositories.project_settings_repository import project_settings_repository  # noqa: E402
 from app.services import county_tiles, vector_tiles  # noqa: E402
 from app.services.address import NON_STRICT_SSL  # noqa: E402
 
@@ -228,6 +232,10 @@ async def tile_env(redis, monkeypatch):
     real_client = httpx.AsyncClient
     monkeypatch.setattr(app.state, "redis", SharedRedisGuard(), raising=False)
     monkeypatch.setattr(app.state, "tile_redis", redis, raising=False)
+    # The made-up tiles lie anywhere on the globe, so the map's bounds are all of it, read just now.
+    monkeypatch.setattr(
+        vector_tiles, "_map_bounds_cache", {"box": (-180, -90, 180, 90), "read": time.monotonic()}
+    )
     async with real_client(transport=ASGITransport(app=app), base_url="http://test") as ac:
         monkeypatch.setattr(
             httpx,
@@ -963,17 +971,74 @@ async def test_satellite_miss_reads_upstream_then_hit_makes_no_request(satellite
         ("Okinawa", 127.7, 26.3, False),
     ],
 )
-async def test_satellite_serves_only_taiwan(satellite, place, lon, lat, served):
-    """Satellite serves only taiwan."""
+async def test_tiles_are_served_only_inside_the_bounds(satellite, county_queries, place, lon, lat, served):
+    """Outside the default bounds every tile type is empty and reaches no upstream, county query or cache."""
     ac, upstream, redis, _ = satellite
+    vector_tiles._map_bounds_cache["box"] = Settings.model_fields["MAP_BOUNDS"].default
     x, y = tile_containing(lon, lat, 12)
 
     response = await ac.get(satellite_path(12, x, y))
 
     assert response.status_code == (200 if served else 204), place
     if not served:
+        for source in (
+            "vector/basemap",
+            "vector/buildings",
+            "terrain/dem",
+            "vector/contours",
+            "vector/counties",
+        ):
+            assert (await ac.get(f"/api/v1/map/tile/{source}/12/{x}/{y}")).status_code == 204, source
         assert upstream.requests == []
+        assert county_queries.calls == []
         assert await redis.keys("*") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", ["nlsc"], indirect=True)
+async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_minute(
+    satellite, db, fresh_app_engine, monkeypatch
+):
+    """The row's bounds replace `MAP_BOUNDS`, a change shows a minute on, a database error keeps the box."""
+    ac, _, _, _ = satellite
+    cache = vector_tiles._map_bounds_cache
+    taiwan = satellite_path(12, *tile_containing(121.42, 23.66, 12))
+    okinawa = satellite_path(12, *tile_containing(127.7, 26.3, 12))
+
+    async def status(url, *, minute_later=False):
+        if minute_later:
+            cache["read"] = time.monotonic() - 61
+        return (await ac.get(url)).status_code
+
+    cache["read"] = float("-inf")
+    assert await status(taiwan) == 200  # no row: MAP_BOUNDS
+    db.add(
+        ProjectSettings(
+            name="花蓮 0816",
+            map_bounds_west=127.0,
+            map_bounds_south=26.0,
+            map_bounds_east=128.5,
+            map_bounds_north=26.9,
+        )
+    )
+    await db.commit()
+    assert await status(taiwan) == 200  # the row is not looked at again yet
+    assert await status(okinawa, minute_later=True) == 200
+    assert await status(taiwan) == 204
+
+    with patch.object(
+        project_settings_repository, "get_singleton", side_effect=OperationalError("x", None, Exception())
+    ):
+        cache["read"] = time.monotonic() - 61
+        assert await status(okinawa) == 200  # the error keeps the old box
+    await db.execute(
+        update(ProjectSettings).values(
+            map_bounds_west=None, map_bounds_south=None, map_bounds_east=None, map_bounds_north=None
+        )
+    )
+    await db.commit()
+    assert await status(okinawa) == 200  # the failed read counted: no new try yet
+    assert await status(taiwan, minute_later=True) == 200  # no bounds in the row: MAP_BOUNDS
 
 
 @pytest.mark.asyncio

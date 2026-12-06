@@ -6061,7 +6061,7 @@
           "地圖圖磚"
         ],
         "summary": "Get Satellite Tile For Taiwan",
-        "description": "The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.\n\nTiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).",
+        "description": "The satellite tile from the configured provider (`SATELLITE_SOURCE`).\n\nTiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).",
         "operationId": "get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get",
         "parameters": [
           {
@@ -6120,7 +6120,7 @@
           "地圖圖磚"
         ],
         "summary": "Get Tile",
-        "description": "Proxy a map tile from an upstream source with Redis caching.\n\n**type** — `satellite`, `road`, `vector` or `terrain`\n\n**source** — one of:\n- satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)\n- road: `osm` (image/png)\n- vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles\n- terrain: `dem` (image/webp elevation tiles)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at\nthe deepest zoom of its archive)\n\nTiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.\nA vector or terrain tile is kept until its source publishes a new version, which is looked for weekly.\n\nReturns the raw tile image bytes with the upstream Content-Type header.\nOn upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the\nprevious version's copy when there is one.",
+        "description": "Proxy a map tile from an upstream source with Redis caching.\n\n**type** — `satellite`, `road`, `vector` or `terrain`\n\n**source** — one of:\n- satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)\n- road: `osm` (image/png)\n- vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles\n- terrain: `dem` (image/webp elevation tiles)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at\nthe deepest zoom of its archive)\n\nTiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.\nA vector or terrain tile is kept until its source publishes a new version, which is looked for weekly,\nand one outside the map's bounds is empty (204).\n\nReturns the raw tile image bytes with the upstream Content-Type header.\nOn upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the\nprevious version's copy when there is one.",
         "operationId": "get_tile_api_v1_map_tile__type____source___z___x___y__get",
         "parameters": [
           {
