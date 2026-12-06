@@ -122,7 +122,11 @@ export function VectorMap({
     return () => request.abort();
   }, [drawsPhoto]);
 
-  const [viewState, setViewState] = useState<View>(initialViewState);
+  const [viewState, setViewState] = useState<View>({
+    pitch: 0,
+    bearing: 0,
+    ...initialViewState,
+  });
   const [size, setSize] = useState({ width: 0, height: 0 });
   // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
   const [groundHeight, setGroundHeight] = useState(0);
