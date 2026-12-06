@@ -6,6 +6,7 @@ archive once per version and kept as a record pointing at a content-addressed bl
 
 import asyncio
 import hashlib
+import logging
 import re
 import time
 import zlib
@@ -26,8 +27,11 @@ from pmtiles.tile import (
     zxy_to_tileid,
 )
 from shapely.errors import ShapelyError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.repositories.project_settings_repository import project_settings_repository
 from app.services import contour_tiles, county_tiles
 from app.services.tile_proxy import (
     NON_STRICT_SSL,
@@ -46,6 +50,9 @@ MAX_CONCURRENT_REQUESTS = 8
 # Each county query reads with two threads, so four of them are about eight requests at once.
 COUNTY_CONCURRENT_QUERIES = 4
 UPSTREAM_TIMEOUT = 10.0
+BOUNDS_REFRESH_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 class UpstreamError(Exception):
@@ -388,21 +395,42 @@ async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
     return data
 
 
-# Longitude/latitude boxes (west, south, east, north) of Taiwan with Penghu, Green and Orchid Islands, Kinmen
-# and Matsu: the only places satellite tiles are served.
-TAIWAN_BOXES = [
-    (119.25, 21.85, 122.10, 25.35),
-    (118.13, 24.37, 118.50, 24.53),
-    (119.83, 25.92, 120.53, 26.40),
-]
+# The box in use and when it was last read from the settings row (time.monotonic).
+_map_bounds_cache: dict = {"box": None, "read": float("-inf")}
 
 
-def _in_taiwan(z: int, x: int, y: int) -> bool:
-    """Whether tile z/x/y meets one of TAIWAN_BOXES."""
+async def _map_bounds() -> tuple[float, float, float, float]:
+    """The box the map serves: the settings row's bounds, else `MAP_BOUNDS`, re-read at most once a minute.
+
+    The request that finds the box stale marks it read first, so concurrent requests keep using the old one;
+    when the database fails the old box stays and the next try is a minute away.
+    """
+    cache = _map_bounds_cache
+    if time.monotonic() - cache["read"] >= BOUNDS_REFRESH_SECONDS:
+        cache["read"] = time.monotonic()
+        try:
+            async with SessionLocal() as db:
+                row = await project_settings_repository.get_singleton(db)
+        except (SQLAlchemyError, OSError):
+            logger.warning("Could not read the map bounds; keeping the box in use", exc_info=True)
+        else:
+            box = row and (
+                row.map_bounds_west,
+                row.map_bounds_south,
+                row.map_bounds_east,
+                row.map_bounds_north,
+            )
+            cache["box"] = box if box and None not in box else settings.MAP_BOUNDS
+    return cache["box"] or settings.MAP_BOUNDS
+
+
+async def _in_map_bounds(z: int, x: int, y: int) -> bool:
+    """Whether tile z/x/y meets the map's bounds."""
     n = 2**z
     west, east = x / n * 360 - 180, (x + 1) / n * 360 - 180
     north, south = county_tiles.row_latitude(y, n), county_tiles.row_latitude(y + 1, n)
-    return any(west < e and east > w and south < t and north > s for w, s, e, t in TAIWAN_BOXES)
+    w, s, e, t = await _map_bounds()
+    return west < e and east > w and south < t and north > s
 
 
 # The source-free satellite route serves NLSC's plain photo layer: the map draws its own roads and labels.
@@ -442,7 +470,7 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     name = settings.SATELLITE_SOURCE
     config = NLSC_PHOTO if name == "nlsc" else SOURCE_REGISTRY[("satellite", name)]
     _check_tile_range(z, x, y, config.max_zoom)
-    if not _in_taiwan(z, x, y):
+    if not await _in_map_bounds(z, x, y):
         return b"", None
     version = "PHOTO2" if name == "nlsc" else await resolve_tile_date(redis, name, config.dates_url)
     if version is None:
@@ -503,6 +531,8 @@ async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
     previous version's copy is served.
     """
     _check_tile_range(z, x, y, MAX_ZOOMS[name])
+    if not await _in_map_bounds(z, x, y):
+        return b""
     if name == "contours":
         return await _contour_tile(redis, z, x, y)
     if name == "counties":

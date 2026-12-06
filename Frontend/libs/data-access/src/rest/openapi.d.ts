@@ -1758,9 +1758,9 @@ export interface paths {
     };
     /**
      * Get Satellite Tile For Taiwan
-     * @description The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
+     * @description The satellite tile from the configured provider (`SATELLITE_SOURCE`).
      *
-     *     Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).
+     *     Tiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).
      */
     get: operations['get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get'];
     put?: never;
@@ -1794,7 +1794,8 @@ export interface paths {
      *     the deepest zoom of its archive)
      *
      *     Tiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.
-     *     A vector or terrain tile is kept until its source publishes a new version, which is looked for weekly.
+     *     A vector or terrain tile is kept until its source publishes a new version, which is looked for weekly,
+     *     and one outside the map's bounds is empty (204).
      *
      *     Returns the raw tile image bytes with the upstream Content-Type header.
      *     On upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the
