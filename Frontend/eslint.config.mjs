@@ -93,6 +93,7 @@ const navigationPlugin = {
   rules: { 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') },
 };
 
+// The keys of ADMIN_ROUTE_PARSERS (libs/modules/src/route/admin-routes.ts).
 const ADMIN_ROUTE_SEGMENTS =
   'dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings';
 const ADMIN_ROUTE_PATH = String.raw`/^\/(${ADMIN_ROUTE_SEGMENTS})$/`;
@@ -127,7 +128,7 @@ export function adminSearchParamsGuardrail(files) {
               name: 'next/navigation',
               importNames: ['useSearchParams'],
               message:
-                'Admin search params: read query params with useQueryStates(ADMIN_ROUTE_PARSERS[route]) or useBoardSearchParams(route) from @rescue-frontend/modules.',
+                'Admin search params: read query params with useQueryStates(ADMIN_ROUTE_PARSERS[route]) from @rescue-frontend/modules, or useBoardSearchParams(route) (libs/modules/src/route/use-board-search-params.ts).',
             },
             {
               name: 'nuqs',
