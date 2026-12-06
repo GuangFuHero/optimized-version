@@ -66,6 +66,13 @@ type AdminRouteParamsArgs<R extends AdminRoute> =
     : [params?: AdminRouteParams<R>];
 
 /** Builds a back-office URL from a known route and its typed query parameters. */
+export function adminHref(
+  ...args:
+    | [route: AdminRoute]
+    | {
+        [R in AdminRoute]: [route: R, ...params: AdminRouteParamsArgs<R>];
+      }[AdminRoute]
+): string;
 export function adminHref<R extends AdminRoute>(
   route: R,
   ...rest: AdminRouteParamsArgs<R>
