@@ -11,13 +11,15 @@ import {
   ToggleButtonGroup,
 } from '@mui/material';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
   AnnouncementFilter,
   AnnouncementPlacement,
+  announcementsQuery,
   useAnnouncements,
   useCreateAnnouncement,
   useCurrentUser,
@@ -106,16 +108,18 @@ export function AnnouncementPage() {
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
   const activeTab = canEdit ? tab : 'live';
-  const queryFilter = canEdit
-    ? AnnouncementFilter.All
-    : AnnouncementFilter.Active;
-  const { data, isPending, isError, refetch } = useAnnouncements(
-    {
-      filter: queryFilter,
+  const queryVariables = useMemo(
+    () => ({
+      filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
       placement: AnnouncementPlacement.All,
-    },
+    }),
+    [canEdit],
+  );
+  const { data, isPending, isError, refetch } = useAnnouncements(
+    queryVariables,
     { enabled: !userPending },
   );
+  const queryClient = useQueryClient();
   const live =
     data?.announcements.filter((announcement) => announcement.active) ?? [];
   const history =
@@ -161,33 +165,41 @@ export function AnnouncementPage() {
     if (!linkedAnnouncementId || userPending) return;
     let cancelled = false;
 
-    void refetch().then((result) => {
-      if (cancelled) return;
-      void setAnnouncementParams({ announcement: null });
-      if (result.isError || !result.data) return;
+    // A fetch still in flight may predate the link, and `refetch` joins it when the cache is
+    // empty, so cancel it first.
+    void queryClient
+      .cancelQueries({
+        queryKey: announcementsQuery(queryVariables).queryKey,
+        exact: true,
+      })
+      .then(() => refetch())
+      .then((result) => {
+        if (cancelled) return;
+        void setAnnouncementParams({ announcement: null });
+        if (result.isError || !result.data) return;
 
-      const match = result.data.announcements.find(
-        (announcement) => announcement.uuid === linkedAnnouncementId,
-      );
-
-      if (match?.active) {
-        setTab('live');
-        setHighlightedId(linkedAnnouncementId);
-        setScrollNonce((n) => n + 1);
-      } else if (canEdit && match?.publishedAt) {
-        setTab('history');
-        setHighlightedId(linkedAnnouncementId);
-        setScrollNonce((n) => n + 1);
-      } else {
-        setHighlightedId(null);
-        toast.info(
-          canEdit
-            ? '找不到這則公告，可能已移除。'
-            : '這則公告已下架或已取代，目前無法查看。',
-          { id: 'announcement-unavailable' },
+        const match = result.data.announcements.find(
+          (announcement) => announcement.uuid === linkedAnnouncementId,
         );
-      }
-    });
+
+        if (match?.active) {
+          setTab('live');
+          setHighlightedId(linkedAnnouncementId);
+          setScrollNonce((n) => n + 1);
+        } else if (canEdit && match?.publishedAt) {
+          setTab('history');
+          setHighlightedId(linkedAnnouncementId);
+          setScrollNonce((n) => n + 1);
+        } else {
+          setHighlightedId(null);
+          toast.info(
+            canEdit
+              ? '找不到這則公告，可能已移除。'
+              : '這則公告已下架或已取代，目前無法查看。',
+            { id: 'announcement-unavailable' },
+          );
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -196,6 +208,8 @@ export function AnnouncementPage() {
     linkedAnnouncementId,
     userPending,
     canEdit,
+    queryVariables,
+    queryClient,
     refetch,
     setAnnouncementParams,
   ]);
