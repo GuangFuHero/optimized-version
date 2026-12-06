@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export {
+  ADMIN_ROUTE_PARSERS,
+  adminHref,
+  type AdminRoute,
+  type AdminRouteParams,
+} from './admin-routes';
+export {
   SITE_BASE_LAYERS,
   SITE_DATA_TYPE_LABELS,
   SITE_DATA_TYPES,

@@ -3,7 +3,7 @@
 
 import { Box, Stack, Tab } from '@mui/material';
 import { ChevronRight, CircleCheck, Trash2 } from 'lucide-react';
-import { parseAsString, useQueryState } from 'nuqs';
+import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 
 import {
@@ -22,6 +22,7 @@ import {
   Tabs,
 } from '@rescue-frontend/ui';
 
+import { ADMIN_ROUTE_PARSERS } from '../../route/admin-routes';
 import { CompareView } from './compare-view';
 import {
   byHighestSimilarity,
@@ -63,13 +64,13 @@ export function decidedListQuery(
 
 /** The page reads the open pair from `?pair=`, so it renders inside the route's Suspense. */
 export function DedupReviewPage() {
-  const [openUuid, setOpenUuid] = useQueryState(
-    'pair',
-    parseAsString.withOptions({
+  const [{ pair: openUuid }, setAuditParams] = useQueryStates(
+    ADMIN_ROUTE_PARSERS['/audit'],
+    {
       history: 'push',
       shallow: false,
       scroll: true,
-    }),
+    },
   );
   const [tab, setTab] = useState<PairTab>('ticket');
   const [view, setView] = useState<PairView>('pending');
@@ -138,7 +139,7 @@ export function DedupReviewPage() {
 
   // The compare screen is a page of its own: the browser's back button returns to the list.
   const open = (uuid: string | null) => {
-    void setOpenUuid(uuid);
+    void setAuditParams({ pair: uuid });
   };
 
   if (openUuid) {

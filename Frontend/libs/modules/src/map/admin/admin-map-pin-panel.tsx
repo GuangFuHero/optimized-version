@@ -27,8 +27,8 @@ import {
   StatusBadge,
   TypeChip,
 } from '../../station/admin/station-management/station-cells';
+import { adminHref } from '../../route/admin-routes';
 import {
-  adminTicketHref,
   ticketDetailState,
   toTicketDetailView,
 } from '../../ticket/admin/ticket-board/model/ticket-detail-view';
@@ -181,7 +181,7 @@ function TicketPanel({
       heading="任務單"
       backLabel={backLabel}
       onBack={onBack}
-      href={adminTicketHref(marker.id)}
+      href={adminHref('/tickets', { ticket: marker.id })}
       linkLabel="到任務管理看完整內容"
       loaded={!query.isPending}
     >
@@ -262,7 +262,7 @@ function StationPanel({
       heading="資源站點"
       backLabel={backLabel}
       onBack={onBack}
-      href={`/stations?station=${encodeURIComponent(marker.id)}`}
+      href={adminHref('/stations', { station: marker.id })}
       linkLabel="到資源站點管理看完整內容"
       loaded={!query.isPending}
     >

@@ -4,8 +4,8 @@
 import { Box, Link } from '@mui/material';
 import { Button, Callout, designTokens } from '@rescue-frontend/ui';
 
+import { adminHref } from '../../../route/admin-routes';
 import type { DuplicateSuspect } from './model/task-actions';
-import { adminTicketHref } from './model/ticket-detail-view';
 
 const { typography } = designTokens;
 
@@ -50,7 +50,9 @@ export function DuplicateNotice({
                 <>
                   {' · '}
                   <Link
-                    href={adminTicketHref(suspect.relatedTicketUuid)}
+                    href={adminHref('/tickets', {
+                      ticket: suspect.relatedTicketUuid,
+                    })}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

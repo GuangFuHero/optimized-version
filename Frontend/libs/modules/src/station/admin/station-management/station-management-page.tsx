@@ -51,7 +51,7 @@ const COLUMN_SX = { maxWidth: 1200, mx: 'auto', width: '100%' };
 const LEAD_SX = { ...SECTION_SX, pt: FRAME_GAP, '& > *': COLUMN_SX };
 
 export function StationManagementPage() {
-  const { params, setParam, replaceParams } = useBoardSearchParams();
+  const { params, setParam, replaceParams } = useBoardSearchParams('/stations');
   const filters = parseStationFilters(params);
   // The filters alone, as one string: the map frames its stations again only when this changes.
   const filtersKey = stationFiltersKey(filters);

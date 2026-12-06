@@ -6,6 +6,7 @@
  * same `GET /notifications`, and each shows only the types it knows.
  */
 
+import { adminHref, type AdminRoute } from '../route/admin-routes';
 import { timeAgo } from '../time';
 import { adminNoticeText } from './admin-notice-text';
 import type { NotificationRow } from './site-notices';
@@ -30,26 +31,19 @@ export const ADMIN_NOTICE_GROUPS: Record<
   team: { title: '你的團隊', hint: '跟你的團隊有關的動態' },
 };
 
-/** Where a notice of a type opens: a page, or the station or zone it names. */
-type AdminPage = '/stations' | '/audit' | '/users' | '/map' | '/teams';
-
-/** What a page can open from its URL: the ref it takes, and the query parameter it reads. */
-const OPENS = {
-  station: { refType: 'station', param: 'station' },
-  zone: { refType: 'work_zone', param: 'zone' },
-} as const;
+type AdminNoticeTarget = 'station' | 'zone';
 
 interface AdminNoticeEntry {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
-  page: AdminPage;
+  page: AdminRoute;
   /** The page opens on the station or zone the notice names, when it names one. */
-  opens?: keyof typeof OPENS;
+  opens?: AdminNoticeTarget;
   /**
    * Where it opens instead when `params.team_name` names a team to join: that team's own admins
    * review it there, and they may not open `page` (成員與權限 is for super admins alone).
    */
-  joinTeamPage?: AdminPage;
+  joinTeamPage?: AdminRoute;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
 }
@@ -132,11 +126,15 @@ function hrefOf(
     joinTeamPage && typeof teamName === 'string' && teamName !== ''
       ? joinTeamPage
       : listPage;
-  const target = opens ? OPENS[opens] : null;
 
-  return target && ref_type === target.refType && ref_uuid
-    ? `${page}?${target.param}=${encodeURIComponent(ref_uuid)}`
-    : page;
+  if (opens === 'station' && ref_type === 'station' && ref_uuid) {
+    return adminHref('/stations', { station: ref_uuid });
+  }
+  if (opens === 'zone' && ref_type === 'work_zone' && ref_uuid) {
+    return adminHref('/map', { zone: ref_uuid });
+  }
+
+  return adminHref(page);
 }
 
 /**
