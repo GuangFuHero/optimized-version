@@ -31,35 +31,22 @@ export const ADMIN_NOTICE_GROUPS: Record<
   team: { title: '你的團隊', hint: '跟你的團隊有關的動態' },
 };
 
-type AdminNoticeDestination =
-  | {
-      page: AdminRoute;
-      opens?: never;
-      /**
-       * Where it opens instead when `params.team_name` names a team to join: that team's own admins
-       * review it there, and they may not open `page` (成員與權限 is for super admins alone).
-       */
-      joinTeamPage?: AdminRoute;
-    }
-  | {
-      page: '/stations';
-      /** The page opens on the station the notice names, when it names one. */
-      opens: 'station';
-      joinTeamPage?: never;
-    }
-  | {
-      page: '/map';
-      /** The page opens on the zone the notice names, when it names one. */
-      opens: 'zone';
-      joinTeamPage?: never;
-    };
+type AdminNoticeTarget = 'station' | 'zone';
 
-type AdminNoticeEntry = AdminNoticeDestination & {
+interface AdminNoticeEntry {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
+  page: AdminRoute;
+  /** The page opens on the station or zone the notice names, when it names one. */
+  opens?: AdminNoticeTarget;
+  /**
+   * Where it opens instead when `params.team_name` names a team to join: that team's own admins
+   * review it there, and they may not open `page` (成員與權限 is for super admins alone).
+   */
+  joinTeamPage?: AdminRoute;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
-};
+}
 
 /**
  * The backend's event types the back office shows, how each reads, and what it opens. A list of
@@ -127,29 +114,25 @@ export function adminNoticeHref(
 }
 
 function hrefOf(
-  entry: AdminNoticeEntry,
+  { page: listPage, opens, joinTeamPage }: AdminNoticeEntry,
   {
     ref_type,
     ref_uuid,
     params,
   }: Pick<NotificationRow, 'ref_type' | 'ref_uuid' | 'params'>,
 ): string {
-  if (entry.opens === 'station') {
-    return ref_type === 'station' && ref_uuid
-      ? adminHref(entry.page, { station: ref_uuid })
-      : adminHref(entry.page);
-  }
-  if (entry.opens === 'zone') {
-    return ref_type === 'work_zone' && ref_uuid
-      ? adminHref(entry.page, { zone: ref_uuid })
-      : adminHref(entry.page);
-  }
-
   const teamName = params?.['team_name'];
   const page =
-    entry.joinTeamPage && typeof teamName === 'string' && teamName !== ''
-      ? entry.joinTeamPage
-      : entry.page;
+    joinTeamPage && typeof teamName === 'string' && teamName !== ''
+      ? joinTeamPage
+      : listPage;
+
+  if (opens === 'station' && ref_type === 'station' && ref_uuid) {
+    return adminHref('/stations', { station: ref_uuid });
+  }
+  if (opens === 'zone' && ref_type === 'work_zone' && ref_uuid) {
+    return adminHref('/map', { zone: ref_uuid });
+  }
 
   return adminHref(page);
 }

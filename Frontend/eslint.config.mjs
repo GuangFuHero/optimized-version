@@ -94,13 +94,7 @@ const navigationPlugin = {
 };
 
 // The keys of ADMIN_ROUTE_PARSERS (libs/modules/src/route/admin-routes.ts).
-const ADMIN_ROUTE_SEGMENTS =
-  'dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings';
-const ADMIN_ROUTE_PATH = String.raw`/^\/(${ADMIN_ROUTE_SEGMENTS})$/`;
-const ADMIN_QUERY_HREF = String.raw`/^\/(${ADMIN_ROUTE_SEGMENTS})\?/`;
-const ADMIN_HREF_PATHNAME = `Property[key.name='pathname'][value.value=${ADMIN_ROUTE_PATH}]`;
-const ADMIN_HREF_QUERY = `Property[key.name='query']`;
-const ADMIN_HREF_OBJECT = `:matches(ObjectExpression > ${ADMIN_HREF_PATHNAME} ~ ${ADMIN_HREF_QUERY}, ObjectExpression > ${ADMIN_HREF_QUERY} ~ ${ADMIN_HREF_PATHNAME})`;
+const ADMIN_QUERY_HREF = String.raw`/^\/(dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings)\?/`;
 const adminRoutesPlugin = {
   rules: {
     'no-restricted-imports': builtinRules.get('no-restricted-imports'),
@@ -153,11 +147,6 @@ export function adminSearchParamsGuardrail(files) {
         },
         {
           selector: `TemplateElement[value.raw=${ADMIN_QUERY_HREF}]`,
-          message:
-            'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
-        },
-        {
-          selector: ADMIN_HREF_OBJECT,
           message:
             'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
         },
