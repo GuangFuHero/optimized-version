@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import {
-  forwardRef,
-  useEffect,
-  useRef,
-  type ComponentProps,
-  type ReactNode,
-} from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
 import { useStation, useTicket } from '@rescue-frontend/data-access/admin';
 import { Button, Tag, designTokens } from '@rescue-frontend/ui';
 import { ArrowLeft, ExternalLink, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
 
 import { DetailRow } from '../../admin/shared/detail-rows';
+import { NewTabLink } from '../../route/new-tab-link';
 import { Muted } from '../../admin/shared/muted';
 import { adminHref } from '../../route/admin-routes';
 import {
@@ -44,16 +38,6 @@ const TICKET_NOT_SHOWN = {
   missing: '找不到這張單，可能已刪除或不在你的權限範圍。',
   ready: '',
 };
-
-// A new tab, so the admin keeps the map page they came from.
-export const NewTabLink = forwardRef<
-  HTMLAnchorElement,
-  ComponentProps<typeof Link>
->(function NewTabLink(props, ref) {
-  return (
-    <Link ref={ref} {...props} target="_blank" rel="noopener noreferrer" />
-  );
-});
 
 function PanelFrame({
   heading,

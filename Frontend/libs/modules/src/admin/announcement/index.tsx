@@ -162,7 +162,9 @@ export function AnnouncementPage() {
     let cancelled = false;
 
     void refetch().then((result) => {
-      if (cancelled || result.isError || !result.data) return;
+      if (cancelled) return;
+      void setAnnouncementParams({ announcement: null });
+      if (result.isError || !result.data) return;
 
       const match = result.data.announcements.find(
         (announcement) => announcement.uuid === linkedAnnouncementId,
@@ -185,8 +187,6 @@ export function AnnouncementPage() {
           { id: 'announcement-unavailable' },
         );
       }
-
-      void setAnnouncementParams({ announcement: null });
     });
 
     return () => {
