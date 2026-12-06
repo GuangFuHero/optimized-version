@@ -47,11 +47,11 @@ describe('fetchWithTiles', () => {
     expect(await bytesOf(b)).toEqual([1, 2, 3]);
   });
 
-  it('keeps an empty tile as empty', async () => {
+  it('fetches an empty tile again next time', async () => {
     fetchStub.mockResolvedValue(new Response(null, { status: 204 }));
     await fetchWithTiles(url(1));
     const again = await fetchWithTiles(url(1));
-    expect(fetchStub).toHaveBeenCalledTimes(1);
+    expect(fetchStub).toHaveBeenCalledTimes(2);
     expect(again.status).toBe(204);
   });
 
