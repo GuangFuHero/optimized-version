@@ -2,16 +2,16 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useQueryStates } from 'nuqs';
+import { type parseAsString, useQueryStates } from 'nuqs';
 
 import { ADMIN_ROUTE_PARSERS } from './admin-routes';
 
 type BoardRoute = '/tickets' | '/stations';
-type StringParser = (typeof ADMIN_ROUTE_PARSERS)['/tickets']['view'];
 
 /** Keeps the board URL contract per route while nuqs batches updates and follows browser history. */
 export function useBoardSearchParams<R extends BoardRoute>(route: R) {
-  const parsers: Record<string, StringParser> = ADMIN_ROUTE_PARSERS[route];
+  const parsers: Record<string, typeof parseAsString> =
+    ADMIN_ROUTE_PARSERS[route];
   const searchParams = useSearchParams();
   const [query, setQuery] = useQueryStates(parsers, { shallow: false });
   const params = new URLSearchParams(searchParams.toString());

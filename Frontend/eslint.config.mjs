@@ -77,7 +77,7 @@ const navigationMessage = {
     leave:
       'Navigation: leave the page with loadPage from @rescue-frontend/modules (libs/modules/src/route/navigate.ts), which keeps the destination on this site.',
     destination:
-      'Navigation: build the destination from SITE_PATHS or ADMIN_PATHS in @rescue-frontend/modules (libs/modules/src/route/paths.ts), or a helper that does.',
+      'Navigation: build the destination from SITE_PATHS, ADMIN_PATHS (libs/modules/src/route/paths.ts), or adminHref (libs/modules/src/route/admin-routes.ts) in @rescue-frontend/modules, or a helper that does.',
     newWindow:
       'Navigation: open a share page with openPointShareLink or openShareTab from @rescue-frontend/modules (libs/modules/src/point-share/share-links.ts), which open only the share pages built there.',
   },
@@ -93,31 +93,19 @@ const navigationPlugin = {
   rules: { 'no-restricted-syntax': builtinRules.get('no-restricted-syntax') },
 };
 
-const ADMIN_QUERY_HREF = String.raw`/^\/(dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings)\?/`;
+const ADMIN_ROUTE_SEGMENTS =
+  'dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings';
+const ADMIN_ROUTE_PATH = String.raw`/^\/(${ADMIN_ROUTE_SEGMENTS})$/`;
+const ADMIN_QUERY_HREF = String.raw`/^\/(${ADMIN_ROUTE_SEGMENTS})\?/`;
+const ADMIN_HREF_PATHNAME = `Property[key.name='pathname'][value.value=${ADMIN_ROUTE_PATH}]`;
+const ADMIN_HREF_QUERY = `Property[key.name='query']`;
+const ADMIN_HREF_OBJECT = `:matches(ObjectExpression > ${ADMIN_HREF_PATHNAME} ~ ${ADMIN_HREF_QUERY}, ObjectExpression > ${ADMIN_HREF_QUERY} ~ ${ADMIN_HREF_PATHNAME})`;
 const adminRoutesPlugin = {
   rules: {
     'no-restricted-imports': builtinRules.get('no-restricted-imports'),
     'no-restricted-syntax': builtinRules.get('no-restricted-syntax'),
   },
 };
-
-const NUQS_LOCAL_PARSERS = [
-  'useQueryState',
-  'parseAsString',
-  'parseAsInteger',
-  'parseAsFloat',
-  'parseAsBoolean',
-  'parseAsStringLiteral',
-  'parseAsStringEnum',
-  'parseAsArrayOf',
-  'parseAsIsoDateTime',
-  'parseAsIsoDate',
-  'parseAsJson',
-  'parseAsTimestamp',
-  'parseAsHex',
-  'createParser',
-  'createSerializer',
-];
 
 /**
  * Admin search-param lint: back-office pages declare their query parsers once in
@@ -128,7 +116,7 @@ const NUQS_LOCAL_PARSERS = [
 export function adminSearchParamsGuardrail(files) {
   return {
     files,
-    ignores: ['**/*.spec.*', '**/*.test.*', '**/*.stories.*', '**/route/**'],
+    ignores: ['**/*.spec.*', '**/*.test.*', '**/*.stories.*'],
     plugins: { 'admin-routes': adminRoutesPlugin },
     rules: {
       'admin-routes/no-restricted-imports': [
@@ -143,7 +131,7 @@ export function adminSearchParamsGuardrail(files) {
             },
             {
               name: 'nuqs',
-              importNames: NUQS_LOCAL_PARSERS,
+              allowImportNames: ['useQueryStates'],
               message:
                 'Admin search params: define parsers in libs/modules/src/route/admin-routes.ts (ADMIN_ROUTE_PARSERS) and read them with useQueryStates(ADMIN_ROUTE_PARSERS[route]).',
             },
@@ -164,6 +152,11 @@ export function adminSearchParamsGuardrail(files) {
         },
         {
           selector: `TemplateElement[value.raw=${ADMIN_QUERY_HREF}]`,
+          message:
+            'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
+        },
+        {
+          selector: ADMIN_HREF_OBJECT,
           message:
             'Admin search params: build back-office links with adminHref from @rescue-frontend/modules (libs/modules/src/route/admin-routes.ts).',
         },
@@ -305,12 +298,8 @@ export default [
   navigationGuardrail(['libs/modules/**/*.ts', 'libs/modules/**/*.tsx'], 'app'),
   designSystemGuardrail(['libs/modules/**/*.ts', 'libs/modules/**/*.tsx']),
   adminSearchParamsGuardrail([
-    'libs/modules/src/admin/**/*.{ts,tsx}',
-    'libs/modules/src/map/admin/**/*.{ts,tsx}',
-    'libs/modules/src/ticket/admin/**/*.{ts,tsx}',
-    'libs/modules/src/station/admin/**/*.{ts,tsx}',
-    'libs/modules/src/shell/admin/**/*.{ts,tsx}',
-    'libs/modules/src/notification/admin-*.{ts,tsx}',
+    'libs/modules/src/**/admin/**/*.{ts,tsx}',
+    'libs/modules/src/notification/*admin*.{ts,tsx}',
   ]),
   {
     files: ['libs/modules/src/map/admin/**/*.{ts,tsx}'],

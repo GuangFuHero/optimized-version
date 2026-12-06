@@ -17,6 +17,7 @@ import Link from 'next/link';
 
 import { DetailRow } from '../../admin/shared/detail-rows';
 import { Muted } from '../../admin/shared/muted';
+import { adminHref } from '../../route/admin-routes';
 import {
   toStationDetailView,
   type DetailStation,
@@ -27,7 +28,6 @@ import {
   StatusBadge,
   TypeChip,
 } from '../../station/admin/station-management/station-cells';
-import { adminHref } from '../../route/admin-routes';
 import {
   ticketDetailState,
   toTicketDetailView,

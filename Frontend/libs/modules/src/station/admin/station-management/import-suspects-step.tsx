@@ -6,10 +6,9 @@ import type { components } from '@rescue-frontend/data-access/openapi';
 import { Button, designTokens } from '@rescue-frontend/ui';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import Link from 'next/link';
-
-import { adminHref } from '../../../route/admin-routes';
 import { useState } from 'react';
 
+import { adminHref } from '../../../route/admin-routes';
 import {
   choiceGate,
   describeSuspect,
