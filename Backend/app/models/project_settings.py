@@ -34,6 +34,20 @@ class ProjectSettings(Base, UUIDPKMixin):
             " AND map_zoom BETWEEN 7 AND 18",
             name="ck_project_settings_map_view_range",
         ),
+        # 地圖範圍四個值一起有、一起沒有：缺一邊就不是一個框
+        CheckConstraint(
+            "(map_bounds_west IS NULL) = (map_bounds_south IS NULL)"
+            " AND (map_bounds_west IS NULL) = (map_bounds_east IS NULL)"
+            " AND (map_bounds_west IS NULL) = (map_bounds_north IS NULL)",
+            name="ck_project_settings_map_bounds_all_or_none",
+        ),
+        # 經緯度在地球上，且框有大小：west < east、south < north
+        CheckConstraint(
+            "map_bounds_west BETWEEN -180 AND 180 AND map_bounds_east BETWEEN -180 AND 180"
+            " AND map_bounds_south BETWEEN -90 AND 90 AND map_bounds_north BETWEEN -90 AND 90"
+            " AND map_bounds_west < map_bounds_east AND map_bounds_south < map_bounds_north",
+            name="ck_project_settings_map_bounds_range",
+        ),
     )
 
     name: Mapped[str] = mapped_column(String(100), comment="災害名稱，例如「花蓮 0816」")
@@ -61,6 +75,19 @@ class ProjectSettings(Base, UUIDPKMixin):
     )
     map_zoom: Mapped[int | None] = mapped_column(
         SmallInteger, nullable=True, comment="地圖起始 zoom，例如 14"
+    )
+    # 後端只提供這個框內的圖磚；沒設就用部署預設（MAP_BOUNDS）
+    map_bounds_west: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="地圖範圍西界的經度，例如 118.13"
+    )
+    map_bounds_south: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="地圖範圍南界的緯度，例如 21.85"
+    )
+    map_bounds_east: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="地圖範圍東界的經度，例如 122.10"
+    )
+    map_bounds_north: Mapped[float | None] = mapped_column(
+        Float, nullable=True, comment="地圖範圍北界的緯度，例如 26.40"
     )
     # TimestampMixin is deliberately not inherited: it also brings `delete_at`, and this row
     # is the deployment's single settings record — it is updated, never soft-deleted (ADR-090,
