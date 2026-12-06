@@ -9,7 +9,7 @@ What decides the look: a 責任區 and a 標示區 (the hidden one too) have a f
 const data = SAMPLES.areas;
 
 const meta = {
-  title: 'Overlays/Areas',
+  title: 'Map/Overlays/Areas',
   parameters: { layout: 'padded' },
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },

@@ -10,7 +10,7 @@ Tickets cluster with tickets only, in a disc that is small under 10, medium unde
 const data = SAMPLES.ticket;
 
 const meta = {
-  title: 'Overlays/Ticket',
+  title: 'Map/Overlays/Ticket',
   parameters: { layout: 'padded' },
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },
