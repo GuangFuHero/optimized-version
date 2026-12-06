@@ -64,7 +64,8 @@ GPL 授權的是程式碼，不包含名稱與 Logo 的使用權。部署自己�
 
 | 圖示 | 授權 | 說明 |
 |---|---|---|
-| Lucide（`lucide-react`） | ISC | 前台與管理平台的介面圖示 |
+| Lucide（`lucide-react`） | ISC | 前台與管理平台的介面圖示；地圖套件也複製了幾個 Lucide 的圖形（`Frontend/libs/map/src/overlays/glyphs.ts`），其中來自 Feather 的部分是 MIT（Cole Bemis） |
+| 地圖的 sprite（`Frontend/libs/map/src/sprites/`） | MIT | 取自 Protomaps 的 basemaps-assets，原圖來自 tangrams 的 icons |
 | Google、LINE、Facebook、X 的標誌（`Frontend/libs/ui/src/components/Icon/`） | 各公司的商標，不在本 repo 的授權範圍內 | 只用在登入按鈕和分享按鈕，要照各品牌的使用規範 |
 | 搜尋、頭像標記（同一個資料夾的 `search.svg`、`user-avatar-mark.svg`） | CC BY-SA 4.0 | 設計素材 |
 
@@ -76,7 +77,7 @@ GPL 授權的是程式碼，不包含名稱與 Logo 的使用權。部署自己�
 
 ### 地圖與地址服務
 
-底圖與門牌查詢都即時向外部服務取得，各有使用條款，見 [`MAP_TERMS.md`](MAP_TERMS.md)。
+底圖與門牌查詢都即時向外部服務取得，各有使用條款，見 [`MAP_TERMS.md`](MAP_TERMS.md)。Storybook 用的錄製地圖圖磚放在 `Frontend/libs/map/fixtures/`，各帶有來源的授權，列在 [`REUSE.toml`](REUSE.toml)。
 
 ## 送進來的貢獻
 
