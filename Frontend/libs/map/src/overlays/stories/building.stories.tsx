@@ -10,7 +10,7 @@ A building never joins a cluster. On the dark and satellite maps the style's dar
 const data = SAMPLES.building;
 
 const meta = {
-  title: 'Overlays/Building',
+  title: 'Map/Overlays/Building',
   parameters: { layout: 'padded' },
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },

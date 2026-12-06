@@ -10,7 +10,7 @@ Stations cluster with stations only; a station cluster and a ticket cluster that
 const data = SAMPLES.station;
 
 const meta = {
-  title: 'Overlays/Station',
+  title: 'Map/Overlays/Station',
   parameters: { layout: 'padded' },
   argTypes: {
     basemap: { control: 'select', options: ['light', 'dark', 'satellite'] },
