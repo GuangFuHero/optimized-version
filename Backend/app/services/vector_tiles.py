@@ -1,4 +1,4 @@
-"""Vector, terrain and Taiwan satellite tiles, cached per source version in the tile Redis.
+"""Vector, terrain and satellite tiles, cached per source version in the tile Redis.
 
 Each source has a current version, found by asking upstream at most once a week. A tile is read from the
 archive once per version and kept as a record pointing at a content-addressed blob.
@@ -463,7 +463,7 @@ async def _satellite_response(name: str, config, url: str, headers: dict[str, st
 
 
 async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
-    """(bytes, content type) of a Taiwan satellite tile from the configured source; empty is (b"", None).
+    """(bytes, content type) of a satellite tile from the configured source; empty is (b"", None).
 
     An expired tile is asked for again with its validators and kept if upstream fails.
     """
