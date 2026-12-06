@@ -13,6 +13,7 @@ import {
   type TicketStatus,
 } from './ticket-row';
 import { resolveTicketSearch } from '../../../ticket-search';
+import type { AdminRouteParams } from '../../../../route/admin-routes';
 import { TICKET_STATUS_OPTIONS } from '../../../status';
 
 export interface TicketFilters {
@@ -100,7 +101,7 @@ const KEYS = {
   team: 'team',
   time: 'time',
   q: 'q',
-} as const;
+} as const satisfies Record<string, keyof AdminRouteParams<'/tickets'>>;
 
 export function parseTicketFilters(params: URLSearchParams): TicketFilters {
   const pick = <T extends string>(key: string, allowed: readonly T[]) => {
