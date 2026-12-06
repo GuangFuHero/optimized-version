@@ -2,17 +2,21 @@
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app.core.config import settings
 from app.schemas.map import AttributionResponse
 from app.services.tile_proxy import (
     fetch_tile,
     get_attribution,
 )
+from app.services.vector_tiles import TILE_FORMATS, TileOutOfRange, get_satellite_tile, get_vector_tile
 
 router = APIRouter()
 
 VALID_SOURCES = {
     "satellite": {"nasa_gibs", "eox", "nlsc"},
     "road": {"osm"},
+    "vector": {"basemap", "buildings", "contours", "counties"},
+    "terrain": {"dem"},
 }
 
 
@@ -30,6 +34,22 @@ def _validate(type_: str, source: str, z: int) -> None:
         )
 
 
+@router.get("/tile/satellite/{z}/{x}/{y}")
+async def get_satellite_tile_for_taiwan(z: int, x: int, y: int, request: Request):
+    """The satellite tile from the configured provider (`SATELLITE_SOURCE`), for Taiwan only.
+
+    Tiles outside Taiwan, Penghu, Kinmen and Matsu are empty (204).
+    """
+    _validate("satellite", settings.SATELLITE_SOURCE, z)
+    try:
+        data, content_type = await get_satellite_tile(request.app.state.tile_redis, z, x, y)
+    except TileOutOfRange as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not data:
+        return Response(status_code=204)
+    return Response(content=data, media_type=content_type)
+
+
 @router.get("/tile/{type_}/{source}/{z}/{x}/{y}")
 async def get_tile(
     type_: str,
@@ -41,20 +61,36 @@ async def get_tile(
 ):
     """Proxy a map tile from an upstream source with Redis caching.
 
-    **type** — `satellite` or `road`
+    **type** — `satellite`, `road`, `vector` or `terrain`
 
     **source** — one of:
     - satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)
     - road: `osm` (image/png)
+    - vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles
+    - terrain: `dem` (image/webp elevation tiles)
 
-    **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19)
+    **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at
+    the deepest zoom of its archive)
 
     Tiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.
+    A vector or terrain tile is kept until its source publishes a new version, which is looked for weekly.
 
     Returns the raw tile image bytes with the upstream Content-Type header.
-    On upstream error, returns a 1×1 transparent PNG.
+    On upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the
+    previous version's copy when there is one.
     """
     _validate(type_, source, z)
+
+    if source in TILE_FORMATS:
+        try:
+            data = await get_vector_tile(request.app.state.tile_redis, source, z, x, y)
+        except TileOutOfRange as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not data:
+            return Response(status_code=204)
+        media_type, encoding = TILE_FORMATS[source]
+        headers = {"Content-Encoding": encoding} if encoding else {}
+        return Response(content=data, media_type=media_type, headers=headers)
 
     redis_client = request.app.state.redis
     tile_bytes, content_type = await fetch_tile(
@@ -69,6 +105,12 @@ async def get_tile(
     )
 
     return Response(content=tile_bytes, media_type=content_type)
+
+
+@router.get("/attribution/satellite", response_model=AttributionResponse)
+async def get_satellite_attribution():
+    """Attribution of the configured satellite provider."""
+    return get_attribution("satellite", settings.SATELLITE_SOURCE)
 
 
 @router.get("/attribution/{type_}/{source}", response_model=AttributionResponse)
