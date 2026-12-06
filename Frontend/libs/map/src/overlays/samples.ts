@@ -201,16 +201,15 @@ export const SAMPLES = {
       }),
     ]);
     const stack = clusterRow(at, 'ticket', 70, [60], [5], ['critical']);
-    stack.clusters = (stack.clusters ?? []).map((c) => ({
-      ...c,
-      tip: clusterTip(5, [
+    const [first] = stack.clusters ?? [];
+    if (first)
+      first.tip = clusterTip(5, [
         '任務單 09',
         '任務單 10',
         '任務單 11',
         '任務單 12',
         '任務單 13',
-      ]),
-    }));
+      ]);
     stack.captions = [under(at, 60, 70, "a same-spot stack's tooltip", 44)];
     const clusters = clusterRow(
       at,
