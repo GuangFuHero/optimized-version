@@ -997,7 +997,7 @@ async def test_tiles_are_served_only_inside_the_bounds(satellite, county_queries
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", ["nlsc"], indirect=True)
 async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_minute(
-    satellite, db, fresh_app_engine, monkeypatch
+    satellite, db, fresh_app_engine
 ):
     """The row's bounds replace `MAP_BOUNDS`, a change shows a minute on, a database error keeps the box."""
     ac, _, _, _ = satellite
