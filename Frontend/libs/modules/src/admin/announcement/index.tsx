@@ -11,7 +11,8 @@ import {
   ToggleButtonGroup,
 } from '@mui/material';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
-import { useState } from 'react';
+import { useQueryStates } from 'nuqs';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -39,6 +40,8 @@ import {
   type BadgeTone,
   type TimelineItem,
 } from '@rescue-frontend/ui';
+
+import { ADMIN_ROUTE_PARSERS } from '../../route/admin-routes';
 
 const { color, radius, typography } = designTokens;
 
@@ -94,20 +97,28 @@ function announcementPlacement(placement: Announcement['placement']) {
 export function AnnouncementPage() {
   const [publishing, setPublishing] = useState(false);
   const [tab, setTab] = useState<'live' | 'history'>('live');
+  const [{ announcement: linkedAnnouncementId }, setAnnouncementParams] =
+    useQueryStates(ADMIN_ROUTE_PARSERS['/announcements']);
   const { data: user } = useCurrentUser();
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const activeTab = canEdit ? tab : 'live';
-  const { data, isPending, isError } = useAnnouncements({
-    filter:
-      activeTab === 'history'
-        ? AnnouncementFilter.All
-        : AnnouncementFilter.Active,
-    placement: AnnouncementPlacement.All,
-  });
+  const queryFilter =
+    canEdit && (tab === 'history' || Boolean(linkedAnnouncementId))
+      ? AnnouncementFilter.All
+      : AnnouncementFilter.Active;
+  const { data, isPending, isError } = useAnnouncements(
+    {
+      filter: queryFilter,
+      placement: AnnouncementPlacement.All,
+    },
+    { enabled: !linkedAnnouncementId || user !== undefined },
+  );
   const live =
     data?.announcements.filter((announcement) => announcement.active) ?? [];
+  const linkedInLive =
+    linkedAnnouncementId !== null &&
+    live.some((announcement) => announcement.uuid === linkedAnnouncementId);
   const history =
     data?.announcements
       .flatMap((announcement) => {
@@ -121,6 +132,7 @@ export function AnnouncementPage() {
             actor: announcement.publisher?.name,
             tone: 'danger',
             icon: <Megaphone />,
+            highlighted: announcement.uuid === linkedAnnouncementId,
             title: (
               <>
                 <span>發布</span>
@@ -142,9 +154,52 @@ export function AnnouncementPage() {
       })
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()) ??
     [];
+  const linkedInHistory =
+    canEdit &&
+    linkedAnnouncementId !== null &&
+    history.some((item) => item.id === linkedAnnouncementId);
+  const activeTab: 'live' | 'history' = !canEdit
+    ? 'live'
+    : linkedAnnouncementId
+      ? linkedInLive
+        ? 'live'
+        : linkedInHistory
+          ? 'history'
+          : tab
+      : tab;
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!linkedAnnouncementId || !user || isPending || isError) return;
+    if (linkedInLive || linkedInHistory) {
+      const selector = linkedInLive
+        ? `[data-announcement-id="${CSS.escape(linkedAnnouncementId)}"]`
+        : `[data-timeline-id="${CSS.escape(linkedAnnouncementId)}"]`;
+      listRef.current
+        ?.querySelector(selector)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    toast.info(
+      canEdit
+        ? '找不到這則公告，可能已移除。'
+        : '這則公告已下架或已取代，目前無法查看。',
+    );
+    void setAnnouncementParams({ announcement: null });
+  }, [
+    linkedAnnouncementId,
+    user,
+    isPending,
+    isError,
+    linkedInLive,
+    linkedInHistory,
+    canEdit,
+    setAnnouncementParams,
+  ]);
 
   return (
-    <Stack sx={{ maxWidth: 780, p: 3, gap: 2 }}>
+    <Stack ref={listRef} sx={{ maxWidth: 780, p: 3, gap: 2 }}>
       <Stack
         direction="row"
         sx={{ alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}
@@ -160,7 +215,12 @@ export function AnnouncementPage() {
         ) : null}
         <SegmentedTabs
           value={activeTab}
-          onChange={(_, value: 'live' | 'history') => setTab(value)}
+          onChange={(_, value: 'live' | 'history') => {
+            setTab(value);
+            if (linkedAnnouncementId) {
+              void setAnnouncementParams({ announcement: null });
+            }
+          }}
           aria-label="公告列表"
           sx={{ ml: 'auto', alignSelf: 'auto' }}
         >
@@ -210,6 +270,7 @@ export function AnnouncementPage() {
                 key={announcement.uuid}
                 announcement={announcement}
                 canEdit={canEdit}
+                highlighted={announcement.uuid === linkedAnnouncementId}
               />
             ))
           )}
@@ -249,9 +310,11 @@ const cardSx = {
 function LiveAnnouncement({
   announcement,
   canEdit,
+  highlighted,
 }: {
   announcement: Announcement;
   canEdit: boolean;
+  highlighted: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const deactivate = useSetAnnouncementActive();
@@ -265,7 +328,19 @@ function LiveAnnouncement({
   }
 
   return (
-    <Stack sx={{ ...cardSx, gap: 1.5 }}>
+    <Stack
+      data-announcement-id={announcement.uuid}
+      sx={{
+        ...cardSx,
+        gap: 1.5,
+        borderColor: highlighted
+          ? color.brand.primary.default
+          : color.border.default,
+        bgcolor: highlighted
+          ? color.bg.primary.subtle
+          : color.bg.neutral.default,
+      }}
+    >
       <Stack direction="row" sx={{ alignItems: 'center' }}>
         <Badge tone={target.tone} icon={<target.Icon size={12} />}>
           {target.label}

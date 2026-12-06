@@ -18,7 +18,8 @@ export type AdminNoticeKind =
   | 'role'
   | 'assign'
   | 'team'
-  | 'station';
+  | 'station'
+  | 'announcement';
 
 /** 等你處理: something to do. 你的團隊: something that happened. */
 export type AdminNoticeGroup = 'act' | 'team';
@@ -31,7 +32,12 @@ export const ADMIN_NOTICE_GROUPS: Record<
   team: { title: '你的團隊', hint: '跟你的團隊有關的動態' },
 };
 
-type AdminNoticeTarget = 'station' | 'zone';
+type AdminNoticeRow = Pick<
+  NotificationRow,
+  'type' | 'ref_type' | 'ref_uuid' | 'params'
+>;
+
+type AdminNoticeTarget = 'station' | 'zone' | 'announcement';
 
 type AdminNoticeDestination =
   | {
@@ -44,7 +50,7 @@ type AdminNoticeDestination =
       joinTeamPage?: AdminRoute;
     }
   | {
-      /** Opens the station or zone the notice names, or its route when none is named. */
+      /** Opens the object the notice names, or its route when none is named. */
       opens: AdminNoticeTarget;
       page?: never;
       joinTeamPage?: never;
@@ -53,6 +59,8 @@ type AdminNoticeDestination =
 type AdminNoticeEntry = AdminNoticeDestination & {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
+  /** When set, skips rows that do not belong in the back-office bell (e.g. public announcements). */
+  matches?: (row: AdminNoticeRow) => boolean;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
 };
@@ -103,16 +111,27 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
     opens: 'station',
     countsOnBell: false,
   },
+  // Public announcements are shown on the site banner only; admin-only ones appear in the bell.
+  announcement_published: {
+    kind: 'announcement',
+    group: 'team',
+    opens: 'announcement',
+    matches: (row) => row.params?.['placement'] === 'admin_page',
+  },
 };
+
+function entryOf(row: AdminNoticeRow): AdminNoticeEntry | null {
+  const entry = ADMIN_NOTICE_TYPES[row.type];
+  if (!entry) return null;
+  return entry.matches && !entry.matches(row) ? null : entry;
+}
 
 /**
  * The page a notice opens, or null for a type that is not the back office's. A notice that names
- * a station or zone opens it; one that names anything else, a suggestion included, opens the page.
+ * a station, zone, or announcement opens it; anything else opens the page.
  */
-export function adminNoticeHref(
-  row: Pick<NotificationRow, 'type' | 'ref_type' | 'ref_uuid' | 'params'>,
-): string | null {
-  const entry = ADMIN_NOTICE_TYPES[row.type];
+export function adminNoticeHref(row: AdminNoticeRow): string | null {
+  const entry = entryOf(row);
 
   return entry ? hrefOf(entry, row) : null;
 }
@@ -126,6 +145,11 @@ function hrefOf(
   }: Pick<NotificationRow, 'ref_type' | 'ref_uuid' | 'params'>,
 ): string {
   if (entry.opens) {
+    if (entry.opens === 'announcement') {
+      return ref_type === 'announcement' && ref_uuid
+        ? adminHref('/announcements', { announcement: ref_uuid })
+        : adminHref('/announcements');
+    }
     if (entry.opens === 'station') {
       return ref_type === 'station' && ref_uuid
         ? adminHref('/stations', { station: ref_uuid })
@@ -191,7 +215,7 @@ export function readAdminNotices(
   now: Date = new Date(),
 ): AdminNotice[] {
   return rows.flatMap((row) => {
-    const entry = ADMIN_NOTICE_TYPES[row.type];
+    const entry = entryOf(row);
 
     if (!entry) {
       return [];

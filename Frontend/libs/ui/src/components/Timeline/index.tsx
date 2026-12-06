@@ -33,6 +33,7 @@ export interface TimelineItem {
   content?: ReactNode;
   icon?: ReactNode;
   tone?: TimelineTone;
+  highlighted?: boolean;
 }
 
 export const timelineTimeFormatter = new Intl.DateTimeFormat('zh-TW', {
@@ -75,11 +76,25 @@ export function Timeline({
           <Box
             component="li"
             key={item.id}
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: '26px minmax(0, 1fr)',
-              columnGap: '12px',
-            }}
+            data-timeline-id={item.id}
+            sx={
+              item.highlighted
+                ? {
+                    display: 'grid',
+                    gridTemplateColumns: '26px minmax(0, 1fr)',
+                    columnGap: '12px',
+                    bgcolor: color.bg.primary.subtle,
+                    borderRadius: `${radius.md}px`,
+                    px: 1.5,
+                    py: 1,
+                    mx: -1.5,
+                  }
+                : {
+                    display: 'grid',
+                    gridTemplateColumns: '26px minmax(0, 1fr)',
+                    columnGap: '12px',
+                  }
+            }
           >
             <Stack sx={{ alignItems: 'center' }}>
               {showIcons ? (

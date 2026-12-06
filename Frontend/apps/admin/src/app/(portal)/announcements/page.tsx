@@ -1,4 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+
 import { AnnouncementPage } from '@rescue-frontend/modules';
 
-export default AnnouncementPage;
+export const metadata: Metadata = {
+  title: '緊急公告 - 島嶼守望管理平台',
+  description: '島嶼守望管理平台緊急公告',
+};
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <AnnouncementPage />
+    </Suspense>
+  );
+}

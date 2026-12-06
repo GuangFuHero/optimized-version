@@ -9,6 +9,7 @@ import {
   Copy,
   Flag,
   Inbox,
+  Megaphone,
   UserPlus,
   Users,
   type LucideIcon,
@@ -66,6 +67,7 @@ const KIND_LOOKS: Record<
   assign: { label: '指派', Icon: Flag, tone: 'info' },
   team: { label: '團隊', Icon: Users, tone: 'info' },
   station: { label: '站點動態', Icon: Building2, tone: 'neutral' },
+  announcement: { label: '管理平台公告', Icon: Megaphone, tone: 'info' },
 };
 
 const GROUP_COLORS: Record<AdminNoticeGroup, string> = {
@@ -79,6 +81,7 @@ const EMPTY_REASONS: { kind: AdminNoticeKind; text: string }[] = [
   { kind: 'role', text: '有人申請管理權限' },
   { kind: 'assign', text: '站點、責任區指派給你的團隊' },
   { kind: 'team', text: '加入團隊、團隊暫停' },
+  { kind: 'announcement', text: '管理平台有新公告' },
 ];
 
 function Line({ children }: { children: string }) {
