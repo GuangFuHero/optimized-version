@@ -154,14 +154,14 @@ export function AnnouncementPage() {
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()) ??
     [];
 
-  // One-shot deep link (matching `/map?zone=`): forces a fresh server check so warm cache cannot
-  // clear a newly published link, switches tabs once, then clears the param so later refetches or
-  // deactivating the card never jump tabs and re-clicking the same bell notice scrolls again.
+  // One-shot deep link (matching `/map?zone=`): a fresh fetch, started after the link opens, decides
+  // the tab once; then the param is cleared, so later refetches never jump tabs and re-clicking the
+  // same bell notice scrolls again.
   useEffect(() => {
     if (!linkedAnnouncementId || userPending) return;
     let cancelled = false;
 
-    void refetch({ cancelRefetch: false }).then((result) => {
+    void refetch().then((result) => {
       if (cancelled || result.isError || !result.data) return;
 
       const match = result.data.announcements.find(
@@ -195,7 +195,6 @@ export function AnnouncementPage() {
   }, [
     linkedAnnouncementId,
     userPending,
-    queryFilter,
     canEdit,
     refetch,
     setAnnouncementParams,
@@ -203,7 +202,7 @@ export function AnnouncementPage() {
 
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!highlightedId || scrollNonce === 0) return;
+    if (!highlightedId) return;
     const escaped = CSS.escape(highlightedId);
     const target = pageRef.current?.querySelector<HTMLElement>(
       `[data-announcement-id="${escaped}"], [data-timeline-id="${escaped}"]`,
@@ -233,6 +232,7 @@ export function AnnouncementPage() {
           onChange={(_, value: 'live' | 'history') => {
             setTab(value);
             setHighlightedId(null);
+            void setAnnouncementParams({ announcement: null });
           }}
           aria-label="公告列表"
           sx={{ ml: 'auto', alignSelf: 'auto' }}
@@ -284,11 +284,6 @@ export function AnnouncementPage() {
                 announcement={announcement}
                 canEdit={canEdit}
                 highlighted={announcement.uuid === highlightedId}
-                onDeactivated={() => {
-                  if (highlightedId === announcement.uuid) {
-                    setHighlightedId(null);
-                  }
-                }}
               />
             ))
           )}
@@ -329,12 +324,10 @@ function LiveAnnouncement({
   announcement,
   canEdit,
   highlighted,
-  onDeactivated,
 }: {
   announcement: Announcement;
   canEdit: boolean;
   highlighted: boolean;
-  onDeactivated: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const deactivate = useSetAnnouncementActive();
@@ -343,12 +336,7 @@ function LiveAnnouncement({
   function close() {
     deactivate.mutate(
       { uuid: announcement.uuid, active: false },
-      {
-        onSuccess: () => {
-          onDeactivated();
-          toast.success(`已關閉：「${announcement.content}」`);
-        },
-      },
+      { onSuccess: () => toast.success(`已關閉：「${announcement.content}」`) },
     );
   }
 
@@ -368,7 +356,7 @@ function LiveAnnouncement({
         '&:focus:not(:focus-visible)': { outline: 'none' },
         '&:focus-visible': {
           outline: `${focusRing.width}px solid ${focusRing.color}`,
-          outlineOffset: focusRing.offset,
+          outlineOffset: `${focusRing.offset}px`,
         },
       }}
     >

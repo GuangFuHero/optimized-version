@@ -45,7 +45,7 @@ const TICKET_NOT_SHOWN = {
   ready: '',
 };
 
-// A new tab: whoever is working on an area keeps it, and this pin, to come back to.
+// A new tab, so the admin keeps the map page they came from.
 export const NewTabLink = forwardRef<
   HTMLAnchorElement,
   ComponentProps<typeof Link>

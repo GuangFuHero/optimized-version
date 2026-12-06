@@ -87,16 +87,13 @@ export function Timeline({
                 borderRadius: `${radius.md}px`,
                 px: `${spacing[3]}px`,
                 mx: `-${spacing[3]}px`,
-                pt: `${spacing[2]}px`,
+                py: `${spacing[2]}px`,
                 mt: `-${spacing[2]}px`,
-                ...(last && {
-                  pb: `${spacing[2]}px`,
-                  mb: `-${spacing[2]}px`,
-                }),
+                mb: `${last ? -spacing[2] : spacing[2]}px`,
                 '&:focus:not(:focus-visible)': { outline: 'none' },
                 '&:focus-visible': {
                   outline: `${focusRing.width}px solid ${focusRing.color}`,
-                  outlineOffset: focusRing.offset,
+                  outlineOffset: `${focusRing.offset}px`,
                 },
               }),
             }}
@@ -141,12 +138,19 @@ export function Timeline({
                     width: '1px',
                     minHeight: 14,
                     mt: '3px',
+                    mb: item.highlighted ? `${-spacing[4]}px` : 0,
                     bgcolor: color.border.default,
                   }}
                 />
               )}
             </Stack>
-            <Stack sx={{ minWidth: 0, gap: '4px', pb: last ? 0 : '16px' }}>
+            <Stack
+              sx={{
+                minWidth: 0,
+                gap: '4px',
+                pb: last || item.highlighted ? 0 : `${spacing[4]}px`,
+              }}
+            >
               <Stack
                 direction="row"
                 sx={{
