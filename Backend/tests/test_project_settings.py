@@ -47,11 +47,37 @@ async def test_second_row_is_rejected(db):
     [
         {"map_center_lat": 121.418, "map_center_lng": 23.67, "map_zoom": 14},
         {"map_center_lat": 23.67, "map_center_lng": 121.418, "map_zoom": 19},
+        {"map_bounds_west": 118.13, "map_bounds_south": 21.85},
+        {
+            "map_bounds_west": 122.1,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 118.13,
+            "map_bounds_north": 26.4,
+        },
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 26.4,
+            "map_bounds_east": 122.1,
+            "map_bounds_north": 21.85,
+        },
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 222.1,
+            "map_bounds_north": 26.4,
+        },
     ],
-    ids=["swapped-centre", "zoom-19"],
+    ids=[
+        "swapped-centre",
+        "zoom-19",
+        "half-set-bounds",
+        "west-past-east",
+        "south-past-north",
+        "longitude-222",
+    ],
 )
 async def test_a_view_the_map_cannot_open_is_refused_by_the_table(db, view):
-    """The table holds the API's ranges too, so a row written past the API cannot hand the map a bad view."""
+    """The table holds the API's ranges too, so a row written past the API cannot hold a bad view or box."""
     db.add(ProjectSettings(name="花蓮 0816", **view))
     with pytest.raises(IntegrityError):
         await db.commit()
