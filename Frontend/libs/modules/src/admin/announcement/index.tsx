@@ -117,7 +117,9 @@ export function AnnouncementPage() {
   const activeTab = canEdit ? tab : 'live';
   const { data, isPending, isError, refetch } = useAnnouncements(
     announcementsVariables(canEdit),
-    { enabled: !userPending },
+    {
+      enabled: !userPending,
+    },
   );
   const queryClient = useQueryClient();
   const live =
@@ -165,43 +167,45 @@ export function AnnouncementPage() {
     if (!linkedAnnouncementId || userPending) return;
     let cancelled = false;
 
-    // A fetch still in flight may predate the link, and `refetch` joins it when the cache is
-    // empty, so cancel it first.
-    void queryClient
-      .cancelQueries({
+    void (async () => {
+      // A fetch in flight may predate the link, and `refetch` joins it when the cache is empty.
+      await queryClient.cancelQueries({
         queryKey: announcementsQuery(announcementsVariables(canEdit)).queryKey,
         exact: true,
-      })
-      .then(() => refetch())
-      .then((result) => {
-        if (cancelled) return;
-        void setAnnouncementParams({ announcement: null });
-        if (result.isError || !result.data) return;
-
-        const match = result.data.announcements.find(
-          (announcement) => announcement.uuid === linkedAnnouncementId,
-        );
-
-        const targetTab = match?.active
-          ? 'live'
-          : canEdit && match?.publishedAt
-            ? 'history'
-            : null;
-
-        if (targetTab) {
-          setTab(targetTab);
-          setHighlightedId(linkedAnnouncementId);
-          setScrollNonce((n) => n + 1);
-        } else {
-          setHighlightedId(null);
-          toast.info(
-            canEdit
-              ? '找不到這則公告，可能已移除。'
-              : '這則公告已下架或已取代，目前無法查看。',
-            { id: 'announcement-unavailable' },
-          );
-        }
       });
+      let result = await refetch();
+      // A mutation's invalidation can replace this fetch; wait for the replacement to settle.
+      while (result.isFetching && !cancelled) {
+        result = await refetch({ cancelRefetch: false });
+      }
+      if (cancelled) return;
+
+      void setAnnouncementParams({ announcement: null });
+      if (result.isError || !result.data) return;
+
+      const match = result.data.announcements.find(
+        (announcement) => announcement.uuid === linkedAnnouncementId,
+      );
+      const targetTab = match?.active
+        ? 'live'
+        : canEdit && match?.publishedAt
+          ? 'history'
+          : null;
+
+      if (targetTab) {
+        setTab(targetTab);
+        setHighlightedId(linkedAnnouncementId);
+        setScrollNonce((n) => n + 1);
+      } else {
+        setHighlightedId(null);
+        toast.info(
+          canEdit
+            ? '找不到這則公告，可能已移除。'
+            : '這則公告已下架或已取代，目前無法查看。',
+          { id: 'announcement-unavailable' },
+        );
+      }
+    })();
 
     return () => {
       cancelled = true;
