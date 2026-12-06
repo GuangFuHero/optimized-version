@@ -128,7 +128,7 @@ export function adminSearchParamsGuardrail(files) {
               name: 'next/navigation',
               importNames: ['useSearchParams'],
               message:
-                'Admin search params: read query params with useQueryStates(ADMIN_ROUTE_PARSERS[route]) from @rescue-frontend/modules, or useBoardSearchParams(route) (libs/modules/src/route/use-board-search-params.ts).',
+                'Admin search params: read query params with useQueryStates(ADMIN_ROUTE_PARSERS[route]) from @rescue-frontend/modules.',
             },
             {
               name: 'nuqs',
