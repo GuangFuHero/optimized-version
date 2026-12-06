@@ -9,6 +9,7 @@ import {
   EyeOff,
   MapPinned,
 } from 'lucide-react';
+
 import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
 import { useEffect, useRef } from 'react';
 

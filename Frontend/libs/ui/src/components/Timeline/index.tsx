@@ -82,6 +82,8 @@ export function Timeline({
               display: 'grid',
               gridTemplateColumns: '26px minmax(0, 1fr)',
               columnGap: `${spacing[3]}px`,
+              // The tint reaches 8px past the text on each side without moving it: padding is
+              // cancelled by margin, and the connector stretches through the bottom 16px.
               ...(item.highlighted && {
                 bgcolor: color.bg.primary.subtle,
                 borderRadius: `${radius.md}px`,

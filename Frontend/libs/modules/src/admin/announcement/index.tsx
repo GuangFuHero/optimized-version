@@ -13,7 +13,7 @@ import {
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -96,6 +96,13 @@ function announcementPlacement(placement: Announcement['placement']) {
   }
 }
 
+function announcementsVariables(canEdit: boolean) {
+  return {
+    filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
+    placement: AnnouncementPlacement.All,
+  };
+}
+
 export function AnnouncementPage() {
   const [publishing, setPublishing] = useState(false);
   const [tab, setTab] = useState<'live' | 'history'>('live');
@@ -108,15 +115,8 @@ export function AnnouncementPage() {
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
   const activeTab = canEdit ? tab : 'live';
-  const queryVariables = useMemo(
-    () => ({
-      filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
-      placement: AnnouncementPlacement.All,
-    }),
-    [canEdit],
-  );
   const { data, isPending, isError, refetch } = useAnnouncements(
-    queryVariables,
+    announcementsVariables(canEdit),
     { enabled: !userPending },
   );
   const queryClient = useQueryClient();
@@ -158,9 +158,9 @@ export function AnnouncementPage() {
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()) ??
     [];
 
-  // One-shot deep link (matching `/map?zone=`): a fresh fetch, started after the link opens, decides
-  // the tab once; then the param is cleared, so later refetches never jump tabs and re-clicking the
-  // same bell notice scrolls again.
+  // One-shot deep link, like `/map?zone=`: a fetch started after the link opens decides the tab once.
+  // The param is then cleared, also when the fetch fails, so later refetches never jump tabs and
+  // re-clicking the same bell notice scrolls again.
   useEffect(() => {
     if (!linkedAnnouncementId || userPending) return;
     let cancelled = false;
@@ -169,7 +169,7 @@ export function AnnouncementPage() {
     // empty, so cancel it first.
     void queryClient
       .cancelQueries({
-        queryKey: announcementsQuery(queryVariables).queryKey,
+        queryKey: announcementsQuery(announcementsVariables(canEdit)).queryKey,
         exact: true,
       })
       .then(() => refetch())
@@ -182,12 +182,14 @@ export function AnnouncementPage() {
           (announcement) => announcement.uuid === linkedAnnouncementId,
         );
 
-        if (match?.active) {
-          setTab('live');
-          setHighlightedId(linkedAnnouncementId);
-          setScrollNonce((n) => n + 1);
-        } else if (canEdit && match?.publishedAt) {
-          setTab('history');
+        const targetTab = match?.active
+          ? 'live'
+          : canEdit && match?.publishedAt
+            ? 'history'
+            : null;
+
+        if (targetTab) {
+          setTab(targetTab);
           setHighlightedId(linkedAnnouncementId);
           setScrollNonce((n) => n + 1);
         } else {
@@ -208,7 +210,6 @@ export function AnnouncementPage() {
     linkedAnnouncementId,
     userPending,
     canEdit,
-    queryVariables,
     queryClient,
     refetch,
     setAnnouncementParams,
