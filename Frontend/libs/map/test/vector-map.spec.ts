@@ -42,6 +42,7 @@ afterEach(() => {
   act(() => root?.unmount());
   container?.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function show(props: Partial<VectorMapProps> = {}) {
@@ -230,21 +231,30 @@ describe('VectorMap tile requests', () => {
 });
 
 describe('VectorMap credits', () => {
-  const stubCredit = () =>
+  const stubCredit = (failures = 0) => {
+    let failed = 0;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
-        url === '/api/v1/map/attribution/satellite'
-          ? Response.json({ attribution_text: '© 內政部國土測繪中心' })
-          : new Response(null, { status: 404 }),
+        url !== '/api/v1/map/attribution/satellite'
+          ? new Response(null, { status: 404 })
+          : failed++ < failures
+            ? new Response(null, { status: 500 })
+            : Response.json({ attribution_text: '© 內政部國土測繪中心' }),
       ),
     );
+  };
   const flush = () => act(async () => undefined);
 
-  it('ends the satellite basemap credits with the photo credit and the link the caller gave', async () => {
-    stubCredit();
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail', async () => {
+    vi.useFakeTimers();
+    stubCredit(3);
     await show({ basemap: 'satellite', creditsHref: '/sources' });
     await flush();
+    for (const wait of [1000, 2000, 4000]) {
+      expect(container?.textContent).not.toContain('國土測繪中心');
+      await act(async () => vi.advanceTimersByTimeAsync(wait));
+    }
     expect(container?.textContent).toBe(
       '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
     );

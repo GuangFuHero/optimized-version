@@ -55,6 +55,8 @@ const EXAGGERATION = 1;
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
+/** The waits before asking for the satellite credit again when a request fails. */
+const CREDIT_RETRY_MS = [1000, 2000, 4000];
 
 export interface VectorMapProps {
   basemap: Basemap;
@@ -115,11 +117,28 @@ export function VectorMap({
   useEffect(() => {
     if (!drawsPhoto) return;
     const request = new AbortController();
-    fetch(SATELLITE_CREDIT_URL, { signal: request.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((source) => setSatelliteCredit(source?.attribution_text))
-      .catch(() => undefined);
-    return () => request.abort();
+    let timer: number | undefined;
+    const load = (attempt: number) =>
+      fetch(SATELLITE_CREDIT_URL, { signal: request.signal })
+        .then((response) =>
+          response.ok
+            ? response.json()
+            : Promise.reject(new Error('no credit')),
+        )
+        .then((source) => setSatelliteCredit(source?.attribution_text))
+        .catch(() => {
+          if (request.signal.aborted || attempt >= CREDIT_RETRY_MS.length)
+            return;
+          timer = window.setTimeout(
+            () => load(attempt + 1),
+            CREDIT_RETRY_MS[attempt],
+          );
+        });
+    load(0);
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
   }, [drawsPhoto]);
 
   const [viewState, setViewState] = useState<View>({
