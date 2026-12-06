@@ -1,4 +1,6 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Lucide Contributors
+// SPDX-FileCopyrightText: 2013-2026 Cole Bemis
+// SPDX-License-Identifier: GPL-3.0-only AND ISC AND MIT
 /** The 24×24 shapes of the Lucide icons the app draws on its pins (one per station type), copied from lucide-static 0.468. Stroke width 2, round caps and joins, as the app draws them. */
 export const GLYPHS: Record<string, string> = {
   water:
