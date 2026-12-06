@@ -195,6 +195,10 @@ export default [
               sourceTag: 'type:leaflet',
               onlyDependOnLibsWithTags: [],
             },
+            {
+              sourceTag: 'type:map',
+              onlyDependOnLibsWithTags: ['type:ui'],
+            },
           ],
         },
       ],

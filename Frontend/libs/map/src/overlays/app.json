@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "font": {
+    "family": "Noto Sans TC, Nunito, PingFang TC, sans-serif",
+    "dataFamily": "Inter, Noto Sans TC, sans-serif"
+  },
+  "tokens": {
+    "kind": {
+      "ticket": "#E3791E",
+      "station": "#2592B9",
+      "building": "#7B5EA7"
+    },
+    "onKind": {
+      "ticket": "#FFFFFF",
+      "station": "#FFFFFF",
+      "building": "#FFFFFF"
+    },
+    "shadow": {
+      "ticket": "#7D4310",
+      "station": "#145066",
+      "building": "#44345C"
+    },
+    "shadowStrength": 1,
+    "glow": {
+      "critical": "#D32F2F",
+      "high": "#F59E0B"
+    },
+    "selected": "#2592B9",
+    "dimmedAlpha": 0.5,
+    "dimmedGrey": 0,
+    "dimmedFill": "#94A3B8",
+    "dimmedInk": "#475569",
+    "clusterTint": 0.55,
+    "clusterText": "#111111",
+    "area": {
+      "hazardStripe": "#F57C00",
+      "hazardEdge": "#E65100",
+      "team": "#4338CA",
+      "mark": "#15803D"
+    }
+  },
+  "building": {
+    "showCount": true
+  },
+  "teardrop": {
+    "alpha": 1,
+    "ringColor": "#FFFFFF",
+    "ringWidth": 1.5,
+    "outlineWidth": 2,
+    "drop": {
+      "size": 28
+    },
+    "square": {
+      "size": 26,
+      "radius": 6
+    },
+    "station": {
+      "size": 30,
+      "radius": 7
+    },
+    "badge": {
+      "height": 16,
+      "textSize": 11,
+      "weight": 800,
+      "textColor": "#0F172A",
+      "background": "#FFFFFF",
+      "offsetX": 0,
+      "offsetY": 0
+    },
+    "selectedScale": 1,
+    "icon": {
+      "size": 16,
+      "lineWidth": 2
+    },
+    "anchorY": 36
+  },
+  "cluster": {
+    "ringWidth": 2,
+    "ringColor": "#FFFFFF",
+    "weight": 800,
+    "sizes": {
+      "small": {
+        "diameter": 42,
+        "textSize": 15
+      },
+      "medium": {
+        "diameter": 50,
+        "textSize": 16
+      },
+      "large": {
+        "diameter": 58,
+        "textSize": 17
+      }
+    },
+    "solid": {
+      "textSize": 15,
+      "denseTextSize": 13,
+      "sizes": {
+        "small": 40,
+        "medium": 46,
+        "large": 52
+      }
+    }
+  },
+  "area": {
+    "hazard": {
+      "stripeBackground": "#FFFFFF",
+      "stripeWidth": 8,
+      "stripeGap": 8,
+      "stripeAngle": 135,
+      "fillAlpha": 0.6,
+      "edgeWidth": 2.5,
+      "edgeAlpha": 1,
+      "highlightedWidth": 5,
+      "dimmedAlpha": 0.3
+    },
+    "team": {
+      "fillAlpha": 0.14,
+      "edgeWidth": 2.5,
+      "edgeAlpha": 0.95,
+      "highlightedWidth": 5,
+      "dimmedFillAlpha": 0.03,
+      "dimmedEdgeAlpha": 0.45,
+      "fadeStart": 0,
+      "fadeEnd": 0.4
+    },
+    "mark": {
+      "fillAlpha": 0.14,
+      "edgeWidth": 2.5,
+      "edgeAlpha": 0.95,
+      "highlightedWidth": 5,
+      "dimmedFillAlpha": 0.03,
+      "dimmedEdgeAlpha": 0.45,
+      "fadeStart": 0,
+      "fadeEnd": 0.4
+    },
+    "hidden": {
+      "fillAlpha": 0.06,
+      "dash": [
+        8,
+        6
+      ]
+    },
+    "label": {
+      "textSize": 14,
+      "weight": 700,
+      "textColor": "#0F172A",
+      "background": "#FFFFFF",
+      "border": "#CBD5E1",
+      "borderWidth": 1,
+      "radius": 6,
+      "paddingX": 8,
+      "paddingY": 3
+    },
+    "restEdge": {
+      "width": 0,
+      "color": "#FFFFFF",
+      "alpha": 0.7
+    }
+  },
+  "glow": {
+    "clusters": true,
+    "pulsePeriod": 3,
+    "minOpacity": 0.3,
+    "ringGap": 2,
+    "keylineWidth": 0,
+    "keylineColor": "#FFFFFF",
+    "pingScale": 1.8,
+    "pingOpacity": 1,
+    "critical": {
+      "size": 18,
+      "strength": 0.85,
+      "pulse": true,
+      "ringWidth": 0,
+      "ping": false
+    },
+    "high": {
+      "size": 9,
+      "strength": 0.5,
+      "pulse": false,
+      "ringWidth": 0,
+      "ping": false
+    }
+  },
+  "tooltip": {
+    "background": "#FFFFFF",
+    "border": "#CBD5E1",
+    "borderWidth": 1,
+    "radius": 12,
+    "paddingX": 10,
+    "paddingY": 8,
+    "maxWidth": 320,
+    "titleSize": 14,
+    "titleWeight": 700,
+    "titleColor": "#0F172A",
+    "shadow": "0 4px 16px rgba(227, 121, 30, 0.15)"
+  },
+  "dark": {
+    "tokens": {
+      "kind": {
+        "ticket": "#F2A65A",
+        "station": "#5BB8DA",
+        "building": "#A98BD6"
+      },
+      "onKind": {
+        "ticket": "#1E293B",
+        "station": "#1E293B",
+        "building": "#1E293B"
+      },
+      "clusterTint": 0,
+      "shadowStrength": 0,
+      "clusterText": "#1E293B",
+      "dimmedAlpha": 0.9,
+      "dimmedGrey": 1,
+      "dimmedFill": "#94A3B8",
+      "dimmedInk": "#475569",
+      "glow": {
+        "critical": "#FF5252",
+        "high": "#FFB020"
+      },
+      "area": {
+        "team": "#818CF8",
+        "mark": "#4ADE80"
+      }
+    },
+    "teardrop": {
+      "ringColor": "#0B0F19",
+      "ringWidth": 1
+    },
+    "cluster": {
+      "ringColor": "#0B0F19",
+      "ringWidth": 1
+    },
+    "glow": {
+      "critical": {
+        "size": 14,
+        "strength": 0.45,
+        "pulse": false,
+        "ringWidth": 2,
+        "ping": true
+      },
+      "high": {
+        "size": 8,
+        "strength": 0.35,
+        "ringWidth": 1.5
+      },
+      "pingScale": 1.4,
+      "pingOpacity": 0.6
+    },
+    "area": {
+      "team": {
+        "fillAlpha": 0.3
+      },
+      "mark": {
+        "fillAlpha": 0.3
+      },
+      "hidden": {
+        "fillAlpha": 0.16
+      }
+    }
+  },
+  "satellite": {
+    "tokens": {
+      "dimmedAlpha": 0.9,
+      "dimmedGrey": 1,
+      "dimmedFill": "#CBD5E1",
+      "dimmedInk": "#64748B",
+      "glow": {
+        "critical": "#FF5252",
+        "high": "#FFB020"
+      },
+      "area": {
+        "team": "#A5B4FC",
+        "mark": "#5EEAD4"
+      }
+    },
+    "glow": {
+      "critical": {
+        "size": 14,
+        "strength": 0.45,
+        "pulse": false,
+        "ringWidth": 2,
+        "ping": true
+      },
+      "high": {
+        "size": 8,
+        "strength": 0.35,
+        "ringWidth": 1.5
+      },
+      "keylineWidth": 1,
+      "pingScale": 1.4,
+      "pingOpacity": 0.6
+    },
+    "area": {
+      "team": {
+        "fillAlpha": 0.35
+      },
+      "mark": {
+        "fillAlpha": 0.35
+      },
+      "hidden": {
+        "fillAlpha": 0.18
+      },
+      "restEdge": {
+        "width": 1
+      }
+    }
+  }
+}

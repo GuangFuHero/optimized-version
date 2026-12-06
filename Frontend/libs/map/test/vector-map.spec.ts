@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { LinearInterpolator } from '@deck.gl/core';
+import { TerrainLayer } from '@deck.gl/geo-layers';
+import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
+import { BasemapLayer } from '@tangram.gl/basemap-layers';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { drawnSources } from '../src/attribution.ts';
+import { TerrainBasemapLayer } from '../src/terrain.ts';
+import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
+
+type DeckProps = {
+  layers: { id: string; props: Record<string, unknown> }[];
+  viewState: {
+    maxPitch?: number;
+    pitch?: number;
+    position?: number[];
+    onTransitionEnd?: () => void;
+    onTransitionInterrupt?: () => void;
+  };
+  onViewStateChange: (change: { viewState: object }) => void;
+  _pickable?: boolean;
+};
+const deck: { props?: DeckProps } = {};
+// deck.gl needs WebGL, so the component is shown with a stand-in that only keeps what it was given.
+vi.mock('@deck.gl/react', () => ({
+  default: (props: DeckProps) => {
+    deck.props = props;
+    return null;
+  },
+}));
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+let container: HTMLElement | undefined;
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+async function show(props: Partial<VectorMapProps> = {}) {
+  container = document.createElement('div');
+  root = createRoot(container);
+  const element = createElement(VectorMap, {
+    basemap: 'light',
+    creditsHref: '#',
+    initialViewState: { longitude: 121.4099, latitude: 23.6446, zoom: 14 },
+    ...props,
+  });
+  await act(async () => root?.render(element));
+}
+
+describe('VectorMap with 3D off', () => {
+  it('draws one flat basemap, with no building layers, and no tilt', async () => {
+    await show();
+    const layers = deck.props?.layers ?? [];
+    expect(layers).toHaveLength(1);
+    expect(layers[0]).toBeInstanceOf(BasemapLayer);
+    expect(layers[0]).not.toBeInstanceOf(TerrainBasemapLayer);
+    expect(
+      drawnSources(layers[0].props.style as StyleSpecification),
+    ).not.toContain('buildings');
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(deck.props?._pickable).toBe(true);
+  });
+});
+
+describe('VectorMap style', () => {
+  // The basemap is the first layer, or the second with the terrain under it.
+  const styleOf = () =>
+    deck.props?.layers.find((layer) => layer.props.style)?.props
+      .style as StyleSpecification;
+  const sourcesOf = () => drawnSources(styleOf());
+  const dashed = () =>
+    styleOf().layers.some(
+      (layer) =>
+        'line-dasharray' in ((layer as { paint?: object }).paint ?? {}),
+    );
+
+  it('draws no contour layers with contours off', async () => {
+    await show({ contours: true });
+    expect(sourcesOf()).toContain('contours');
+    await show({ contours: false });
+    expect(sourcesOf()).not.toContain('contours');
+  });
+  it('draws dashed lines solid with 3D on, and as they are with 3D off', async () => {
+    await show({ threeD: false });
+    expect(dashed()).toBe(true);
+    await show({ threeD: true });
+    expect(dashed()).toBe(false);
+  });
+  it('gives the basemap the same style object while the settings stay', async () => {
+    await show();
+    const first = deck.props?.layers[0].props.style;
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          selectedId: 'x',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+        }),
+      ),
+    );
+    expect(deck.props?.layers[0].props.style).toBe(first);
+  });
+});
+
+describe('VectorMap view changes', () => {
+  it("does not keep the controller's camera height, so the flat map is not raised after 3D", async () => {
+    await show({ threeD: false });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: {
+          longitude: 121.5,
+          latitude: 23.7,
+          zoom: 15,
+          position: [0, 0, 300],
+        },
+      }),
+    );
+    expect(deck.props?.viewState.position).toBeUndefined();
+    expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
+  });
+});
+
+describe('VectorMap tilt limit after 3D', () => {
+  const view = { longitude: 121.4099, latitude: 23.6446, zoom: 14 };
+  const rerender = (threeD: boolean) =>
+    act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: view,
+          threeD,
+        }),
+      ),
+    );
+  const tiltedThenOff = async () => {
+    await show({ threeD: true });
+    await act(async () =>
+      deck.props?.onViewStateChange({ viewState: { ...view, pitch: 30 } }),
+    );
+    await rerender(false);
+  };
+
+  it('allows no tilt once 3D is off from a flat view, and levels it out from a start deck.gl accepts', async () => {
+    await show({ threeD: true });
+    const before = deck.props?.viewState;
+    expect(before?.maxPitch).toBe(60);
+    await rerender(false);
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(() =>
+      new LinearInterpolator(['pitch', 'bearing']).initializeProps(
+        before ?? {},
+        deck.props?.viewState ?? {},
+      ),
+    ).not.toThrow();
+  });
+  it('keeps the limit until the level-out ends', async () => {
+    await tiltedThenOff();
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    await act(async () => deck.props?.viewState.onTransitionEnd?.());
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+  });
+  it('drops the limit when a drag interrupts the level-out', async () => {
+    await tiltedThenOff();
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    await act(async () => deck.props?.viewState.onTransitionInterrupt?.());
+    expect(deck.props?.viewState.maxPitch).toBe(0);
+  });
+});
+
+describe('VectorMap with 3D on', () => {
+  it('draws the terrain and the basemap on it, with the buildings and a tilt of up to 60', async () => {
+    await show({ threeD: true });
+    const layers = deck.props?.layers ?? [];
+    expect(layers[0]).toBeInstanceOf(TerrainLayer);
+    expect(layers[0].props.elevationData).toBe(
+      '/api/v1/map/tile/terrain/dem/{z}/{x}/{y}',
+    );
+    expect(layers[1]).toBeInstanceOf(TerrainBasemapLayer);
+    expect(drawnSources(layers[1].props.style as StyleSpecification)).toContain(
+      'buildings',
+    );
+    expect(deck.props?.viewState.maxPitch).toBe(60);
+    expect(deck.props?.viewState.pitch).toBe(0);
+    expect(deck.props?._pickable).toBe(false);
+  });
+});
+
+describe('VectorMap tile requests', () => {
+  it('does not fetch the visible tiles again when the basemap or the contours switch', async () => {
+    const tiles = [0, 1, 2].map(
+      (n) => `http://localhost/api/v1/map/tile/vector/basemap/14/${n}/0`,
+    );
+    const tileFetch = vi.fn(async () => new Response(new Uint8Array([1])));
+    vi.stubGlobal('fetch', tileFetch);
+    const render = async (props: Partial<VectorMapProps>) => {
+      await show(props);
+      const { fetch } = deck.props?.layers[0].props.loadOptions as {
+        fetch: typeof globalThis.fetch;
+      };
+      await Promise.all(tiles.map((tile) => fetch(tile)));
+    };
+    await render({ basemap: 'light' });
+    expect(tileFetch).toHaveBeenCalledTimes(tiles.length);
+    for (const props of [
+      { basemap: 'dark' },
+      { basemap: 'light' },
+      { basemap: 'light', contours: false },
+      { basemap: 'light', contours: true },
+    ] as const) {
+      await act(async () => root?.unmount());
+      await render(props);
+    }
+    expect(tileFetch).toHaveBeenCalledTimes(tiles.length);
+  });
+});
+
+describe('VectorMap credits', () => {
+  const stubCredit = (failures = 0) => {
+    let failed = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url !== '/api/v1/map/attribution/satellite'
+          ? new Response(null, { status: 404 })
+          : failed++ < failures
+            ? new Response(null, { status: 500 })
+            : Response.json({ attribution_text: '© 內政部國土測繪中心' }),
+      ),
+    );
+  };
+  const flush = () => act(async () => undefined);
+
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail', async () => {
+    vi.useFakeTimers();
+    stubCredit(3);
+    await show({ basemap: 'satellite', creditsHref: '/sources' });
+    await flush();
+    for (const wait of [1000, 2000, 4000]) {
+      expect(container?.textContent).not.toContain('國土測繪中心');
+      await act(async () => vi.advanceTimersByTimeAsync(wait));
+    }
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
+    );
+    expect(container?.querySelector('a')?.getAttribute('href')).toBe(
+      '/sources',
+    );
+  });
+
+  it('has no photo credit on the light basemap', async () => {
+    stubCredit();
+    await show({ basemap: 'light', creditsHref: '/sources' });
+    await flush();
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · 資料來源',
+    );
+  });
+});

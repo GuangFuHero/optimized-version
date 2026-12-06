@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {
+  type Layer,
+  LinearInterpolator,
+  MapView,
+  WebMercatorViewport,
+} from '@deck.gl/core';
+import DeckGL from '@deck.gl/react';
+import { Box, Link } from '@mui/material';
+import { BasemapLayer } from '@tangram.gl/basemap-layers';
+import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { credits } from './attribution.ts';
+import { createElevationSampler, loadDemTile } from './elevation.ts';
+import {
+  createOverlayLayers,
+  withBasemap,
+  BUNDLED_STYLE,
+} from './overlays/index.ts';
+import { withGlowPhase } from './overlays/glow.ts';
+import {
+  itemsToOverlayData,
+  pickedId,
+  type SceneItem,
+} from './overlays/scene.ts';
+import { useGlowPhase } from './overlays/useGlowPhase.ts';
+import { useTooltip } from './overlays/useTooltip.tsx';
+import { fetchWithTiles } from './tile-cache.ts';
+import {
+  type Basemap,
+  basemapStyles,
+  withoutDashes,
+  withoutSource,
+} from './styles.ts';
+import { createTerrainLayers, drapeOnTerrain } from './terrain.ts';
+
+const { color, spacing, typography } = designTokens;
+
+// tangram's own style type is not exported, and is looser than the style specification's.
+type BasemapStyle = ConstructorParameters<typeof BasemapLayer>[0]['style'];
+
+// Two-finger drag on a touch screen and right- or Ctrl-drag with a mouse tilt and turn the map.
+const VIEW = new MapView({
+  id: 'map',
+  controller: { dragRotate: true, touchRotate: true },
+});
+// How long the view takes to level out when 3D is turned off.
+const TRANSITION_MS = 1000;
+// How far the map may be tilted while 3D is on.
+const MAX_PITCH = 60;
+// The ground is drawn at its true height.
+const EXAGGERATION = 1;
+// How long the view must rest before the camera follows the ground under it.
+const ELEVATION_DELAY_MS = 150;
+const elevations = createElevationSampler(loadDemTile);
+const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
+/** The waits before asking for the satellite credit again when a request fails. */
+const CREDIT_RETRY_MS = [1000, 2000, 4000];
+
+export interface VectorMapProps {
+  basemap: Basemap;
+  /** Draws the contour lines; on by default. */
+  contours?: boolean;
+  /** Where the 「資料來源」 link goes. */
+  creditsHref: string;
+  initialViewState: { longitude: number; latitude: number; zoom: number };
+  /** Tickets, stations, buildings and areas to draw on the map. */
+  items?: SceneItem[];
+  /** The item drawn picked: ringed and larger, and out of its cluster. */
+  selectedId?: string | null;
+  /** Called with the id of the item that was clicked, or null for a click elsewhere. */
+  onSelect?(id: string | null): void;
+  /** Clusters shade from the kind's colour (gradient), or are the admin's flat disc (solid). */
+  clusterAppearance?: 'gradient' | 'solid';
+  /** Draws the terrain and the 3D buildings, and lets the map be tilted; off by default. */
+  threeD?: boolean;
+  /** The tickets are a guest's, placed at their cell's centre by the backend: a cell's stack is never split. */
+  guestView?: boolean;
+}
+
+type View = VectorMapProps['initialViewState'] & {
+  bearing?: number;
+  pitch?: number;
+};
+
+/** The vector basemap with its credits line. */
+export function VectorMap({
+  basemap,
+  contours = true,
+  creditsHref,
+  initialViewState,
+  items,
+  selectedId,
+  onSelect,
+  clusterAppearance = 'gradient',
+  threeD = false,
+  guestView = false,
+}: VectorMapProps) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
+  const [fontFamily, setFontFamily] = useState<string>();
+  useEffect(() => {
+    if (wrapper.current) {
+      setFontFamily(getComputedStyle(wrapper.current).fontFamily);
+    }
+  }, []);
+
+  // Contours are optional, buildings come with 3D, and with terrain on dashed lines are drawn solid.
+  const style = useMemo(() => {
+    const base = basemapStyles[basemap];
+    const shown = contours ? base : withoutSource(base, 'contours');
+    return threeD ? withoutDashes(shown) : withoutSource(shown, 'buildings');
+  }, [basemap, contours, threeD]);
+  const drawsPhoto = basemap === 'satellite';
+  const [satelliteCredit, setSatelliteCredit] = useState<string>();
+  useEffect(() => {
+    if (!drawsPhoto) return;
+    const request = new AbortController();
+    let timer: number | undefined;
+    const load = (attempt: number) =>
+      fetch(SATELLITE_CREDIT_URL, { signal: request.signal })
+        .then((response) =>
+          response.ok
+            ? response.json()
+            : Promise.reject(new Error('no credit')),
+        )
+        .then((source) => setSatelliteCredit(source?.attribution_text))
+        .catch(() => {
+          if (request.signal.aborted || attempt >= CREDIT_RETRY_MS.length)
+            return;
+          timer = window.setTimeout(
+            () => load(attempt + 1),
+            CREDIT_RETRY_MS[attempt],
+          );
+        });
+    load(0);
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
+  }, [drawsPhoto]);
+
+  const [viewState, setViewState] = useState<View>({
+    pitch: 0,
+    bearing: 0,
+    ...initialViewState,
+  });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
+  const [groundHeight, setGroundHeight] = useState(0);
+  const { latitude, longitude, zoom } = viewState;
+  useEffect(() => {
+    if (!threeD) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      elevations
+        .at(longitude, latitude, zoom)
+        .then((meters) => {
+          if (current) setGroundHeight(meters);
+        })
+        .catch(() => undefined);
+    }, ELEVATION_DELAY_MS);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [threeD, latitude, longitude, zoom]);
+  // Turning 3D off levels the view out, keeping the bearing; the tilt limit stays until it has.
+  const [levelling, setLevelling] = useState(false);
+  const wasThreeD = useRef(threeD);
+  useEffect(() => {
+    if (wasThreeD.current && !threeD) {
+      // A flat view has no transition, so none would end; a drag ends it by interrupting.
+      setLevelling(!!viewState.pitch);
+      setViewState((view) => ({
+        ...view,
+        pitch: 0,
+        transitionDuration: TRANSITION_MS,
+        transitionInterpolator: new LinearInterpolator(['pitch', 'bearing']),
+        onTransitionEnd: () => setLevelling(false),
+        onTransitionInterrupt: () => setLevelling(false),
+      }));
+    }
+    wasThreeD.current = threeD;
+  }, [threeD, viewState.pitch]);
+  const overlayStyle = useMemo(
+    () => withBasemap(BUNDLED_STYLE, basemap),
+    [basemap],
+  );
+  const clusterZoom = Math.floor(viewState.zoom);
+  const data = useMemo(
+    () =>
+      items
+        ? itemsToOverlayData(items, {
+            selectedId,
+            zoom: viewState.zoom,
+            clusterAppearance,
+            guestView,
+            style: overlayStyle,
+          })
+        : null,
+    // The clusters change only when the zoom crosses a whole number.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      items,
+      selectedId,
+      clusterZoom,
+      clusterAppearance,
+      guestView,
+      overlayStyle,
+    ],
+  );
+  const glowPhase = useGlowPhase(data && overlayStyle);
+  const tooltip = useTooltip({
+    data,
+    style: overlayStyle,
+    project: (position) =>
+      new WebMercatorViewport({ ...viewState, ...size }).project(position),
+  });
+
+  // Relative tile and sprite URLs in the styles resolve against the page's origin.
+  const loadOptions = useMemo(
+    () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
+    [],
+  );
+  // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
+  const built = useMemo<Layer[]>(() => {
+    if (!fontFamily) return [];
+    const basemapProps = {
+      id: 'basemap',
+      style: style as BasemapStyle,
+      loadOptions,
+      fontFamily,
+    };
+    const overlays = data
+      ? createOverlayLayers(data, overlayStyle, fontFamily)
+      : [];
+    return threeD
+      ? [
+          ...createTerrainLayers(basemapProps, EXAGGERATION),
+          ...drapeOnTerrain(overlays, EXAGGERATION),
+        ]
+      : [new BasemapLayer(basemapProps), ...overlays];
+  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD]);
+  // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
+  const layers = useMemo(
+    () => withGlowPhase(built, overlayStyle, glowPhase),
+    [built, overlayStyle, glowPhase],
+  );
+
+  return (
+    <Box
+      ref={wrapper}
+      sx={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        fontFamily: fontStack.body,
+      }}
+    >
+      <DeckGL
+        views={VIEW}
+        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked.
+        _pickable={!threeD}
+        viewState={{
+          ...viewState,
+          // Tilting stops with 3D, but the map first levels out from wherever it is tilted.
+          maxPitch: threeD || levelling ? MAX_PITCH : 0,
+          ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
+        }}
+        onViewStateChange={({ viewState: next }) => {
+          // The camera height comes from the ground under the centre, not from the controller.
+          const flat = { ...(next as View & { position?: number[] }) };
+          delete flat.position;
+          setViewState(flat);
+        }}
+        onResize={setSize}
+        layers={layers}
+        onHover={tooltip.onHover}
+        onClick={(info, event) => {
+          tooltip.onClick(info, event);
+          onSelect?.(pickedId(info.object));
+        }}
+      />
+      {tooltip.element}
+      <Box
+        sx={{
+          ...typography.body[300],
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          px: `${spacing[2]}px`,
+          color: color.fg.neutral.subtle,
+          backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+        }}
+      >
+        {credits(style, satelliteCredit, threeD)
+          .map((credit) => `${credit} · `)
+          .join('')}
+        <Link
+          href={creditsHref}
+          underline="always"
+          sx={{ color: color.brand.primary.subtle }}
+        >
+          資料來源
+        </Link>
+      </Box>
+    </Box>
+  );
+}
