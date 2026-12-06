@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     # Which provider serves the satellite layer: the National Land Surveying and Mapping Center or NASA GIBS.
     SATELLITE_SOURCE: Literal["nlsc", "nasa_gibs"] = os.getenv("SATELLITE_SOURCE", "nlsc")
 
+    # The box (west, south, east, north) the map serves tiles for when the settings row has no bounds. It
+    # covers Taiwan with Penghu, Green and Orchid Islands, Kinmen and Matsu.
+    MAP_BOUNDS: tuple[float, float, float, float] = (118.13, 21.85, 122.10, 26.40)
+
     # Where a Google or LINE sign-in sends the browser back to: the site's or the back office's own URL,
     # by the `app` it was started for (ADR-331). Local values by default, like APP_BASE_URL.
     SITE_APP_URL: str = os.getenv("SITE_APP_URL", "http://localhost:3000")
