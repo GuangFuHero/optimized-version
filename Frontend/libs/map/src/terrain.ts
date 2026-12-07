@@ -92,8 +92,8 @@ export class TerrainBasemapLayer extends (BasemapLayer as unknown as new (
 
 // How far a triangle of the terrain mesh may stray from the elevation data, in meters.
 const MESH_MAX_ERROR = 1;
-// The elevation tiles come from the same memory as the basemap's, so a style switch does not load them again.
-const LOAD_OPTIONS = { fetch: fetchWithTiles };
+// The elevation tiles come from the same memory as the basemap's, so a style switch does not load them again. Workers are off so nothing is fetched from another site and the page's security policy needs no change.
+const LOAD_OPTIONS = { fetch: fetchWithTiles, worker: false };
 
 /**
  * The elevation mesh, and the basemap draped on it. The basemap gets its own id: tangram reuses
