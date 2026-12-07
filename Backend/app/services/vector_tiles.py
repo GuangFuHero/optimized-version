@@ -492,6 +492,7 @@ NLSC_PHOTO = SourceConfig(
 )
 # Outside its coverage NLSC answers with one of these two flat dark-blue pictures.
 NLSC_BLANK_PHOTOS = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
+RASTER_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
 
 def _is_blank_photo(response: httpx.Response) -> bool:
@@ -526,7 +527,7 @@ async def _satellite_version(redis, name: str, config) -> str | None:
         return await resolve_tile_date(redis, name, config.dates_url)
 
 
-async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
+async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:  # noqa: C901
     """(bytes, content type) of a satellite tile from the configured source; empty is (b"", None).
 
     An expired tile is asked for again with its validators and kept if upstream fails.
@@ -575,6 +576,8 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
         await _store(redis, name, version, z, x, y, b"", expires)
         return b"", None
     content_type = response.headers.get("content-type", config.image_format)
+    if content_type.partition(";")[0].strip().lower() not in RASTER_TYPES:
+        return stale
     await _store(
         redis,
         name,
