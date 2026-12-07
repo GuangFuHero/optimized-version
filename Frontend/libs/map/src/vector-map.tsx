@@ -80,6 +80,8 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
+  workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
   initialViewState: { longitude: number; latitude: number; zoom: number };
   /** A picked point, drawn as a crosshair that can be dragged. */
@@ -124,6 +126,7 @@ export function VectorMap({
   basemap,
   contours = true,
   creditsHref,
+  workerBaseUrl,
   initialViewState,
   draftPoint,
   onDraftPointChange,
@@ -319,14 +322,16 @@ export function VectorMap({
       new WebMercatorViewport({ ...viewState, ...size }).project(position),
   });
 
-  // Relative tile and sprite URLs in the styles resolve against the page's origin. Workers are off so nothing is fetched from another site and the page's security policy needs no change.
+  // Relative tile and sprite URLs in the styles resolve against the page's origin. The workers come from the page's own site, so nothing is fetched from another site and the security policy needs no change.
   const loadOptions = useMemo(
     () => ({
       baseUrl: globalThis.location?.origin,
       fetch: fetchWithTiles,
-      worker: false,
+      ...(workerBaseUrl && {
+        mvt: { workerUrl: `${workerBaseUrl}/mvt-worker.js` },
+      }),
     }),
-    [],
+    [workerBaseUrl],
   );
   const sunlit = basemap !== 'satellite';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
@@ -343,11 +348,25 @@ export function VectorMap({
       : [];
     return threeD
       ? [
-          ...createTerrainLayers(basemapProps, EXAGGERATION, sunlit),
+          ...createTerrainLayers(
+            basemapProps,
+            EXAGGERATION,
+            sunlit,
+            workerBaseUrl,
+          ),
           ...drapeOnTerrain(overlays, EXAGGERATION),
         ]
       : [new BasemapLayer(basemapProps), ...overlays];
-  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD, sunlit]);
+  }, [
+    style,
+    loadOptions,
+    fontFamily,
+    data,
+    overlayStyle,
+    threeD,
+    sunlit,
+    workerBaseUrl,
+  ]);
   const sun = useMemo(() => createSun(), []);
   // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
   const layers = useMemo(

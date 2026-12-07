@@ -11,7 +11,7 @@ export default [
   ...nx.configs['flat/react-typescript'],
   ...baseConfig,
   {
-    ignores: ['.next/**/*'],
+    ignores: ['.next/**/*', 'public/map-workers/**/*'],
   },
   navigationGuardrail(['**/*.ts', '**/*.tsx'], 'app'),
   designSystemGuardrail(['**/*.ts', '**/*.tsx']),
