@@ -5,7 +5,7 @@ import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
@@ -29,7 +29,11 @@ type DeckProps = {
   onResize: (size: { width: number; height: number }) => void;
   effects?: unknown[];
   _pickable?: boolean;
-  onClick: (info: { object?: object | null; coordinate?: number[] }) => void;
+  onClick: (info: {
+    object?: object | null;
+    coordinate?: number[];
+    layer?: { id: string };
+  }) => void;
 };
 const deck: { props?: DeckProps } = {};
 // deck.gl needs WebGL, so the component is shown with a stand-in that only keeps what it was given.
@@ -131,6 +135,11 @@ describe('VectorMap style', () => {
     );
     expect(deck.props?.layers[0].props.style).toBe(first);
   });
+});
+
+// jsdom has no canvas: an area's fade picture is drawn on one that shows nothing.
+beforeAll(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
 describe('VectorMap view changes', () => {
@@ -271,6 +280,158 @@ describe('VectorMap clicks', () => {
       expect(onSelect).toHaveBeenCalledTimes(1);
       expect(deck.props?.viewState.zoom).toBe(18);
     });
+  });
+});
+
+describe('VectorMap draft point', () => {
+  const at: [number, number] = [121.4099, 23.6446];
+  const crosshair = () =>
+    container?.querySelector<HTMLElement>('[title="拖曳可移動位置"]');
+  const fire = (type: string, target: EventTarget, x: number, y: number) =>
+    act(async () => {
+      target.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+      );
+    });
+  const showDraft = async (props: Partial<VectorMapProps> = {}) => {
+    await show({ draftPoint: at, ...props });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+
+  // No existing test covers the crosshair.
+  it('draws the crosshair at the point, with the action above it, and not when the point is null', async () => {
+    await showDraft({
+      draftPointAction: createElement('button', null, '確定'),
+    });
+    expect(crosshair()).not.toBeNull();
+    expect(container?.querySelector('button')?.textContent).toBe('確定');
+    const place = crosshair()?.parentElement?.style;
+    expect(parseFloat(place?.left ?? '')).toBeCloseTo(400);
+    expect(parseFloat(place?.top ?? '')).toBeCloseTo(300);
+    await show({ draftPoint: null });
+    expect(crosshair()).toBeNull();
+  });
+  it('reports the point it is dropped at, and a drag is not a move of the map', async () => {
+    const onDraftPointChange = vi.fn();
+    await showDraft({ onDraftPointChange });
+    const grip = crosshair() as HTMLElement;
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    await fire('pointerup', window, 500, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
+    const [point] = onDraftPointChange.mock.calls[0];
+    expect(point[0]).toBeGreaterThan(at[0]);
+    expect(point[1]).toBeCloseTo(at[1], 3);
+  });
+  it('lets the point go when the user moves the map, or the page asks for another view', async () => {
+    const onDraftPointChange = vi.fn();
+    await showDraft({ onDraftPointChange });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
+      }),
+    );
+    expect(onDraftPointChange).toHaveBeenLastCalledWith(null);
+    onDraftPointChange.mockClear();
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          draftPoint: at,
+          onDraftPointChange,
+          initialViewState: { longitude: 121.6, latitude: 23.7, zoom: 15 },
+        }),
+      ),
+    );
+    expect(onDraftPointChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('VectorMap area popup', () => {
+  const zone: SceneItem = {
+    id: 'zone',
+    component: 'area-team',
+    position: [121.4, 23.6],
+    label: '甲區',
+    polygon: [
+      [121.39, 23.59],
+      [121.41, 23.59],
+      [121.41, 23.61],
+      [121.39, 23.61],
+    ],
+    popup: ['甲區', '一隊、二隊', '<b>備註</b>'],
+  };
+  const plain: SceneItem = { ...zone, id: 'plain', popup: undefined };
+  const popup = () => container?.querySelector('[data-area-popup]');
+  const datum = (layer: string) =>
+    (
+      deck.props?.layers.find((l) => l.id === layer)?.props as {
+        data: object[];
+      }
+    ).data[0];
+  const click = (object: object | null, layer?: string) =>
+    act(async () =>
+      deck.props?.onClick({
+        object,
+        layer: layer ? { id: layer } : undefined,
+        coordinate: [121.4, 23.6, 0],
+      }),
+    );
+  const showArea = async (item: SceneItem, props = {}) => {
+    await show({ items: [item], ...props });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+
+  // No existing test covers the popup.
+  it('opens from the label with its lines as text, and the body stays a map click', async () => {
+    const onMapClick = vi.fn();
+    await showArea(zone, { onMapClick });
+    await click(datum('overlay-zones'), 'overlay-zones');
+    expect(popup()).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(
+      Array.from(popup()?.children ?? [])
+        .slice(0, 3)
+        .map((c) => c.textContent),
+    ).toEqual(['甲區', '一隊、二隊', '<b>備註</b>']);
+    expect(popup()?.querySelector('b')).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+  });
+  it('opens nothing for an area without lines, whose label click is a map click', async () => {
+    const onMapClick = vi.fn();
+    await showArea(plain, { onMapClick });
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(popup()).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+  });
+  it('closes on a click elsewhere, on Escape and on its button, and only one is open', async () => {
+    await show({ items: [zone, { ...zone, id: 'other', popup: ['乙區'] }] });
+    const labels = (
+      deck.props?.layers.find((l) => l.id === 'overlay-area-labels')?.props as {
+        data: object[];
+      }
+    ).data;
+    await click(labels[0], 'overlay-area-labels');
+    await click(labels[1], 'overlay-area-labels');
+    expect(container?.querySelectorAll('[data-area-popup]')).toHaveLength(1);
+    expect(popup()?.textContent).toContain('乙區');
+    await click(null);
+    expect(popup()).toBeNull();
+    await click(labels[0], 'overlay-area-labels');
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(popup()).toBeNull();
+    await click(labels[0], 'overlay-area-labels');
+    await act(async () =>
+      popup()
+        ?.querySelector('button')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    );
+    expect(popup()).toBeNull();
   });
 });
 

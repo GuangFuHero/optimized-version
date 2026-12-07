@@ -24,6 +24,8 @@ export interface AreaItem {
   highlighted?: boolean;
   /** The others while one is picked: faded. */
   dimmed?: boolean;
+  /** The lines its label opens when clicked (name, teams, note); none opens nothing. */
+  popup?: string[];
 }
 
 /** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
@@ -181,6 +183,7 @@ export function areaLayers(
     new TextLayer<AreaItem>({
       id: 'overlay-area-labels',
       data: items,
+      pickable: true,
       getPosition: (i) => ringCentre(i.polygon),
       getText: (i) => i.label,
       getSize: label.textSize,

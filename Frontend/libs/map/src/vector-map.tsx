@@ -9,10 +9,21 @@ import DeckGL from '@deck.gl/react';
 import { Box, Link } from '@mui/material';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { credits, onPhone } from './attribution.ts';
+import { AreaPopup } from './overlays/AreaPopup.tsx';
+import type { AreaItem } from './overlays/areas.ts';
 import type { ClusterItem } from './overlays/clusters.ts';
+import { ringCentre } from './overlays/geometry.ts';
+import { DraftPoint } from './DraftPoint.tsx';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
 import {
   createOverlayLayers,
@@ -72,6 +83,12 @@ export interface VectorMapProps {
   creditsHref: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
   initialViewState: { longitude: number; latitude: number; zoom: number };
+  /** A picked point, drawn as a crosshair that can be dragged. */
+  draftPoint?: [number, number] | null;
+  /** Called with the new point when the crosshair is dropped, or with null when the map moves. */
+  onDraftPointChange?(point: [number, number] | null): void;
+  /** Floats above the crosshair and follows it. */
+  draftPointAction?: ReactNode;
   /** The zoom the map cannot go below or above. */
   minZoom?: number;
   maxZoom?: number;
@@ -109,6 +126,9 @@ export function VectorMap({
   contours = true,
   creditsHref,
   initialViewState,
+  draftPoint,
+  onDraftPointChange,
+  draftPointAction,
   minZoom,
   maxZoom,
   items,
@@ -190,23 +210,30 @@ export function VectorMap({
     latitude: askedLatitude,
     zoom: askedZoom,
   } = initialViewState;
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setViewState((view) =>
-      view.longitude === askedLongitude &&
-      view.latitude === askedLatitude &&
-      view.zoom === askedZoom
-        ? view
-        : {
-            ...view,
-            longitude: askedLongitude,
-            latitude: askedLatitude,
-            zoom: askedZoom,
-          },
-    );
-  }, [askedLongitude, askedLatitude, askedZoom]);
+  // Any move of the view lets the picked point go, as it does when the page asks for it.
+  const release = () => {
+    if (draftPoint) onDraftPointChange?.(null);
+  };
+  const jump = useEffectEvent(() => {
+    if (
+      viewState.longitude === askedLongitude &&
+      viewState.latitude === askedLatitude &&
+      viewState.zoom === askedZoom
+    )
+      return;
+    setViewState((view) => ({
+      ...view,
+      longitude: askedLongitude,
+      latitude: askedLatitude,
+      zoom: askedZoom,
+    }));
+    release();
+  });
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => jump(), [askedLongitude, askedLatitude, askedZoom]);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const moveTo = (next: View) => {
+    release();
     setViewState(next);
     onViewChange?.({
       longitude: next.longitude,
@@ -279,6 +306,10 @@ export function VectorMap({
       overlayStyle,
     ],
   );
+  const [popup, setPopup] = useState<{
+    lines: string[];
+    at: [number, number];
+  } | null>(null);
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({
     data,
@@ -329,6 +360,7 @@ export function VectorMap({
     [built, overlayStyle, glowPhase],
   );
 
+  const viewport = new WebMercatorViewport({ ...viewState, ...size });
   return (
     <Box
       ref={wrapper}
@@ -363,6 +395,15 @@ export function VectorMap({
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);
+          setPopup(null);
+          const label =
+            info.layer?.id === 'overlay-area-labels'
+              ? (info.object as AreaItem)
+              : null;
+          if (label?.popup?.length) {
+            setPopup({ lines: label.popup, at: ringCentre(label.polygon) });
+            return;
+          }
           // An icon's datum holds its item as `item`.
           const item = (info.object as { item?: object } | null)?.item;
           const cluster =
@@ -405,6 +446,24 @@ export function VectorMap({
         }}
       />
       {tooltip.element}
+      {draftPoint && (
+        <DraftPoint
+          point={draftPoint}
+          viewport={viewport}
+          onChange={onDraftPointChange}
+        >
+          {draftPointAction}
+        </DraftPoint>
+      )}
+      {popup && overlayStyle && (
+        <AreaPopup
+          lines={popup.lines}
+          style={overlayStyle}
+          onClose={() => setPopup(null)}
+          x={viewport.project(popup.at)[0]}
+          y={viewport.project(popup.at)[1]}
+        />
+      )}
       <Box
         sx={{
           ...typography.body[300],
