@@ -286,6 +286,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props).toMatchObject({
       basemap: 'satellite',
       threeD: false,
+      workerBaseUrl: '/map-workers',
     });
     await show({
       controller: controller({ baseLayer: 'dark' }),

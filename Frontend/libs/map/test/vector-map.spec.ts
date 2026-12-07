@@ -92,7 +92,11 @@ describe('VectorMap with 3D off', () => {
     expect(flat).not.toHaveProperty('maxzoom');
     expect(deck.props?.viewState.maxPitch).toBe(0);
     expect(deck.props?._pickable).toBe(true);
-    expect(layers[0].props.loadOptions).toMatchObject({ worker: false });
+    expect(layers[0].props.loadOptions).not.toHaveProperty('mvt');
+    await show({ workerBaseUrl: '/map-workers' });
+    expect(deck.props?.layers[0].props.loadOptions).toMatchObject({
+      mvt: { workerUrl: '/map-workers/mvt-worker.js' },
+    });
   });
 });
 
