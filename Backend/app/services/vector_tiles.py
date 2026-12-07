@@ -46,6 +46,8 @@ HEADER_LENGTH = 127
 FIRST_READ = 16384
 MAX_DIRECTORY_DEPTH = 4
 VERSION_CHECK_SECONDS = 7 * 86400
+# After a failed check the next one waits this long.
+VERSION_RETRY_SECONDS = 3600
 MAX_CONCURRENT_REQUESTS = 8
 # Each county query reads with two threads, so four of them are about eight requests at once.
 COUNTY_CONCURRENT_QUERIES = 4
@@ -162,7 +164,8 @@ def _client() -> httpx.AsyncClient:
 
 
 async def _check_version(redis, name: str, source: Source, record: dict[str, str]) -> dict[str, str]:
-    """Ask upstream for the newest version and store it; on any failure return `record` unchanged."""
+    """Ask upstream for the newest version and store it; on any failure keep `record`, noting the attempt."""
+    now = str(int(time.time()))
     headers = {}
     if record.get("etag"):
         headers["If-None-Match"] = record["etag"]
@@ -172,21 +175,24 @@ async def _check_version(redis, name: str, source: Source, record: dict[str, str
         async with _LIMITERS[name], _client() as client:
             response = await client.request(source.discovery_method, source.discovery_url, headers=headers)
         if response.status_code == 304 and record.get("current"):
-            updates = {"checked": str(int(time.time()))}
+            updates = {"checked": now}
             version = record["current"]
         elif response.status_code == 200:
             version = source.parse_version(response)
             if not version:
                 raise UpstreamError("no version in the response")
             updates = {
-                "checked": str(int(time.time())),
+                "checked": now,
                 "etag": response.headers.get("etag", ""),
                 "last_modified": response.headers.get("last-modified", ""),
             }
         else:
             raise UpstreamError(f"upstream answered {response.status_code}")
     except (httpx.HTTPError, UpstreamError, ValueError, KeyError, TypeError):
-        return record
+        version, updates = record.get("current"), {}
+        if not version:
+            return record
+    updates["tried"] = now
     if version != record.get("current"):
         updates["current"] = version
         if record.get("current"):
@@ -196,10 +202,17 @@ async def _check_version(redis, name: str, source: Source, record: dict[str, str
 
 
 async def _resolve_version(redis, name: str, source: Source) -> tuple[str | None, str | None]:
-    """The source's current and previous versions, checking upstream first when the record is a week old."""
+    """The source's current and previous versions, checking upstream first when the record is a week old.
+
+    A failed check is not repeated for an hour, unless there is no version at all.
+    """
     raw = await _try(redis.hgetall(f"version:{name}"), {})
     record = {k.decode(): v.decode() for k, v in raw.items()}
-    if not record.get("current") or time.time() - int(record.get("checked", "0")) > VERSION_CHECK_SECONDS:
+    now = time.time()
+    if not record.get("current") or (
+        now - int(record.get("checked", "0")) > VERSION_CHECK_SECONDS
+        and now - int(record.get("tried", "0")) > VERSION_RETRY_SECONDS
+    ):
         record = await _check_version(redis, name, source, record)
     return record.get("current"), record.get("previous")
 
