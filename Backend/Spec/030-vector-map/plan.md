@@ -31,21 +31,22 @@
 |---|---|---|
 | 端點 | `GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}`，`satellite`（nasa_gibs、eox、nlsc）與 `road`（osm）；CARTO、中研院已移除 | `app/api/v1/endpoints/map.py` |
 | 預設底圖 | 瀏覽器直接向 `tile.openstreetmap.org` 取；後端轉抓 OSM 是另一個選項 | 前端圖層設定 |
-| 快取 | 整張圖片存 Redis，照上游的 `Cache-Control: max-age`／`Expires`，沒有就 7 天（NASA GIBS 1 天），到期刪除；重抓沒有用條件式請求 | `app/services/tile_proxy.py` |
+| 快取 | 整張圖片存 Redis：OSM 照上游的 `Cache-Control: max-age`／`Expires`，其他固定 7 天（NASA GIBS 1 天），到期刪除；重抓沒有用條件式請求 | `app/services/tile_proxy.py` |
 | 向上游表明身分 | `UPSTREAM_USER_AGENT`；OSM 轉抓時 Referer 縮成網站來源 | `app/core/config.py`、`tile_proxy.py` |
 | 上游失敗 | 回空白圖磚；到期的舊圖已被刪，無法沿用 | `tile_proxy.py` |
-| 版本 | NASA GIBS 查最新日期，結果存 1 小時 | `resolve_tile_date` |
+| 版本 | NASA GIBS 查倒數第二新的日期（最新一天常常還沒有臺灣的資料），結果存 1 小時 | `resolve_tile_date` |
 | Redis | 與 session、refresh token、驗證碼共用；staging 256 MB、`noeviction`（滿了拒絕寫入，保護登入資料） | `docker-compose*.yml` |
 
 ### 流程
 
 ```
 GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
-  1. 來源版本：記錄超過 7 天 → 查最新版本（查不到沿用舊版）
+  1. 來源版本：記錄超過 7 天 → 查最新版本（查不到沿用舊版，1 小時後再試）
+     讀檔回 404／412（build 已刪、檔案已換）→ 立刻重查，用新版本重讀一次
   2. 紀錄 tile:{source}:{version}:{z}/{x}/{y} 存在？
-       是 → 回傳 blob:{sha}（空圖磚直接回空）
+       是 → 回傳 blob:{sha}（空圖磚直接回空；內容已被丟掉就當沒有，往下取得）
   3. 否 → 取得內容
-       PMTiles 來源：索引（每版本讀一次，存 Redis）→ 讀這塊的位元組範圍
+       PMTiles 來源：索引（每版本讀一次，存 Redis）→ 讀這塊的位元組範圍（檔名沒有版本的檔案帶 `If-Match`，確認索引和內容是同一版）
        等高線：取高程圖磚（同樣走快取）＋相鄰一圈 → 描線 → 編碼
        縣市界：後端的 DuckDB 依圖磚範圍查 Overture division_boundary → 編碼
        衛星：照現在逐塊代理（只限地圖範圍）
@@ -79,15 +80,16 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
 | `index:{source}:{version}` | PMTiles 索引 |
 | `version:{source}` | 目前版本、上次檢查時間 |
 
-- 圖磚 Redis 是獨立服務：上限約 1–2 GB（部署設定），`allkeys-lru`，不開 appendonly。map-lab 用了好幾輪的整個磁碟快取約 170 MB。
-- 舊版本的紀錄與內容不再被讀，會先被丟掉。被丟掉的內容在下次請求時重新取得。
+- 圖磚 Redis 是獨立服務：上限照部署設定（staging 512 MB），`allkeys-lru`，不開 appendonly。map-lab 用了好幾輪的整個磁碟快取約 170 MB。
+- 換版本後平常只讀新版本；舊版本的紀錄只在新版本取不到時當備用，沒人讀就先被丟掉。被丟掉的內容在下次請求時重新取得。
+- 圖磚 Redis 沒回應時，30 秒內不再找它，直接向上游取。
 - 超過來源最大縮放層級的請求直接拒絕。
 
 ### 套件（`uv add`）
 
-`contourpy`（BSD）、`mapbox-vector-tile`（MIT）、`pillow`（HPND，解等高線用的 WebP 高程圖磚）、`duckdb`（MIT）；PMTiles 讀取沿用 map-lab 的 `server/reader.py`（或 `pmtiles` 套件，BSD）。
+`contourpy`（BSD）、`mapbox-vector-tile`（MIT）、`pillow`（MIT-CMU，解等高線用的 WebP 高程圖磚）、`duckdb`（MIT）；PMTiles 讀取沿用 map-lab 的 `server/reader.py`（或 `pmtiles` 套件，BSD）。
 
-DuckDB 讀遠端檔案要用 httpfs 擴充：在建後端映像時先裝好，執行時不下載程式。每次查詢限 256 MB 記憶體、2 個執行緒，在背景執行緒跑，不擋其他請求。
+DuckDB 讀遠端檔案要用 httpfs 擴充：在建後端映像時先裝好，執行時不下載程式。每次查詢限 256 MB 記憶體、2 個執行緒，HTTP 讀取失敗不重試，在背景執行緒跑，不擋其他請求。
 
 ### 上游的規定
 
