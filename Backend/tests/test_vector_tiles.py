@@ -1166,7 +1166,7 @@ async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, f
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
 @pytest.mark.parametrize("failure", ["server error", "error page"])
 async def test_satellite_miss_with_upstream_failure_is_empty_and_retried(satellite, failure):
-    """Satellite miss with upstream failure is empty and retried."""
+    """Satellite miss with upstream failure or an error page is empty and retried."""
     ac, upstream, redis, _ = satellite
     if failure == "error page":
         upstream.satellite_body = b"<html>error</html>"
