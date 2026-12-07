@@ -2,7 +2,7 @@
 'use client';
 
 import { Box } from '@mui/material';
-import { VectorMap, type Basemap } from '@rescue-frontend/map';
+import { VectorMap } from '@rescue-frontend/map';
 import { Button, designTokens } from '@rescue-frontend/ui';
 import {
   useEffect,
@@ -15,7 +15,11 @@ import {
 import { useStore } from 'zustand';
 import { useEventCallback } from 'usehooks-ts';
 
-import { MAP_VIEW_MAX_ZOOM, MAP_VIEW_MIN_ZOOM } from '../../constants';
+import {
+  MAP_VIEW_MAX_ZOOM,
+  MAP_VIEW_MIN_ZOOM,
+  toBasemap,
+} from '../../constants';
 import { isLocationCellId } from '../../location-cells';
 import type {
   RescueMapClusterAppearance,
@@ -54,14 +58,6 @@ const SCALE_BOTTOM = 28;
 const ZOOM_STEP = 1;
 const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
 
-const BASEMAP: Record<RescueMapControllerValue['baseLayer'], Basemap> = {
-  'osm-direct': 'light',
-  osm: 'light',
-  nasa_gibs: 'satellite',
-  eox: 'satellite',
-  nlsc: 'satellite',
-};
-
 interface VectorMapCanvasProps {
   controller: RescueMapControllerValue;
   onMarkerClick: (item: RescueMapMarkerItem) => void;
@@ -77,6 +73,7 @@ interface VectorMapCanvasProps {
   showZoomControl?: boolean;
   zoomControlTop?: number;
   clusterAppearance?: RescueMapClusterAppearance;
+  threeD?: boolean;
 }
 
 /** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
@@ -95,6 +92,7 @@ export function VectorMapCanvas({
   showZoomControl = false,
   zoomControlTop,
   clusterAppearance,
+  threeD = false,
 }: VectorMapCanvasProps) {
   const items = useMemo(
     () =>
@@ -174,7 +172,8 @@ export function VectorMapCanvas({
   return (
     <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
       <VectorMap
-        basemap={BASEMAP[controller.baseLayer]}
+        basemap={toBasemap(controller.baseLayer)}
+        threeD={threeD}
         creditsHref={CREDITS_HREF}
         initialViewState={view}
         minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
