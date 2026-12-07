@@ -459,6 +459,14 @@ describe('area labels', () => {
     expect(labels('Noto Sans TC, sans-serif')).toBe('Noto Sans TC, sans-serif');
     expect(labels()).toBe(BUNDLED_STYLE.font.family);
   });
+  it('are drawn only for the areas that have a label', () => {
+    const { areas = [] } = SAMPLES.areas(at);
+    const layers = createOverlayLayers(
+      { areas: areas.map((i, n) => (n ? { ...i, label: '' } : i)) },
+      BUNDLED_STYLE,
+    );
+    expect(layerNamed(layers, 'overlay-area-labels').data).toHaveLength(1);
+  });
 });
 
 describe('area boundary lines', () => {

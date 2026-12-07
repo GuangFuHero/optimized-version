@@ -172,7 +172,7 @@ export function areaLayers(
     }),
     new TextLayer<AreaItem>({
       id: 'overlay-area-labels',
-      data: items,
+      data: items.filter((i) => i.label),
       pickable: true,
       getPosition: (i) => ringCentre(i.polygon),
       getText: (i) => i.label,

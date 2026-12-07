@@ -61,7 +61,7 @@ const cellItems = (cell: RescueMapLocationCell): SceneItem[] =>
     position: lngLat(cell.position),
   }));
 
-/** One item for each polygon of an area (its outer ring), named and opening its popup as the Leaflet label does. */
+/** One item for each polygon of an area (its outer ring); the first carries the label and the popup, as the Leaflet map labels an area once. */
 function areaItems(
   area: RescueMapArea | RescueMapPublicZone,
   component: SceneItem['component'],
@@ -77,9 +77,10 @@ function areaItems(
         (Math.min(...xs) + Math.max(...xs)) / 2,
         (Math.min(...ys) + Math.max(...ys)) / 2,
       ],
-      label: areaLabelText(area),
+      label: n === 0 ? areaLabelText(area) : undefined,
       polygon,
-      popup: areaLabelOpensPopup(area) ? areaPopupLines(area) : undefined,
+      popup:
+        n === 0 && areaLabelOpensPopup(area) ? areaPopupLines(area) : undefined,
     };
   });
 }
