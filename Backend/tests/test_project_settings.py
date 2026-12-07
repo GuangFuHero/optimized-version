@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import Settings
 from app.core.permissions import Perm
 from app.db.triggers import AUDITED_TABLES
 from app.models.auth import User
@@ -66,6 +67,13 @@ async def test_second_row_is_rejected(db):
             "map_bounds_east": 222.1,
             "map_bounds_north": 26.4,
         },
+        {"map_bounds_west": 0, "map_bounds_south": 0, "map_bounds_east": 0, "map_bounds_north": 0},
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 122.1,
+            "map_bounds_north": 95,
+        },
     ],
     ids=[
         "swapped-centre",
@@ -74,6 +82,8 @@ async def test_second_row_is_rejected(db):
         "west-past-east",
         "south-past-north",
         "longitude-222",
+        "empty-box",
+        "latitude-95",
     ],
 )
 async def test_a_view_the_map_cannot_open_is_refused_by_the_table(db, view):
@@ -81,6 +91,11 @@ async def test_a_view_the_map_cannot_open_is_refused_by_the_table(db, view):
     db.add(ProjectSettings(name="花蓮 0816", **view))
     with pytest.raises(IntegrityError):
         await db.commit()
+    # The MAP_BOUNDS setting follows the same rule.
+    box = tuple(view.get(f"map_bounds_{edge}") for edge in ("west", "south", "east", "north"))
+    if None not in box:
+        with pytest.raises(ValueError):
+            Settings(MAP_BOUNDS=box)
 
 
 async def test_disaster_types_round_trips_as_a_list(db):
