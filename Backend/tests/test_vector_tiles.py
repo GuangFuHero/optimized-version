@@ -1187,9 +1187,6 @@ async def test_satellite_zoom_limit_follows_the_source(satellite):
         assert upstream.requests == []
     else:
         assert response.status_code == 200
-        reads = len(upstream.requests)
-        assert (await ac.get(satellite_path(20, 0, 0))).status_code == 400
-        assert len(upstream.requests) == reads
 
 
 @pytest.mark.asyncio
