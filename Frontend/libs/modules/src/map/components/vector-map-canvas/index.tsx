@@ -49,6 +49,8 @@ const { color, iconSize } = designTokens;
 
 /** Where the 「資料來源」 link goes. */
 const CREDITS_HREF = '/credits';
+/** The folder of the site's public files that holds the tile-reading workers. */
+const WORKER_BASE_URL = '/map-workers';
 /** The same wait as the Leaflet canvas before a view is written to the controller. */
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
@@ -175,6 +177,7 @@ export function VectorMapCanvas({
         basemap={toBasemap(controller.baseLayer)}
         threeD={threeD}
         creditsHref={CREDITS_HREF}
+        workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
         minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
         maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}

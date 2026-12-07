@@ -92,8 +92,8 @@ export class TerrainBasemapLayer extends (BasemapLayer as unknown as new (
 
 // How far a triangle of the terrain mesh may stray from the elevation data, in meters.
 const MESH_MAX_ERROR = 1;
-// The elevation tiles come from the same memory as the basemap's, so a style switch does not load them again. Workers are off so nothing is fetched from another site and the page's security policy needs no change.
-const LOAD_OPTIONS = { fetch: fetchWithTiles, worker: false };
+// The elevation tiles come from the same memory as the basemap's, so a style switch does not load them again.
+const LOAD_OPTIONS = { fetch: fetchWithTiles };
 
 /**
  * The elevation mesh, and the basemap draped on it. The basemap gets its own id: tangram reuses
@@ -103,6 +103,7 @@ export function createTerrainLayers(
   basemapProps: { id: string },
   exaggeration: number,
   sunlit: boolean,
+  workerBaseUrl?: string,
 ) {
   const zRange = terrainZRange(exaggeration);
   return [
@@ -114,7 +115,13 @@ export function createTerrainLayers(
       maxZoom: DEM_MAX_ZOOM,
       meshMaxError: MESH_MAX_ERROR,
       elevationDecoder: elevationDecoder(exaggeration),
-      loadOptions: LOAD_OPTIONS,
+      // The worker comes from the page's own site, so nothing is fetched from another site and the security policy needs no change.
+      loadOptions: workerBaseUrl
+        ? {
+            ...LOAD_OPTIONS,
+            terrain: { workerUrl: `${workerBaseUrl}/terrain-worker.js` },
+          }
+        : LOAD_OPTIONS,
       operation: 'terrain+draw',
       // Flat ground gets ambient + diffuse × 0.58 = 1 under deck.gl's default lights and ambient + diffuse × sin(45°) = 1 under the sun below, so it keeps the flat map's colors while slopes turn lighter or darker.
       material: {
