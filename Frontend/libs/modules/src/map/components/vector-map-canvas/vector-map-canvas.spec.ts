@@ -395,8 +395,16 @@ describe('the zoom buttons and the scale line', () => {
     await press('縮小');
     await press('縮小');
     expect(vectorMap.props?.initialViewState?.zoom).toBe(13);
+    const disabled = (title: string) =>
+      container?.querySelector<HTMLButtonElement>(`button[title="${title}"]`)
+        ?.disabled;
+    expect([disabled('放大'), disabled('縮小')]).toEqual([false, false]);
     for (let n = 0; n < 12; n++) await press('縮小');
     expect(vectorMap.props?.initialViewState?.zoom).toBe(6);
+    expect([disabled('放大'), disabled('縮小')]).toEqual([false, true]);
+    for (let n = 0; n < 12; n++) await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
+    expect([disabled('放大'), disabled('縮小')]).toEqual([true, false]);
   });
 
   it("measures the scale line as Leaflet's does", () => {
