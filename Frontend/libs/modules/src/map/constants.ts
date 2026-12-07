@@ -117,12 +117,12 @@ export const BASE_LAYER_CONFIG: Record<
   },
 };
 
-// The words of the vector map's layer panel, until they are settled.
+// The words of the vector map's layer panel.
 const VECTOR_MAP_WORDING = {
-  light: { label: '淺色', description: '' },
-  dark: { label: '深色', description: '' },
-  satellite: { label: '衛星', description: '' },
-  threeD: { label: '3D', description: '' },
+  light: { label: '淺色', description: '街道與地名' },
+  dark: { label: '深色', description: '夜間檢視' },
+  satellite: { label: '衛星', description: '衛星與航照影像' },
+  threeD: { label: '3D', description: '地形起伏與立體建物' },
 };
 
 /** The basemaps the site's layer panel offers on the vector map. */
