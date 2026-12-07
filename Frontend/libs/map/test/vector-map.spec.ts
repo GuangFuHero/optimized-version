@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
+import type { SceneItem } from '../src/overlays/scene.ts';
 import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 
 type DeckProps = {
@@ -189,13 +190,34 @@ describe('VectorMap view changes', () => {
 });
 
 describe('VectorMap clicks', () => {
+  const ticket = (id: string, position: [number, number]): SceneItem => ({
+    id,
+    component: 'teardrop-ticket-urgent',
+    position,
+    label: id,
+  });
+  const lone = ticket('ticket', [121.4, 23.6]);
+  // deck.gl gives `onClick` the layer's datum, which for an icon layer is `{ item, sprite }`.
+  const datum = (layer: string) =>
+    (
+      deck.props?.layers.find((l) => l.id === layer)?.props as {
+        data: object[];
+      }
+    ).data[0];
   const click = async (
     props: Partial<VectorMapProps>,
-    object?: object | null,
+    object: object | null | (() => object),
   ) => {
-    await show(props);
+    await show({
+      initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+      ...props,
+    });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
     await act(async () =>
-      deck.props?.onClick({ object, coordinate: [121.5, 23.7, 0] }),
+      deck.props?.onClick({
+        object: typeof object === 'function' ? object() : object,
+        coordinate: [121.5, 23.7, 0],
+      }),
     );
   };
   // No existing test covers clicks.
@@ -206,54 +228,38 @@ describe('VectorMap clicks', () => {
     await click({ onMapClick, onSelect }, { id: 'zone', polygon: [] });
     expect(onMapClick.mock.calls).toEqual([[[121.5, 23.7]], [[121.5, 23.7]]]);
     expect(onSelect.mock.calls).toEqual([[null], [null]]);
-    await click({ onMapClick, onSelect }, { item: { id: 'ticket' } });
+    await click({ onMapClick, onSelect, items: [lone] }, () =>
+      datum('overlay-teardrops'),
+    );
     expect(onMapClick).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenLastCalledWith('ticket');
   });
   // No existing test covers tapping a cluster.
   describe('on a cluster', () => {
-    const members: [number, number, number, number] = [
-      121.4, 23.6, 121.41, 23.61,
-    ];
-    const tap = async (
-      props: Partial<VectorMapProps>,
-      bounds: [number, number, number, number],
-    ) => {
-      await show({
-        initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
-        ...props,
-      });
-      await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
-      await act(async () =>
-        deck.props?.onClick({
-          object: { kind: 'ticket', count: 2, bounds, firstId: 'first' },
-          coordinate: [0, 0, 0],
-        }),
-      );
-    };
+    const apart = [lone, ticket('other', [121.41, 23.61])];
+    const stacked = [lone, ticket('same', [121.4, 23.6])];
+    const tap = (props: Partial<VectorMapProps>) =>
+      click(props, () => datum('overlay-clusters'));
     it('zooms to fit its members, no further than maxZoom, and neither selects nor reports a map click', async () => {
       const onSelect = vi.fn();
       const onMapClick = vi.fn();
       const onViewChange = vi.fn();
-      await tap({ onSelect, onMapClick, onViewChange }, members);
+      await tap({ items: apart, onSelect, onMapClick, onViewChange });
       const view = deck.props?.viewState;
       expect(view?.longitude).toBeCloseTo(121.405);
       expect(view?.zoom).toBeGreaterThan(10);
       expect(onViewChange.mock.calls[0][0].zoom).toBe(view?.zoom);
-      await tap({ maxZoom: 12 }, members);
+      await tap({ items: apart, maxZoom: 12 });
       expect(deck.props?.viewState.zoom).toBe(12);
       expect(onSelect).not.toHaveBeenCalled();
       expect(onMapClick).not.toHaveBeenCalled();
     });
     it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
       const onSelect = vi.fn();
-      const point: [number, number, number, number] = [
-        121.4, 23.6, 121.4, 23.6,
-      ];
-      await tap({ guestView: true, onSelect }, point);
-      expect(onSelect).toHaveBeenCalledWith('first');
+      await tap({ items: stacked, guestView: true, onSelect });
+      expect(['ticket', 'same']).toContain(onSelect.mock.calls[0][0]);
       expect(deck.props?.viewState.zoom).toBe(3);
-      await tap({ onSelect, maxZoom: 18 }, point);
+      await tap({ items: stacked, onSelect, maxZoom: 18 });
       expect(onSelect).toHaveBeenCalledTimes(1);
       expect(deck.props?.viewState.zoom).toBe(18);
     });

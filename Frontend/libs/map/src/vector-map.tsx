@@ -350,10 +350,10 @@ export function VectorMap({
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);
+          // An icon's datum holds its item as `item`.
+          const item = (info.object as { item?: object } | null)?.item;
           const cluster =
-            info.object && 'bounds' in info.object
-              ? (info.object as ClusterItem)
-              : null;
+            item && 'bounds' in item ? (item as ClusterItem) : null;
           if (cluster?.bounds) {
             const [west, south, east, north] = cluster.bounds;
             // A guest's stack sits on one point, so it opens instead of zooming.
