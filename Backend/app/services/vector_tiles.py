@@ -483,6 +483,9 @@ async def _in_map_bounds(z: int, x: int, y: int) -> bool:
     return west < e and east > w and south < t and north > s
 
 
+# The image types a satellite tile is stored and served as.
+RASTER_TYPES = {"image/png", "image/jpeg", "image/webp"}
+
 # The source-free satellite route serves NLSC's plain photo layer: the map draws its own roads and labels.
 NLSC_PHOTO = SourceConfig(
     url_template="https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}",
@@ -492,7 +495,6 @@ NLSC_PHOTO = SourceConfig(
 )
 # Outside its coverage NLSC answers with one of these two flat dark-blue pictures.
 NLSC_BLANK_PHOTOS = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
-RASTER_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
 
 def _is_blank_photo(response: httpx.Response) -> bool:
