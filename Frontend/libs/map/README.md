@@ -11,10 +11,14 @@ import { VectorMap } from '@rescue-frontend/map';
   basemap="light" // 'light' | 'dark' | 'satellite'
   contours // on by default
   creditsHref="/credits"
-  initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }}
+  initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }} // the map jumps to new values
   items={items} // SceneItem[]: tickets, stations, buildings and areas
   selectedId={selectedId}
   onSelect={setSelectedId} // the clicked item's id, or null
+  onMapClick={([longitude, latitude]) => {}} // a click that hits no item or cluster, inside an area too
+  onViewChange={({ longitude, latitude, zoom, bounds }) => {}} // the user moved the map
+  minZoom={8}
+  maxZoom={18}
   clusterAppearance="gradient" // or 'solid', the admin's flat disc
   threeD // draws the terrain and 3D buildings and allows tilting; off by default
   guestView // the tickets are a guest's, already at their cell's centre; off by default
