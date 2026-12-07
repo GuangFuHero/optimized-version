@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import duckdb
 import httpx
+from PIL import Image
 from pmtiles.tile import (
     Compression,
     Entry,
@@ -395,7 +396,7 @@ async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
         data = await asyncio.to_thread(
             contour_tiles.contour_tile, dict(zip(wanted, results, strict=True)), z, x, y
         )
-    except (UpstreamError, OSError):  # OSError: a corrupt elevation tile
+    except (UpstreamError, OSError, Image.DecompressionBombError):  # the last two: a corrupt elevation tile
         return await _previous_tile(redis, "contours", previous, z, x, y)
     await _store(redis, "contours", version, z, x, y, data)
     return data
