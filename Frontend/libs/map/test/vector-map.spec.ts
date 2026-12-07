@@ -50,16 +50,19 @@ vi.mock('@deck.gl/react', () => ({
 
 let root: Root | undefined;
 let container: HTMLElement | undefined;
-afterEach(() => {
+const unmount = () => {
   act(() => root?.unmount());
   container?.remove();
+};
+afterEach(() => {
+  unmount();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
 async function show(props: Partial<VectorMapProps> = {}) {
   // An earlier map of the same test goes first, so its timers and requests stop.
-  act(() => root?.unmount());
+  unmount();
   container = document.createElement('div');
   root = createRoot(container);
   const element = createElement(VectorMap, {
