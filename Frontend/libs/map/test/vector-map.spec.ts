@@ -14,6 +14,10 @@ import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
   viewState: {
+    longitude?: number;
+    zoom?: number;
+    minZoom?: number;
+    maxZoom?: number;
     maxPitch?: number;
     pitch?: number;
     position?: number[];
@@ -23,6 +27,7 @@ type DeckProps = {
   onViewStateChange: (change: { viewState: object }) => void;
   effects?: unknown[];
   _pickable?: boolean;
+  onClick: (info: { object?: object | null; coordinate?: number[] }) => void;
 };
 const deck: { props?: DeckProps } = {};
 // deck.gl needs WebGL, so the component is shown with a stand-in that only keeps what it was given.
@@ -133,6 +138,76 @@ describe('VectorMap view changes', () => {
     );
     expect(deck.props?.viewState.position).toBeUndefined();
     expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
+  });
+  it('reports the new view with its bounds', async () => {
+    const onViewChange = vi.fn();
+    await show({ onViewChange });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
+      }),
+    );
+    const [view] = onViewChange.mock.calls[0];
+    expect(view).toMatchObject({ longitude: 121.5, latitude: 23.7, zoom: 15 });
+    const [west, south, east, north] = view.bounds;
+    expect(west).toBeLessThan(121.5);
+    expect(east).toBeGreaterThan(121.5);
+    expect(south).toBeLessThan(23.7);
+    expect(north).toBeGreaterThan(23.7);
+  });
+  // No existing test covers moving the view from the page.
+  it('jumps when the asked view changes, and not when the same one is shown again', async () => {
+    const render = (longitude: number) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            initialViewState: { longitude, latitude: 23.6446, zoom: 14 },
+          }),
+        ),
+      );
+    await show({
+      initialViewState: { longitude: 121.4, latitude: 23.6446, zoom: 14 },
+    });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.9, latitude: 23.6446, zoom: 14, pitch: 0 },
+      }),
+    );
+    await render(121.4);
+    expect(deck.props?.viewState.longitude).toBe(121.9);
+    await render(121.6);
+    expect(deck.props?.viewState.longitude).toBe(121.6);
+  });
+  // No existing test covers the zoom limits.
+  it('gives the zoom limits to the view', async () => {
+    await show({ minZoom: 8, maxZoom: 18 });
+    expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
+  });
+});
+
+describe('VectorMap clicks', () => {
+  const click = async (
+    props: Partial<VectorMapProps>,
+    object?: object | null,
+  ) => {
+    await show(props);
+    await act(async () =>
+      deck.props?.onClick({ object, coordinate: [121.5, 23.7, 0] }),
+    );
+  };
+  // No existing test covers clicks.
+  it('gives the position of a click on an empty spot or inside an area, and not of one on a ticket', async () => {
+    const onMapClick = vi.fn();
+    const onSelect = vi.fn();
+    await click({ onMapClick, onSelect }, null);
+    await click({ onMapClick, onSelect }, { id: 'zone', polygon: [] });
+    expect(onMapClick.mock.calls).toEqual([[[121.5, 23.7]], [[121.5, 23.7]]]);
+    expect(onSelect.mock.calls).toEqual([[null], [null]]);
+    await click({ onMapClick, onSelect }, { item: { id: 'ticket' } });
+    expect(onMapClick).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenLastCalledWith('ticket');
   });
 });
 

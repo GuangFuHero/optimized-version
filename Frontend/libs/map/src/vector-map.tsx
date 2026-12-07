@@ -66,13 +66,26 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
   initialViewState: { longitude: number; latitude: number; zoom: number };
+  /** The zoom the map cannot go below or above. */
+  minZoom?: number;
+  maxZoom?: number;
   /** Tickets, stations, buildings and areas to draw on the map. */
   items?: SceneItem[];
   /** The item drawn picked: ringed and larger, and out of its cluster. */
   selectedId?: string | null;
   /** Called with the id of the item that was clicked, or null for a click elsewhere. */
   onSelect?(id: string | null): void;
+  /** Called with the position of a click that hits no ticket, station, building or cluster; a click inside an area counts. */
+  onMapClick?(position: [number, number]): void;
+  /** Called with the new view whenever the user moves it; `bounds` is [west, south, east, north]. */
+  onViewChange?(view: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    bounds: [number, number, number, number];
+  }): void;
   /** Clusters shade from the kind's colour (gradient), or are the admin's flat disc (solid). */
   clusterAppearance?: 'gradient' | 'solid';
   /** Draws the terrain and the 3D buildings, and lets the map be tilted; off by default. */
@@ -92,9 +105,13 @@ export function VectorMap({
   contours = true,
   creditsHref,
   initialViewState,
+  minZoom,
+  maxZoom,
   items,
   selectedId,
   onSelect,
+  onMapClick,
+  onViewChange,
   clusterAppearance = 'gradient',
   threeD = false,
   guestView = false,
@@ -162,6 +179,26 @@ export function VectorMap({
     bearing: 0,
     ...initialViewState,
   });
+  const {
+    longitude: askedLongitude,
+    latitude: askedLatitude,
+    zoom: askedZoom,
+  } = initialViewState;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setViewState((view) =>
+      view.longitude === askedLongitude &&
+      view.latitude === askedLatitude &&
+      view.zoom === askedZoom
+        ? view
+        : {
+            ...view,
+            longitude: askedLongitude,
+            latitude: askedLatitude,
+            zoom: askedZoom,
+          },
+    );
+  }, [askedLongitude, askedLatitude, askedZoom]);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
   const [groundHeight, setGroundHeight] = useState(0);
@@ -283,6 +320,8 @@ export function VectorMap({
         _pickable={!threeD}
         viewState={{
           ...viewState,
+          minZoom,
+          maxZoom,
           // Tilting stops with 3D, but the map first levels out from wherever it is tilted.
           maxPitch: threeD || levelling ? MAX_PITCH : 0,
           ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
@@ -292,6 +331,12 @@ export function VectorMap({
           const flat = { ...(next as View & { position?: number[] }) };
           delete flat.position;
           setViewState(flat);
+          onViewChange?.({
+            longitude: flat.longitude,
+            latitude: flat.latitude,
+            zoom: flat.zoom,
+            bounds: new WebMercatorViewport({ ...flat, ...size }).getBounds(),
+          });
         }}
         onResize={setSize}
         layers={layers}
@@ -299,7 +344,14 @@ export function VectorMap({
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);
-          onSelect?.(pickedId(info.object));
+          // An area is no target: a click inside one is a click on the map.
+          const hit =
+            info.object && !('polygon' in (info.object as object))
+              ? info.object
+              : null;
+          onSelect?.(pickedId(hit));
+          if (!hit && info.coordinate)
+            onMapClick?.([info.coordinate[0], info.coordinate[1]]);
         }}
       />
       {tooltip.element}
