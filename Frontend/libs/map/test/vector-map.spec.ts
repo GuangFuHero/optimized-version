@@ -150,15 +150,26 @@ describe('VectorMap view changes', () => {
     expect(deck.props?.viewState.position).toBeUndefined();
     expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
   });
-  it('reports the new view with its bounds', async () => {
+  it('reports the view once it has a size, and the new view with its bounds on a move', async () => {
     const onViewChange = vi.fn();
     await show({ onViewChange });
+    expect(onViewChange).not.toHaveBeenCalled();
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange.mock.calls[0][0]).toMatchObject({
+      longitude: 121.4099,
+      latitude: 23.6446,
+      zoom: 14,
+    });
+    expect(onViewChange.mock.calls[0][0].bounds[2]).toBeGreaterThan(121.4099);
+    await act(async () => deck.props?.onResize({ width: 900, height: 600 }));
+    expect(onViewChange).toHaveBeenCalledTimes(1);
     await act(async () =>
       deck.props?.onViewStateChange({
         viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
       }),
     );
-    const [view] = onViewChange.mock.calls[0];
+    const [view] = onViewChange.mock.calls[1];
     expect(view).toMatchObject({ longitude: 121.5, latitude: 23.7, zoom: 15 });
     const [west, south, east, north] = view.bounds;
     expect(west).toBeLessThan(121.5);
@@ -257,7 +268,7 @@ describe('VectorMap clicks', () => {
       const view = deck.props?.viewState;
       expect(view?.longitude).toBeCloseTo(121.405);
       expect(view?.zoom).toBeGreaterThan(10);
-      expect(onViewChange.mock.calls[0][0].zoom).toBe(view?.zoom);
+      expect(onViewChange.mock.lastCall?.[0].zoom).toBe(view?.zoom);
       await tap({ items: apart, maxZoom: 12 });
       expect(deck.props?.viewState.zoom).toBe(12);
       expect(onSelect).not.toHaveBeenCalled();
