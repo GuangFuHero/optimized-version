@@ -19,12 +19,18 @@ export type RescueMapMarkerVariant =
   | 'resource-station'
   | 'pinned-location';
 
-export type RescueMapBaseLayer =
+/** The layers the Leaflet canvas draws, each with a tile source of its own. */
+export type RescueMapLeafletBaseLayer =
   | 'osm-direct'
   | 'osm'
   | 'nasa_gibs'
   | 'eox'
   | 'nlsc';
+/** The basemaps of the shared vector map. */
+export type RescueMapVectorBaseLayer = 'light' | 'dark' | 'satellite';
+export type RescueMapBaseLayer =
+  | RescueMapLeafletBaseLayer
+  | RescueMapVectorBaseLayer;
 export type RescueMapTileSourceType = 'road' | 'satellite';
 export type RescueMapTileSource = RescueMapBaseLayer;
 

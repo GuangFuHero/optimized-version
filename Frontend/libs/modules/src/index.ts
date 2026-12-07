@@ -74,7 +74,6 @@ export {
   preloadVectorMapCanvas,
   readRescueMapMarkers,
 } from './map';
-export { DEFAULT_TILE_ORIGIN } from './map/constants';
 export { hasRescueMapDetailItem, isLocationCellId } from './map/location-cells';
 export {
   AREA_KIND_LABELS,
