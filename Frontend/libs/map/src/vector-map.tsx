@@ -30,6 +30,7 @@ import { fetchWithTiles } from './tile-cache.ts';
 import {
   type Basemap,
   basemapStyles,
+  withMaxZoom,
   withoutDashes,
   withoutSource,
 } from './styles.ts';
@@ -106,12 +107,13 @@ export function VectorMap({
     }
   }, []);
 
+  const [satelliteMaxZoom, setSatelliteMaxZoom] = useState<number>();
   // Contours are optional, buildings come with 3D, and with terrain on dashed lines are drawn solid.
   const style = useMemo(() => {
-    const base = basemapStyles[basemap];
+    const base = withMaxZoom(basemapStyles[basemap], 'photo', satelliteMaxZoom);
     const shown = contours ? base : withoutSource(base, 'contours');
     return threeD ? withoutDashes(shown) : withoutSource(shown, 'buildings');
-  }, [basemap, contours, threeD]);
+  }, [basemap, contours, threeD, satelliteMaxZoom]);
   const drawsPhoto = basemap === 'satellite';
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
@@ -125,7 +127,10 @@ export function VectorMap({
             ? response.json()
             : Promise.reject(new Error('no credit')),
         )
-        .then((source) => setSatelliteCredit(source?.attribution_text))
+        .then((source) => {
+          setSatelliteCredit(source?.attribution_text);
+          setSatelliteMaxZoom(source?.max_zoom);
+        })
         .catch(() => {
           if (request.signal.aborted || attempt >= CREDIT_RETRY_MS.length)
             return;
