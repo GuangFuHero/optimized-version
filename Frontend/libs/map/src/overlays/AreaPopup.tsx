@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { Box, IconButton } from '@mui/material';
-import { designTokens, displayTextSize, Icons } from '@rescue-frontend/ui';
+import { Box } from '@mui/material';
+import {
+  Button,
+  designTokens,
+  displayTextSize,
+  Icons,
+} from '@rescue-frontend/ui';
 import { useEffect } from 'react';
 
 import type { OverlayStyle } from './style.ts';
 
-const { color } = designTokens;
+const { spacing } = designTokens;
 const CloseIcon = Icons.close;
 
 /** An area's lines (its name first, then teams and note) in the tooltip's box at a point of the map, wrapped at `tooltip.maxWidth`, with a button and Escape to close it. The lines are text, never HTML. */
@@ -38,9 +43,11 @@ export function AreaPopup({
         transform: 'translate(-50%, calc(-100% - 6px))',
         boxSizing: 'border-box',
         maxWidth: t.maxWidth,
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: `${spacing[1]}px`,
         py: `${t.paddingY}px`,
-        pl: `${t.paddingX}px`,
-        pr: `${t.paddingX + 28}px`,
+        px: `${t.paddingX}px`,
         background: t.background,
         border: `${t.borderWidth}px solid ${t.border}`,
         borderRadius: `${t.radius}px`,
@@ -52,24 +59,23 @@ export function AreaPopup({
         zIndex: 5,
       }}
     >
-      {lines.map((line, i) => (
-        <Box key={i} sx={i === 0 ? { fontWeight: t.titleWeight } : undefined}>
-          {line}
-        </Box>
-      ))}
-      <IconButton
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        {lines.map((line, i) => (
+          <Box key={i} sx={i === 0 ? { fontWeight: t.titleWeight } : undefined}>
+            {line}
+          </Box>
+        ))}
+      </Box>
+      <Button
+        iconOnly
+        variant="ghost"
+        size="sm"
         aria-label="關閉"
-        size="small"
         onClick={onClose}
-        sx={{
-          position: 'absolute',
-          top: 2,
-          right: 2,
-          color: color.fg.neutral.subtle,
-        }}
+        sx={{ flexShrink: 0 }}
       >
         <CloseIcon />
-      </IconButton>
+      </Button>
     </Box>
   );
 }
