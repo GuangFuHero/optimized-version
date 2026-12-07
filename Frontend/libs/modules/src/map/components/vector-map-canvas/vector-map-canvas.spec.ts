@@ -173,12 +173,16 @@ describe('the scene the canvas hands the vector map', () => {
     expect(vectorMap.props?.guestView).toBe(true);
   });
 
-  it('draws the areas: a 危險區, a 責任區, a 標示區 and one the public cannot see, with the popup only when the label opens one', async () => {
+  it('draws the areas: a 危險區, a 責任區 of two parts, a 標示區 and one the public cannot see, with the label and popup on the first part, and the popup only when the label opens one', async () => {
     await show({
       controller: controller({
         closureAreas: [{ id: 'h', name: null, polygons: [[ring]] }] as never,
         publicZones: [
-          zone('team', 'team_zone', { teams: ['甲隊'], comment: '備註' }),
+          zone('team', 'team_zone', {
+            teams: ['甲隊'],
+            comment: '備註',
+            polygons: [[ring], [ring]] as never,
+          }),
           zone('mark', 'mark_zone', { isPublic: true }),
           zone('secret', 'mark_zone', { isPublic: false }),
         ],
@@ -186,6 +190,7 @@ describe('the scene the canvas hands the vector map', () => {
     });
     expect(items().map((i) => i.component)).toEqual([
       'area-hazard',
+      'area-team',
       'area-team',
       'area-mark',
       'area-mark-hidden',
@@ -203,7 +208,10 @@ describe('the scene the canvas hands the vector map', () => {
       label: '責任區・team',
       popup: ['責任區・team', '負責：甲隊', '備註'],
     });
+    // A part after the first draws unlabelled, as the Leaflet map labels an area once.
+    expect(items()[2].label).toBeUndefined();
     expect(items()[2].popup).toBeUndefined();
+    expect(items()[3].popup).toBeUndefined();
   });
 });
 
