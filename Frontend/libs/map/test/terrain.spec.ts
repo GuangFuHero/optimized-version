@@ -92,6 +92,7 @@ describe('createTerrainLayers', () => {
   });
   it('loads the elevation tiles through the tile memory', () => {
     expect(terrain.props.loadOptions?.fetch).toBe(fetchWithTiles);
+    expect(terrain.props.loadOptions?.worker).toBe(false);
   });
   it('drapes the basemap on it under an id of its own, with the heights tile selection must expect', () => {
     expect(basemap).toBeInstanceOf(TerrainBasemapLayer);

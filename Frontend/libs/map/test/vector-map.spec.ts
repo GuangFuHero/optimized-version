@@ -89,6 +89,7 @@ describe('VectorMap with 3D off', () => {
     expect(flat).not.toHaveProperty('maxzoom');
     expect(deck.props?.viewState.maxPitch).toBe(0);
     expect(deck.props?._pickable).toBe(true);
+    expect(layers[0].props.loadOptions).toMatchObject({ worker: false });
   });
 });
 
