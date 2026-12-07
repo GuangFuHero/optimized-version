@@ -10,8 +10,8 @@ export interface CreditSection {
   lines: readonly CreditLine[];
 }
 
-// The words of the credits page, until they are settled. The English notices of the terrain source
-// are licence-required and stay as written.
+// The words of the credits page. The English notices of the terrain source are licence-required and
+// stay as written.
 export const CREDITS_WORDING: {
   title: string;
   sections: readonly CreditSection[];
