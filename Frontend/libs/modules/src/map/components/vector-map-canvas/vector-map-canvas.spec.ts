@@ -71,6 +71,11 @@ const ring = [
   [23.6, 121.5],
   [23.7, 121.5],
 ];
+const hole = [
+  [23.62, 121.45],
+  [23.62, 121.46],
+  [23.63, 121.46],
+];
 const zone = (
   id: string,
   kind: RescueMapPublicZone['kind'],
@@ -185,7 +190,9 @@ describe('the scene the canvas hands the vector map', () => {
   it('draws the areas: a 危險區, a 責任區 of two parts, a 標示區 and one the public cannot see, with the label and popup on the first part, and the popup only when the label opens one', async () => {
     await show({
       controller: controller({
-        closureAreas: [{ id: 'h', name: null, polygons: [[ring]] }] as never,
+        closureAreas: [
+          { id: 'h', name: null, polygons: [[ring, hole]] },
+        ] as never,
         publicZones: [
           zone('team', 'team_zone', {
             teams: ['甲隊'],
@@ -210,9 +217,17 @@ describe('the scene the canvas hands the vector map', () => {
         [121.5, 23.6],
         [121.5, 23.7],
       ],
+      holes: [
+        [
+          [121.45, 23.62],
+          [121.46, 23.62],
+          [121.46, 23.63],
+        ],
+      ],
       label: '危險區',
       popup: undefined,
     });
+    expect(items()[1].holes).toEqual([]);
     expect(items()[1]).toMatchObject({
       label: '責任區・team',
       popup: ['責任區・team', '負責：甲隊', '備註'],

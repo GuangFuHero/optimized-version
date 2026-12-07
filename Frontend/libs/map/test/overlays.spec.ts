@@ -528,6 +528,48 @@ describe('area boundary lines', () => {
       );
     }
   });
+  it('the layers draw an area with its holes, and one without as its ring', () => {
+    const ring: [number, number][] = [
+      [121.4, 23.6],
+      [121.402, 23.6],
+      [121.402, 23.602],
+    ];
+    const hole: [number, number][] = [
+      [121.4008, 23.6008],
+      [121.4012, 23.6008],
+      [121.4012, 23.6012],
+    ];
+    const layers = createOverlayLayers(
+      {
+        areas: [
+          { kind: 'team', label: '', polygon: ring, holes: [hole] },
+          { kind: 'hazard', label: '', polygon: ring, holes: [hole] },
+          { kind: 'mark', label: '', polygon: ring },
+        ],
+      },
+      BUNDLED_STYLE,
+    );
+    const [team, mark] = layerNamed(layers, 'overlay-zones').data;
+    expect(layerNamed(layers, 'overlay-zones').getPolygon(team)).toEqual([
+      ring,
+      hole,
+    ]);
+    expect(layerNamed(layers, 'overlay-zones').getPolygon(mark)).toEqual([
+      ring,
+    ]);
+    const [hazard] = layerNamed(layers, 'overlay-hazard').data;
+    expect(layerNamed(layers, 'overlay-hazard').getPolygon(hazard)).toEqual([
+      ring,
+      hole,
+    ]);
+    expect(fadeField).toHaveBeenCalledWith(
+      ring,
+      expect.any(Number),
+      expect.any(Number),
+      undefined,
+      [hole],
+    );
+  });
 });
 describe('the team and mark areas on the dark and satellite maps', () => {
   const zones = (style: typeof BUNDLED_STYLE) =>
