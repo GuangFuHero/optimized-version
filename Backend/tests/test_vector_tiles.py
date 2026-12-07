@@ -170,8 +170,10 @@ class FakeUpstream:
             return self._satellite(request)
         if url in (BUILDS_URL, STAC_URL) or (url == DEM_URL and "range" not in request.headers):
             return self._discovery(request, url)
-        if url not in self.archives or self.fail_archives:
+        if self.fail_archives:
             return httpx.Response(503)
+        if url not in self.archives:
+            return httpx.Response(404)
         headers = {}
         if url in self.etags:
             headers["ETag"] = self.etags[url]
@@ -505,18 +507,34 @@ async def test_upstream_failure_without_a_previous_version_is_empty_and_retried(
 
 
 @pytest.mark.asyncio
-async def test_a_replaced_dem_file_is_not_read_under_the_old_version(tile_env):
-    """A replaced dem file is not read under the old version."""
+@pytest.mark.parametrize("source", ALL_SOURCES)
+async def test_a_deleted_or_replaced_archive_is_followed_to_the_new_version_at_most_once_an_hour(
+    tile_env, source
+):
+    """A deleted (404) or replaced (412) archive makes a version check, at most once an hour."""
     ac, upstream, redis = tile_env
-    upstream.publish("dem", '"etag-1"', {(2, 1, 1): WEBP, (2, 0, 0): b"other"})
-    await ac.get(path("dem", 2, 1, 1))
-    upstream.publish("dem", '"etag-2"', {(2, 1, 1): b"new"})
+    _, version, archive_url, data, _, _ = CASES[source]
+    upstream.publish(source, version, {(2, 1, 1): data, (2, 0, 0): data})
+    await ac.get(path(source, 2, 1, 1))
+    new_version = '"etag-2"' if source == "dem" else "20261206" if source == "basemap" else "2026-12-16.0"
+    upstream.publish(source, new_version, {(2, 0, 0): newer(data)})
+    if source != "dem":
+        del upstream.archives[archive_url.format(version)]
 
-    response = await ac.get(path("dem", 2, 0, 0))
-
+    # The version was just checked: no new check, so no tile; a replaced file is read under the old version.
+    response = await ac.get(path(source, 2, 0, 0))
     assert response.status_code == 204
-    assert upstream.tile_reads()[-1].headers["if-match"] == '"etag-1"'
-    assert await redis.keys("tile:dem:*:2/0/0") == []
+    assert len(upstream.discoveries()) == 1
+    assert upstream.tile_reads()[-1].headers.get("if-match") == (version if source == "dem" else None)
+    assert await redis.keys(f"tile:{source}:*:2/0/0") == []
+
+    await redis.hset(f"version:{source}", "tried", str(int(time.time()) - 3601))
+    response = await ac.get(path(source, 2, 0, 0))
+    assert response.content == b"newer"
+    assert len(upstream.discoveries()) == 2
+    record = await redis.hgetall(f"version:{source}")
+    assert (record[b"current"], record[b"previous"]) == (new_version.encode(), version.encode())
+    assert len(await redis.keys(f"tile:{source}:{new_version}:2/0/0")) == 1
 
 
 @pytest.mark.asyncio
@@ -746,6 +764,25 @@ async def test_dem_failure_without_a_previous_version_is_empty_and_retried(tile_
 
     upstream.fail_archives = False
     assert (await ac.get(contour_path(14, 800, 400))).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_replaced_dem_file_is_followed_to_the_new_version_for_contours(tile_env):
+    """A replaced dem file makes the contours' elevation reads check the version, then use the new one."""
+    ac, upstream, redis = tile_env
+    upstream.publish("dem", '"etag-1"', ramp_tiles())
+    await ac.get(contour_path(14, 800, 400))
+    upstream.publish("dem", '"etag-2"', ramp_tiles(base=2000))
+
+    # This tile needs elevation tiles that were not read yet, and the version was just checked.
+    assert (await ac.get(contour_path(14, 804, 400))).status_code == 204
+    assert len(upstream.discoveries()) == 1
+
+    await redis.hset("version:dem", "tried", str(int(time.time()) - 3601))
+    response = await ac.get(contour_path(14, 804, 400))
+    assert mapbox_vector_tile.decode(response.content)["contour"]["features"]
+    assert await redis.hget("version:dem", "current") == b'"etag-2"'
+    assert len(await redis.keys('tile:contours:"etag-2":*')) == 1
 
 
 RELEASE = "2026-11-18.0"
