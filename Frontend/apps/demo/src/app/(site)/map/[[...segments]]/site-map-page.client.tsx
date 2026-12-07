@@ -14,7 +14,8 @@ if (typeof window !== 'undefined') {
 }
 
 const SiteMapView = dynamic(
-  () => import('./site-map-view.client').then((module) => module.SiteMapView),
+  () =>
+    import('./site-map-view.client').then((module) => module.SiteMapView),
   {
     ssr: false,
     loading: () => null,
