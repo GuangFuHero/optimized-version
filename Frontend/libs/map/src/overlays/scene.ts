@@ -46,6 +46,8 @@ export interface SceneItem {
   /** A finished ticket, an inactive station or a space whose tickets are all done: drawn dimmed. */
   dimmed?: boolean;
   polygon?: LngLat[];
+  /** An area's holes: rings inside the polygon, left empty. */
+  holes?: LngLat[][];
   /** An area's lines (title, teams, note) that its label opens when clicked; none opens nothing. */
   popup?: string[];
 }
@@ -224,6 +226,7 @@ export function itemsToOverlayData(
         (i): AreaItem => ({
           id: i.id,
           polygon: i.polygon ?? [],
+          holes: i.holes,
           popup: i.popup,
           kind:
             i.component === 'area-hazard'

@@ -117,6 +117,13 @@ describe('the fill of an area, from the outline to the deepest point', () => {
     expect(at(fade, 121.4001, 23.6035)).toBeGreaterThan(200); // at the vertical arm's end
     expect(at(fade, 121.403, 23.603)).toBe(0); // in the notch of the L
   });
+  it('leaves a hole empty and is whole along its edge', () => {
+    const hole = box(121.4008, 23.6008, 121.4012, 23.6012);
+    const fade = field(box(121.4, 23.6, 121.402, 23.602), 0.33, 1, 96, [hole]);
+    expect(at(fade, 121.401, 23.601)).toBe(0); // in the hole
+    expect(at(fade, 121.40074, 23.601)).toBeGreaterThan(200); // just outside the hole's edge
+    expect(at(fade, 121.4001, 23.601)).toBe(255); // at the outline
+  });
   it('takes a ring left open and a tiny one without trouble', () => {
     expect(
       field(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33, 1).alpha

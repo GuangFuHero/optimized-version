@@ -79,6 +79,7 @@ function areaItems(
       ],
       label: n === 0 ? areaLabelText(area) : undefined,
       polygon,
+      holes: rings.slice(1).map((ring) => ring.map(lngLat)),
       popup:
         n === 0 && areaLabelOpensPopup(area) ? areaPopupLines(area) : undefined,
     };
