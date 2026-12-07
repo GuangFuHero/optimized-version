@@ -87,11 +87,13 @@ async def test_second_row_is_rejected(db):
     ],
 )
 async def test_a_view_the_map_cannot_open_is_refused_by_the_table(db, view):
-    """The table holds the API's ranges too, so a row written past the API cannot hold a bad view or box."""
+    """The table holds the API's ranges too, so a row written past the API cannot hold a bad view or box.
+
+    The `MAP_BOUNDS` setting refuses the same boxes.
+    """
     db.add(ProjectSettings(name="花蓮 0816", **view))
     with pytest.raises(IntegrityError):
         await db.commit()
-    # The MAP_BOUNDS setting follows the same rule.
     box = tuple(view.get(f"map_bounds_{edge}") for edge in ("west", "south", "east", "north"))
     if None not in box:
         with pytest.raises(ValueError, match="MAP_BOUNDS"):
