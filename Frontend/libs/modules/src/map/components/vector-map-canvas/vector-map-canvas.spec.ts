@@ -35,9 +35,12 @@ const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
 beforeEach(() => {
   getContext.mockReturnValue({} as RenderingContext);
 });
-afterEach(() => {
+const unmount = () => {
   act(() => root?.unmount());
   container?.remove();
+};
+afterEach(() => {
+  unmount();
   vi.useRealTimers();
 });
 
@@ -98,6 +101,7 @@ const controller = (
 async function show(
   props: Partial<Parameters<typeof VectorMapCanvas>[0]> = {},
 ) {
+  unmount();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -268,16 +272,12 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       }),
     );
 
-  it('converts the zoom each way, and the limits with it', () => {
-    expect(toVectorZoom(15)).toBe(14);
-    expect(fromVectorZoom(14)).toBe(15);
-  });
-
   it('opens at the stored view, converted, with the zoom limits', async () => {
     const viewportStore = createMapViewportStore({
       position: { center: [23.5, 121.3], zoom: 16 },
     });
     await show({ viewportStore });
+    expect(toVectorZoom(16)).toBe(15);
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.3,
       latitude: 23.5,
@@ -349,6 +349,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     const c = controller();
     const onViewChange = vi.fn();
     await show({ controller: c, onViewChange });
+    expect(fromVectorZoom(13)).toBe(14);
     await report(121.5, 23.7, 13);
     expect(c.setViewportState).toHaveBeenCalledExactlyOnceWith({
       center: [23.7, 121.5],
