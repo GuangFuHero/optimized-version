@@ -255,6 +255,7 @@ export default [
                 'type:ui',
                 'type:data-access',
                 'type:leaflet',
+                'type:map',
               ],
             },
             {

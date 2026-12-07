@@ -20,6 +20,7 @@ import {
   type RescueMapStationLayout,
   type RescueMapTicketDetailOverrides,
 } from './components/rescue-map-detail-drawer';
+import { scaleLineStyle, zoomPillStyle } from './components/map-control-styles';
 import { RescueMapLayerPanel } from './components/rescue-map-layer-panel';
 import { RescueMapStatusMessage } from './components/rescue-map-status-message';
 import { RescueMapTopBar } from './components/rescue-map-top-bar';
@@ -68,6 +69,17 @@ const RescueMapCanvas = dynamic(
   },
 );
 
+const VectorMapCanvas = dynamic(
+  () =>
+    import('./components/vector-map-canvas').then(
+      (module) => module.VectorMapCanvas,
+    ),
+  {
+    ssr: false,
+    loading: () => <RescueMapStatusMessage message={MAP_LOADING_MESSAGE} />,
+  },
+);
+
 /**
  * Starts fetching the canvas and Leaflet, which the map otherwise asks for only once it knows where
  * to open (the event read, a round trip) and has laid itself out. A page that opens on a map calls it
@@ -75,6 +87,13 @@ const RescueMapCanvas = dynamic(
  */
 export function preloadRescueMapCanvas() {
   import('./components/rescue-map-canvas').catch(() => {
+    // The map's own load of the canvas reports a failure; this one only starts it early.
+  });
+}
+
+/** Starts fetching the vector map's canvas, as `preloadRescueMapCanvas` does the Leaflet one. */
+export function preloadVectorMapCanvas() {
+  import('./components/vector-map-canvas').catch(() => {
     // The map's own load of the canvas reports a failure; this one only starts it early.
   });
 }
@@ -216,6 +235,8 @@ const MAP_STATIC_GLOBAL_STYLES = {
 } as const;
 
 interface MapProps {
+  /** Draws with the shared vector map instead of Leaflet. Only what the public site passes is drawn. */
+  vectorMap?: boolean;
   /** 自訂 marker 資料源；未提供時使用預設 mock data。 */
   markers?: readonly RescueMapMarkerItem[];
   /** 受控的路由狀態（前台由網址驅動）。後台不傳則使用內部狀態。 */
@@ -320,6 +341,7 @@ interface MapProps {
 }
 
 export const Map = memo(function Map({
+  vectorMap = false,
   markers,
   routeState,
   onRouteStateChange,
@@ -416,26 +438,7 @@ export const Map = memo(function Map({
   const globalStyles = {
     ...rescueMapMarkerStyles,
     ...MAP_STATIC_GLOBAL_STYLES,
-    '.leaflet-control-scale-line': {
-      padding: '2px 8px',
-      // Leaflet's own chrome stays off the display scale — `site.css` pins the scale line,
-      // attribution and tooltip to raw px. It is map furniture, not content to be read at arm's
-      // length, and it has to fit Leaflet's fixed control geometry.
-      fontSize: designTokens.typography.fontSize[11],
-      fontWeight: 700,
-      color: color.fg.neutral.default,
-      lineHeight: '16px',
-      background: isTicketTone
-        ? color.bg.primary.subtle
-        : color.bg.secondary.subtle,
-      backdropFilter: 'blur(6px)',
-      border: 'none',
-      borderTop: `5px solid ${
-        isTicketTone ? color.bg.primary.default : color.brand.secondary.default
-      }`,
-      borderRadius: `0 0 ${radius.md}px ${radius.md}px`,
-      boxShadow: shadow.sm,
-    },
+    '.leaflet-control-scale-line': scaleLineStyle(isTicketTone),
   };
 
   // 保留最後選取的標記，讓行動版抽屜在關閉動畫期間仍有內容可渲染。
@@ -506,11 +509,7 @@ export const Map = memo(function Map({
             ? {
                 '& .leaflet-control-zoom': {
                   display: { mobile: 'none', tablet: 'block' },
-                  // A column of two 44px buttons in one pill, as the map's other controls.
-                  border: 'none',
-                  borderRadius: `${radius.full}px`,
-                  overflow: 'hidden',
-                  boxShadow: shadow.md,
+                  ...zoomPillStyle,
                   ...(zoomControlTop === undefined
                     ? {}
                     : {
@@ -548,7 +547,24 @@ export const Map = memo(function Map({
               },
           }}
         >
-          {opensAtOnce || opening ? (
+          {vectorMap && (opensAtOnce || opening) ? (
+            <VectorMapCanvas
+              controller={controller}
+              onMarkerClick={handleMarkerClick}
+              locationCells={locationCells}
+              onLocationCellClick={handleLocationCellClick}
+              onMapClick={onMapClick}
+              showScale={showScale}
+              showZoomControl={showZoomControl}
+              zoomControlTop={zoomControlTop}
+              clusterAppearance={clusterAppearance}
+              viewportStore={viewportStore}
+              draftPoint={draftPoint}
+              onDraftPointChange={onDraftPointChange}
+              draftPointAction={draftPointAction}
+              onViewChange={rememberView}
+            />
+          ) : opensAtOnce || opening ? (
             <RescueMapCanvas
               controller={controller}
               onMarkerClick={handleMarkerClick}
