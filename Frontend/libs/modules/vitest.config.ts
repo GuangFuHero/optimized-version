@@ -13,5 +13,8 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     environment: 'node',
     reporters: ['default'],
+    // Users are in Taiwan, so tests run on that clock. This keeps date tests independent of the
+    // machine's time zone.
+    env: { TZ: 'Asia/Taipei' },
   },
 });
