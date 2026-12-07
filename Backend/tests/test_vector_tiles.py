@@ -1275,13 +1275,24 @@ async def test_contours_follow_elevations_above_6000_metres(tile_env):
     assert max(levels) <= 6240
 
 
+def oversized_webp() -> bytes:
+    """A lossless WebP of one pixel whose header declares 16383 by 16383 pixels."""
+    buf = io.BytesIO()
+    Image.new("RGB", (1, 1)).save(buf, "WEBP", lossless=True)
+    data = bytearray(buf.getvalue())
+    start = data.index(b"VP8L") + 9  # after the chunk header and the signature byte
+    data[start : start + 4] = (16382 | 16382 << 14).to_bytes(4, "little")
+    return bytes(data)
+
+
 @pytest.mark.asyncio
-async def test_a_corrupt_elevation_tile_serves_the_previous_versions_contours(tile_env):
+@pytest.mark.parametrize("corrupt", [b"not an image", oversized_webp()], ids=["not-an-image", "oversized"])
+async def test_a_corrupt_elevation_tile_serves_the_previous_versions_contours(tile_env, corrupt):
     """A corrupt elevation tile serves the previous versions contours."""
     ac, upstream, redis = tile_env
     upstream.publish("dem", '"etag-1"', ramp_tiles())
     first = await ac.get(contour_path(14, 800, 400))
-    upstream.publish("dem", '"etag-2"', {key: b"not an image" for key in ramp_tiles()})
+    upstream.publish("dem", '"etag-2"', {key: corrupt for key in ramp_tiles()})
     await age_version_check(redis, "dem", 8)
 
     response = await ac.get(contour_path(14, 800, 400))
