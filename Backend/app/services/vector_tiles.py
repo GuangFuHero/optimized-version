@@ -47,7 +47,7 @@ HEADER_LENGTH = 127
 FIRST_READ = 16384
 MAX_DIRECTORY_DEPTH = 4
 VERSION_CHECK_SECONDS = 7 * 86400
-# After a failed check the next one waits this long.
+# No version check follows another attempt sooner than this, unless there is no version at all.
 VERSION_RETRY_SECONDS = 3600
 MAX_CONCURRENT_REQUESTS = 8
 # Each county query reads with two threads, so four of them are about eight requests at once.
