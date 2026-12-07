@@ -63,6 +63,16 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
     });
     expect(clusterPoints(tickets, 16, 'solid').clusters[0].solid).toBe(true);
   });
+  it('carries the box around its members and one of them', () => {
+    const tickets = [
+      near('a', 'teardrop-ticket-urgent', 0),
+      near('b', 'teardrop-ticket-in-progress', 0.0001),
+    ];
+    const [west, south] = tickets[0].position;
+    const [cluster] = clusterPoints(tickets, 16).clusters;
+    expect(cluster.bounds).toEqual([west, south, west + 0.0001, south]);
+    expect(['a', 'b']).toContain(cluster.firstId);
+  });
   it('glows as its most urgent waiting ticket: critical over high, and not for medium, low or one in progress', () => {
     const t = (
       id: string,

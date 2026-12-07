@@ -67,28 +67,45 @@ export function clusterPoints(
   items: SceneItem[],
   zoom: number,
   appearance: 'gradient' | 'solid' = 'gradient',
+  guestView = false,
 ) {
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
   for (const kind of ['ticket', 'station'] as const) {
     const members = items.filter((i) => clusterKind(i) === kind);
     const index = new Supercluster<
-      { id: string; glow?: GlowLevel },
-      { glow?: GlowLevel }
+      { id: string; at: LngLat; glow?: GlowLevel },
+      {
+        glow?: GlowLevel;
+        bounds: [number, number, number, number];
+        firstId: string;
+      }
     >({
       radius: 80,
       extent: 512,
       // Past the deepest zoom a map shows, so that points on one spot are never split apart.
       maxZoom: 24,
       minPoints: 2,
-      map: (p) => ({ glow: p.glow }),
-      reduce: (total, p) => void (total.glow = worse(total.glow, p.glow)),
+      map: (p) => ({
+        glow: p.glow,
+        bounds: [...p.at, ...p.at],
+        firstId: p.id,
+      }),
+      reduce: (total, p) => {
+        total.glow = worse(total.glow, p.glow);
+        total.bounds = [
+          Math.min(total.bounds[0], p.bounds[0]),
+          Math.min(total.bounds[1], p.bounds[1]),
+          Math.max(total.bounds[2], p.bounds[2]),
+          Math.max(total.bounds[3], p.bounds[3]),
+        ];
+      },
     });
     index.load(
       members.map((i) => ({
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: i.position },
-        properties: { id: i.id, glow: glowLevel(i) },
+        properties: { id: i.id, at: i.position, glow: glowLevel(i) },
       })),
     );
     const byId = new Map(members.map((i) => [i.id, i]));
@@ -100,9 +117,13 @@ export function clusterPoints(
       const p = feature.properties;
       if ('cluster' in p) {
         const count = p.point_count;
-        const titles = index
-          .getLeaves(p.cluster_id, TIP_MAX_TITLES)
-          .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
+        // A guest's ticket tip says only how many.
+        const titles =
+          guestView && kind === 'ticket'
+            ? []
+            : index
+                .getLeaves(p.cluster_id, TIP_MAX_TITLES)
+                .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
         clusters.push({
           position: feature.geometry.coordinates as LngLat,
           count,
@@ -110,6 +131,8 @@ export function clusterPoints(
           solid: appearance === 'solid',
           glow: p.glow,
           tip: clusterTip(count, titles, kind),
+          bounds: p.bounds,
+          firstId: p.firstId,
         });
       } else {
         const item = byId.get(p.id);
@@ -121,8 +144,10 @@ export function clusterPoints(
 }
 
 /** What hovering or tapping an item says, in one line: its name, and its status, station type or count. */
-export function tipFor(i: SceneItem): Tip {
+export function tipFor(i: SceneItem, guestView = false): Tip {
   const title = i.label ?? '';
+  // A guest's ticket says only how many there are.
+  if (guestView && isTicket(i)) return { head: '1 張' };
   if (
     i.component === 'teardrop-ticket-urgent' ||
     i.component === 'teardrop-ticket-in-progress'
@@ -161,6 +186,7 @@ export function itemsToOverlayData(
     items.filter((i) => !apart(i)),
     zoom,
     options.clusterAppearance,
+    options.guestView,
   );
   // In the guest view a ticket alone in its cell is a cluster of one, so it draws as the round bubble with no point.
   const alone = options.guestView ? grouped.single.filter(isTicket) : [];
@@ -174,7 +200,9 @@ export function itemsToOverlayData(
         kind: 'ticket',
         solid: options.clusterAppearance === 'solid',
         glow: glowLevel(i),
-        tip: clusterTip(1, [i.label ?? ''], 'ticket'),
+        tip: clusterTip(1, [], 'ticket'),
+        bounds: [...i.position, ...i.position],
+        firstId: i.id,
       }),
     ),
   ];
@@ -196,7 +224,7 @@ export function itemsToOverlayData(
       (i): TeardropItem => ({
         id: i.id,
         position: i.position,
-        tip: tipFor(i),
+        tip: tipFor(i, options.guestView),
         kind: i.component.slice(9) as TeardropItem['kind'],
         stationType: i.stationType,
         taskType: i.taskType,

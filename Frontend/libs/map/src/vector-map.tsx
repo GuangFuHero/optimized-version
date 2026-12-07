@@ -12,6 +12,7 @@ import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { credits, onPhone } from './attribution.ts';
+import type { ClusterItem } from './overlays/clusters.ts';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
 import {
   createOverlayLayers,
@@ -58,6 +59,8 @@ const EXAGGERATION = 1;
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
+// How far from the edges the members of a tapped cluster are fitted, in pixels.
+const CLUSTER_FIT_PADDING = 50;
 /** The waits before asking for the satellite credit again when a request fails; the last one repeats until it answers. */
 const CREDIT_RETRY_MS = [1000, 2000, 4000, 30000];
 
@@ -203,6 +206,15 @@ export function VectorMap({
     );
   }, [askedLongitude, askedLatitude, askedZoom]);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const moveTo = (next: View) => {
+    setViewState(next);
+    onViewChange?.({
+      longitude: next.longitude,
+      latitude: next.latitude,
+      zoom: next.zoom,
+      bounds: new WebMercatorViewport({ ...next, ...size }).getBounds(),
+    });
+  };
   // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
   const [groundHeight, setGroundHeight] = useState(0);
   const { latitude, longitude, zoom } = viewState;
@@ -343,13 +355,7 @@ export function VectorMap({
           // The camera height comes from the ground under the centre, not from the controller.
           const flat = { ...(next as View & { position?: number[] }) };
           delete flat.position;
-          setViewState(flat);
-          onViewChange?.({
-            longitude: flat.longitude,
-            latitude: flat.latitude,
-            zoom: flat.zoom,
-            bounds: new WebMercatorViewport({ ...flat, ...size }).getBounds(),
-          });
+          moveTo(flat);
         }}
         onResize={setSize}
         layers={layers}
@@ -357,6 +363,37 @@ export function VectorMap({
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);
+          const cluster =
+            info.object && 'bounds' in info.object
+              ? (info.object as ClusterItem)
+              : null;
+          if (cluster?.bounds) {
+            const [west, south, east, north] = cluster.bounds;
+            // A guest's stack sits on one point, so it opens instead of zooming.
+            if (
+              guestView &&
+              cluster.kind === 'ticket' &&
+              west === east &&
+              south === north
+            ) {
+              onSelect?.(cluster.firstId ?? null);
+              return;
+            }
+            const fit = new WebMercatorViewport(size).fitBounds(
+              [
+                [west, south],
+                [east, north],
+              ],
+              { padding: CLUSTER_FIT_PADDING, maxZoom },
+            );
+            moveTo({
+              ...viewState,
+              longitude: fit.longitude,
+              latitude: fit.latitude,
+              zoom: fit.zoom,
+            });
+            return;
+          }
           // An area is no target: a click inside one is a click on the map.
           const hit =
             info.object && !('polygon' in (info.object as object))
