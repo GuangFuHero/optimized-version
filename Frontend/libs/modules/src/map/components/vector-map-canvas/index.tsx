@@ -142,7 +142,7 @@ export function VectorMapCanvas({
 
   const latest = useRef<{ view: VectorView; bbox: number[] } | null>(null);
   const timer = useRef<number>(undefined);
-  const write = useEventCallback(() => {
+  const write = useEventCallback((report = true) => {
     if (!latest.current) return;
     const { view: v, bbox } = latest.current;
     const next = {
@@ -153,7 +153,7 @@ export function VectorMapCanvas({
       ...next,
       bbox: bbox as [number, number, number, number],
     });
-    onViewChange?.(next);
+    if (report) onViewChange?.(next);
   });
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -218,13 +218,16 @@ export function VectorMapCanvas({
         onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
         onViewChange={({ bounds, ...next }) => {
           setView(next);
-          // The opening view is written at once, as the Leaflet canvas does; later moves wait.
+          // The opening view goes to the controller at once, as the Leaflet canvas does, and is not reported to the page; later moves wait.
           const opening = !latest.current;
           latest.current = { view: next, bbox: bounds };
           window.clearTimeout(timer.current);
-          if (opening) write();
+          if (opening) write(false);
           else
-            timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
+            timer.current = window.setTimeout(
+              () => write(),
+              VIEWPORT_SYNC_DEBOUNCE_MS,
+            );
         }}
         clusterAppearance={clusterAppearance === 'solid' ? 'solid' : 'gradient'}
         guestView={locationCells.length > 0}
@@ -240,7 +243,8 @@ export function VectorMapCanvas({
             position: 'absolute',
             top: zoomControlTop ?? CONTROL_MARGIN,
             right: zoomControlTop === undefined ? CONTROL_MARGIN : 16,
-            display: { mobile: 'none', tablet: 'block' },
+            display: { mobile: 'none', tablet: 'flex' },
+            flexDirection: 'column',
             bgcolor: color.bg.neutral.default,
             ...zoomPillStyle,
           }}

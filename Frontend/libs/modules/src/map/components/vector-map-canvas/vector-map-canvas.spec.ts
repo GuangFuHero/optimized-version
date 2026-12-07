@@ -359,7 +359,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(sameInAddress(a, { ...a, zoom: 14.02 })).toBe(false);
   });
 
-  it('writes the opening view to the controller and the page at once, and later moves after 250 ms, with the zoom in Leaflet steps', async () => {
+  it('writes the opening view to the controller at once and not to the page, and later moves to both after 250 ms, with the zoom in Leaflet steps', async () => {
     vi.useFakeTimers();
     const c = controller();
     const onViewChange = vi.fn();
@@ -371,7 +371,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       zoom: 14,
       bbox: [120.5, 22.7, 122.5, 24.7],
     });
-    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange).not.toHaveBeenCalled();
     await report(121.6, 23.7, 13);
     await report(121.6, 23.8, 13);
     await act(async () => vi.advanceTimersByTimeAsync(249));
@@ -383,8 +383,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       zoom: 14,
       bbox: [120.6, 22.8, 122.6, 24.8],
     });
-    expect(onViewChange).toHaveBeenCalledTimes(2);
-    expect(onViewChange).toHaveBeenLastCalledWith({
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith({
       center: [23.8, 121.6],
       zoom: 14,
     });
