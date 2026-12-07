@@ -487,6 +487,14 @@ async def _satellite_response(name: str, config, url: str, headers: dict[str, st
         return None
 
 
+async def _satellite_version(redis, name: str, config) -> str | None:
+    """NLSC's layer name, or the tile date GIBS serves (its lookup counts against the upstream limit)."""
+    if name == "nlsc":
+        return "PHOTO2"
+    async with _LIMITERS[name]:
+        return await resolve_tile_date(redis, name, config.dates_url)
+
+
 async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:
     """(bytes, content type) of a satellite tile from the configured source; empty is (b"", None).
 
@@ -497,7 +505,7 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     _check_tile_range(z, x, y, config.max_zoom)
     if not await _in_map_bounds(z, x, y):
         return b"", None
-    version = "PHOTO2" if name == "nlsc" else await resolve_tile_date(redis, name, config.dates_url)
+    version = await _satellite_version(redis, name, config)
     if version is None:
         return b"", None
     key = f"tile:{name}:{version}:{z}/{x}/{y}"
