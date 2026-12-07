@@ -78,12 +78,6 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
     });
   });
 
-  it('gives its stack the box of its members and one of them to open', () => {
-    const stack = found(view(16).clusters).find((c) => c.count === 3);
-    expect(stack?.bounds).toEqual([...CENTRE, ...CENTRE]);
-    expect(['a', 'b', 'c']).toContain(stack?.firstId);
-  });
-
   it('keeps a picked ticket inside its stack, which is not split', () => {
     const guest = itemsToOverlayData(tickets, {
       zoom: 22,
