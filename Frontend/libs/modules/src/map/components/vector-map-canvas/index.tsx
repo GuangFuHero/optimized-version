@@ -250,6 +250,7 @@ export function VectorMapCanvas({
             variant="ghost"
             aria-label="放大"
             title="放大"
+            disabled={view.zoom >= toVectorZoom(MAP_VIEW_MAX_ZOOM)}
             onClick={() => zoomBy(ZOOM_STEP)}
           >
             <Icons.plus />
@@ -259,6 +260,7 @@ export function VectorMapCanvas({
             variant="ghost"
             aria-label="縮小"
             title="縮小"
+            disabled={view.zoom <= toVectorZoom(MAP_VIEW_MIN_ZOOM)}
             onClick={() => zoomBy(-ZOOM_STEP)}
           >
             <Icons.minus />
