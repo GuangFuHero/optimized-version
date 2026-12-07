@@ -64,7 +64,7 @@
 
 ### Functional Requirements — 衛星
 
-- **FR-020**: 衛星來源由後端設定選擇，只有國土測繪中心（預設）與 NASA GIBS 兩種；前端只要 `/tile/satellite/{z}/{x}/{y}` 與 `/attribution/satellite`，不必知道是哪一個；`/attribution/satellite` 也告知來源的最深層級。
+- **FR-020**: 衛星來源由後端設定選擇，只有國土測繪中心（預設）與 NASA GIBS 兩種；前端只要 `/tile/satellite/{z}/{x}/{y}` 與 `/attribution/satellite`，不必知道是哪一個；`/attribution/satellite` 也告知來源的最深層級；這個回應 proxy 不快取，換來源後重啟後端就生效。
 - **FR-021**: 衛星與其他新圖磚只提供地圖範圍內的（一個矩形，存在 `project_settings`；沒設用部署設定 `MAP_BOUNDS`，預設涵蓋臺灣、澎湖、金門、馬祖）；範圍外的請求回空。
 - **FR-022**: 移除 EOX：授權只准非商業用途，而 EOX 把政府機關的使用算成商業用途（見 plan.md）。舊地圖還在用它，所以在清理階段才和舊的圖磚路徑一起移除。中研院、CARTO 已經移除。NASA GIBS 最深 z12。
 - **FR-023**: 衛星的快取沿用現在的規則：國土測繪中心 7 天、NASA GIBS 1 天。
