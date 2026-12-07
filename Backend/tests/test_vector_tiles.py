@@ -253,7 +253,8 @@ def path(source: str, z: int, x: int, y: int) -> str:
 
 async def age_version_check(redis, source: str, days: float) -> None:
     """Make the stored version of `source` look as if it was last checked `days` ago."""
-    await redis.hset(f"version:{source}", "checked", str(int(time.time() - days * 86400)))
+    long_ago = str(int(time.time() - days * 86400))
+    await redis.hset(f"version:{source}", mapping={"checked": long_ago, "tried": long_ago})
 
 
 @pytest.mark.asyncio
@@ -425,8 +426,8 @@ async def test_new_version_becomes_current_and_the_old_one_previous(tile_env, so
 
 
 @pytest.mark.asyncio
-async def test_discovery_failure_keeps_the_old_version_and_retries_next_request(tile_env):
-    """Discovery failure keeps the old version and retries next request."""
+async def test_a_failed_version_check_keeps_the_old_version_and_is_repeated_after_an_hour(tile_env):
+    """A failed version check keeps the old version and is repeated only after an hour."""
     ac, upstream, redis = tile_env
     upstream.publish("basemap", "20261129", {(2, 1, 1): MVT})
     await ac.get(path("basemap", 2, 1, 1))
@@ -438,7 +439,12 @@ async def test_discovery_failure_keeps_the_old_version_and_retries_next_request(
     assert response.status_code == 200
     assert await redis.hget("version:basemap", "current") == b"20261129"
     assert await redis.hget("version:basemap", "checked") == stale
+    assert int(await redis.hget("version:basemap", "tried")) > time.time() - 60
 
+    await ac.get(path("basemap", 2, 1, 1))
+    assert len(upstream.discoveries()) == 2
+
+    await redis.hset("version:basemap", "tried", str(int(time.time()) - 3601))
     await ac.get(path("basemap", 2, 1, 1))
     assert len(upstream.discoveries()) == 3
 
