@@ -99,7 +99,7 @@ export interface VectorMapProps {
   onSelect?(id: string | null): void;
   /** Called with the position of a click that hits no ticket, station, building or cluster; a click inside an area counts. */
   onMapClick?(position: [number, number]): void;
-  /** Called with the view when the map first has a size, and with the new view whenever it moves; `bounds` is [west, south, east, north]. */
+  /** Called with the view when the map first has a size, and with the new view whenever it moves, the page's asked move included; `bounds` is [west, south, east, north]. */
   onViewChange?(view: {
     longitude: number;
     latitude: number;
@@ -207,6 +207,14 @@ export function VectorMap({
     latitude: askedLatitude,
     zoom: askedZoom,
   } = initialViewState;
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const report = (view: View, at = size) =>
+    onViewChange?.({
+      longitude: view.longitude,
+      latitude: view.latitude,
+      zoom: view.zoom,
+      bounds: new WebMercatorViewport({ ...view, ...at }).getBounds(),
+    });
   // Any move of the view lets the picked point go, as it does when the page asks for it.
   const release = () => {
     if (draftPoint) onDraftPointChange?.(null);
@@ -218,24 +226,18 @@ export function VectorMap({
       viewState.zoom === askedZoom
     )
       return;
-    setViewState((view) => ({
-      ...view,
+    const next = {
+      ...viewState,
       longitude: askedLongitude,
       latitude: askedLatitude,
       zoom: askedZoom,
-    }));
+    };
+    setViewState(next);
     release();
+    report(next);
   });
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => jump(), [askedLongitude, askedLatitude, askedZoom]);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const report = (view: View, at = size) =>
-    onViewChange?.({
-      longitude: view.longitude,
-      latitude: view.latitude,
-      zoom: view.zoom,
-      bounds: new WebMercatorViewport({ ...view, ...at }).getBounds(),
-    });
   const moveTo = (next: View) => {
     release();
     setViewState(next);
