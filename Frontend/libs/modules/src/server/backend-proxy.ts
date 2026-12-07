@@ -128,7 +128,7 @@ async function forwardRequest(
     }
     responseHeaders.set(
       'cache-control',
-      publicMap && upstream.ok
+      publicMap && upstream.status === 200
         ? `public, max-age=${MAP_STALE_SECONDS}, s-maxage=${MAP_CACHE_SECONDS}, stale-while-revalidate=${MAP_STALE_SECONDS}`
         : 'no-store',
     );
