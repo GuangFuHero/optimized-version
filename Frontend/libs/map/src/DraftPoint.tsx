@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { WebMercatorViewport } from '@deck.gl/core';
 import { designTokens } from '@rescue-frontend/ui';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const { color } = designTokens;
 // The crosshair is 26px to see and 44px to grab with a gloved thumb; white under the stroke, to read on any basemap.
@@ -27,6 +27,9 @@ export function DraftPoint({
 }) {
   // Where the crosshair is on the screen while it is dragged.
   const [dragged, setDragged] = useState<number[] | null>(null);
+  // Takes the window listeners of a drag in progress off, if the point goes away mid-drag.
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
   const [x, y] = dragged ?? viewport.project(point);
   const draw = (stroke: string, width: number) => (
     <>
@@ -58,15 +61,26 @@ export function DraftPoint({
       y0 + e.clientY - down.clientY,
     ];
     const move = (e: PointerEvent) => setDragged(at(e));
-    const up = (e: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      stopDrag.current = null;
+    };
+    const up = (e: PointerEvent) => {
+      stop();
       setDragged(null);
       if (e.clientX !== down.clientX || e.clientY !== down.clientY)
         onChange?.(viewport.unproject(at(e)) as [number, number]);
     };
+    const cancel = () => {
+      stop();
+      setDragged(null);
+    };
+    stopDrag.current = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   };
   return (
     <div

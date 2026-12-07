@@ -342,6 +342,17 @@ describe('VectorMap draft point', () => {
     const [point] = onDraftPointChange.mock.calls[0];
     expect(point[0]).toBeGreaterThan(at[0]);
     expect(point[1]).toBeCloseTo(at[1], 3);
+    // A cancelled drag drops nothing and stops following the pointer; so does a point removed mid-drag.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    await fire('pointercancel', window, 450, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointermove', window, 600, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointerdown', grip, 400, 300);
+    await show({ draftPoint: null });
+    await fire('pointerup', window, 500, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
   });
   it('lets the point go when the user moves the map, or the page asks for another view', async () => {
     const onDraftPointChange = vi.fn();
@@ -412,9 +423,9 @@ describe('VectorMap area popup', () => {
     expect(onMapClick).toHaveBeenCalledTimes(1);
     await click(datum('overlay-area-labels'), 'overlay-area-labels');
     expect(
-      Array.from(popup()?.children ?? [])
-        .slice(0, 3)
-        .map((c) => c.textContent),
+      Array.from(popup()?.firstElementChild?.children ?? []).map(
+        (c) => c.textContent,
+      ),
     ).toEqual(['甲區', '一隊、二隊', '<b>備註</b>']);
     expect(popup()?.querySelector('b')).toBeNull();
     expect(onMapClick).toHaveBeenCalledTimes(1);
