@@ -9,9 +9,9 @@ export const CONTROL_MARGIN = 10;
 /** The scale line: a pill-cornered tab in the data type's tone, with a thick top edge. */
 export const scaleLineStyle = (ticketTone: boolean) => ({
   padding: '2px 8px',
-  // Leaflet's own chrome stays off the display scale — `site.css` pins the scale line,
-  // attribution and tooltip to raw px. It is map furniture, not content to be read at arm's
-  // length, and it has to fit Leaflet's fixed control geometry.
+  // Map furniture stays off the display scale, in raw px: `site.css` pins Leaflet's scale line,
+  // attribution and tooltip the same way, and this style is shared with the vector canvas. It is
+  // not content to be read at arm's length.
   fontSize: designTokens.typography.fontSize[11],
   fontWeight: 700,
   color: color.fg.neutral.default,
