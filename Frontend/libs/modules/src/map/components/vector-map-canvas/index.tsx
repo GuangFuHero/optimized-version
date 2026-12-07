@@ -3,7 +3,8 @@
 
 import { Box } from '@mui/material';
 import { VectorMap } from '@rescue-frontend/map';
-import { Button, designTokens } from '@rescue-frontend/ui';
+import { Button, Callout, designTokens } from '@rescue-frontend/ui';
+import Link from 'next/link';
 import {
   useEffect,
   useEffectEvent,
@@ -15,6 +16,7 @@ import {
 import { useStore } from 'zustand';
 import { useEventCallback } from 'usehooks-ts';
 
+import { createSiteHref } from '../../../route/serialize';
 import {
   MAP_VIEW_MAX_ZOOM,
   MAP_VIEW_MIN_ZOOM,
@@ -51,6 +53,11 @@ const { color, iconSize } = designTokens;
 const CREDITS_HREF = '/credits';
 /** The folder of the site's public files that holds the tile-reading workers. */
 const WORKER_BASE_URL = '/map-workers';
+// The words of the notice for a browser without WebGL 2, until they are settled.
+const NO_WEBGL2_WORDING = {
+  message: '這個瀏覽器無法顯示地圖（需要 WebGL 2）。',
+  listLink: '改看列表',
+};
 /** The same wait as the Leaflet canvas before a view is written to the controller. */
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
@@ -79,6 +86,9 @@ interface VectorMapCanvasProps {
 }
 
 /** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
+const supportsWebGL2 = () =>
+  Boolean(document.createElement('canvas').getContext('webgl2'));
+
 export function VectorMapCanvas({
   controller,
   onMarkerClick,
@@ -96,6 +106,7 @@ export function VectorMapCanvas({
   clusterAppearance,
   threeD = false,
 }: VectorMapCanvasProps) {
+  const [webgl2] = useState(supportsWebGL2);
   const items = useMemo(
     () =>
       toSceneItems({
@@ -170,6 +181,26 @@ export function VectorMapCanvas({
     fromVectorZoom(view.zoom),
     SCALE_MAX_WIDTH,
   );
+
+  if (!webgl2) {
+    return (
+      <Box sx={{ display: 'grid', placeItems: 'center', height: '100%', p: 2 }}>
+        <Callout tone="warning">
+          {NO_WEBGL2_WORDING.message}
+          <Box
+            component={Link}
+            href={createSiteHref('list', {
+              dataType: controller.dataType,
+              subDataTypes: controller.subDataTypes,
+            })}
+            sx={{ color: color.brand.secondary.subtle }}
+          >
+            {NO_WEBGL2_WORDING.listLink}
+          </Box>
+        </Callout>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>

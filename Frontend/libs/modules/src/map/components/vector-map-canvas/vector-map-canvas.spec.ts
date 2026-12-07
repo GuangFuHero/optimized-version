@@ -3,7 +3,7 @@
 import type { SceneItem, VectorMapProps } from '@rescue-frontend/map';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   RescueMapControllerValue,
@@ -30,6 +30,11 @@ vi.mock('@rescue-frontend/map', () => ({
 
 let root: Root | undefined;
 let container: HTMLElement | undefined;
+// jsdom has no WebGL, so the canvas is given a context unless a test takes it away.
+const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+beforeEach(() => {
+  getContext.mockReturnValue({} as RenderingContext);
+});
 afterEach(() => {
   act(() => root?.unmount());
   container?.remove();
@@ -393,5 +398,18 @@ describe('the zoom buttons and the scale line', () => {
   it('writes the scale line of the view in the corner when asked for', async () => {
     await show({ showScale: true });
     expect(container?.textContent).toMatch(/\d+ (m|km)$/);
+  });
+
+  it('shows a notice that links to the list, in place of the map, without WebGL 2', async () => {
+    getContext.mockReturnValue(null);
+    vectorMap.props = undefined;
+    await show({
+      controller: controller({ dataType: 'ticket', subDataTypes: ['pending'] }),
+    });
+    expect(vectorMap.props).toBeUndefined();
+    expect(container?.textContent).toContain('需要 WebGL 2');
+    expect(container?.querySelector('a')?.getAttribute('href')).toBe(
+      '/list/ticket/pending',
+    );
   });
 });
