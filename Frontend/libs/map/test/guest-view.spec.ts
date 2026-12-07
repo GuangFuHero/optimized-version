@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { found } from './found.ts';
 import { itemsToOverlayData, type SceneItem } from '../src/overlays/scene.ts';
-import { TIP_MAX_TITLES } from '../src/overlays/tooltip.ts';
 
 // Where the backend puts a guest's tickets: the centre of their cell, so tickets of one cell share a point.
 const CENTRE: [number, number] = [121.41033872574867, 23.646991666980337];
@@ -54,24 +53,30 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
     }
   });
 
-  it('glows the stack as its most urgent waiting ticket does, and lists the titles in its tooltip', () => {
+  it('glows the stack as its most urgent waiting ticket does, and says only how many in its tooltip', () => {
     const stack = found(view(16).clusters).find((c) => c.count === 3);
     expect(stack?.glow).toBe('high');
-    expect(stack?.tip).toEqual({
-      head: '3 張',
-      titles: ['甲', '乙', '丙'],
-      more: false,
-    });
+    expect(stack?.tip).toEqual({ head: '3 張' });
   });
 
-  it('lists the first titles of a bigger stack and counts the rest', () => {
+  it('says only how many for a bigger stack and for a lone ticket, and still names a station', () => {
     const many = Array.from({ length: 12 }, (_, i) =>
       ticket(`t${i}`, 'teardrop-ticket-in-progress', CENTRE, `單${i}`),
     );
-    const stack = found(view(22, many).clusters)[0];
-    expect(stack.count).toBe(12);
-    expect(stack.tip?.titles).toHaveLength(TIP_MAX_TITLES);
-    expect(stack.tip?.more).toBe(true);
+    expect(found(view(22, many).clusters)[0].tip).toEqual({ head: '12 張' });
+    const { teardrops: pins } = view(20, [items[3], items[4]]);
+    expect(found(pins).find((p) => p.id === 'far')?.tip).toEqual({
+      head: '1 張',
+    });
+    expect(found(pins).find((p) => p.id === 's')?.tip).toEqual({
+      head: '站 · 加水',
+    });
+  });
+
+  it('gives its stack the box of its members and one of them to open', () => {
+    const stack = found(view(16).clusters).find((c) => c.count === 3);
+    expect(stack?.bounds).toEqual([...CENTRE, ...CENTRE]);
+    expect(['a', 'b', 'c']).toContain(stack?.firstId);
   });
 
   it('keeps a picked ticket inside its stack, which is not split', () => {
