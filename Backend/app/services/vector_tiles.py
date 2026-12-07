@@ -498,10 +498,9 @@ NLSC_BLANK_PHOTOS = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe
 
 
 def _is_blank_photo(response: httpx.Response) -> bool:
-    """Whether NLSC's 200 answer is no picture: an empty body, a non-image type or a blank photo."""
+    """Whether NLSC's 200 answer is no picture: an empty body or one of its blank photos."""
     return (
         not response.content
-        or not response.headers.get("content-type", "").startswith("image/")
         or hashlib.md5(response.content, usedforsecurity=False).hexdigest() in NLSC_BLANK_PHOTOS
     )
 
