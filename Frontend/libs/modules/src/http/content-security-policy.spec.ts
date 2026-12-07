@@ -36,6 +36,7 @@ describe('contentSecurityPolicy', () => {
     ]);
     expect(production.get('connect-src')).toEqual([
       "'self'",
+      'data:',
       'https://cloudflareinsights.com',
     ]);
   });
