@@ -1164,15 +1164,22 @@ async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, f
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-async def test_satellite_miss_with_upstream_failure_is_empty_and_retried(satellite):
+@pytest.mark.parametrize("failure", ["server error", "error page"])
+async def test_satellite_miss_with_upstream_failure_is_empty_and_retried(satellite, failure):
     """Satellite miss with upstream failure is empty and retried."""
     ac, upstream, redis, _ = satellite
-    upstream.satellite_status = 503
+    if failure == "error page":
+        upstream.satellite_body = b"<html>error</html>"
+        upstream.satellite_content_type = "text/html"
+    else:
+        upstream.satellite_status = 503
 
     assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
     assert await redis.keys("tile:*:*:10/*") == []
 
     upstream.satellite_status = 200
+    upstream.satellite_body = b"JPEG-1"
+    upstream.satellite_content_type = "image/jpeg"
     assert (await ac.get(satellite_path(*HUALIEN))).status_code == 200
 
 
@@ -1556,7 +1563,7 @@ async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
 @pytest.mark.parametrize(
     ("body", "content_type"),
     [(b"blank", "image/jpeg"), (b"", "image/gif")],
-    ids=["blank photo", "empty gif"],
+    ids=["blank photo", "empty body"],
 )
 async def test_nlsc_answers_that_are_no_picture_are_empty_tiles_that_are_remembered(
     tile_env, monkeypatch, body, content_type
