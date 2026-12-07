@@ -46,6 +46,8 @@ export interface SceneItem {
   /** A finished ticket, an inactive station or a space whose tickets are all done: drawn dimmed. */
   dimmed?: boolean;
   polygon?: LngLat[];
+  /** An area's lines (title, teams, note) that its label opens when clicked; none opens nothing. */
+  popup?: string[];
 }
 
 /** The more urgent of two glows: critical over high over none. */
@@ -222,6 +224,7 @@ export function itemsToOverlayData(
         (i): AreaItem => ({
           id: i.id,
           polygon: i.polygon ?? [],
+          popup: i.popup,
           kind:
             i.component === 'area-hazard'
               ? 'hazard'

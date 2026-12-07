@@ -12,11 +12,14 @@ import { VectorMap } from '@rescue-frontend/map';
   contours // on by default
   creditsHref="/credits"
   initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }} // the map jumps to new values
-  items={items} // SceneItem[]: tickets, stations, buildings and areas
+  items={items} // SceneItem[]: tickets, stations, buildings and areas; an area's `popup` lines open from its label
   selectedId={selectedId}
   onSelect={setSelectedId} // the clicked item's id, or null
   onMapClick={([longitude, latitude]) => {}} // a click that hits no item or cluster, inside an area too
   onViewChange={({ longitude, latitude, zoom, bounds }) => {}} // the user moved the map
+  draftPoint={[121.4099, 23.6446]} // a picked point, drawn as a crosshair that can be dragged; null or none draws nothing
+  onDraftPointChange={(point) => {}} // the new [longitude, latitude] after a drag, or null when the map moves
+  draftPointAction={<button>確定</button>} // floats above the crosshair
   minZoom={8}
   maxZoom={18}
   clusterAppearance="gradient" // or 'solid', the admin's flat disc
