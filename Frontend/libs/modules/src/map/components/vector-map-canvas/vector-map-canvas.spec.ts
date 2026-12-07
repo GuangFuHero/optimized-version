@@ -372,12 +372,28 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       bbox: [120.5, 22.7, 122.5, 24.7],
     });
     expect(onViewChange).not.toHaveBeenCalled();
+    // The same view with other bounds is a resize: the controller follows it, the page is not told.
+    await act(async () =>
+      vectorMap.props?.onViewChange?.({
+        longitude: 121.5,
+        latitude: 23.7,
+        zoom: 13,
+        bounds: [121, 23, 122, 24],
+      }),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(c.setViewportState).toHaveBeenLastCalledWith({
+      center: [23.7, 121.5],
+      zoom: 14,
+      bbox: [121, 23, 122, 24],
+    });
+    expect(onViewChange).not.toHaveBeenCalled();
     await report(121.6, 23.7, 13);
     await report(121.6, 23.8, 13);
     await act(async () => vi.advanceTimersByTimeAsync(249));
-    expect(c.setViewportState).toHaveBeenCalledTimes(1);
-    await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(c.setViewportState).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(c.setViewportState).toHaveBeenCalledTimes(3);
     expect(c.setViewportState).toHaveBeenLastCalledWith({
       center: [23.8, 121.6],
       zoom: 14,

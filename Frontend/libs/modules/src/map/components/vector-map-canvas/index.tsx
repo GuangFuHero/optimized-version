@@ -142,7 +142,8 @@ export function VectorMapCanvas({
 
   const latest = useRef<{ view: VectorView; bbox: number[] } | null>(null);
   const timer = useRef<number>(undefined);
-  const write = useEventCallback((report = true) => {
+  const written = useRef<RescueMapView | null>(null);
+  const write = useEventCallback(() => {
     if (!latest.current) return;
     const { view: v, bbox } = latest.current;
     const next = {
@@ -153,7 +154,16 @@ export function VectorMapCanvas({
       ...next,
       bbox: bbox as [number, number, number, number],
     });
-    if (report) onViewChange?.(next);
+    // The page is told only of a move: the opening is not one, and a change of size alone is not either.
+    const last = written.current;
+    written.current = next;
+    if (
+      last &&
+      (last.center[0] !== next.center[0] ||
+        last.center[1] !== next.center[1] ||
+        last.zoom !== next.zoom)
+    )
+      onViewChange?.(next);
   });
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -218,16 +228,13 @@ export function VectorMapCanvas({
         onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
         onViewChange={({ bounds, ...next }) => {
           setView(next);
-          // The opening view goes to the controller at once, as the Leaflet canvas does, and is not reported to the page; later moves wait.
+          // The opening view goes to the controller at once, as the Leaflet canvas does; later ones wait.
           const opening = !latest.current;
           latest.current = { view: next, bbox: bounds };
           window.clearTimeout(timer.current);
-          if (opening) write(false);
+          if (opening) write();
           else
-            timer.current = window.setTimeout(
-              () => write(),
-              VIEWPORT_SYNC_DEBOUNCE_MS,
-            );
+            timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
         }}
         clusterAppearance={clusterAppearance === 'solid' ? 'solid' : 'gradient'}
         guestView={locationCells.length > 0}
