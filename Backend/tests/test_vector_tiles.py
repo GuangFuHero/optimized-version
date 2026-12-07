@@ -1141,16 +1141,16 @@ async def test_expired_satellite_tile_with_new_content_is_stored_again(satellite
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-@pytest.mark.parametrize("failure", ["unreachable", "server error", "not a raster image"])
+@pytest.mark.parametrize("failure", ["unreachable", "server error", "error page"])
 async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, failure):
-    """Expired satellite tile is served when upstream fails or answers with a non-raster type."""
+    """Expired satellite tile is served when upstream fails or answers with an error page."""
     ac, upstream, redis, version = satellite
     key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
     await ac.get(satellite_path(*HUALIEN))
     await redis.hset(key, "expires", "1")
-    if failure == "not a raster image":
-        upstream.satellite_body = b"<svg/>"
-        upstream.satellite_content_type = "image/svg+xml"
+    if failure == "error page":
+        upstream.satellite_body = b"<html>error</html>"
+        upstream.satellite_content_type = "text/html"
     else:
         upstream.satellite_fails = failure == "unreachable"
         upstream.satellite_status = 503
@@ -1555,8 +1555,8 @@ async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("body", "content_type"),
-    [(b"blank", "image/jpeg"), (b"", "image/gif"), (b"<html>no</html>", "text/html")],
-    ids=["blank photo", "empty gif", "not an image"],
+    [(b"blank", "image/jpeg"), (b"", "image/gif")],
+    ids=["blank photo", "empty gif"],
 )
 async def test_nlsc_answers_that_are_no_picture_are_empty_tiles_that_are_remembered(
     tile_env, monkeypatch, body, content_type
