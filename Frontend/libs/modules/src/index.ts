@@ -71,12 +71,7 @@ export { BuildingDrawer } from './building';
 export { CreditsPage } from './credits/credits-page';
 export { CREDITS_WORDING } from './credits/credits-wording';
 
-export {
-  Map,
-  preloadRescueMapCanvas,
-  preloadVectorMapCanvas,
-  readRescueMapMarkers,
-} from './map';
+export { Map, preloadVectorMapCanvas, readRescueMapMarkers } from './map';
 export { hasRescueMapDetailItem, isLocationCellId } from './map/location-cells';
 export {
   AREA_KIND_LABELS,
