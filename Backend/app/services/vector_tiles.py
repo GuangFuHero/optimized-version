@@ -351,18 +351,15 @@ async def _cached(redis, name: str, version: str, z: int, x: int, y: int) -> byt
 async def _store(
     redis, name: str, version: str, z: int, x: int, y: int, data: bytes, extra: dict[str, str] | None = None
 ) -> None:
-    if time.monotonic() < _tile_redis_skip["until"]:
-        return
     sha = hashlib.sha256(data).hexdigest().encode() if data else b""
-    try:
-        if data:
-            await redis.set(b"blob:" + sha, data, nx=True)
-        await redis.hset(
+    if data:
+        await _try(redis.set(b"blob:" + sha, data, nx=True))
+    await _try(
+        redis.hset(
             f"tile:{name}:{version}:{z}/{x}/{y}",
             mapping={"sha": sha, "fetched": str(int(time.time())), **(extra or {})},
         )
-    except Exception:
-        _tile_redis_skip["until"] = time.monotonic() + TILE_REDIS_SKIP_SECONDS  # the tile is served uncached
+    )
 
 
 async def _archive_tile(redis, name: str, version: str, z: int, x: int, y: int) -> bytes:
