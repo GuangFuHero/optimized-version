@@ -64,6 +64,10 @@ class UpstreamError(Exception):
     """The archive or its version could not be read."""
 
 
+class ArchiveGone(UpstreamError):
+    """The archive of a version was deleted or replaced."""
+
+
 class TileOutOfRange(Exception):
     """The requested tile does not exist in the archive's zoom range or grid; the message says why."""
 
@@ -212,16 +216,19 @@ async def _check_version(redis, name: str, source: Source, record: dict[str, str
     return record | updates
 
 
-async def _resolve_version(redis, name: str, source: Source) -> tuple[str | None, str | None]:
+async def _resolve_version(
+    redis, name: str, source: Source, refresh: bool = False
+) -> tuple[str | None, str | None]:
     """The source's current and previous versions, checking upstream first when the record is a week old.
 
-    A failed check is not repeated for an hour, unless there is no version at all.
+    `refresh` checks without waiting for the week. No check follows another within an hour, unless there
+    is no version at all.
     """
     raw = await _try(redis.hgetall(f"version:{name}"), {})
     record = {k.decode(): v.decode() for k, v in raw.items()}
     now = time.time()
     if not record.get("current") or (
-        now - int(record.get("checked", "0")) > VERSION_CHECK_SECONDS
+        (refresh or now - int(record.get("checked", "0")) > VERSION_CHECK_SECONDS)
         and now - int(record.get("tried", "0")) > VERSION_RETRY_SECONDS
     ):
         record = await _check_version(redis, name, source, record)
@@ -253,6 +260,8 @@ class _Archive:
                 _LIMITERS[self._name],
                 self._client.stream("GET", self._url, headers=headers) as response,
             ):
+                if response.status_code in (404, 412):
+                    raise ArchiveGone(f"upstream answered {response.status_code}")
                 if response.status_code != 206:
                     raise UpstreamError(f"upstream answered {response.status_code}")
                 if self._etag and response.headers.get("etag", self._etag) != self._etag:
@@ -369,9 +378,37 @@ async def _archive_tile(redis, name: str, version: str, z: int, x: int, y: int) 
     return data
 
 
+async def _under_newest_if_gone(redis, name: str, version: str, read: Callable):
+    """`await read(version)`; when its archive is gone, once more with the newest version if there is one."""
+    try:
+        return await read(version)
+    except ArchiveGone:
+        newest, _ = await _resolve_version(redis, name, SOURCES[name], refresh=True)
+        if newest in (None, version):
+            raise
+        return await read(newest)
+
+
 async def _previous_tile(redis, name: str, previous: str | None, z: int, x: int, y: int) -> bytes:
     """The previous version's copy of the tile, or b"" when there is none."""
     return (await _cached(redis, name, previous, z, x, y) or b"") if previous else b""
+
+
+async def _trace_contours(redis, version: str, z: int, x: int, y: int) -> bytes:
+    """Trace and store a contour tile from the DEM tiles of `version`."""
+    wanted = contour_tiles.dem_tiles(z, x, y)
+    results = await asyncio.gather(
+        *(_archive_tile(redis, "dem", version, contour_tiles.DEM_ZOOM, tx, ty) for tx, ty in wanted),
+        return_exceptions=True,
+    )
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+    data = await asyncio.to_thread(
+        contour_tiles.contour_tile, dict(zip(wanted, results, strict=True)), z, x, y
+    )
+    await _store(redis, "contours", version, z, x, y, data)
+    return data
 
 
 async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
@@ -385,21 +422,11 @@ async def _contour_tile(redis, z: int, x: int, y: int) -> bytes:
     if cached is not None:
         return cached
     try:
-        wanted = contour_tiles.dem_tiles(z, x, y)
-        results = await asyncio.gather(
-            *(_archive_tile(redis, "dem", version, contour_tiles.DEM_ZOOM, tx, ty) for tx, ty in wanted),
-            return_exceptions=True,
-        )
-        for result in results:
-            if isinstance(result, BaseException):
-                raise result
-        data = await asyncio.to_thread(
-            contour_tiles.contour_tile, dict(zip(wanted, results, strict=True)), z, x, y
+        return await _under_newest_if_gone(
+            redis, "dem", version, lambda current: _trace_contours(redis, current, z, x, y)
         )
     except (UpstreamError, OSError, Image.DecompressionBombError):  # the last two: a corrupt elevation tile
         return await _previous_tile(redis, "contours", previous, z, x, y)
-    await _store(redis, "contours", version, z, x, y, data)
-    return data
 
 
 async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
@@ -575,6 +602,8 @@ async def get_vector_tile(redis, name: str, z: int, x: int, y: int) -> bytes:
     if version is None:
         return b""
     try:
-        return await _archive_tile(redis, name, version, z, x, y)
+        return await _under_newest_if_gone(
+            redis, name, version, lambda current: _archive_tile(redis, name, current, z, x, y)
+        )
     except UpstreamError:
         return await _previous_tile(redis, name, previous, z, x, y)
