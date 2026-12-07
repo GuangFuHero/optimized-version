@@ -46,6 +46,7 @@ describe('the vector map basemaps', () => {
     expect(resolveBaseLayer('dark', true)).toBe('dark');
     expect(resolveBaseLayer('nlsc', false)).toBe('nlsc');
     expect(resolveBaseLayer('dark', false)).toBe('osm-direct');
+    expect(resolveBaseLayer('satellite', false)).toBe('nlsc');
   });
 });
 
