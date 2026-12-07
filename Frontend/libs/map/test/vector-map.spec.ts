@@ -170,6 +170,13 @@ describe('VectorMap view changes', () => {
     const onViewChange = vi.fn();
     await show({ onViewChange });
     expect(onViewChange).not.toHaveBeenCalled();
+    // deck.gl moves the view once while it starts, before it has a size.
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.4099, latitude: 23.6446, zoom: 14 },
+      }),
+    );
+    expect(onViewChange).not.toHaveBeenCalled();
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
     expect(onViewChange).toHaveBeenCalledTimes(1);
     expect(onViewChange.mock.calls[0][0]).toMatchObject({
@@ -179,13 +186,16 @@ describe('VectorMap view changes', () => {
     });
     expect(onViewChange.mock.calls[0][0].bounds[2]).toBeGreaterThan(121.4099);
     await act(async () => deck.props?.onResize({ width: 900, height: 600 }));
-    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange).toHaveBeenCalledTimes(2);
+    expect(onViewChange.mock.calls[1][0].bounds[2]).toBeGreaterThan(
+      onViewChange.mock.calls[0][0].bounds[2],
+    );
     await act(async () =>
       deck.props?.onViewStateChange({
         viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
       }),
     );
-    const [view] = onViewChange.mock.calls[1];
+    const [view] = onViewChange.mock.calls[2];
     expect(view).toMatchObject({ longitude: 121.5, latitude: 23.7, zoom: 15 });
     const [west, south, east, north] = view.bounds;
     expect(west).toBeLessThan(121.5);
@@ -210,6 +220,7 @@ describe('VectorMap view changes', () => {
       onViewChange,
       initialViewState: { longitude: 121.4, latitude: 23.6446, zoom: 14 },
     });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
     await act(async () =>
       deck.props?.onViewStateChange({
         viewState: { longitude: 121.9, latitude: 23.6446, zoom: 14, pitch: 0 },
