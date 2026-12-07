@@ -3,7 +3,7 @@
 
 import { Box } from '@mui/material';
 import { VectorMap } from '@rescue-frontend/map';
-import { Button, Callout, designTokens } from '@rescue-frontend/ui';
+import { Button, Callout, designTokens, Icons } from '@rescue-frontend/ui';
 import Link from 'next/link';
 import {
   useEffect,
@@ -47,7 +47,7 @@ import {
   type VectorView,
 } from './view';
 
-const { color, iconSize } = designTokens;
+const { color } = designTokens;
 
 /** Where the 「資料來源」 link goes. */
 const CREDITS_HREF = '/credits';
@@ -247,9 +247,8 @@ export function VectorMapCanvas({
             aria-label="放大"
             title="放大"
             onClick={() => zoomBy(ZOOM_STEP)}
-            sx={{ fontSize: iconSize.lg }}
           >
-            +
+            <Icons.plus />
           </Button>
           <Button
             iconOnly
@@ -257,9 +256,8 @@ export function VectorMapCanvas({
             aria-label="縮小"
             title="縮小"
             onClick={() => zoomBy(-ZOOM_STEP)}
-            sx={{ fontSize: iconSize.lg }}
           >
-            −
+            <Icons.minus />
           </Button>
         </Box>
       )}
