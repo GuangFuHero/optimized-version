@@ -240,21 +240,31 @@ describe('VectorMap credits', () => {
           ? new Response(null, { status: 404 })
           : failed++ < failures
             ? new Response(null, { status: 500 })
-            : Response.json({ attribution_text: '© 內政部國土測繪中心' }),
+            : Response.json({
+                attribution_text: '© 內政部國土測繪中心',
+                max_zoom: 12,
+              }),
       ),
     );
   };
   const flush = () => act(async () => undefined);
+  const photoMaxZoom = () =>
+    (
+      deck.props?.layers.find((layer) => layer.props.style)?.props
+        .style as StyleSpecification
+    ).sources.photo as { maxzoom?: number };
 
-  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail', async () => {
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail, and stops the photo at the zoom the answer gives', async () => {
     vi.useFakeTimers();
     stubCredit(3);
     await show({ basemap: 'satellite', creditsHref: '/sources' });
     await flush();
     for (const wait of [1000, 2000, 4000]) {
       expect(container?.textContent).not.toContain('國土測繪中心');
+      expect(photoMaxZoom().maxzoom).toBe(20);
       await act(async () => vi.advanceTimersByTimeAsync(wait));
     }
+    expect(photoMaxZoom().maxzoom).toBe(12);
     expect(container?.textContent).toBe(
       '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
     );

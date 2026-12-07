@@ -26,6 +26,23 @@ export function withoutSource(
   };
 }
 
+/** `style` with `source` asking for no tiles deeper than `maxzoom`; deck.gl stretches the deepest level beyond it. A style without that source, or no `maxzoom`, comes back as it is. */
+export function withMaxZoom(
+  style: StyleSpecification,
+  source: string,
+  maxzoom?: number,
+): StyleSpecification {
+  const drawn = style.sources[source];
+  if (!drawn || maxzoom === undefined) return style;
+  return {
+    ...style,
+    sources: {
+      ...style.sources,
+      [source]: { ...drawn, maxzoom } as typeof drawn,
+    },
+  };
+}
+
 /** `style` with every `line-dasharray` removed, so dashed lines draw solid; deck.gl redraws dashed draped lines every frame. */
 export function withoutDashes(style: StyleSpecification): StyleSpecification {
   return {
