@@ -52,7 +52,7 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       ]);
     }
   });
-  it('takes the kind of its members, and the flat disc in the admin appearance', () => {
+  it('takes the kind of its members, the box around them and one of them to open, and the flat disc in the admin appearance', () => {
     const tickets = [
       near('a', 'teardrop-ticket-urgent', 0),
       near('b', 'teardrop-ticket-in-progress', 0.0001),
@@ -62,12 +62,6 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       solid: false,
     });
     expect(clusterPoints(tickets, 16, 'solid').clusters[0].solid).toBe(true);
-  });
-  it('carries the box around its members and one of them', () => {
-    const tickets = [
-      near('a', 'teardrop-ticket-urgent', 0),
-      near('b', 'teardrop-ticket-in-progress', 0.0001),
-    ];
     const [west, south] = tickets[0].position;
     const [cluster] = clusterPoints(tickets, 16).clusters;
     expect(cluster.bounds).toEqual([west, south, west + 0.0001, south]);
