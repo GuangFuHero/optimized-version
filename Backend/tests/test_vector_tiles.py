@@ -1141,15 +1141,19 @@ async def test_expired_satellite_tile_with_new_content_is_stored_again(satellite
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-@pytest.mark.parametrize("failure", ["unreachable", "server error"])
+@pytest.mark.parametrize("failure", ["unreachable", "server error", "not a raster image"])
 async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, failure):
-    """Expired satellite tile is served when upstream fails."""
+    """Expired satellite tile is served when upstream fails or answers with a non-raster type."""
     ac, upstream, redis, version = satellite
     key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
     await ac.get(satellite_path(*HUALIEN))
     await redis.hset(key, "expires", "1")
-    upstream.satellite_fails = failure == "unreachable"
-    upstream.satellite_status = 503
+    if failure == "not a raster image":
+        upstream.satellite_body = b"<svg/>"
+        upstream.satellite_content_type = "image/svg+xml"
+    else:
+        upstream.satellite_fails = failure == "unreachable"
+        upstream.satellite_status = 503
 
     response = await ac.get(satellite_path(*HUALIEN))
 
