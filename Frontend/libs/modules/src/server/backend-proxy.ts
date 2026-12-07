@@ -151,7 +151,7 @@ export function createBackendRestHandler(audience: Realm) {
       const publicMap =
         request.method === 'GET' &&
         segments[0] === 'map' &&
-        ['tile', 'attribution'].includes(segments[1] ?? '');
+        segments[1] === 'tile';
       const url = new URL(
         `${getBackendApiBaseUrl()}/v1/${segments.map(encodeURIComponent).join('/')}`,
       );
