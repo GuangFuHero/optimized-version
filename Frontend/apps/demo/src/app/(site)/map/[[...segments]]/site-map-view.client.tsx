@@ -386,6 +386,7 @@ function SiteMapViewportDataLayer({
       >
         <Box sx={{ minHeight: 0 }}>
           <Map
+            vectorMap
             markers={visibleMarkers}
             locationCells={liveData.cells}
             loadLocationCellMembers={loadCellMembers}

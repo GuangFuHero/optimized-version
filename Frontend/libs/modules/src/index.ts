@@ -68,7 +68,12 @@ export { SiteListView } from './list';
 
 export { BuildingDrawer } from './building';
 
-export { Map, preloadRescueMapCanvas, readRescueMapMarkers } from './map';
+export {
+  Map,
+  preloadRescueMapCanvas,
+  preloadVectorMapCanvas,
+  readRescueMapMarkers,
+} from './map';
 export { DEFAULT_TILE_ORIGIN } from './map/constants';
 export { hasRescueMapDetailItem, isLocationCellId } from './map/location-cells';
 export {
