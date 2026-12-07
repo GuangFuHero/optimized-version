@@ -491,6 +491,7 @@ NLSC_PHOTO = SourceConfig(
     url_template="https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}",
     image_format="image/jpeg",
     strict_x509=False,
+    max_zoom=19,
 )
 # Outside its coverage NLSC answers with one of these two flat dark-blue pictures.
 NLSC_BLANK_PHOTOS = {"33914b1081d3c61e1a62ff4061c500bf", "c1e9b8591e5f53343e4afe77a862e205"}
@@ -515,6 +516,11 @@ async def _satellite_response(name: str, config, url: str, headers: dict[str, st
         return None
 
 
+def satellite_config(name: str) -> SourceConfig:
+    """The config the source-free satellite route reads satellite source `name` with."""
+    return NLSC_PHOTO if name == "nlsc" else SOURCE_REGISTRY[("satellite", name)]
+
+
 async def _satellite_version(redis, name: str, config) -> str | None:
     """NLSC's layer name, or the tile date GIBS serves (its lookup counts against the upstream limit)."""
     if name == "nlsc":
@@ -529,7 +535,7 @@ async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str 
     An expired tile is asked for again with its validators and kept if upstream fails.
     """
     name = settings.SATELLITE_SOURCE
-    config = NLSC_PHOTO if name == "nlsc" else SOURCE_REGISTRY[("satellite", name)]
+    config = satellite_config(name)
     _check_tile_range(z, x, y, config.max_zoom)
     if not await _in_map_bounds(z, x, y):
         return b"", None
