@@ -67,6 +67,7 @@ def fetch_wkb(release: str, bounds: tuple[float, float, float, float]) -> list[b
         con.execute("LOAD httpfs")
         con.execute("SET s3_region = 'us-west-2'")
         con.execute(f"SET http_timeout = {HTTP_TIMEOUT_SECONDS}")
+        con.execute("SET http_retries = 0")
         rows = con.execute(QUERY, [SOURCE.format(release=release), east, west, north, south]).fetchall()
     finally:
         con.close()
