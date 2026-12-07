@@ -94,7 +94,19 @@ const navigationPlugin = {
 };
 
 // The keys of ADMIN_ROUTE_PARSERS (libs/modules/src/route/admin-routes.ts).
-const ADMIN_QUERY_HREF = String.raw`/^\/(dashboard|map|tickets|stations|announcements|briefings|teams|users|audit|settings)\?/`;
+export const ADMIN_GUARDED_ROUTES = [
+  '/dashboard',
+  '/map',
+  '/tickets',
+  '/stations',
+  '/announcements',
+  '/briefings',
+  '/teams',
+  '/users',
+  '/audit',
+  '/settings',
+];
+const ADMIN_QUERY_HREF = String.raw`/^\/(${ADMIN_GUARDED_ROUTES.map((route) => route.slice(1)).join('|')})\?/`;
 const adminRoutesPlugin = {
   rules: {
     'no-restricted-imports': builtinRules.get('no-restricted-imports'),

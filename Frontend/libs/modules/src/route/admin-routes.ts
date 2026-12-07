@@ -7,8 +7,13 @@
 import {
   createSerializer,
   parseAsString,
+  type ParserMap,
   type inferParserType,
 } from 'nuqs/server';
+
+import { ADMIN_PATHS, sameSiteHref, type PageHref } from './paths';
+
+type AdminPath = (typeof ADMIN_PATHS)[keyof typeof ADMIN_PATHS];
 
 export const ADMIN_ROUTE_PARSERS = {
   '/dashboard': {},
@@ -52,7 +57,7 @@ export const ADMIN_ROUTE_PARSERS = {
   },
   '/briefings': {},
   '/settings': {},
-} as const;
+} as const satisfies Record<AdminPath, ParserMap>;
 
 export type AdminRoute = keyof typeof ADMIN_ROUTE_PARSERS;
 
@@ -60,10 +65,22 @@ export type AdminRouteParams<R extends AdminRoute> = Partial<
   inferParserType<(typeof ADMIN_ROUTE_PARSERS)[R]>
 >;
 
+type AllAdminParamKey = {
+  [R in AdminRoute]: keyof (typeof ADMIN_ROUTE_PARSERS)[R];
+}[AdminRoute];
+
+type StrictAdminRouteParams<R extends AdminRoute> = AdminRouteParams<R> &
+  Partial<
+    Record<
+      Exclude<AllAdminParamKey, keyof (typeof ADMIN_ROUTE_PARSERS)[R]>,
+      never
+    >
+  >;
+
 type AdminRouteParamsArgs<R extends AdminRoute> =
   keyof (typeof ADMIN_ROUTE_PARSERS)[R] extends never
     ? []
-    : [params?: AdminRouteParams<R>];
+    : [params?: StrictAdminRouteParams<R>];
 
 /** Builds a back-office URL from a known route and its typed query parameters. */
 export function adminHref(
@@ -72,14 +89,17 @@ export function adminHref(
     | {
         [R in AdminRoute]: [route: R, ...params: AdminRouteParamsArgs<R>];
       }[AdminRoute]
-): string;
+): PageHref;
 export function adminHref<R extends AdminRoute>(
   route: R,
   ...rest: AdminRouteParamsArgs<R>
-): string {
+): PageHref {
   const [params] = rest;
 
   return params
-    ? createSerializer(ADMIN_ROUTE_PARSERS[route])(route, params)
+    ? sameSiteHref(
+        createSerializer(ADMIN_ROUTE_PARSERS[route])(route, params),
+        route,
+      )
     : route;
 }
