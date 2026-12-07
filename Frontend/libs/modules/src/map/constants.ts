@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {
+  Box,
   Route,
   Ban,
   MapPin,
@@ -12,9 +13,11 @@ import { designTokens } from '@rescue-frontend/ui';
 import type {
   RescueMapBaseLayer,
   RescueMapBaseLayerConfig,
+  RescueMapLeafletBaseLayer,
   RescueMapOverlayLayer,
   RescueMapOverlayLayerConfig,
   RescueMapPublicZone,
+  RescueMapVectorBaseLayer,
 } from './types';
 
 const { color, primitives } = designTokens;
@@ -49,7 +52,7 @@ export const MAP_VIEW_MAX_ZOOM = 18;
 export const RESCUE_MAP_DESKTOP_DETAIL_DRAWER_WIDTH = 352;
 
 export const BASE_LAYER_CONFIG: Record<
-  RescueMapBaseLayer,
+  RescueMapLeafletBaseLayer,
   RescueMapBaseLayerConfig
 > = {
   'osm-direct': {
@@ -114,34 +117,81 @@ export const BASE_LAYER_CONFIG: Record<
   },
 };
 
-/** The base layer a map opens on, until the viewer picks another. */
-export const DEFAULT_BASE_LAYER: RescueMapBaseLayer = 'osm-direct';
+// The words of the vector map's layer panel, until they are settled.
+const VECTOR_MAP_WORDING = {
+  light: { label: '淺色', description: '' },
+  dark: { label: '深色', description: '' },
+  satellite: { label: '衛星', description: '' },
+  threeD: { label: '3D', description: '' },
+};
 
-/**
- * Where a base layer's tiles come from, or null for one the backend proxies: its tiles come from the
- * page's own origin, and its URL is relative.
- */
-export function tileOriginOf(layer: RescueMapBaseLayer): string | null {
-  const { url } = BASE_LAYER_CONFIG[layer];
+/** The basemaps the site's layer panel offers on the vector map. */
+export const VECTOR_BASEMAP_CONFIG: Record<
+  RescueMapVectorBaseLayer,
+  Pick<RescueMapBaseLayerConfig, 'label' | 'description' | 'preview' | 'icon'>
+> = {
+  light: {
+    ...VECTOR_MAP_WORDING.light,
+    preview: STREET_PREVIEW,
+    icon: MapIcon,
+  },
+  dark: {
+    ...VECTOR_MAP_WORDING.dark,
+    preview: STREET_PREVIEW,
+    icon: MapIcon,
+  },
+  satellite: {
+    ...VECTOR_MAP_WORDING.satellite,
+    preview: TERRAIN_PREVIEW,
+    icon: Satellite,
+  },
+};
 
-  return /^https?:\/\//.test(url) ? new URL(url).origin : null;
+/** The 3D switch of the vector map's layer panel, drawn as an overlay layer's row. */
+export const VECTOR_THREE_D_CONFIG: RescueMapOverlayLayerConfig = {
+  ...VECTOR_MAP_WORDING.threeD,
+  color: color.brand.secondary.default,
+  icon: Box,
+};
+
+export const isVectorBasemap = (
+  layer: string,
+): layer is RescueMapVectorBaseLayer =>
+  Object.prototype.hasOwnProperty.call(VECTOR_BASEMAP_CONFIG, layer);
+
+/** The vector map's basemap for any layer: the old road layers are 淺色, the old satellite layers 衛星. */
+export function toBasemap(layer: RescueMapBaseLayer): RescueMapVectorBaseLayer {
+  if (isVectorBasemap(layer)) {
+    return layer;
+  }
+
+  return layer === 'osm-direct' || layer === 'osm' ? 'light' : 'satellite';
 }
 
-/**
- * Where the default base layer's tiles come from: a page that opens on a map connects to it ahead,
- * before the first tile is asked for. Null when that layer is proxied, with nothing to connect to.
- */
-export const DEFAULT_TILE_ORIGIN = tileOriginOf(DEFAULT_BASE_LAYER);
+/** The base layer a map shows for the one asked for (the address, the saved choice): the vector map's basemap, or on Leaflet a layer it can draw. */
+export function resolveBaseLayer(
+  requested: RescueMapBaseLayer,
+  vectorMap: boolean,
+): RescueMapBaseLayer {
+  if (vectorMap) {
+    return toBasemap(requested);
+  }
+
+  return isVectorBasemap(requested) ? DEFAULT_BASE_LAYER : requested;
+}
+
+/** The base layer a map opens on, until the viewer picks another. */
+export const DEFAULT_BASE_LAYER: RescueMapLeafletBaseLayer = 'osm-direct';
 
 /** 可選取並寫入偏好設定的底圖：已知、未隱藏且未停用。 */
 export function isSelectableBaseLayer(
   layer: string,
-): layer is RescueMapBaseLayer {
+): layer is RescueMapLeafletBaseLayer {
   if (!Object.prototype.hasOwnProperty.call(BASE_LAYER_CONFIG, layer)) {
     return false;
   }
 
-  const config = BASE_LAYER_CONFIG[layer as RescueMapBaseLayer];
+  const config = BASE_LAYER_CONFIG[layer as RescueMapLeafletBaseLayer];
 
   return !config.hidden && !config.disabledReason;
 }
