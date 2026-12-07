@@ -218,9 +218,13 @@ export function VectorMapCanvas({
         onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
         onViewChange={({ bounds, ...next }) => {
           setView(next);
+          // The opening view is written at once, as the Leaflet canvas does; later moves wait.
+          const opening = !latest.current;
           latest.current = { view: next, bbox: bounds };
           window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
+          if (opening) write();
+          else
+            timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
         }}
         clusterAppearance={clusterAppearance === 'solid' ? 'solid' : 'gradient'}
         guestView={locationCells.length > 0}
