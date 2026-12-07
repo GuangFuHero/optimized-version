@@ -173,6 +173,10 @@ export function resolveBaseLayer(
     return toBasemap(requested);
   }
 
+  if (requested === 'satellite') {
+    return 'nlsc';
+  }
+
   return isVectorBasemap(requested) ? DEFAULT_BASE_LAYER : requested;
 }
 
