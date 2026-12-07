@@ -186,18 +186,21 @@ describe('VectorMap view changes', () => {
     expect(north).toBeGreaterThan(23.7);
   });
   // No existing test covers moving the view from the page.
-  it('jumps when the asked view changes, and not when the same one is shown again', async () => {
+  it('jumps and reports when the asked view changes, and not when the same one is shown again', async () => {
+    const onViewChange = vi.fn();
     const render = (longitude: number) =>
       act(async () =>
         root?.render(
           createElement(VectorMap, {
             basemap: 'light',
             creditsHref: '#',
+            onViewChange,
             initialViewState: { longitude, latitude: 23.6446, zoom: 14 },
           }),
         ),
       );
     await show({
+      onViewChange,
       initialViewState: { longitude: 121.4, latitude: 23.6446, zoom: 14 },
     });
     await act(async () =>
@@ -205,10 +208,14 @@ describe('VectorMap view changes', () => {
         viewState: { longitude: 121.9, latitude: 23.6446, zoom: 14, pitch: 0 },
       }),
     );
+    onViewChange.mockClear();
     await render(121.4);
     expect(deck.props?.viewState.longitude).toBe(121.9);
+    expect(onViewChange).not.toHaveBeenCalled();
     await render(121.6);
     expect(deck.props?.viewState.longitude).toBe(121.6);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange.mock.calls[0][0]).toMatchObject({ longitude: 121.6 });
   });
   // No existing test covers the zoom limits.
   it('gives the zoom limits to the view', async () => {
