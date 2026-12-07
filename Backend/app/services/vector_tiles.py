@@ -53,6 +53,8 @@ MAX_CONCURRENT_REQUESTS = 8
 COUNTY_CONCURRENT_QUERIES = 4
 UPSTREAM_TIMEOUT = 10.0
 BOUNDS_REFRESH_SECONDS = 60
+# After a tile Redis call fails, the tile Redis is left alone for this long.
+TILE_REDIS_SKIP_SECONDS = 30
 
 logger = logging.getLogger(__name__)
 
@@ -151,11 +153,19 @@ def _check_tile_range(z: int, x: int, y: int, max_zoom: int | None) -> None:
         raise TileOutOfRange(f"Tile x={x}, y={y} is outside the grid at z={z}")
 
 
+# Until when (time.monotonic) tile Redis calls are skipped.
+_tile_redis_skip = {"until": 0.0}
+
+
 async def _try(call, default=None):
     """Await a Redis call; if Redis is unavailable, return `default` so the cache is skipped."""
+    if time.monotonic() < _tile_redis_skip["until"]:
+        call.close()
+        return default
     try:
         return await call
     except Exception:
+        _tile_redis_skip["until"] = time.monotonic() + TILE_REDIS_SKIP_SECONDS
         return default
 
 
@@ -331,6 +341,8 @@ async def _cached(redis, name: str, version: str, z: int, x: int, y: int) -> byt
 async def _store(
     redis, name: str, version: str, z: int, x: int, y: int, data: bytes, extra: dict[str, str] | None = None
 ) -> None:
+    if time.monotonic() < _tile_redis_skip["until"]:
+        return
     sha = hashlib.sha256(data).hexdigest().encode() if data else b""
     try:
         if data:
@@ -340,7 +352,7 @@ async def _store(
             mapping={"sha": sha, "fetched": str(int(time.time())), **(extra or {})},
         )
     except Exception:
-        pass  # Redis down: the tile is served uncached
+        _tile_redis_skip["until"] = time.monotonic() + TILE_REDIS_SKIP_SECONDS  # the tile is served uncached
 
 
 async def _archive_tile(redis, name: str, version: str, z: int, x: int, y: int) -> bytes:
