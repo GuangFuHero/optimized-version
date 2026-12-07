@@ -322,7 +322,7 @@ export function VectorMap({
       new WebMercatorViewport({ ...viewState, ...size }).project(position),
   });
 
-  // Relative tile and sprite URLs in the styles resolve against the page's origin. The workers come from the page's own site, so nothing is fetched from another site and the security policy needs no change.
+  // Relative tile and sprite URLs in the styles resolve against the page's origin. The tile-reading worker loads from `workerBaseUrl` when it is set.
   const loadOptions = useMemo(
     () => ({
       baseUrl: globalThis.location?.origin,
@@ -375,6 +375,7 @@ export function VectorMap({
   );
 
   const viewport = new WebMercatorViewport({ ...viewState, ...size });
+  const popupAt = popup && viewport.project(popup.at);
   return (
     <Box
       ref={wrapper}
@@ -473,13 +474,13 @@ export function VectorMap({
           {draftPointAction}
         </DraftPoint>
       )}
-      {popup && overlayStyle && (
+      {popup && popupAt && overlayStyle && (
         <AreaPopup
           lines={popup.lines}
           style={overlayStyle}
           onClose={() => setPopup(null)}
-          x={viewport.project(popup.at)[0]}
-          y={viewport.project(popup.at)[1]}
+          x={popupAt[0]}
+          y={popupAt[1]}
         />
       )}
       <Box

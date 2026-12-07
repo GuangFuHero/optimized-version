@@ -186,7 +186,6 @@ describe('VectorMap view changes', () => {
     expect(south).toBeLessThan(23.7);
     expect(north).toBeGreaterThan(23.7);
   });
-  // No existing test covers moving the view from the page.
   it('jumps and reports when the asked view changes, and not when the same one is shown again', async () => {
     const onViewChange = vi.fn();
     const render = (longitude: number) =>
@@ -218,7 +217,6 @@ describe('VectorMap view changes', () => {
     expect(onViewChange).toHaveBeenCalledTimes(1);
     expect(onViewChange.mock.calls[0][0]).toMatchObject({ longitude: 121.6 });
   });
-  // No existing test covers the zoom limits.
   it('gives the zoom limits to the view', async () => {
     await show({ minZoom: 8, maxZoom: 18 });
     expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
@@ -256,7 +254,6 @@ describe('VectorMap clicks', () => {
       }),
     );
   };
-  // No existing test covers clicks.
   it('gives the position of a click on an empty spot or inside an area, and not of one on a ticket', async () => {
     const onMapClick = vi.fn();
     const onSelect = vi.fn();
@@ -270,7 +267,6 @@ describe('VectorMap clicks', () => {
     expect(onMapClick).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenLastCalledWith('ticket');
   });
-  // No existing test covers tapping a cluster.
   describe('on a cluster', () => {
     const apart = [lone, ticket('other', [121.41, 23.61])];
     const stacked = [lone, ticket('same', [121.4, 23.6])];
@@ -317,12 +313,16 @@ describe('VectorMap draft point', () => {
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
   };
 
-  // No existing test covers the crosshair.
   it('draws the crosshair at the point, with the action above it, and not when the point is null', async () => {
+    const error = vi.spyOn(console, 'error');
     await showDraft({
       draftPointAction: createElement('button', null, '確定'),
     });
     expect(crosshair()).not.toBeNull();
+    // Four ticks in each of the two strokes, drawn without a duplicate-key warning.
+    expect(crosshair()?.querySelectorAll('line')).toHaveLength(8);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
     expect(container?.querySelector('button')?.textContent).toBe('確定');
     const place = crosshair()?.parentElement?.style;
     expect(parseFloat(place?.left ?? '')).toBeCloseTo(400);
@@ -414,7 +414,6 @@ describe('VectorMap area popup', () => {
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
   };
 
-  // No existing test covers the popup.
   it('opens from the label with its lines as text, and the body stays a map click', async () => {
     const onMapClick = vi.fn();
     await showArea(zone, { onMapClick });
