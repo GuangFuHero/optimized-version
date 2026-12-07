@@ -421,7 +421,10 @@ export const Map = memo(function Map({
     // 視窗外的標記在地圖上本就不可見，關閉 bbox 過濾讓視角移動不重建 markers。
     filterMarkersByBbox: false,
     defaultView: opening?.view,
+    vectorMap,
   });
+  // Not saved and not in the address: the map opens flat.
+  const [threeD, setThreeD] = useState(false);
 
   // 訪客的概略區塊不在 markers 裡（見 buildLocationCells），但一樣可以被選取、開詳情。後端數好的
   // 格子（`locationCells`）優先：markers 只有一頁。
@@ -563,6 +566,7 @@ export const Map = memo(function Map({
               onDraftPointChange={onDraftPointChange}
               draftPointAction={draftPointAction}
               onViewChange={rememberView}
+              threeD={threeD}
             />
           ) : opensAtOnce || opening ? (
             <RescueMapCanvas
@@ -651,6 +655,9 @@ export const Map = memo(function Map({
       <RescueMapLayerPanel
         controller={controller}
         guestLayerCopy={guestLayerCopy}
+        vectorMap={vectorMap}
+        threeD={threeD}
+        onThreeDChange={setThreeD}
       />
       {hideDetailDrawer ? null : (
         <Drawer
