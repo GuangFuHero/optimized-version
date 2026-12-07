@@ -41,9 +41,9 @@ export function DraftPoint({
         stroke={stroke}
         strokeWidth={width}
       />
-      {RING.map(([x1, y1, x2, y2]) => (
+      {RING.map(([x1, y1, x2, y2], i) => (
         <line
-          key={x1 + y1}
+          key={i}
           x1={x1}
           y1={y1}
           x2={x2}
