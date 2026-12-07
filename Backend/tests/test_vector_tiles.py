@@ -479,7 +479,7 @@ async def test_upstream_failure_serves_the_previous_versions_tile(tile_env, sour
     ac, upstream, redis = tile_env
     _, version, _, data, _, _ = CASES[source]
     upstream.publish(source, version, {(2, 1, 1): data})
-    await ac.get(path(source, 2, 1, 1))
+    first = await ac.get(path(source, 2, 1, 1))
     new_version = '"etag-2"' if source == "dem" else "20261206" if source == "basemap" else "2026-12-16.0"
     upstream.publish(source, new_version, {(2, 1, 1): newer(data)})
     upstream.fail_archives = True
@@ -488,7 +488,7 @@ async def test_upstream_failure_serves_the_previous_versions_tile(tile_env, sour
     response = await ac.get(path(source, 2, 1, 1))
 
     assert response.status_code == 200
-    assert response.content != b"newer"
+    assert response.content == first.content
     assert await redis.keys(f"tile:{source}:{new_version}:*") == []
 
 
