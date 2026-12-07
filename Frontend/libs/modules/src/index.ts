@@ -69,7 +69,6 @@ export { SiteListView } from './list';
 export { BuildingDrawer } from './building';
 
 export { CreditsPage } from './credits/credits-page';
-export { CREDITS_WORDING } from './credits/credits-wording';
 
 export { Map, preloadVectorMapCanvas, readRescueMapMarkers } from './map';
 export { hasRescueMapDetailItem, isLocationCellId } from './map/location-cells';
