@@ -319,9 +319,13 @@ export function VectorMap({
       new WebMercatorViewport({ ...viewState, ...size }).project(position),
   });
 
-  // Relative tile and sprite URLs in the styles resolve against the page's origin.
+  // Relative tile and sprite URLs in the styles resolve against the page's origin. Workers are off so nothing is fetched from another site and the page's security policy needs no change.
   const loadOptions = useMemo(
-    () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
+    () => ({
+      baseUrl: globalThis.location?.origin,
+      fetch: fetchWithTiles,
+      worker: false,
+    }),
     [],
   );
   const sunlit = basemap !== 'satellite';
