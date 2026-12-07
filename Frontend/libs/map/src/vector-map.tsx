@@ -101,7 +101,7 @@ export interface VectorMapProps {
   onSelect?(id: string | null): void;
   /** Called with the position of a click that hits no ticket, station, building or cluster; a click inside an area counts. */
   onMapClick?(position: [number, number]): void;
-  /** Called with the view when the map first has a size, and with the new view whenever it moves, the page's asked move included; `bounds` is [west, south, east, north]. */
+  /** Called with the view when the map first has a size, and whenever it moves (the page's asked move included) or changes size; `bounds` is [west, south, east, north]. */
   onViewChange?(view: {
     longitude: number;
     latitude: number;
@@ -211,13 +211,16 @@ export function VectorMap({
     zoom: askedZoom,
   } = initialViewState;
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const report = (view: View, at = size) =>
+  const report = (view: View, at = size) => {
+    // Bounds measured on no size mean nothing: the first report waits for one.
+    if (!at.width) return;
     onViewChange?.({
       longitude: view.longitude,
       latitude: view.latitude,
       zoom: view.zoom,
       bounds: new WebMercatorViewport({ ...view, ...at }).getBounds(),
     });
+  };
   // Any move of the view lets the picked point go, as it does when the page asks for it.
   const release = () => {
     if (draftPoint) onDraftPointChange?.(null);
@@ -405,8 +408,8 @@ export function VectorMap({
           moveTo(flat);
         }}
         onResize={(next) => {
-          // The first view is reported once the map has a size to measure it by.
-          if (!size.width && next.width) report(viewState, next);
+          // The view is reported when the map first has a size and again at every size change, as its bounds change with it.
+          report(viewState, next);
           setSize(next);
         }}
         layers={layers}

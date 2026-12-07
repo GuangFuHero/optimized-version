@@ -17,7 +17,7 @@ import { VectorMap } from '@rescue-frontend/map';
   selectedId={selectedId}
   onSelect={setSelectedId} // the clicked item's id, or null
   onMapClick={([longitude, latitude]) => {}} // a click that hits no item or cluster, inside an area too
-  onViewChange={({ longitude, latitude, zoom, bounds }) => {}} // the first view, then every move, the page's asked ones included
+  onViewChange={({ longitude, latitude, zoom, bounds }) => {}} // the first view, then every move and size change, the page's asked moves included
   draftPoint={[121.4099, 23.6446]} // a picked point, drawn as a crosshair that can be dragged; null or none draws nothing
   onDraftPointChange={(point) => {}} // the new [longitude, latitude] after a drag, or null when the map moves
   draftPointAction={<button>確定</button>} // floats above the crosshair
