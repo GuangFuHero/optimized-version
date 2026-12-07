@@ -85,10 +85,10 @@ interface VectorMapCanvasProps {
   threeD?: boolean;
 }
 
-/** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
 const supportsWebGL2 = () =>
   Boolean(document.createElement('canvas').getContext('webgl2'));
 
+/** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
 export function VectorMapCanvas({
   controller,
   onMarkerClick,
