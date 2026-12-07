@@ -117,31 +117,26 @@ export const BASE_LAYER_CONFIG: Record<
   },
 };
 
-// The words of the vector map's layer panel.
-const VECTOR_MAP_WORDING = {
-  light: { label: '淺色', description: '街道與地名' },
-  dark: { label: '深色', description: '夜間檢視' },
-  satellite: { label: '衛星', description: '衛星與航照影像' },
-  threeD: { label: '3D', description: '地形起伏與立體建物' },
-};
-
 /** The basemaps the site's layer panel offers on the vector map. */
 export const VECTOR_BASEMAP_CONFIG: Record<
   RescueMapVectorBaseLayer,
   Pick<RescueMapBaseLayerConfig, 'label' | 'description' | 'preview' | 'icon'>
 > = {
   light: {
-    ...VECTOR_MAP_WORDING.light,
+    label: '淺色',
+    description: '街道與地名',
     preview: STREET_PREVIEW,
     icon: MapIcon,
   },
   dark: {
-    ...VECTOR_MAP_WORDING.dark,
+    label: '深色',
+    description: '夜間檢視',
     preview: STREET_PREVIEW,
     icon: MapIcon,
   },
   satellite: {
-    ...VECTOR_MAP_WORDING.satellite,
+    label: '衛星',
+    description: '衛星與航照影像',
     preview: TERRAIN_PREVIEW,
     icon: Satellite,
   },
@@ -149,7 +144,8 @@ export const VECTOR_BASEMAP_CONFIG: Record<
 
 /** The 3D switch of the vector map's layer panel, drawn as an overlay layer's row. */
 export const VECTOR_THREE_D_CONFIG: RescueMapOverlayLayerConfig = {
-  ...VECTOR_MAP_WORDING.threeD,
+  label: '3D',
+  description: '地形起伏與立體建物',
   color: color.brand.secondary.default,
   icon: Box,
 };

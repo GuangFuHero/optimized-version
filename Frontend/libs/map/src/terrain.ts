@@ -115,7 +115,7 @@ export function createTerrainLayers(
       maxZoom: DEM_MAX_ZOOM,
       meshMaxError: MESH_MAX_ERROR,
       elevationDecoder: elevationDecoder(exaggeration),
-      // The worker comes from the page's own site, so nothing is fetched from another site and the security policy needs no change.
+      // The elevation worker loads from `workerBaseUrl` when it is set.
       loadOptions: workerBaseUrl
         ? {
             ...LOAD_OPTIONS,
