@@ -1187,6 +1187,9 @@ async def test_satellite_zoom_limit_follows_the_source(satellite):
         assert upstream.requests == []
     else:
         assert response.status_code == 200
+        reads = len(upstream.requests)
+        assert (await ac.get(satellite_path(20, 0, 0))).status_code == 400
+        assert len(upstream.requests) == reads
 
 
 @pytest.mark.asyncio
@@ -1217,6 +1220,7 @@ async def test_the_setting_picks_the_provider_and_its_attribution(satellite):
     assert upstream.satellite_reads()[0].url.host == host
     assert attribution.status_code == 200
     assert attribution.json()["source"] == settings.SATELLITE_SOURCE
+    assert attribution.json()["max_zoom"] == {"nlsc": 19, "nasa_gibs": 12}[settings.SATELLITE_SOURCE]
 
 
 @pytest.mark.asyncio
