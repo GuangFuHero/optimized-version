@@ -3,12 +3,18 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.core.config import settings
-from app.schemas.map import AttributionResponse
+from app.schemas.map import AttributionResponse, SatelliteAttributionResponse
 from app.services.tile_proxy import (
     fetch_tile,
     get_attribution,
 )
-from app.services.vector_tiles import TILE_FORMATS, TileOutOfRange, get_satellite_tile, get_vector_tile
+from app.services.vector_tiles import (
+    TILE_FORMATS,
+    TileOutOfRange,
+    get_satellite_tile,
+    get_vector_tile,
+    satellite_config,
+)
 
 router = APIRouter()
 
@@ -108,10 +114,12 @@ async def get_tile(
     return Response(content=tile_bytes, media_type=content_type)
 
 
-@router.get("/attribution/satellite", response_model=AttributionResponse)
+@router.get("/attribution/satellite", response_model=SatelliteAttributionResponse)
 async def get_satellite_attribution():
-    """Attribution of the configured satellite provider."""
-    return get_attribution("satellite", settings.SATELLITE_SOURCE)
+    """Attribution of the configured satellite provider, and the deepest zoom its tiles are served at."""
+    attribution = get_attribution("satellite", settings.SATELLITE_SOURCE)
+    max_zoom = satellite_config(settings.SATELLITE_SOURCE).max_zoom
+    return SatelliteAttributionResponse(**attribution.model_dump(), max_zoom=max_zoom)
 
 
 @router.get("/attribution/{type_}/{source}", response_model=AttributionResponse)

@@ -1819,7 +1819,7 @@ export interface paths {
     };
     /**
      * Get Satellite Attribution
-     * @description Attribution of the configured satellite provider.
+     * @description Attribution of the configured satellite provider, and the deepest zoom its tiles are served at.
      */
     get: operations['get_satellite_attribution_api_v1_map_attribution_satellite_get'];
     put?: never;
@@ -4403,6 +4403,36 @@ export interface components {
       column: string;
       /** Message */
       message: string;
+    };
+    /**
+     * SatelliteAttributionResponse
+     * @description Attribution of the configured satellite provider, with the deepest zoom the route serves.
+     */
+    SatelliteAttributionResponse: {
+      /** Source */
+      source: string;
+      /** Type */
+      type: string;
+      /** Name */
+      name: string;
+      /** License */
+      license: string;
+      /** Attribution Text */
+      attribution_text: string;
+      /** Attribution Url */
+      attribution_url: string;
+      /** Image Format */
+      image_format: string;
+      /** Commercial Use */
+      commercial_use: boolean;
+      /** Requires Logo */
+      requires_logo: boolean;
+      /** Logo Url */
+      logo_url?: string | null;
+      /** Notes */
+      notes?: string | null;
+      /** Max Zoom */
+      max_zoom: number;
     };
     /**
      * Scope
@@ -8432,7 +8462,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['AttributionResponse'];
+          'application/json': components['schemas']['SatelliteAttributionResponse'];
         };
       };
     };
