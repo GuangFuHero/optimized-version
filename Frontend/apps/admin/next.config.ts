@@ -13,6 +13,7 @@ const securityHeaders = [
   },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-site' },
   { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
 ];
 

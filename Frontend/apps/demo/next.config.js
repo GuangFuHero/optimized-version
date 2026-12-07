@@ -20,6 +20,9 @@ const securityHeaders = [
   // No other site frames these pages; SAMEORIGIN rather than DENY leaves their own frames working.
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // Other sites can't embed these responses (an <img> isn't checked by CORS); the public site and
+  // back office, on the same site, still can.
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-site' },
   // Where scripts, styles, images and fetches may come from; libs/modules/src/http says why each.
   { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
 ];
