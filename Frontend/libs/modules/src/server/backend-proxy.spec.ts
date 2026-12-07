@@ -261,16 +261,23 @@ describe('site REST proxy', () => {
     }).toEqual({ status: 302, location: google });
   });
 
-  it('fetches public map tiles without the browser cookies, one cached copy for everyone', async () => {
+  it('fetches public map tiles without the browser cookies, one cached copy for everyone, and no copy of an empty answer', async () => {
     const calls = fakeBackend(
       () => new Response('png', { headers: { 'content-type': 'image/png' } }),
     );
 
-    await callSiteRest('map/tile/osm/10/857/438', {
+    const tile = await callSiteRest('map/tile/osm/10/857/438', {
       cookie: 'wgdev_at=access-18; wgdev_rt=refresh-18',
     });
 
     expect(calls[0].headers.get('cookie')).toBeNull();
+    expect(tile.headers.get('cache-control')).toMatch(/^public/);
+
+    fakeBackend(() => new Response(null, { status: 204 }));
+    const empty = await callSiteRest('map/tile/osm/10/857/439');
+
+    expect(empty.status).toBe(204);
+    expect(empty.headers.get('cache-control')).toBe('no-store');
   });
 });
 
