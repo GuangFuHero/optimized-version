@@ -25,6 +25,7 @@ type DeckProps = {
     onTransitionInterrupt?: () => void;
   };
   onViewStateChange: (change: { viewState: object }) => void;
+  onResize: (size: { width: number; height: number }) => void;
   effects?: unknown[];
   _pickable?: boolean;
   onClick: (info: { object?: object | null; coordinate?: number[] }) => void;
@@ -216,6 +217,54 @@ describe('VectorMap clicks', () => {
     await click({ onMapClick, onSelect }, { item: { id: 'ticket' } });
     expect(onMapClick).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenLastCalledWith('ticket');
+  });
+  // No existing test covers tapping a cluster.
+  describe('on a cluster', () => {
+    const members: [number, number, number, number] = [
+      121.4, 23.6, 121.41, 23.61,
+    ];
+    const tap = async (
+      props: Partial<VectorMapProps>,
+      bounds: [number, number, number, number],
+    ) => {
+      await show({
+        initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+        ...props,
+      });
+      await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+      await act(async () =>
+        deck.props?.onClick({
+          object: { kind: 'ticket', count: 2, bounds, firstId: 'first' },
+          coordinate: [0, 0, 0],
+        }),
+      );
+    };
+    it('zooms to fit its members, no further than maxZoom, and neither selects nor reports a map click', async () => {
+      const onSelect = vi.fn();
+      const onMapClick = vi.fn();
+      const onViewChange = vi.fn();
+      await tap({ onSelect, onMapClick, onViewChange }, members);
+      const view = deck.props?.viewState;
+      expect(view?.longitude).toBeCloseTo(121.405);
+      expect(view?.zoom).toBeGreaterThan(10);
+      expect(onViewChange.mock.calls[0][0].zoom).toBe(view?.zoom);
+      await tap({ maxZoom: 12 }, members);
+      expect(deck.props?.viewState.zoom).toBe(12);
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(onMapClick).not.toHaveBeenCalled();
+    });
+    it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
+      const onSelect = vi.fn();
+      const point: [number, number, number, number] = [
+        121.4, 23.6, 121.4, 23.6,
+      ];
+      await tap({ guestView: true, onSelect }, point);
+      expect(onSelect).toHaveBeenCalledWith('first');
+      expect(deck.props?.viewState.zoom).toBe(3);
+      await tap({ onSelect, maxZoom: 18 }, point);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(deck.props?.viewState.zoom).toBe(18);
+    });
   });
 });
 
