@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-only
+'use client';
+
+import { Box } from '@mui/material';
+import { VectorMap, type Basemap } from '@rescue-frontend/map';
+import { Button, designTokens } from '@rescue-frontend/ui';
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useStore } from 'zustand';
+import { useEventCallback } from 'usehooks-ts';
+
+import { MAP_VIEW_MAX_ZOOM, MAP_VIEW_MIN_ZOOM } from '../../constants';
+import { isLocationCellId } from '../../location-cells';
+import type {
+  RescueMapClusterAppearance,
+  RescueMapControllerValue,
+  RescueMapDraftPoint,
+  RescueMapLocationCell,
+  RescueMapMarkerItem,
+  RescueMapView,
+  RescueMapViewportStoreLike,
+} from '../../types';
+import { createMapViewportStore } from '../../viewport-store';
+import {
+  CONTROL_MARGIN,
+  scaleLineStyle,
+  zoomPillStyle,
+} from '../map-control-styles';
+import { toSceneItems } from './items';
+import {
+  fromVectorZoom,
+  sameInAddress,
+  scaleBar,
+  toVectorZoom,
+  type VectorView,
+} from './view';
+
+const { color, iconSize } = designTokens;
+
+/** Where the 「資料來源」 link goes. */
+const CREDITS_HREF = '/credits';
+/** The same wait as the Leaflet canvas before a view is written to the controller. */
+const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
+/** The scale line's longest, in px. */
+const SCALE_MAX_WIDTH = 120;
+/** The scale line clears the credits line under it. */
+const SCALE_BOTTOM = 28;
+const ZOOM_STEP = 1;
+const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
+
+const BASEMAP: Record<RescueMapControllerValue['baseLayer'], Basemap> = {
+  'osm-direct': 'light',
+  osm: 'light',
+  nasa_gibs: 'satellite',
+  eox: 'satellite',
+  nlsc: 'satellite',
+};
+
+interface VectorMapCanvasProps {
+  controller: RescueMapControllerValue;
+  onMarkerClick: (item: RescueMapMarkerItem) => void;
+  locationCells: readonly RescueMapLocationCell[];
+  onLocationCellClick?: (cell: RescueMapLocationCell) => void;
+  onMapClick?: (position: [number, number]) => void;
+  viewportStore?: RescueMapViewportStoreLike;
+  draftPoint?: RescueMapDraftPoint | null;
+  onDraftPointChange?: (point: RescueMapDraftPoint | null) => void;
+  draftPointAction?: ReactNode;
+  onViewChange?: (view: RescueMapView) => void;
+  showScale?: boolean;
+  showZoomControl?: boolean;
+  zoomControlTop?: number;
+  clusterAppearance?: RescueMapClusterAppearance;
+}
+
+/** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
+export function VectorMapCanvas({
+  controller,
+  onMarkerClick,
+  locationCells,
+  onLocationCellClick,
+  onMapClick,
+  viewportStore,
+  draftPoint,
+  onDraftPointChange,
+  draftPointAction,
+  onViewChange,
+  showScale = false,
+  showZoomControl = false,
+  zoomControlTop,
+  clusterAppearance,
+}: VectorMapCanvasProps) {
+  const items = useMemo(
+    () =>
+      toSceneItems({
+        markers: controller.markers,
+        closureAreas: controller.closureAreas,
+        publicZones: controller.publicZones,
+        locationCells,
+      }),
+    [
+      controller.markers,
+      controller.closureAreas,
+      controller.publicZones,
+      locationCells,
+    ],
+  );
+
+  const viewport = useStore(viewportStore ?? EMPTY_VIEWPORT_STORE).position;
+  const [centreLat, centreLng] =
+    viewport?.center ?? controller.initialView.center;
+  const stored = {
+    longitude: centreLng,
+    latitude: centreLat,
+    zoom: toVectorZoom(viewport?.zoom ?? controller.initialView.zoom),
+  };
+  // Where the map is: it follows the address (a link, the back button) and the user, and holds
+  // what the address hands back after the user moves as no move.
+  const [view, setView] = useState<VectorView>(stored);
+  const follow = useEffectEvent(() => {
+    if (!sameInAddress(stored, view)) setView(stored);
+  });
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => follow(), [stored.longitude, stored.latitude, stored.zoom]);
+
+  const latest = useRef<{ view: VectorView; bbox: number[] } | null>(null);
+  const timer = useRef<number>(undefined);
+  const write = useEventCallback(() => {
+    if (!latest.current) return;
+    const { view: v, bbox } = latest.current;
+    const next = {
+      center: [v.latitude, v.longitude] as [number, number],
+      zoom: fromVectorZoom(v.zoom),
+    };
+    controller.setViewportState({
+      ...next,
+      bbox: bbox as [number, number, number, number],
+    });
+    onViewChange?.(next);
+  });
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const select = (id: string | null) => {
+    if (!id) return;
+    if (isLocationCellId(id)) {
+      const cell = locationCells.find((c) => c.id === id.split('#')[0]);
+      if (cell) onLocationCellClick?.(cell);
+      return;
+    }
+    const marker = controller.markers.find((m) => m.id === id);
+    if (marker) onMarkerClick(marker);
+  };
+
+  const zoomBy = (step: number) => {
+    const zoom = Math.min(
+      toVectorZoom(MAP_VIEW_MAX_ZOOM),
+      Math.max(toVectorZoom(MAP_VIEW_MIN_ZOOM), view.zoom + step),
+    );
+    setView({ ...view, zoom });
+  };
+
+  const bar = scaleBar(
+    view.latitude,
+    fromVectorZoom(view.zoom),
+    SCALE_MAX_WIDTH,
+  );
+
+  return (
+    <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
+      <VectorMap
+        basemap={BASEMAP[controller.baseLayer]}
+        creditsHref={CREDITS_HREF}
+        initialViewState={view}
+        minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
+        maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+        items={items}
+        selectedId={controller.selectedMarkerId}
+        onSelect={select}
+        onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
+        onViewChange={({ bounds, ...next }) => {
+          setView(next);
+          latest.current = { view: next, bbox: bounds };
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
+        }}
+        clusterAppearance={clusterAppearance === 'solid' ? 'solid' : 'gradient'}
+        guestView={locationCells.length > 0}
+        draftPoint={draftPoint ? [draftPoint.lng, draftPoint.lat] : null}
+        onDraftPointChange={(point) =>
+          onDraftPointChange?.(point && { lat: point[1], lng: point[0] })
+        }
+        draftPointAction={draftPointAction}
+      />
+      {showZoomControl && (
+        <Box
+          sx={{
+            position: 'absolute',
+            top: zoomControlTop ?? CONTROL_MARGIN,
+            right: zoomControlTop === undefined ? CONTROL_MARGIN : 16,
+            display: { mobile: 'none', tablet: 'block' },
+            bgcolor: color.bg.neutral.default,
+            ...zoomPillStyle,
+          }}
+        >
+          <Button
+            iconOnly
+            variant="ghost"
+            aria-label="放大"
+            title="放大"
+            onClick={() => zoomBy(ZOOM_STEP)}
+            sx={{ fontSize: iconSize.lg }}
+          >
+            +
+          </Button>
+          <Button
+            iconOnly
+            variant="ghost"
+            aria-label="縮小"
+            title="縮小"
+            onClick={() => zoomBy(-ZOOM_STEP)}
+            sx={{ fontSize: iconSize.lg }}
+          >
+            −
+          </Button>
+        </Box>
+      )}
+      {showScale && (
+        <Box
+          sx={{
+            position: 'absolute',
+            right: CONTROL_MARGIN,
+            bottom: SCALE_BOTTOM,
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+            width: bar.width,
+            ...scaleLineStyle(controller.dataType === 'ticket'),
+          }}
+        >
+          {bar.label}
+        </Box>
+      )}
+    </Box>
+  );
+}
