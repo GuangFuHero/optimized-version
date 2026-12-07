@@ -3,6 +3,7 @@
 import os
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -102,6 +103,17 @@ class Settings(BaseSettings):
     # The box (west, south, east, north) the map serves tiles for when the settings row has no bounds. It
     # covers Taiwan with Penghu, Green and Orchid Islands, Kinmen and Matsu.
     MAP_BOUNDS: tuple[float, float, float, float] = (118.13, 21.85, 122.10, 26.40)
+
+    @field_validator("MAP_BOUNDS")
+    @classmethod
+    def _map_bounds_must_be_a_box(cls, box):
+        """The rule of the project settings' bounds CHECK, so a box that fits nothing fails at startup."""
+        west, south, east, north = box
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise ValueError(
+                "MAP_BOUNDS needs lng in -180..180, lat in -90..90, west < east and south < north"
+            )
+        return box
 
     # Where a Google or LINE sign-in sends the browser back to: the site's or the back office's own URL,
     # by the `app` it was started for (ADR-331). Local values by default, like APP_BASE_URL.
