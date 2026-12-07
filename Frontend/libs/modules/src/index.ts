@@ -68,6 +68,9 @@ export { SiteListView } from './list';
 
 export { BuildingDrawer } from './building';
 
+export { CreditsPage } from './credits/credits-page';
+export { CREDITS_WORDING } from './credits/credits-wording';
+
 export {
   Map,
   preloadRescueMapCanvas,
