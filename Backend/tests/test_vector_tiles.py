@@ -214,15 +214,24 @@ class SharedRedisGuard:
 
 
 class DownRedis:
-    """A Redis whose every call fails."""
+    """A Redis whose every call fails; `calls` counts them."""
+
+    calls = 0
 
     def __getattr__(self, name):
         """Return a call that fails."""
 
         async def fail(*args, **kwargs):
+            self.calls += 1
             raise ConnectionError("Redis is down")
 
         return fail
+
+
+@pytest.fixture(autouse=True)
+def forget_tile_redis_failures(monkeypatch):
+    """Start every test with the tile Redis not skipped; all tests of the tile pipeline are in this module."""
+    monkeypatch.setitem(vector_tiles._tile_redis_skip, "until", 0.0)
 
 
 @pytest_asyncio.fixture
@@ -554,12 +563,19 @@ async def test_without_the_tile_redis_tiles_come_from_upstream(tile_env):
     """Without the tile redis tiles come from upstream."""
     ac, upstream, _ = tile_env
     upstream.publish("basemap", "20261129", {(2, 1, 1): MVT})
-    app.state.tile_redis = DownRedis()
+    app.state.tile_redis = down = DownRedis()
 
     response = await ac.get(path("basemap", 2, 1, 1))
 
     assert response.status_code == 200
     assert response.content == b"vector tile"
+    # One failed call, then the tile Redis is left alone for 30 seconds and tried again after.
+    assert down.calls == 1
+    await ac.get(path("basemap", 2, 1, 1))
+    assert down.calls == 1
+    vector_tiles._tile_redis_skip["until"] = time.monotonic()
+    await ac.get(path("basemap", 2, 1, 1))
+    assert down.calls == 2
 
 
 @pytest.mark.asyncio
