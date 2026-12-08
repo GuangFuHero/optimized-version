@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   bellLabel,
-  countUnreadSiteNotices,
   notMarkedRead,
   PAGES_READ_UNASKED,
   readSiteNotices,
@@ -222,19 +221,6 @@ describe('readsNextPageUnasked', () => {
     expect(after(PAGES_READ_UNASKED - 1)).toBe(true);
     expect(after(PAGES_READ_UNASKED)).toBe(false);
     expect(after(PAGES_READ_UNASKED + 1)).toBe(true);
-  });
-});
-
-describe('countUnreadSiteNotices', () => {
-  it('counts only the unread notices the drawer shows, not an announcement or the back office’s', () => {
-    const rows = [
-      row({ uuid: 'unread' }),
-      row({ uuid: 'read', read: true }),
-      row({ uuid: 'announcement', type: 'announcement_published' }),
-      row({ uuid: 'back-office', type: 'zone_assigned' }),
-    ];
-
-    expect(countUnreadSiteNotices(rows)).toBe(1);
   });
 });
 

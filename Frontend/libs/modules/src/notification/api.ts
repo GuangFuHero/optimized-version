@@ -12,6 +12,10 @@ import { siteRestClient } from '../session/site-clients';
 export type NotificationPage =
   components['schemas']['NotificationListResponse'];
 
+/** A bell's unread count and whether any of those notifications is urgent. */
+export type NotificationUnreadCount =
+  components['schemas']['UnreadCountResponse'];
+
 /** Notification type values accepted by the backend `types` filter. */
 export type NotificationTypeFilter = NonNullable<
   NonNullable<
@@ -41,7 +45,11 @@ export const adminNotificationKeys = {
  */
 export const NOTIFICATION_PAGE_SIZE = 100;
 
-/** The viewer's notifications, urgent first and then newest first, as the backend orders them. */
+/**
+ * The viewer's notifications, urgent first and then newest first, as the backend orders them. An
+ * omitted `types` asks for every type; an empty one asks for no type at all, which a query string
+ * cannot say, so it answers here instead of reaching the backend and being read as omitted.
+ */
 export function listNotificationsAsync({
   page = 1,
   unreadOnly = false,
@@ -50,7 +58,17 @@ export function listNotificationsAsync({
   page?: number;
   unreadOnly?: boolean;
   types?: readonly NotificationTypeFilter[];
-} = {}) {
+} = {}): Promise<NotificationPage> {
+  if (types?.length === 0) {
+    return Promise.resolve({
+      items: [],
+      total: 0,
+      page,
+      page_size: NOTIFICATION_PAGE_SIZE,
+      has_more: false,
+    });
+  }
+
   return siteRestClient
     .GET('/api/v1/notifications', {
       params: {
@@ -65,10 +83,14 @@ export function listNotificationsAsync({
     .then(responseData);
 }
 
-/** Unread count for the requested notification types. */
+/** Unread count for the requested notification types; an empty `types` counts no type at all. */
 export function getUnreadNotificationCountAsync(
   types?: readonly NotificationTypeFilter[],
-) {
+): Promise<NotificationUnreadCount> {
+  if (types?.length === 0) {
+    return Promise.resolve({ unread_count: 0, has_urgent: false });
+  }
+
   return siteRestClient
     .GET('/api/v1/notifications/unread-count', {
       params: {

@@ -225,16 +225,6 @@ export function ticketOfNeed(
   );
 }
 
-/**
- * The bell's count: the unread notices the drawer would show. `unread-count` counts every unread
- * notification, an announcement and the back office's included, so the site counts its own.
- */
-export function countUnreadSiteNotices(
-  rows: readonly NotificationRow[],
-): number {
-  return readSiteNotices(rows).filter((notice) => !notice.read).length;
-}
-
 /** `rows` with those in `uuids` read, or unread again: what the drawer's cache holds meanwhile. */
 export function withReadState(
   rows: readonly NotificationRow[],
