@@ -366,16 +366,11 @@ async def map_client():
     """Provide an HTTP test client with a fake tile Redis; the shared Redis is an unused mock."""
     fake_redis = aioredis.from_url(TEST_REDIS_URL, decode_responses=False)
     await fake_redis.flushdb()
-    had_redis = hasattr(app.state, "redis")
-    saved_redis = getattr(app.state, "redis", None)
     app.state.redis = MagicMock()
     app.state.tile_redis = fake_redis
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac, fake_redis
-    if had_redis:
-        app.state.redis = saved_redis
-    else:
-        del app.state.redis
+    del app.state.redis
     del app.state.tile_redis
     await fake_redis.flushdb()
     await fake_redis.aclose()
@@ -431,28 +426,6 @@ async def test_tile_endpoint_cache_hit_returns_tile(map_client):
     assert resp.status_code == 200
     assert resp.content == b"CACHED_PNG"
     assert resp.headers["content-type"] == "image/jpeg"
-    assert app.state.redis.mock_calls == []
-
-
-@pytest.mark.asyncio
-async def test_tile_endpoint_upstream_success_is_stored_in_tile_redis(map_client):
-    """A tile fetched from upstream is cached in the tile Redis and the shared one is not touched."""
-    ac, fake_redis = map_client
-    with patch("app.services.tile_proxy.httpx.AsyncClient") as mock_client_cls:
-        mock_client = AsyncMock()
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=False)
-        mock_client.get = AsyncMock(
-            return_value=MagicMock(
-                status_code=200, content=b"UPSTREAM_PNG", headers={"content-type": "image/jpeg"}
-            )
-        )
-        mock_client_cls.return_value = mock_client
-
-        resp = await ac.get("/api/v1/map/tile/satellite/eox/10/1/2")
-
-    assert resp.content == b"UPSTREAM_PNG"
-    assert (await fake_redis.hgetall("tile:eox:satellite:_:10:1:2"))[b"data"] == b"UPSTREAM_PNG"
     assert app.state.redis.mock_calls == []
 
 
@@ -599,7 +572,7 @@ async def test_fetch_tile_other_sources_keep_their_fixed_ttl(fake_redis):
 @pytest.mark.asyncio
 async def test_tile_endpoint_passes_the_page_origin_as_referer_to_osm_only(map_client):
     """OSM gets the browser's Referer cut to its origin, so no page path or query leaves the platform."""
-    ac, _ = map_client
+    ac, fake_redis = map_client
     referer = {"Referer": "https://admin.example.test/tickets/123?token=secret"}
     response = MagicMock(status_code=200, content=b"TILE", headers={"content-type": "image/png"})
     with patch("app.services.tile_proxy.httpx.AsyncClient", return_value=_client_returning(response)) as cls:
@@ -613,6 +586,8 @@ async def test_tile_endpoint_passes_the_page_origin_as_referer_to_osm_only(map_c
         "Referer": "https://admin.example.test/",
     }
     assert eox_headers == {"User-Agent": settings.UPSTREAM_USER_AGENT}
+    assert (await fake_redis.hgetall("tile:eox:satellite:_:14:13721:7031"))[b"data"] == b"TILE"
+    assert app.state.redis.mock_calls == []
 
 
 @pytest.mark.asyncio
