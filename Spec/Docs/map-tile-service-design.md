@@ -10,7 +10,7 @@
 
 A public tile proxy service that fetches map tiles from upstream sources (satellite and road), caches them in Redis (7 days by default), and returns them to the frontend. An attribution endpoint returns structured metadata so the frontend can render correct attribution per source.
 
-Vector, terrain and source-free satellite tiles use a separate pipeline with its own cache, the tile Redis; `Backend/Spec/030-vector-map/plan.md` describes it. The rest of this document describes the `satellite/{source}` and `road/osm` routes.
+Vector, terrain and source-free satellite tiles use a separate pipeline; `Backend/Spec/030-vector-map/plan.md` describes it. The `satellite/{source}` and `road/osm` routes, which the rest of this document describes, cache in the same tile Redis.
 
 ---
 
@@ -128,7 +128,7 @@ EXPIRE tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}  604800   # 86400 for na
 `{sorted_params}` is `_` when no query params are provided.
 
 TTL: **7 days (604800 seconds)**; `nasa_gibs` **1 day (86400 seconds)**; `osm` as long as its `Cache-Control: max-age` or `Expires` says, **7 days** when neither is sent  
-Eviction: none. This is the shared Redis, which also holds sign-in data and is configured `noeviction`, so a tile leaves it only when its TTL ends.
+Eviction: the tile Redis drops the least recently used tiles when it is full; otherwise a tile leaves it when its TTL ends.
 
 ---
 
@@ -187,17 +187,9 @@ app/
 
 ## Docker Compose
 
-`docker-compose.yml` runs two Redis services. The shared one keeps sign-in data and the cache of the `satellite/{source}` and `road/osm` routes, so it persists and never evicts:
+`docker-compose.yml` runs two Redis services: `redis` for the rest of the app, and the tile Redis for every tile route.
 
-```yaml
-redis:
-  image: redis:7-alpine
-  command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
-  ports:
-    - "6379:6379"
-```
-
-The tile Redis holds the tiles of the new types. It has no volume and no persistence, and drops the least recently used tiles when full:
+The tile Redis has no volume and no persistence, and drops the least recently used tiles when full:
 
 ```yaml
 tile-redis:
@@ -215,7 +207,7 @@ environment:
   TILE_REDIS_URL: redis://tile-redis:6379
 ```
 
-`docker-compose.staging.yml` has the same two services with `restart: unless-stopped`, no published ports, 256 MB for the shared Redis, and 512 MB for the tile Redis.
+`docker-compose.staging.yml` has the same two services with `restart: unless-stopped`, no published ports, 256 MB for `redis`, and 512 MB for the tile Redis.
 
 ---
 
