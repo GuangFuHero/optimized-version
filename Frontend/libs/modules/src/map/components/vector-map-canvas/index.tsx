@@ -3,7 +3,7 @@
 
 import { Box } from '@mui/material';
 import { VectorMap } from '@rescue-frontend/map';
-import { Button, Callout, designTokens, Icons } from '@rescue-frontend/ui';
+import { Callout, designTokens } from '@rescue-frontend/ui';
 import Link from 'next/link';
 import {
   useEffect,
@@ -33,11 +33,7 @@ import type {
   RescueMapViewportStoreLike,
 } from '../../types';
 import { createMapViewportStore } from '../../viewport-store';
-import {
-  CONTROL_MARGIN,
-  scaleLineStyle,
-  zoomPillStyle,
-} from '../map-control-styles';
+import { CONTROL_MARGIN, scaleLineStyle } from '../map-control-styles';
 import { toSceneItems } from './items';
 import {
   fromVectorZoom,
@@ -46,6 +42,7 @@ import {
   toVectorZoom,
   type VectorView,
 } from './view';
+import { MapZoomButtons } from './zoom-buttons';
 
 const { color, spacing } = designTokens;
 
@@ -62,7 +59,6 @@ const NO_WEBGL2_WORDING = {
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
 const SCALE_MAX_WIDTH = 120;
-const ZOOM_STEP = 1;
 const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
 
 interface VectorMapCanvasProps {
@@ -176,14 +172,6 @@ export function VectorMapCanvas({
     if (marker) onMarkerClick(marker);
   };
 
-  const zoomBy = (step: number) => {
-    const zoom = Math.min(
-      toVectorZoom(MAP_VIEW_MAX_ZOOM),
-      Math.max(toVectorZoom(MAP_VIEW_MIN_ZOOM), view.zoom + step),
-    );
-    setView({ ...view, zoom });
-  };
-
   const bar = scaleBar(
     view.latitude,
     fromVectorZoom(view.zoom),
@@ -260,38 +248,18 @@ export function VectorMapCanvas({
         draftPointAction={draftPointAction}
       />
       {showZoomControl && (
-        <Box
+        <MapZoomButtons
+          zoom={view.zoom}
+          minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
+          maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+          onZoom={(zoom) => setView({ ...view, zoom })}
           sx={{
             position: 'absolute',
             top: zoomControlTop ?? CONTROL_MARGIN,
             right: zoomControlTop === undefined ? CONTROL_MARGIN : 16,
             display: { mobile: 'none', tablet: 'flex' },
-            flexDirection: 'column',
-            bgcolor: color.bg.neutral.default,
-            ...zoomPillStyle,
           }}
-        >
-          <Button
-            iconOnly
-            variant="ghost"
-            aria-label="放大"
-            title="放大"
-            disabled={view.zoom >= toVectorZoom(MAP_VIEW_MAX_ZOOM)}
-            onClick={() => zoomBy(ZOOM_STEP)}
-          >
-            <Icons.plus />
-          </Button>
-          <Button
-            iconOnly
-            variant="ghost"
-            aria-label="縮小"
-            title="縮小"
-            disabled={view.zoom <= toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-            onClick={() => zoomBy(-ZOOM_STEP)}
-          >
-            <Icons.minus />
-          </Button>
-        </Box>
+        />
       )}
     </Box>
   );
