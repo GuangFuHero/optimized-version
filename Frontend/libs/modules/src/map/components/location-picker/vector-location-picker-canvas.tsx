@@ -84,6 +84,7 @@ export function VectorLocationPickerCanvas({
         minZoom={0}
         maxZoom={toVectorZoom(MAX_ZOOM)}
         onZoom={(zoom) => setView({ ...view, zoom })}
+        className="location-picker-zoom"
         sx={{
           position: 'absolute',
           top: CONTROL_MARGIN,
