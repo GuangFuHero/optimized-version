@@ -1190,6 +1190,10 @@ async def test_satellite_zoom_limit_follows_the_source(satellite):
     ac, upstream, _, _ = satellite
     x, y = tile_containing(121.42, 23.66, 13)
 
+    unknown = await ac.get(satellite_path(13, x, y), params={"source": "eox"})
+    assert unknown.status_code == 422
+    assert upstream.requests == []
+
     response = await ac.get(satellite_path(13, x, y))
 
     if settings.SATELLITE_SOURCE == "nasa_gibs":
@@ -1223,46 +1227,26 @@ async def test_satellite_requests_use_the_platform_user_agent_and_the_sources_tl
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
 async def test_the_setting_picks_the_provider_and_its_attribution(satellite):
-    """The setting picks the provider and its attribution."""
-    ac, upstream, _, _ = satellite
-    host = {"nlsc": "wmts.nlsc.gov.tw", "nasa_gibs": "gibs.earthdata.nasa.gov"}[settings.SATELLITE_SOURCE]
+    """The setting picks the provider and its attribution; the address can name the other source."""
+    ac, upstream, redis, version = satellite
+    hosts = {"nlsc": "wmts.nlsc.gov.tw", "nasa_gibs": "gibs.earthdata.nasa.gov"}
+    other = "nasa_gibs" if settings.SATELLITE_SOURCE == "nlsc" else "nlsc"
+    other_key = f"tile:{other}:{'PHOTO2' if other == 'nlsc' else GIBS_DATE}:10/857/442"
+
+    named = await ac.get(satellite_path(*HUALIEN), params={"source": other})
+
+    assert named.status_code == 200
+    assert upstream.satellite_reads()[0].url.host == hosts[other]
+    assert await redis.keys("tile:*:10/857/442") == [other_key.encode()]
 
     await ac.get(satellite_path(*HUALIEN))
     attribution = await ac.get("/api/v1/map/attribution/satellite")
 
-    assert upstream.satellite_reads()[0].url.host == host
+    assert upstream.satellite_reads()[1].url.host == hosts[settings.SATELLITE_SOURCE]
+    assert await redis.exists(f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442")
     assert attribution.status_code == 200
     assert attribution.json()["source"] == settings.SATELLITE_SOURCE
     assert attribution.json()["max_zoom"] == {"nlsc": 19, "nasa_gibs": 12}[settings.SATELLITE_SOURCE]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-async def test_the_address_names_the_source_it_is_fetched_and_cached_from(satellite):
-    """The address names the source it is fetched and cached from, whatever the setting."""
-    ac, upstream, redis, _ = satellite
-    other = "nasa_gibs" if settings.SATELLITE_SOURCE == "nlsc" else "nlsc"
-    host = {"nlsc": "wmts.nlsc.gov.tw", "nasa_gibs": "gibs.earthdata.nasa.gov"}[other]
-    version = "PHOTO2" if other == "nlsc" else GIBS_DATE
-
-    response = await ac.get(satellite_path(*HUALIEN), params={"source": other})
-
-    assert response.status_code == 200
-    assert upstream.satellite_reads()[0].url.host == host
-    assert await redis.exists(f"tile:{other}:{version}:10/857/442")
-    assert not await redis.exists(f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442")
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-async def test_a_source_the_route_does_not_serve_is_rejected_before_any_upstream_request(satellite):
-    """A source the route does not serve is rejected before any upstream request."""
-    ac, upstream, _, _ = satellite
-
-    response = await ac.get(satellite_path(*HUALIEN), params={"source": "eox"})
-
-    assert response.status_code == 422
-    assert upstream.requests == []
 
 
 @pytest.mark.asyncio
