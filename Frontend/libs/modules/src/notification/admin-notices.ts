@@ -6,6 +6,7 @@
  * same `GET /notifications`, and each shows only the types it knows.
  */
 
+import { adminHref, type AdminRoute } from '../route/admin-routes';
 import { timeAgo } from '../time';
 import { adminNoticeText } from './admin-notice-text';
 import type { NotificationRow } from './site-notices';
@@ -30,29 +31,31 @@ export const ADMIN_NOTICE_GROUPS: Record<
   team: { title: '你的團隊', hint: '跟你的團隊有關的動態' },
 };
 
-/** Where a notice of a type opens: a page, or the station or zone it names. */
-type AdminPage = '/stations' | '/audit' | '/users' | '/map' | '/teams';
+type AdminNoticeTarget = 'station' | 'zone';
 
-/** What a page can open from its URL: the ref it takes, and the query parameter it reads. */
-const OPENS = {
-  station: { refType: 'station', param: 'station' },
-  zone: { refType: 'work_zone', param: 'zone' },
-} as const;
+type AdminNoticeDestination =
+  | {
+      page: AdminRoute;
+      opens?: never;
+      /**
+       * Where it opens instead when `params.team_name` names a team to join: that team's own admins
+       * review it there, and they may not open `page` (成員與權限 is for super admins alone).
+       */
+      joinTeamPage?: AdminRoute;
+    }
+  | {
+      /** Opens the station or zone the notice names, or its route when none is named. */
+      opens: AdminNoticeTarget;
+      page?: never;
+      joinTeamPage?: never;
+    };
 
-interface AdminNoticeEntry {
+type AdminNoticeEntry = AdminNoticeDestination & {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
-  page: AdminPage;
-  /** The page opens on the station or zone the notice names, when it names one. */
-  opens?: keyof typeof OPENS;
-  /**
-   * Where it opens instead when `params.team_name` names a team to join: that team's own admins
-   * review it there, and they may not open `page` (成員與權限 is for super admins alone).
-   */
-  joinTeamPage?: AdminPage;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
-}
+};
 
 /**
  * The backend's event types the back office shows, how each reads, and what it opens. A list of
@@ -65,7 +68,6 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
   station_suggestion_created: {
     kind: 'suggestion',
     group: 'act',
-    page: '/stations',
     opens: 'station',
   },
   dedup_review_pending: { kind: 'dedup', group: 'act', page: '/audit' },
@@ -80,20 +82,17 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
   station_assigned: {
     kind: 'assign',
     group: 'team',
-    page: '/stations',
     opens: 'station',
   },
   station_unassigned: {
     kind: 'assign',
     group: 'team',
-    page: '/stations',
     opens: 'station',
   },
-  zone_assigned: { kind: 'assign', group: 'team', page: '/map', opens: 'zone' },
+  zone_assigned: { kind: 'assign', group: 'team', opens: 'zone' },
   zone_unassigned: {
     kind: 'assign',
     group: 'team',
-    page: '/map',
     opens: 'zone',
   },
   team_member_added: { kind: 'team', group: 'team', page: '/teams' },
@@ -101,7 +100,6 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
   resource_station_updated: {
     kind: 'station',
     group: 'team',
-    page: '/stations',
     opens: 'station',
     countsOnBell: false,
   },
@@ -120,23 +118,31 @@ export function adminNoticeHref(
 }
 
 function hrefOf(
-  { page: listPage, opens, joinTeamPage }: AdminNoticeEntry,
+  entry: AdminNoticeEntry,
   {
     ref_type,
     ref_uuid,
     params,
   }: Pick<NotificationRow, 'ref_type' | 'ref_uuid' | 'params'>,
 ): string {
+  if (entry.opens) {
+    if (entry.opens === 'station') {
+      return ref_type === 'station' && ref_uuid
+        ? adminHref('/stations', { station: ref_uuid })
+        : adminHref('/stations');
+    }
+    return ref_type === 'work_zone' && ref_uuid
+      ? adminHref('/map', { zone: ref_uuid })
+      : adminHref('/map');
+  }
+
   const teamName = params?.['team_name'];
   const page =
-    joinTeamPage && typeof teamName === 'string' && teamName !== ''
-      ? joinTeamPage
-      : listPage;
-  const target = opens ? OPENS[opens] : null;
+    entry.joinTeamPage && typeof teamName === 'string' && teamName !== ''
+      ? entry.joinTeamPage
+      : entry.page;
 
-  return target && ref_type === target.refType && ref_uuid
-    ? `${page}?${target.param}=${encodeURIComponent(ref_uuid)}`
-    : page;
+  return adminHref(page);
 }
 
 /**

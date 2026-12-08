@@ -16,10 +16,12 @@ import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@rescue-frontend/data-access/admin';
 import type { components } from '@rescue-frontend/data-access/openapi';
 
+import type { AdminRoute } from '../../route/admin-routes';
+
 export interface AdminNavItem {
   id: string;
   label: string;
-  href: string;
+  href: AdminRoute;
   Icon: LucideIcon;
   description: string;
   capability?: components['schemas']['Perm'];

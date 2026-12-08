@@ -74,12 +74,3 @@ export function decisionConflict(backendMessage: string): DecisionConflict {
     }
   );
 }
-
-/**
- * Where an approved new-team application leads (ADMIN-027 Story 5 step 3): the new team on 團隊,
- * with the applicant — its first admin — marked in its 成員名單.
- */
-export function newTeamHref(teamUuid: string, applicantUuid: string): string {
-  const query = new URLSearchParams({ team: teamUuid, member: applicantUuid });
-  return `/teams?${query.toString()}`;
-}

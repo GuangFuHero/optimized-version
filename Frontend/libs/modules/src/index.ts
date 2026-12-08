@@ -32,6 +32,8 @@ export { ROLE_DISPLAY_NAMES } from './constants/roles';
 export { ApplicationProviders, SiteProviders } from './providers';
 
 export {
+  ADMIN_ROUTE_PARSERS,
+  adminHref,
   createSiteHref,
   parseSiteRouteState,
   SITE_BASE_LAYERS,
@@ -43,6 +45,8 @@ export {
   useSiteRouteState,
 } from './route';
 export type {
+  AdminRoute,
+  AdminRouteParams,
   SiteModule,
   SiteQuerySource,
   SiteRouteController,

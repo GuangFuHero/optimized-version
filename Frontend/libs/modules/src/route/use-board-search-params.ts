@@ -2,31 +2,16 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { parseAsString, useQueryStates } from 'nuqs';
+import { type parseAsString, useQueryStates } from 'nuqs';
 
-const parsers = {
-  view: parseAsString,
-  page: parseAsString,
-  q: parseAsString,
-  type: parseAsString,
-  status: parseAsString,
-  area: parseAsString,
-  team: parseAsString,
-  official: parseAsString,
-  est: parseAsString,
-  fresh: parseAsString,
-  priority: parseAsString,
-  task: parseAsString,
-  county: parseAsString,
-  town: parseAsString,
-  time: parseAsString,
-  ticket: parseAsString,
-  station: parseAsString,
-  space: parseAsString,
-};
+import { ADMIN_ROUTE_PARSERS } from './admin-routes';
 
-/** Keeps the existing board URL contract while nuqs batches updates and follows browser history. */
-export function useBoardSearchParams() {
+type BoardRoute = '/tickets' | '/stations';
+
+/** Keeps the board URL contract per route while nuqs batches updates and follows browser history. */
+export function useBoardSearchParams<R extends BoardRoute>(route: R) {
+  const parsers: Record<string, typeof parseAsString> =
+    ADMIN_ROUTE_PARSERS[route];
   const searchParams = useSearchParams();
   const [query, setQuery] = useQueryStates(parsers, { shallow: false });
   const params = new URLSearchParams(searchParams.toString());
@@ -34,7 +19,10 @@ export function useBoardSearchParams() {
     if (value === null) params.delete(key);
     else params.set(key, value);
   }
-  const setParam = (key: keyof typeof parsers, value: string | null) => {
+  const setParam = (
+    key: keyof (typeof ADMIN_ROUTE_PARSERS)[R],
+    value: string | null,
+  ) => {
     void setQuery({ [key]: value || null });
   };
   const replaceParams = (next: URLSearchParams) => {

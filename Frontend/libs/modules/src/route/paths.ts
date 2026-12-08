@@ -22,6 +22,15 @@ export const SITE_PATHS = {
 /** The back office's own pages (`apps/admin`). */
 export const ADMIN_PATHS = {
   dashboard: '/dashboard',
+  map: '/map',
+  announcements: '/announcements',
+  tickets: '/tickets',
+  stations: '/stations',
+  teams: '/teams',
+  users: '/users',
+  audit: '/audit',
+  briefings: '/briefings',
+  settings: '/settings',
 } as const;
 
 /** The backend's start of a Google or LINE sign-in, reached through this app's proxy. */

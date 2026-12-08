@@ -62,7 +62,7 @@ const COLUMN_SX = { maxWidth: 1200, mx: 'auto', width: '100%' };
 const LEAD_SX = { ...SECTION_SX, pt: FRAME_GAP, '& > *': COLUMN_SX };
 
 export function TicketBoardPage() {
-  const { params, setParam, replaceParams } = useBoardSearchParams();
+  const { params, setParam, replaceParams } = useBoardSearchParams('/tickets');
   const filters = parseTicketFilters(params);
   const filtersKey = ticketFiltersKey(filters);
   // The filters the page opened with, by a link or a reload; changed here, they are the page's own.

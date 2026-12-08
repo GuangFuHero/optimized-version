@@ -24,7 +24,7 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useSearchParams } from 'next/navigation';
+import { useQueryStates } from 'nuqs';
 import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -51,6 +51,7 @@ import {
   type DataTableFeatures,
 } from '@rescue-frontend/ui';
 
+import { ADMIN_ROUTE_PARSERS } from '../../route/admin-routes';
 import { AdminErrorPage } from '../../shell/admin/error-page';
 import { NeedActionsMenu } from '../../ticket/needs/need-actions-menu';
 import type { NeedAction } from '../../ticket/needs/need-actions';
@@ -563,19 +564,17 @@ function TeamDetail({
 function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
   const teamsQuery = useTeams();
   const usersQuery = useAllUsers();
-  // `?team=…&member=…`: where approving a new-team application leads (`newTeamHref`).
-  const searchParams = useSearchParams();
-  const [selected, setSelected] = useState<string | null>(() =>
-    searchParams.get('team'),
+  // `?team=…&member=…`: where approving a new-team application leads.
+  const [{ team: teamParam, member: focusMemberUuid }] = useQueryStates(
+    ADMIN_ROUTE_PARSERS['/teams'],
   );
+  const [selected, setSelected] = useState<string | null>(() => teamParam);
   // Below desktop the list and the detail take turns: stacked, the detail sits a long scroll
   // below whichever team was tapped, and the list would need a scroll area of its own.
   const isWide = useMediaQuery((theme: Theme) =>
     theme.breakpoints.up('desktop'),
   );
-  const [detailOpen, setDetailOpen] = useState(() =>
-    Boolean(searchParams.get('team')),
-  );
+  const [detailOpen, setDetailOpen] = useState(() => Boolean(teamParam));
   const pageTop = useRef<HTMLDivElement>(null);
   const openTeam = (uuid: string) => {
     setSelected(uuid);
@@ -584,7 +583,6 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
   useEffect(() => {
     if (!isWide) pageTop.current?.scrollIntoView({ block: 'start' });
   }, [isWide, detailOpen]);
-  const focusMemberUuid = searchParams.get('member');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -705,9 +703,7 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
             roster={roster}
             candidates={users}
             teamTypes={teamTypes}
-            focusMemberUuid={
-              team.uuid === searchParams.get('team') ? focusMemberUuid : null
-            }
+            focusMemberUuid={team.uuid === teamParam ? focusMemberUuid : null}
           />
         </Stack>
       ) : null}
@@ -1200,7 +1196,7 @@ function TeamsView({ siteUrl }: { siteUrl?: string }) {
 export function TeamsPage({ siteUrl }: { siteUrl?: string }) {
   return (
     <PageFrame>
-      {/* `useSearchParams` (SuperTeamsView) needs a boundary, or the route cannot prerender. */}
+      {/* `useQueryStates` (SuperTeamsView) needs a boundary, or the route cannot prerender. */}
       <Suspense fallback={<Typography sx={captionSx}>載入中…</Typography>}>
         <TeamsView siteUrl={siteUrl} />
       </Suspense>
