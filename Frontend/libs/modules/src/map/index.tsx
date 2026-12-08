@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import 'leaflet/dist/leaflet.css';
-import 'leaflet.markercluster/dist/MarkerCluster.css';
-import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { Box, Drawer, GlobalStyles, useMediaQuery } from '@mui/material';
