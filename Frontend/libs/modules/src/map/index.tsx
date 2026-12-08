@@ -96,8 +96,10 @@ const MAP_STATIC_GLOBAL_STYLES = {
     backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
     backdropFilter: 'blur(3px)',
   },
-  '.leaflet-control-zoom': {
-    display: 'none',
+  // The map page hides the small map's zoom buttons as it hides Leaflet's.
+  // `!important`: the picker's own `display` is added to the page after these styles.
+  '.leaflet-control-zoom, .location-picker-zoom': {
+    display: 'none !important',
   },
   '.map-marker-cluster-wrapper': {
     background: 'transparent',
