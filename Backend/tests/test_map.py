@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient
 
 os.environ["ENV"] = "testing"
 
-from app.core.config import settings  # noqa: E402
+from app.core.config import Settings, settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.schemas.map import AttributionResponse  # noqa: E402
 from app.services.tile_proxy import (  # noqa: E402
@@ -623,3 +623,11 @@ def test_eox_attribution_is_the_credit_its_licence_asks_for():
     )
     assert attr.attribution_url == "https://cloudless.eox.at"
     assert attr.commercial_use is False
+
+
+def test_settings_accept_the_tile_redis_memory_cap_from_an_env_file(tmp_path):
+    """The cap is read by the compose files, so a .env that sets it must not stop the backend starting."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("TILE_REDIS_MAXMEMORY=300mb\n")
+
+    assert Settings(_env_file=env_file).TILE_REDIS_MAXMEMORY == "300mb"
