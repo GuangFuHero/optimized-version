@@ -363,12 +363,20 @@ async def test_fetch_tile_nasa_gibs_past_max_zoom_returns_blank(fake_redis):
 
 @pytest_asyncio.fixture
 async def map_client():
-    """Provide an HTTP test client with a fake Redis instance attached to app state."""
+    """Provide an HTTP test client with a fake tile Redis; the shared Redis is a mock that must stay unused."""
     fake_redis = aioredis.from_url(TEST_REDIS_URL, decode_responses=False)
     await fake_redis.flushdb()
-    app.state.redis = fake_redis
+    had_redis = hasattr(app.state, "redis")
+    saved_redis = getattr(app.state, "redis", None)
+    app.state.redis = MagicMock()
+    app.state.tile_redis = fake_redis
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac, fake_redis
+    if had_redis:
+        app.state.redis = saved_redis
+    else:
+        del app.state.redis
+    del app.state.tile_redis
     await fake_redis.flushdb()
     await fake_redis.aclose()
 
@@ -423,6 +431,29 @@ async def test_tile_endpoint_cache_hit_returns_tile(map_client):
     assert resp.status_code == 200
     assert resp.content == b"CACHED_PNG"
     assert resp.headers["content-type"] == "image/jpeg"
+    assert app.state.redis.mock_calls == []
+
+
+@pytest.mark.asyncio
+async def test_tile_endpoint_upstream_success_is_stored_in_tile_redis(map_client):
+    """A tile fetched from upstream is cached in the tile Redis and the shared one is not touched."""
+    ac, fake_redis = map_client
+    with patch("app.services.tile_proxy.httpx.AsyncClient") as mock_client_cls:
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(
+            return_value=MagicMock(
+                status_code=200, content=b"UPSTREAM_PNG", headers={"content-type": "image/jpeg"}
+            )
+        )
+        mock_client_cls.return_value = mock_client
+
+        resp = await ac.get("/api/v1/map/tile/satellite/eox/10/1/2")
+
+    assert resp.content == b"UPSTREAM_PNG"
+    assert (await fake_redis.hgetall("tile:eox:satellite:_:10:1:2"))[b"data"] == b"UPSTREAM_PNG"
+    assert app.state.redis.mock_calls == []
 
 
 @pytest.mark.asyncio
