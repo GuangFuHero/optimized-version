@@ -87,7 +87,6 @@ async def get_tile(
     previous version's copy when there is one.
     """
     _validate(type_, source, z)
-
     if source in TILE_FORMATS:
         try:
             data = await get_vector_tile(request.app.state.tile_redis, source, z, x, y)
