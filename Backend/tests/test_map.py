@@ -363,7 +363,7 @@ async def test_fetch_tile_nasa_gibs_past_max_zoom_returns_blank(fake_redis):
 
 @pytest_asyncio.fixture
 async def map_client():
-    """Provide an HTTP test client with a fake tile Redis; the shared Redis is a mock that must stay unused."""
+    """Provide an HTTP test client with a fake tile Redis; the shared Redis is an unused mock."""
     fake_redis = aioredis.from_url(TEST_REDIS_URL, decode_responses=False)
     await fake_redis.flushdb()
     had_redis = hasattr(app.state, "redis")
