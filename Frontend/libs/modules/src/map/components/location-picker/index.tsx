@@ -244,9 +244,9 @@ export function LocationPicker({
         ) : null}
         {/* Said while there is a pin too: that it drags is otherwise told nowhere (designer, a004385).
             Until the map is there, there is nothing to tap or drag, so only the locating line shows. */}
-        {status === 'locating' ? (
+        {!webgl2 ? null : status === 'locating' ? (
           <HintPill icon={<LocateFixed />}>正在取得目前定位…</HintPill>
-        ) : !mapShown || !webgl2 ? null : value ? (
+        ) : !mapShown ? null : value ? (
           <HintPill icon={<Move />}>
             可拖曳大頭針微調，或點地圖其他位置
           </HintPill>

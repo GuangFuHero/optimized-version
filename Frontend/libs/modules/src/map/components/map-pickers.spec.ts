@@ -625,18 +625,25 @@ describe('the location picker’s vector map', () => {
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(null);
     vectorMap.props = undefined;
+    // The device never answers, so the picker stays locating.
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: () => undefined },
+    });
 
     await renderPanel(
       createElement(LocationPicker, {
         value: null,
         onChange: () => undefined,
-        autoLocate: false,
         vectorMap: true,
       }),
     );
     getContext.mockRestore();
+    Reflect.deleteProperty(navigator, 'geolocation');
 
+    expect(container.textContent).toContain('定位中…');
     expect(container.textContent).toContain(NO_WEBGL2_WORDING.message);
+    expect(container.textContent).not.toContain('正在取得目前定位…');
     expect(container.textContent).not.toContain('點地圖任一處放置大頭針');
     expect(vectorMap.props).toBeUndefined();
   });
