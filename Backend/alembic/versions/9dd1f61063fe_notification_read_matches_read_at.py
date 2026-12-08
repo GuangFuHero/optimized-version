@@ -25,7 +25,7 @@ depends_on: str | Sequence[str] | None = None
 _CHECK = "ck_notifications_read_matches_read_at"
 _RULE = "read = (read_at IS NOT NULL)"
 # The rows the CHECK would refuse: NOT of its rule, so a row it lets through is not listed.
-_LIST = f"SELECT uuid, read, read_at FROM notifications WHERE NOT ({_RULE})"
+_LIST = "SELECT uuid, read, read_at FROM notifications WHERE NOT (read = (read_at IS NOT NULL))"
 
 
 def upgrade() -> None:

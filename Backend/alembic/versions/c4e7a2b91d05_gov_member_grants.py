@@ -20,6 +20,7 @@ Before it `member` held none of them, so those are the only grants it can take.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -47,10 +48,12 @@ def upgrade() -> None:
     """Insert each missing grant for the team role `member`."""
     for key, scope in _GRANTS:
         op.execute(
-            "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
-            f"SELECT gen_random_uuid(), r.uuid, p.uuid, '{scope}' FROM roles r, permissions p "
-            f"WHERE r.name = 'member' AND r.kind = 'team' AND p.key = '{key}' "
-            "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+            sa.text(
+                "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
+                "SELECT gen_random_uuid(), r.uuid, p.uuid, :scope FROM roles r, permissions p "
+                "WHERE r.name = 'member' AND r.kind = 'team' AND p.key = :key "
+                "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+            ).bindparams(scope=scope, key=key)
         )
 
 
@@ -58,7 +61,9 @@ def downgrade() -> None:
     """Remove the member's grants this revision writes."""
     for key, scope in _GRANTS:
         op.execute(
-            f"DELETE FROM role_permission_assign WHERE scope = '{scope}' "
-            f"AND permission_uuid IN (SELECT uuid FROM permissions WHERE key = '{key}') "
-            "AND role_uuid IN (SELECT uuid FROM roles WHERE name = 'member' AND kind = 'team')"
+            sa.text(
+                "DELETE FROM role_permission_assign WHERE scope = :scope "
+                "AND permission_uuid IN (SELECT uuid FROM permissions WHERE key = :key) "
+                "AND role_uuid IN (SELECT uuid FROM roles WHERE name = 'member' AND kind = 'team')"
+            ).bindparams(scope=scope, key=key)
         )

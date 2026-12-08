@@ -20,6 +20,7 @@ so by hand.
 """
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -33,10 +34,12 @@ _OLD_SEED_DEFAULTS = {"user": "own", "admin": "zone", "member": "zone"}
 
 def _move(role: str, old: str, new: str) -> None:
     op.execute(
-        f"UPDATE role_permission_assign SET scope = '{new}' "
-        f"WHERE scope = '{old}' "
-        f"AND permission_uuid IN (SELECT uuid FROM permissions WHERE key = 'ticket.view_pii') "
-        f"AND role_uuid IN (SELECT uuid FROM roles WHERE name = '{role}')"
+        sa.text(
+            "UPDATE role_permission_assign SET scope = :new "
+            "WHERE scope = :old "
+            "AND permission_uuid IN (SELECT uuid FROM permissions WHERE key = 'ticket.view_pii') "
+            "AND role_uuid IN (SELECT uuid FROM roles WHERE name = :role)"
+        ).bindparams(new=new, old=old, role=role)
     )
 
 

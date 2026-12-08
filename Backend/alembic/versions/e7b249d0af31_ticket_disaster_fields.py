@@ -105,6 +105,42 @@ _FIELD_DATA_TYPES = ("text", "long_text", "number", "boolean", "single_select", 
 
 _ALL_CONFIG_TABLES = (*_CONFIG_TABLES, "ticket_property_config")
 
+# Per-table statements: a table name cannot be a bound parameter, so each table gets its own
+# literal SQL and only the values are bound.
+_REWRITE_DATA_TYPE = {
+    "station_property_config": (
+        "UPDATE station_property_config SET data_type = :new"
+        " WHERE lower(data_type) = lower(:old)"
+        " AND data_type NOT IN :already_new"
+    ),
+    "task_property_config": (
+        "UPDATE task_property_config SET data_type = :new"
+        " WHERE lower(data_type) = lower(:old)"
+        " AND data_type NOT IN :already_new"
+    ),
+}
+_RESTORE_DATA_TYPE = {
+    "station_property_config": "UPDATE station_property_config SET data_type = :old WHERE data_type = :new",
+    "task_property_config": "UPDATE task_property_config SET data_type = :old WHERE data_type = :new",
+}
+_RENAME_MUDSLIDE = (
+    "UPDATE project_settings SET disaster_types ="
+    " array_replace(disaster_types, 'mudslide', 'landslide')"
+    " WHERE 'mudslide' = ANY(disaster_types)",
+    "UPDATE station_property_config SET disaster_types ="
+    " array_replace(disaster_types, 'mudslide', 'landslide')"
+    " WHERE 'mudslide' = ANY(disaster_types)",
+    "UPDATE task_property_config SET disaster_types ="
+    " array_replace(disaster_types, 'mudslide', 'landslide')"
+    " WHERE 'mudslide' = ANY(disaster_types)",
+)
+_DISASTER_TYPES_TABLE = sa.table(
+    "disaster_types",
+    sa.column("uuid", sa.UUID()),
+    sa.column("key", sa.String()),
+    sa.column("label", sa.String()),
+)
+
 # The six types PM delivered. 土石流 is `landslide` — the slug `project_settings.disaster_types`
 # already gives as an example in its own column comment, and the one the constitution's Taiwan
 # disaster list uses.
@@ -193,8 +229,12 @@ def _create_disaster_types() -> None:
         sa.PrimaryKeyConstraint("uuid"),
         sa.UniqueConstraint("key", name="uq_disaster_types_key"),
     )
-    rows = ", ".join(f"(gen_random_uuid(), '{key}', '{label}')" for key, label in _DISASTER_TYPES)
-    op.execute(f"INSERT INTO disaster_types (uuid, key, label) VALUES {rows}")
+    op.execute(
+        sa.insert(_DISASTER_TYPES_TABLE).values([
+            {"uuid": sa.func.gen_random_uuid(), "key": key, "label": label}
+            for key, label in _DISASTER_TYPES
+        ])
+    )
 
 
 def _rewrite_data_type_vocabulary() -> None:
@@ -204,17 +244,18 @@ def _rewrite_data_type_vocabulary() -> None:
     CHECK in `_constrain_data_type`, naming its table — deliberate, since silently coercing
     an unrecognized token would redefine what the field is.
     """
-    already_new = ", ".join(f"'{token}'" for token in _FIELD_DATA_TYPES)
     for table in _CONFIG_TABLES:
         op.add_column(table, sa.Column(
             "unit", sa.String(20), nullable=True,
             comment="number 欄位的單位，例如 cm、mm；其他型別為 NULL",
         ))
         for old, new in _DATA_TYPE_MAP.items():
-            op.execute(  # noqa: S608
-                f"UPDATE {table} SET data_type = '{new}'"
-                f" WHERE lower(data_type) = lower('{old}')"
-                f" AND data_type NOT IN ({already_new})"
+            op.execute(
+                sa.text(_REWRITE_DATA_TYPE[table]).bindparams(
+                    sa.bindparam("already_new", value=list(_FIELD_DATA_TYPES), expanding=True),
+                    new=new,
+                    old=old,
+                )
             )
 
 
@@ -363,12 +404,8 @@ def _rename_legacy_disaster_labels() -> None:
     settings and its station/task fields scoped to a key no ticket carries any more, and a
     later settings write resending `mudslide` would be rejected as unknown (ADR-270).
     """
-    for table in ("project_settings", *_CONFIG_TABLES):
-        op.execute(  # noqa: S608
-            f"UPDATE {table} SET disaster_types ="
-            " array_replace(disaster_types, 'mudslide', 'landslide')"
-            " WHERE 'mudslide' = ANY(disaster_types)"
-        )
+    for sql in _RENAME_MUDSLIDE:
+        op.execute(sql)
 
 
 def _extend_secondary_locations() -> None:
@@ -420,9 +457,7 @@ def downgrade() -> None:
 
     for table in _CONFIG_TABLES:
         for new, old in _DATA_TYPE_MAP_INVERSE.items():
-            op.execute(
-                f"UPDATE {table} SET data_type = '{old}' WHERE data_type = '{new}'"  # noqa: S608
-            )
+            op.execute(sa.text(_RESTORE_DATA_TYPE[table]).bindparams(old=old, new=new))
         op.drop_column(table, "unit")
 
     op.drop_table("disaster_types")

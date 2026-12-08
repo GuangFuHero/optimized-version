@@ -24,6 +24,7 @@ take away are ones set by hand to `all` in between.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -43,24 +44,33 @@ def upgrade() -> None:
     """Register the three keys if missing, then insert each missing grant at `all`."""
     for key in _KEYS:
         op.execute(
-            f"INSERT INTO permissions (uuid, key) VALUES (gen_random_uuid(), '{key}') "
-            f"ON CONFLICT (key) DO NOTHING"
+            sa.text(
+                "INSERT INTO permissions (uuid, key) VALUES (gen_random_uuid(), :key) "
+                "ON CONFLICT (key) DO NOTHING"
+            ).bindparams(key=key)
         )
     for role, keys in _GRANTS.items():
         for key in keys:
             op.execute(
-                "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
-                "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
-                f"WHERE r.name = '{role}' AND r.kind = 'platform' AND p.key = '{key}' "
-                "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+                sa.text(
+                    "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
+                    "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
+                    "WHERE r.name = :role AND r.kind = 'platform' AND p.key = :key "
+                    "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+                ).bindparams(role=role, key=key)
             )
 
 
 def downgrade() -> None:
     """Drop ai_duplicate.revoke and its grants, and the two roles' view/review grants at `all`."""
-    revoke = "(SELECT uuid FROM permissions WHERE key = 'ai_duplicate.revoke')"
-    op.execute(f"DELETE FROM role_permission_assign WHERE permission_uuid IN {revoke}")
-    op.execute(f"DELETE FROM user_permission_assign WHERE permission_uuid IN {revoke}")
+    op.execute(
+        "DELETE FROM role_permission_assign WHERE permission_uuid IN "
+        "(SELECT uuid FROM permissions WHERE key = 'ai_duplicate.revoke')"
+    )
+    op.execute(
+        "DELETE FROM user_permission_assign WHERE permission_uuid IN "
+        "(SELECT uuid FROM permissions WHERE key = 'ai_duplicate.revoke')"
+    )
     op.execute("DELETE FROM permissions WHERE key = 'ai_duplicate.revoke'")
     op.execute(
         "DELETE FROM role_permission_assign WHERE scope = 'all' "
