@@ -234,8 +234,8 @@ main() {
         fi
     done
 
-    log "[6/9] starting db + redis (waiting for healthy)"
-    compose up -d --wait db redis
+    log "[6/9] starting db + redis + tile-redis (waiting for healthy)"
+    compose up -d --wait db redis tile-redis
 
     log "[7/9] backing up DB to GCS before migrate"
     local ts
