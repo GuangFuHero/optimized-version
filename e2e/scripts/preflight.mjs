@@ -31,6 +31,52 @@ async function answers(url) {
   }
 }
 
+/**
+ * A string that is in the source on disk and in the page that source renders. Asking a server for
+ * the page and looking for it compares what the server is serving against the working tree.
+ */
+const CANARIES = [
+  {
+    url: `${SITE}/map`,
+    source: 'Frontend/libs/modules/src/shell/site/header-search-input.tsx',
+    pattern: /placeholder="([^"]+)"/,
+  },
+  {
+    url: `${ADMIN}/login`,
+    source: 'Frontend/libs/modules/src/auth/login/components/login-form/index.tsx',
+    pattern: /passwordPlaceholder: '([^']+)'/,
+  },
+];
+
+/**
+ * Whether the dev servers are serving the code that is checked out.
+ *
+ * A dev server normally compiles an edit within a second, so this passes. It is the server that
+ * has stopped keeping up -- its watcher died, the disk filled under it, a `git` command rewrote
+ * many files at once -- that this catches, and such a server answers every other check here: it
+ * is up, it serves pages, it just serves yesterday's. A recording made against it looks fine and
+ * is worthless, and an accessibility violation it captures reads as a bug in code that no longer
+ * exists. Restarting the server is the fix; knowing to restart it is the hard part.
+ */
+async function servingCurrentCode() {
+  for (const { url, source, pattern } of CANARIES) {
+    const file = path.join(repoRoot, source);
+    // A canary that has been renamed, rewritten or moved says nothing about the server, so it is
+    // skipped rather than reported as staleness or allowed to fail the run that depends on it.
+    if (!fs.existsSync(file)) continue;
+    const onDisk = pattern.exec(fs.readFileSync(file, 'utf8'))?.[1];
+    if (!onDisk) continue;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (!(await res.text()).includes(onDisk)) return false;
+    } catch {
+      // The service checks report a server that is not answering at all.
+      continue;
+    }
+  }
+  return true;
+}
+
 async function seedLoaded() {
   // The mock seed's accounts are what the stories sign in with; the site's login page answering
   // is not enough. A GraphQL query that needs no sign-in tells an empty database apart.
@@ -131,6 +177,11 @@ const checks = [
     ok: () => answers(`${ADMIN}/login`),
     fix: 'pnpm --dir Frontend dev   (run in the background; pnpm dev starts it with the backend)',
     service: true,
+  },
+  {
+    name: 'dev servers are serving the current code',
+    ok: servingCurrentCode,
+    fix: '重開前端 dev server（先停掉再 pnpm --dir Frontend dev）；它還活著，但送出的是舊的編譯結果，\n         這樣錄到的測試結果與無障礙違規都不算數',
   },
 ];
 
