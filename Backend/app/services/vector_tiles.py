@@ -528,12 +528,11 @@ async def _satellite_version(redis, name: str, config) -> str | None:
         return await resolve_tile_date(redis, name, config.dates_url)
 
 
-async def get_satellite_tile(redis, z: int, x: int, y: int) -> tuple[bytes, str | None]:  # noqa: C901
-    """(bytes, content type) of a satellite tile from the configured source; empty is (b"", None).
+async def get_satellite_tile(redis, name: str, z: int, x: int, y: int) -> tuple[bytes, str | None]:  # noqa: C901
+    """(bytes, content type) of a satellite tile from source `name`; empty is (b"", None).
 
     An expired tile is asked for again with its validators and kept if upstream fails.
     """
-    name = settings.SATELLITE_SOURCE
     config = satellite_config(name)
     _check_tile_range(z, x, y, config.max_zoom)
     if not await _in_map_bounds(z, x, y):

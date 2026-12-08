@@ -1199,6 +1199,11 @@ async def test_satellite_zoom_limit_follows_the_source(satellite):
     else:
         assert response.status_code == 200
 
+    named = await ac.get(satellite_path(13, x, y), params={"source": "nasa_gibs"})
+
+    assert named.status_code == 400
+    assert "out of range (0-12)" in named.json()["detail"]
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
@@ -1229,6 +1234,35 @@ async def test_the_setting_picks_the_provider_and_its_attribution(satellite):
     assert attribution.status_code == 200
     assert attribution.json()["source"] == settings.SATELLITE_SOURCE
     assert attribution.json()["max_zoom"] == {"nlsc": 19, "nasa_gibs": 12}[settings.SATELLITE_SOURCE]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_the_address_names_the_source_it_is_fetched_and_cached_from(satellite):
+    """The address names the source it is fetched and cached from, whatever the setting."""
+    ac, upstream, redis, _ = satellite
+    other = "nasa_gibs" if settings.SATELLITE_SOURCE == "nlsc" else "nlsc"
+    host = {"nlsc": "wmts.nlsc.gov.tw", "nasa_gibs": "gibs.earthdata.nasa.gov"}[other]
+    version = "PHOTO2" if other == "nlsc" else GIBS_DATE
+
+    response = await ac.get(satellite_path(*HUALIEN), params={"source": other})
+
+    assert response.status_code == 200
+    assert upstream.satellite_reads()[0].url.host == host
+    assert await redis.exists(f"tile:{other}:{version}:10/857/442")
+    assert not await redis.exists(f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
+async def test_a_source_the_route_does_not_serve_is_rejected_before_any_upstream_request(satellite):
+    """A source the route does not serve is rejected before any upstream request."""
+    ac, upstream, _, _ = satellite
+
+    response = await ac.get(satellite_path(*HUALIEN), params={"source": "eox"})
+
+    assert response.status_code == 422
+    assert upstream.requests == []
 
 
 @pytest.mark.asyncio

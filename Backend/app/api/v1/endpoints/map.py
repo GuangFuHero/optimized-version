@@ -1,5 +1,7 @@
 """Map tile proxy and attribution endpoints."""
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.core.config import settings
@@ -41,14 +43,17 @@ def _validate(type_: str, source: str, z: int) -> None:
 
 
 @router.get("/tile/satellite/{z}/{x}/{y}")
-async def get_satellite_tile_for_taiwan(z: int, x: int, y: int, request: Request):
-    """The satellite tile from the configured provider (`SATELLITE_SOURCE`).
+async def get_satellite_tile_for_taiwan(
+    z: int, x: int, y: int, request: Request, source: Literal["nlsc", "nasa_gibs"] | None = None
+):
+    """The satellite tile from the provider named by `source`, else the configured one (`SATELLITE_SOURCE`).
 
     Tiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).
     """
-    _validate("satellite", settings.SATELLITE_SOURCE, z)
+    source = source or settings.SATELLITE_SOURCE
+    _validate("satellite", source, z)
     try:
-        data, content_type = await get_satellite_tile(request.app.state.tile_redis, z, x, y)
+        data, content_type = await get_satellite_tile(request.app.state.tile_redis, source, z, x, y)
     except TileOutOfRange as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not data:
