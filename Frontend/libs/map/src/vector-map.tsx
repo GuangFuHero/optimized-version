@@ -31,6 +31,7 @@ import {
   type Basemap,
   basemapStyles,
   withMaxZoom,
+  withTileSource,
   withoutDashes,
   withoutSource,
 } from './styles.ts';
@@ -108,12 +109,21 @@ export function VectorMap({
   }, []);
 
   const [satelliteMaxZoom, setSatelliteMaxZoom] = useState<number>();
+  const [satelliteSource, setSatelliteSource] = useState<string>();
   // Contours are optional, buildings come with 3D, and with terrain on dashed lines are drawn solid.
   const style = useMemo(() => {
-    const base = withMaxZoom(basemapStyles[basemap], 'photo', satelliteMaxZoom);
+    // The photo is drawn once the credit answer has named its source.
+    const base =
+      satelliteSource === undefined
+        ? withoutSource(basemapStyles[basemap], 'photo')
+        : withTileSource(
+            withMaxZoom(basemapStyles[basemap], 'photo', satelliteMaxZoom),
+            'photo',
+            satelliteSource,
+          );
     const shown = contours ? base : withoutSource(base, 'contours');
     return threeD ? withoutDashes(shown) : withoutSource(shown, 'buildings');
-  }, [basemap, contours, threeD, satelliteMaxZoom]);
+  }, [basemap, contours, threeD, satelliteMaxZoom, satelliteSource]);
   const drawsPhoto = basemap === 'satellite';
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
@@ -130,6 +140,7 @@ export function VectorMap({
         .then((source) => {
           setSatelliteCredit(source?.attribution_text);
           setSatelliteMaxZoom(source?.max_zoom);
+          setSatelliteSource(source?.source);
         })
         .catch(() => {
           if (request.signal.aborted || attempt >= CREDIT_RETRY_MS.length)
