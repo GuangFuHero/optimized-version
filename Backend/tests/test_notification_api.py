@@ -12,6 +12,7 @@ from app.core import security
 from app.main import app
 from app.models.auth import User
 from app.models.notification import Notification
+from app.repositories.notification_repository import notification_repository
 from app.schemas.notification import NotificationType
 from app.services.notification_service import PARAM_KEYS
 
@@ -274,3 +275,156 @@ async def test_rejects_excessive_notification_types_count(mock_user, path):
         assert res.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+async def _seed_filter_rows(db, recipient_uuid, other_uuid):
+    """Seed the rows the type filter is measured against.
+
+    Four unread `task_claimed` for the recipient, one of them urgent, plus rows a filtered
+    query must leave out: a read one, a soft-deleted one, another type, and another user's.
+    """
+    rows = [
+        Notification(
+            recipient_uuid=recipient_uuid,
+            type="task_claimed",
+            priority="urgent" if urgent else "normal",
+            title="任務已被認領",
+            body="志工認領了你的任務。",
+            read=False,
+        )
+        for urgent in (True, False, False, False)
+    ]
+    rows += [
+        Notification(
+            recipient_uuid=recipient_uuid,
+            type="task_claimed",
+            priority="normal",
+            title="已讀的任務通知",
+            body="已經看過了。",
+            read=True,
+            read_at=datetime.now(UTC),
+        ),
+        Notification(
+            recipient_uuid=recipient_uuid,
+            type="task_claimed",
+            priority="urgent",
+            title="已刪除的任務通知",
+            body="已經刪掉了。",
+            read=False,
+            delete_at=datetime.now(UTC),
+        ),
+        Notification(
+            recipient_uuid=recipient_uuid,
+            type="resource_station_updated",
+            priority="urgent",
+            title="站點已更新",
+            body="另一個類型，篩選時不該被算進來。",
+            read=False,
+        ),
+        Notification(
+            recipient_uuid=other_uuid,
+            type="task_claimed",
+            priority="urgent",
+            title="別人的任務通知",
+            body="別的收件者，不該被算進來。",
+            read=False,
+        ),
+    ]
+    db.add_all(rows)
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_type_filter_agrees_across_unread_queries(db):
+    """The `types` filter narrows all three unread reads to the same rows, urgent flag included.
+
+    Counts what the bell, its badge and the drawer each ask for against seeded rows, so a filter
+    that silently stopped narrowing would be caught here rather than passing on mocked calls.
+    """
+    recipient = User(name="收件者")
+    other = User(name="另一個使用者")
+    db.add_all([recipient, other])
+    await db.flush()
+    recipient_uuid, other_uuid = recipient.uuid, other.uuid
+    await _seed_filter_rows(db, recipient_uuid, other_uuid)
+
+    types = ["task_claimed"]
+    summary = await notification_repository.get_unread_summary(db, recipient_uuid=recipient_uuid, types=types)
+    count = await notification_repository.count_for_recipient(
+        db, recipient_uuid=recipient_uuid, unread_only=True, types=types
+    )
+    listed = await notification_repository.list_for_recipient(
+        db, recipient_uuid=recipient_uuid, unread_only=True, types=types
+    )
+
+    # Four unread `task_claimed`, one urgent; the read, soft-deleted, other-type and
+    # other-recipient rows are all left out.
+    assert summary == (4, True)
+    assert count == 4
+    assert len(listed) == 4
+    assert {row.type for row in listed} == {"task_claimed"}
+    assert all(row.recipient_uuid == recipient_uuid for row in listed)
+
+
+@pytest.mark.asyncio
+async def test_type_filter_without_urgent_rows_reports_no_urgent(db):
+    """A filter that selects only non-urgent types reports `has_urgent` false.
+
+    The seeded urgent rows are all of other types, so a filter that stopped narrowing would
+    find one and flip the flag.
+    """
+    recipient = User(name="收件者")
+    other = User(name="另一個使用者")
+    db.add_all([recipient, other])
+    await db.flush()
+    recipient_uuid, other_uuid = recipient.uuid, other.uuid
+    await _seed_filter_rows(db, recipient_uuid, other_uuid)
+
+    db.add(
+        Notification(
+            recipient_uuid=recipient_uuid,
+            type="task_full",
+            priority="normal",
+            title="任務人數已滿",
+            body="不緊急。",
+            read=False,
+        )
+    )
+    await db.commit()
+
+    summary = await notification_repository.get_unread_summary(
+        db, recipient_uuid=recipient_uuid, types=["task_full"]
+    )
+
+    assert summary == (1, False)
+
+
+@pytest.mark.asyncio
+async def test_empty_type_filter_matches_nothing(db):
+    """An empty `types` sequence selects no type at all, unlike an omitted one."""
+    recipient = User(name="收件者")
+    other = User(name="另一個使用者")
+    db.add_all([recipient, other])
+    await db.flush()
+    recipient_uuid, other_uuid = recipient.uuid, other.uuid
+    await _seed_filter_rows(db, recipient_uuid, other_uuid)
+
+    assert await notification_repository.get_unread_summary(db, recipient_uuid=recipient_uuid, types=[]) == (
+        0,
+        False,
+    )
+    assert (
+        await notification_repository.count_for_recipient(
+            db, recipient_uuid=recipient_uuid, unread_only=True, types=[]
+        )
+        == 0
+    )
+    assert (
+        await notification_repository.list_for_recipient(
+            db, recipient_uuid=recipient_uuid, unread_only=True, types=[]
+        )
+        == []
+    )
+
+    # Omitting the filter asks for every type: the five unread rows of any type.
+    assert await notification_repository.get_unread_summary(db, recipient_uuid=recipient_uuid) == (5, True)
