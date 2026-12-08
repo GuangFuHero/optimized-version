@@ -258,6 +258,23 @@ export class TutorialRecorder {
     this.chapters.push({ title, intro, startMs: now, endMs: -1 });
   }
 
+  /** Waits until an element's box is the same twice in a row, so it is no longer moving. */
+  private async waitForTargetAtRest(target: Locator): Promise<void> {
+    let previous = '';
+    await expect
+      .poll(
+        async () => {
+          const box = await target.boundingBox();
+          const current = box ? `${box.x},${box.y},${box.width},${box.height}` : '';
+          const settled = current !== '' && current === previous;
+          previous = current;
+          return settled;
+        },
+        { timeout: 5_000, intervals: [100] },
+      )
+      .toBe(true);
+  }
+
   async step(options: StepOptions): Promise<void> {
     let box: TutorialStepBox | null = null;
     let ariaLabel: string | undefined;
@@ -272,6 +289,18 @@ export class TutorialRecorder {
       if (PACE.hoverSettleMs > 0) {
         await this.page.waitForTimeout(PACE.hoverSettleMs);
       }
+      // The cursor arriving is what opens the collapsed sidebar, and its items slide and widen as
+      // it opens -- an icon 44px wide becomes a 215px row some 60px further down. Playwright aims
+      // at where the element was when the click began, so a click sent while that is happening
+      // lands on the icon's artwork, or beside the row, and the page does not navigate. At the
+      // recording pace the hold covers this; `pnpm e2e` has no hold, which is why it was the full
+      // suite that failed. So every pace waits for the target to come to rest.
+      await this.waitForTargetAtRest(targetEl);
+      // Hovering again, now that it has stopped, puts the pointer on the row where it ended up:
+      // the first hover aimed at the collapsed icon, and the sidebar stays open only while the
+      // pointer is actually over it.
+      await targetEl.hover().catch(() => {});
+      await this.waitForTargetAtRest(targetEl);
 
       const rawBox = await targetEl.boundingBox();
       if (rawBox) {
@@ -331,8 +360,23 @@ export class TutorialRecorder {
    * 確保互動元件具備可辨識的無障礙名稱、表單標籤與語意角色。
    */
   async checkA11y(contextName: string, options?: { strict?: boolean }): Promise<void> {
-    // Wait for Next.js App Router to finish reconciling <head> metadata after client-side navigation
-    await expect(this.page).toHaveTitle(/\S/);
+    // Wait for Next.js App Router to finish reconciling <head> metadata after client-side
+    // navigation. One look is not enough: the router empties the title and writes it again, so a
+    // check can pass in the moment before it goes blank and leave the scan to run while it is --
+    // reported as document-title, a violation of the page rather than of the app. Waiting for the
+    // same title twice in a row means the reconciliation is over.
+    let previousTitle: string | null = null;
+    await expect
+      .poll(
+        async () => {
+          const title = await this.page.title();
+          const settled = title.trim() !== '' && title === previousTitle;
+          previousTitle = title;
+          return settled;
+        },
+        { timeout: 15_000, intervals: [150] },
+      )
+      .toBe(true);
 
     const results = await new AxeBuilder({ page: this.page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -378,7 +422,15 @@ export class TutorialRecorder {
       if (entry && Date.now() - entry.savedAt < 10 * 60 * 1000 && entry.cookies.length > 0) {
         await this.page.context().addCookies(entry.cookies);
         await this.page.goto(surface === 'admin' ? '/dashboard' : '/map');
-        return;
+        // The age of a cookie does not say the session behind it still exists: the backend ends
+        // one whenever the account's password is set again, which `pnpm run setup` does. Such a
+        // cookie is sent, refused, and the app redirects to the login page, where the story then
+        // waits for something it will never see. So the landing page decides: still signed in,
+        // this is done; bounced to /login, sign in properly and replace the entry.
+        if (!new URL(this.page.url()).pathname.startsWith('/login')) {
+          return;
+        }
+        await this.page.context().clearCookies();
       }
     } catch {
       // No cache yet; proceed with UI login
@@ -417,10 +469,16 @@ export class TutorialRecorder {
       return;
     }
 
+    // Only a recording run writes to output/. A plain `pnpm e2e` runs at the fast pace, where a
+    // step is over in well under the half second a viewer needs to see it, so its timeline is no
+    // use as a video -- and writing it would replace the recordings `pnpm video:render` is about
+    // to read, which is a long way from what running the tests is meant to do.
+    if (PACE.mode === 'fast') {
+      return;
+    }
+
     const outputDir = path.resolve(__dirname, '..', 'output', this.meta.id);
-    const studioPublicDir = path.resolve(__dirname, '..', '..', 'video', 'public', 'recordings');
     await fs.mkdir(outputDir, { recursive: true });
-    await fs.mkdir(studioPublicDir, { recursive: true });
 
     const durationMs = Math.max(this.nowMs(), 3000);
     const chapters = this.chapters.map((chapter) => ({
@@ -442,11 +500,6 @@ export class TutorialRecorder {
 
     const timelineJson = JSON.stringify(timeline, null, 2);
     await fs.writeFile(path.join(outputDir, 'timeline.json'), timelineJson, 'utf8');
-    await fs.writeFile(
-      path.join(studioPublicDir, `${this.meta.id}.timeline.json`),
-      timelineJson,
-      'utf8',
-    );
     await fs.writeFile(path.join(outputDir, 'captions.vtt'), buildWebVtt(timeline), 'utf8');
     const chaptersVtt = buildChaptersVtt(timeline);
     if (chaptersVtt) {
@@ -460,7 +513,6 @@ export class TutorialRecorder {
       // is not there yet right after the page closes.
       const recording = path.join(outputDir, 'recording.webm');
       await video.saveAs(recording);
-      await fs.copyFile(recording, path.join(studioPublicDir, `${this.meta.id}.webm`));
     }
   }
 }
