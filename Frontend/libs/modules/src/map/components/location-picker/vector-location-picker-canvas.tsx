@@ -89,6 +89,7 @@ export function VectorLocationPickerCanvas({
           position: 'absolute',
           top: CONTROL_MARGIN,
           right: CONTROL_MARGIN,
+          display: { mobile: 'none', tablet: 'flex' },
         }}
       />
     </Box>
