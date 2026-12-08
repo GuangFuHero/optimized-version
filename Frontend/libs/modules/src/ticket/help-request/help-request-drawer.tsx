@@ -733,6 +733,7 @@ function HelpRequestFormDrawer({
                   value={form.landmark}
                   onChange={set('landmark')}
                   invalid={isMissing('landmark')}
+                  vectorMap
                 />
                 {isMissing('landmark') ? (
                   <FieldNote error>請在地圖上標記位置</FieldNote>

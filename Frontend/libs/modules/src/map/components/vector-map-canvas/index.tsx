@@ -42,19 +42,15 @@ import {
   toVectorZoom,
   type VectorView,
 } from './view';
+import { NO_WEBGL2_WORDING, supportsWebGL2 } from './webgl2';
 import { MapZoomButtons } from './zoom-buttons';
 
 const { color, spacing } = designTokens;
 
 /** Where the 「資料來源」 link goes. */
-const CREDITS_HREF = '/credits';
+export const CREDITS_HREF = '/credits';
 /** The folder of the site's public files that holds the tile-reading workers. */
-const WORKER_BASE_URL = '/map-workers';
-// The words of the notice for a browser without WebGL 2.
-const NO_WEBGL2_WORDING = {
-  message: '這個瀏覽器無法顯示地圖（需要 WebGL 2）。',
-  listLink: '改看列表',
-};
+export const WORKER_BASE_URL = '/map-workers';
 /** The same wait as the Leaflet canvas before a view is written to the controller. */
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
@@ -78,9 +74,6 @@ interface VectorMapCanvasProps {
   clusterAppearance?: RescueMapClusterAppearance;
   threeD?: boolean;
 }
-
-const supportsWebGL2 = () =>
-  Boolean(document.createElement('canvas').getContext('webgl2'));
 
 /** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
 export function VectorMapCanvas({

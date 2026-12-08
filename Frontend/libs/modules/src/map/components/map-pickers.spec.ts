@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // @vitest-environment jsdom
+import type { VectorMapProps } from '@rescue-frontend/map';
 import L from 'leaflet';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -11,16 +12,39 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 
 import type { RescueMapView } from '../types';
+import { LocationPicker } from './location-picker';
 import { LocationPickerCanvas } from './location-picker/location-picker-canvas';
 import type { PickedPoint } from './location-picker/types';
+import { VectorLocationPickerCanvas } from './location-picker/vector-location-picker-canvas';
 import { MapViewPickerCanvas } from './map-view-picker/map-view-picker-canvas';
 import type {
   MapViewPickerRequest,
   MapViewValue,
 } from './map-view-picker/types';
+import { NO_WEBGL2_WORDING } from './vector-map-canvas/webgl2';
+import { toVectorZoom } from './vector-map-canvas/view';
+
+// The picker reads where the event says maps open, which needs a query client the test has no use for.
+vi.mock('../hooks/use-event-map-view', () => ({
+  useEventMapView: () => ({
+    ready: true,
+    eventView: undefined,
+    view: { center: [23.6, 120.9], zoom: 8 },
+  }),
+}));
+
+const vectorMap: { props?: VectorMapProps } = {};
+// deck.gl needs WebGL, so the vector picker is shown with a stand-in for the vector map that keeps what it was given.
+vi.mock('@rescue-frontend/map', () => ({
+  VectorMap: (props: VectorMapProps) => {
+    vectorMap.props = props;
+    return null;
+  },
+}));
 
 /** An observer method jsdom never uses. */
 const doNothing = () => undefined;
@@ -469,5 +493,151 @@ describe('the view picker’s map', () => {
     expect(observer?.observed).toEqual([host]);
     expect(observer?.disconnected).toBe(true);
     expect(container.querySelector('.leaflet-container')).toBeNull();
+  });
+});
+
+describe('the location picker’s vector map', () => {
+  let picked: { lat: number; lng: number }[];
+
+  function pickerElement({
+    value,
+  }: {
+    value: PickedPoint | null;
+  }): ReactElement {
+    return createElement(VectorLocationPickerCanvas, {
+      value,
+      startView: EVENT_VIEW,
+      onPick: (point: { lat: number; lng: number }) => picked.push(point),
+    });
+  }
+
+  const press = (title: string) =>
+    act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(`button[title="${title}"]`)
+        ?.click(),
+    );
+
+  beforeEach(() => {
+    picked = [];
+  });
+
+  it('opens on the event’s view when no point is picked yet', async () => {
+    await renderPanel(pickerElement({ value: null }));
+
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: EVENT_VIEW.center[1],
+      latitude: EVENT_VIEW.center[0],
+      zoom: toVectorZoom(EVENT_VIEW.zoom),
+    });
+    expect(vectorMap.props?.draftPoint).toBeNull();
+    expect(picked).toEqual([]);
+  });
+
+  it('opens on a point already picked, at street zoom, with the pin on it', async () => {
+    await renderPanel(
+      pickerElement({ value: { lat: 23.7, lng: 121.1, source: 'seed' } }),
+    );
+
+    expect(vectorMap.props?.basemap).toBe('light');
+    expect(vectorMap.props?.maxZoom).toBe(18);
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.1,
+      latitude: 23.7,
+      zoom: toVectorZoom(PICKED_ZOOM),
+    });
+    expect(vectorMap.props?.draftPoint).toEqual([121.1, 23.7]);
+    // Showing the point on the map is not picking it: the page already knows where it is.
+    expect(picked).toEqual([]);
+  });
+
+  it('takes a tap on the map as the point picked there', async () => {
+    await renderPanel(pickerElement({ value: null }));
+
+    act(() => vectorMap.props?.onMapClick?.([121.05, 23.65]));
+
+    expect(picked).toEqual([{ lat: 23.65, lng: 121.05 }]);
+  });
+
+  it('takes the pin dropped as the point picked, and ignores the map moving', async () => {
+    await renderPanel(
+      pickerElement({ value: { lat: 23.7, lng: 121.1, source: 'seed' } }),
+    );
+
+    act(() => vectorMap.props?.onDraftPointChange?.([121.11, 23.71]));
+
+    expect(picked).toEqual([{ lat: 23.71, lng: 121.11 }]);
+
+    act(() => vectorMap.props?.onDraftPointChange?.(null));
+
+    expect(picked).toHaveLength(1);
+    expect(vectorMap.props?.draftPoint).toEqual([121.1, 23.7]);
+  });
+
+  it('moves the view to a point brought in, and stays where it is for one placed by hand', async () => {
+    await renderPanel(
+      pickerElement({ value: { lat: 23.7, lng: 121.1, source: 'seed' } }),
+    );
+    await press('放大');
+
+    // Put on this map: the pin moves, the view stays where it was looking.
+    await rerender(
+      pickerElement({ value: { lat: 23.75, lng: 121.15, source: 'manual' } }),
+    );
+
+    expect(vectorMap.props?.draftPoint).toEqual([121.15, 23.75]);
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.1,
+      latitude: 23.7,
+      zoom: toVectorZoom(PICKED_ZOOM) + 1,
+    });
+
+    // Brought from the main map: the view goes to it, keeping the closer zoom.
+    await rerender(
+      pickerElement({ value: { lat: 23.75, lng: 121.15, source: 'seed' } }),
+    );
+
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.15,
+      latitude: 23.75,
+      zoom: toVectorZoom(PICKED_ZOOM) + 1,
+    });
+    expect(picked).toEqual([]);
+  });
+
+  it('zooms by the buttons, one step at a time, no further than 18', async () => {
+    await renderPanel(
+      pickerElement({ value: { lat: 23.7, lng: 121.1, source: 'seed' } }),
+    );
+
+    await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
+    await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(18);
+    await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(18);
+    await press('縮小');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
+  });
+
+  it('says so, with no map and no hint, in a browser without WebGL 2', async () => {
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(null);
+    vectorMap.props = undefined;
+
+    await renderPanel(
+      createElement(LocationPicker, {
+        value: null,
+        onChange: () => undefined,
+        autoLocate: false,
+        vectorMap: true,
+      }),
+    );
+    getContext.mockRestore();
+
+    expect(container.textContent).toContain(NO_WEBGL2_WORDING.message);
+    expect(container.textContent).not.toContain('點地圖任一處放置大頭針');
+    expect(vectorMap.props).toBeUndefined();
   });
 });
