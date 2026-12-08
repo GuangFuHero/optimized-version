@@ -17,6 +17,7 @@ Downgrade puts back the `all` grants the role held before.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -32,9 +33,11 @@ def upgrade() -> None:
     """Remove the data auditor's export grants."""
     for key in _KEYS:
         op.execute(
-            "DELETE FROM role_permission_assign "
-            f"WHERE permission_uuid IN (SELECT uuid FROM permissions WHERE key = '{key}') "
-            "AND role_uuid IN (SELECT uuid FROM roles WHERE name = 'data_auditor' AND kind = 'platform')"
+            sa.text(
+                "DELETE FROM role_permission_assign "
+                "WHERE permission_uuid IN (SELECT uuid FROM permissions WHERE key = :key) "
+                "AND role_uuid IN (SELECT uuid FROM roles WHERE name = 'data_auditor' AND kind = 'platform')"
+            ).bindparams(key=key)
         )
 
 
@@ -42,8 +45,10 @@ def downgrade() -> None:
     """Grant the data auditor both exports at `all` again."""
     for key in _KEYS:
         op.execute(
-            "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
-            "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
-            f"WHERE r.name = 'data_auditor' AND r.kind = 'platform' AND p.key = '{key}' "
-            "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+            sa.text(
+                "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
+                "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
+                "WHERE r.name = 'data_auditor' AND r.kind = 'platform' AND p.key = :key "
+                "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+            ).bindparams(key=key)
         )

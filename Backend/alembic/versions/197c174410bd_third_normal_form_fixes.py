@@ -156,13 +156,13 @@ def _stamps_up() -> None:
     log.info("ticket_tasks: %s rows have completed_at or canceled_at disagreeing with status", disagreeing)
     if disagreeing:
         op.execute(
-            f"""
+            """
             UPDATE ticket_tasks
                SET completed_at = CASE
                        WHEN status = 'fulfilled' THEN COALESCE(completed_at, updated_at, created_at) END,
                    canceled_at = CASE
                        WHEN status = 'canceled' THEN COALESCE(canceled_at, updated_at, created_at) END
-             WHERE NOT ({_STAMPS})
+             WHERE NOT ((completed_at IS NOT NULL) = (status = 'fulfilled') AND (canceled_at IS NOT NULL) = (status = 'canceled'))
             """
         )
     _add_constraint("ticket_tasks", "ck_ticket_tasks_stamps_match_status", f"CHECK ({_STAMPS})")
@@ -181,7 +181,7 @@ def _address_up() -> None:
     op.execute(f"COMMENT ON COLUMN {_ADDRESSES}.alley IS '弄，例如 1弄；其後的衖／衕也在這欄，例如 3弄2衖'")
     # A derived-column rewrite, not an edit anyone made, so it stays out of the audit log.
     op.execute(f"ALTER TABLE {_ADDRESSES} DISABLE TRIGGER audit_trigger_{_ADDRESSES}")
-    op.execute(f"UPDATE {_ADDRESSES} SET user_input_address = full_address WHERE user_input_address IS NULL")
+    op.execute("UPDATE secondary_locations SET user_input_address = full_address WHERE user_input_address IS NULL")
 
     stored_parts = ", ".join(_PARTS)
     rows = bind.execute(

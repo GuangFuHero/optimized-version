@@ -37,7 +37,6 @@ _LEGACY_AUDITED_TABLES = [
     "closure_areas",
     "work_zones",
 ]
-_MAP_WRITE_KEYS = "('map.add', 'map.edit', 'map.delete')"
 
 
 def upgrade() -> None:
@@ -78,13 +77,13 @@ def upgrade() -> None:
 
     op.execute(
         "DELETE FROM role_permission_assign WHERE permission_uuid IN "
-        f"(SELECT uuid FROM permissions WHERE key IN {_MAP_WRITE_KEYS})"
+        "(SELECT uuid FROM permissions WHERE key IN ('map.add', 'map.edit', 'map.delete'))"
     )
     op.execute(
         "DELETE FROM user_permission_assign WHERE permission_uuid IN "
-        f"(SELECT uuid FROM permissions WHERE key IN {_MAP_WRITE_KEYS})"
+        "(SELECT uuid FROM permissions WHERE key IN ('map.add', 'map.edit', 'map.delete'))"
     )
-    op.execute(f"DELETE FROM permissions WHERE key IN {_MAP_WRITE_KEYS}")
+    op.execute("DELETE FROM permissions WHERE key IN ('map.add', 'map.edit', 'map.delete')")
 
     for table in _AREA_AUDITED_TABLES:
         op.execute(f"DROP TRIGGER IF EXISTS audit_trigger_{table} ON {table};")
@@ -139,11 +138,11 @@ def downgrade() -> None:
         "ON CONFLICT (key) DO NOTHING"
     )
     op.execute(
-        f"""
+        """
         INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope)
         SELECT gen_random_uuid(), r.uuid, p.uuid, 'all'
         FROM roles r CROSS JOIN permissions p
-        WHERE r.name = 'super_admin' AND p.key IN {_MAP_WRITE_KEYS}
+        WHERE r.name = 'super_admin' AND p.key IN ('map.add', 'map.edit', 'map.delete')
         ON CONFLICT (role_uuid, permission_uuid) DO NOTHING
         """
     )

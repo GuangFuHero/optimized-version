@@ -13,6 +13,7 @@ Downgrade removes `audit.export` with every grant of it.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -27,20 +28,28 @@ _KEY = "audit.export"
 def upgrade() -> None:
     """Register the key if missing, then grant it to super_admin at `all` if missing."""
     op.execute(
-        f"INSERT INTO permissions (uuid, key) VALUES (gen_random_uuid(), '{_KEY}') "
-        "ON CONFLICT (key) DO NOTHING"
+        sa.text(
+            "INSERT INTO permissions (uuid, key) VALUES (gen_random_uuid(), :key) "
+            "ON CONFLICT (key) DO NOTHING"
+        ).bindparams(key=_KEY)
     )
     op.execute(
-        "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
-        "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
-        f"WHERE r.name = 'super_admin' AND r.kind = 'platform' AND p.key = '{_KEY}' "
-        "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+        sa.text(
+            "INSERT INTO role_permission_assign (uuid, role_uuid, permission_uuid, scope) "
+            "SELECT gen_random_uuid(), r.uuid, p.uuid, 'all' FROM roles r, permissions p "
+            "WHERE r.name = 'super_admin' AND r.kind = 'platform' AND p.key = :key "
+            "ON CONFLICT ON CONSTRAINT uq_role_perm DO NOTHING"
+        ).bindparams(key=_KEY)
     )
 
 
 def downgrade() -> None:
     """Drop the key and every grant of it."""
-    key = f"(SELECT uuid FROM permissions WHERE key = '{_KEY}')"
-    op.execute(f"DELETE FROM role_permission_assign WHERE permission_uuid IN {key}")
-    op.execute(f"DELETE FROM user_permission_assign WHERE permission_uuid IN {key}")
-    op.execute(f"DELETE FROM permissions WHERE key = '{_KEY}'")
+    for sql in (
+        "DELETE FROM role_permission_assign WHERE permission_uuid IN "
+        "(SELECT uuid FROM permissions WHERE key = :key)",
+        "DELETE FROM user_permission_assign WHERE permission_uuid IN "
+        "(SELECT uuid FROM permissions WHERE key = :key)",
+        "DELETE FROM permissions WHERE key = :key",
+    ):
+        op.execute(sa.text(sql).bindparams(key=_KEY))

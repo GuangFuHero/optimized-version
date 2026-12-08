@@ -27,6 +27,11 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 _UPDATED_BY = ("briefings", "announcements")
+# One backfill statement per table: a table name cannot be a bound parameter.
+_RESTORE_UPDATED_BY = {
+    "briefings": "UPDATE briefings SET updated_by = created_by WHERE updated_by IS NULL",
+    "announcements": "UPDATE announcements SET updated_by = created_by WHERE updated_by IS NULL",
+}
 
 
 def upgrade() -> None:
@@ -47,6 +52,6 @@ def downgrade() -> None:
             "downgrading, since reviewed_by becomes NOT NULL again"
         )
     op.alter_column("station_suggestion_merges", "reviewed_by", nullable=False)
-    for table in _UPDATED_BY:
-        op.execute(f"UPDATE {table} SET updated_by = created_by WHERE updated_by IS NULL")
+    for table, restore in _RESTORE_UPDATED_BY.items():
+        op.execute(restore)
         op.alter_column(table, "updated_by", nullable=False)

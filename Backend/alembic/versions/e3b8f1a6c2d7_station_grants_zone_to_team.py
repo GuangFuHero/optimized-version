@@ -19,6 +19,7 @@ stations a team_uuid, so nothing had a reason to hold it.
 """
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -27,16 +28,20 @@ down_revision: str | Sequence[str] | None = 'd4a7e2c9b1f5'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_GRANT_TABLES = ("role_permission_assign", "user_permission_assign")
+# One statement per grant table: a table name cannot be a bound parameter.
+_MOVES = (
+    "UPDATE role_permission_assign SET scope = :new "
+    "WHERE scope = :old "
+    "AND permission_uuid IN (SELECT uuid FROM permissions WHERE key LIKE 'station.%')",
+    "UPDATE user_permission_assign SET scope = :new "
+    "WHERE scope = :old "
+    "AND permission_uuid IN (SELECT uuid FROM permissions WHERE key LIKE 'station.%')",
+)
 
 
 def _move(old: str, new: str) -> None:
-    for table in _GRANT_TABLES:
-        op.execute(
-            f"UPDATE {table} SET scope = '{new}' "
-            f"WHERE scope = '{old}' "
-            f"AND permission_uuid IN (SELECT uuid FROM permissions WHERE key LIKE 'station.%')"
-        )
+    for sql in _MOVES:
+        op.execute(sa.text(sql).bindparams(old=old, new=new))
 
 
 def upgrade() -> None:

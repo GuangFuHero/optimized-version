@@ -25,16 +25,26 @@ def _user_fk(name: str) -> sa.Column:
     return sa.Column(name, sa.UUID(as_uuid=True), sa.ForeignKey("users.uuid"), nullable=True)
 
 
+# One backfill statement per table: a table name cannot be a bound parameter.
+_BACKFILLS = {
+    "briefings": (
+        "UPDATE briefings SET published_at = created_at, published_by = created_by,"
+        " updated_by = created_by"
+    ),
+    "announcements": (
+        "UPDATE announcements SET published_at = created_at, published_by = created_by,"
+        " updated_by = created_by"
+    ),
+}
+
+
 def upgrade() -> None:
     """Add the draft columns to briefings and announcements and backfill existing rows."""
-    for table in ("briefings", "announcements"):
+    for table, backfill in _BACKFILLS.items():
         op.add_column(table, sa.Column("published_at", sa.DateTime(timezone=True), nullable=True))
         op.add_column(table, _user_fk("published_by"))
         op.add_column(table, _user_fk("updated_by"))
-        op.execute(
-            f"UPDATE {table} SET published_at = created_at, published_by = created_by,"
-            " updated_by = created_by"
-        )
+        op.execute(backfill)
         op.alter_column(table, "updated_by", nullable=False)
 
 

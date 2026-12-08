@@ -23,22 +23,18 @@ down_revision: str | Sequence[str] | None = 'f1a2b3c4d5e6'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_WIDTH = "CASE {col} WHEN 'all' THEN 4 WHEN 'zone' THEN 3 WHEN 'team' THEN 2 WHEN 'own' THEN 1 ELSE 0 END"
-_A = _WIDTH.format(col="a.scope")
-_B = _WIDTH.format(col="b.scope")
-
 
 def upgrade() -> None:
     """Dedup to the widest scope per (user, permission), then add uq_user_perm."""
-    op.execute(f"""
+    op.execute("""
         DELETE FROM user_permission_assign a
         USING user_permission_assign b
         WHERE a.user_uuid = b.user_uuid
           AND a.permission_uuid = b.permission_uuid
           AND a.uuid <> b.uuid
           AND (
-            ({_A}) < ({_B})
-            OR (({_A}) = ({_B}) AND a.uuid > b.uuid)
+            (CASE a.scope WHEN 'all' THEN 4 WHEN 'zone' THEN 3 WHEN 'team' THEN 2 WHEN 'own' THEN 1 ELSE 0 END) < (CASE b.scope WHEN 'all' THEN 4 WHEN 'zone' THEN 3 WHEN 'team' THEN 2 WHEN 'own' THEN 1 ELSE 0 END)
+            OR ((CASE a.scope WHEN 'all' THEN 4 WHEN 'zone' THEN 3 WHEN 'team' THEN 2 WHEN 'own' THEN 1 ELSE 0 END) = (CASE b.scope WHEN 'all' THEN 4 WHEN 'zone' THEN 3 WHEN 'team' THEN 2 WHEN 'own' THEN 1 ELSE 0 END) AND a.uuid > b.uuid)
           )
     """)
     op.execute("""
