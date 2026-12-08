@@ -49,7 +49,7 @@ GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
        PMTiles 來源：索引（每版本讀一次，存 Redis）→ 讀這塊的位元組範圍（檔名沒有版本的檔案帶 `If-Match`，確認索引和內容是同一版）
        等高線：取高程圖磚（同樣走快取）＋相鄰一圈 → 描線 → 編碼
        縣市界：後端的 DuckDB 依圖磚範圍查 Overture division_boundary → 編碼
-       衛星：照現在逐塊代理（只限地圖範圍）
+       衛星（另一條路徑 `/tile/satellite/{z}/{x}/{y}?source=…`）：照現在逐塊代理（只限地圖範圍）
   4. 存 blob:{sha}（已存在就不重存）＋ 寫紀錄 → 回傳
   上游失敗：有舊紀錄就回舊內容；沒有就回空圖磚
 ```
