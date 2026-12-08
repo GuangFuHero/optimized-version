@@ -63,7 +63,7 @@ pnpm video:check-frames
 | 指令 | 做什麼 | 需要 ffmpeg |
 |---|---|---|
 | `pnpm e2e` | E2E ＋ WCAG 檢查 | 否 |
-| `pnpm e2e:record` | 同上，但放慢並錄影，產出 `e2e/output/<id>/` | 否（Playwright 自帶） |
+| `pnpm e2e:record` | 同上，但放慢並錄影，產出 `e2e/recordings/<id>/` | 否（Playwright 自帶） |
 | `pnpm video:render` | 檢查時間軸後算成 MP4 ＋ `.vtt` | **是** |
 | `pnpm video:check-frames` | 從算好的 MP4 抽格拼成對照表 | **是** |
 

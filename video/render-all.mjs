@@ -5,7 +5,7 @@
 // needs nothing but ffmpeg -- see video/filtergraph.mjs for how the overlays are built.
 //
 // Usage: node video/render-all.mjs [episode-id ...] [--font <path>] [--preview <ms>]
-//   no id      every episode under e2e/output/
+//   no id      every episode under e2e/recordings/
 //   --font     a font that can draw Chinese; one is looked for on this machine when omitted
 //   --preview  write a single PNG at this point in the episode instead of the MP4, to look at
 //              one moment without waiting for a full render
@@ -18,7 +18,7 @@ import { buildFiltergraph } from './filtergraph.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const e2eOutputDir = path.join(repoRoot, 'e2e', 'output');
+const recordingsDir = path.join(repoRoot, 'e2e', 'recordings');
 const outDir = path.join(__dirname, 'out');
 
 /** Fonts that can draw Chinese, in the order they are tried. */
@@ -106,25 +106,25 @@ try {
 
 fs.mkdirSync(outDir, { recursive: true });
 
-if (!fs.existsSync(e2eOutputDir)) {
-  console.error('尚未找到 e2e/output/ 錄影產物，請先執行：pnpm e2e:record');
+if (!fs.existsSync(recordingsDir)) {
+  console.error('尚未找到 e2e/recordings/ 錄影產物，請先執行：pnpm e2e:record');
   process.exit(1);
 }
 
 const episodes = fs
-  .readdirSync(e2eOutputDir, { withFileTypes: true })
+  .readdirSync(recordingsDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && (only.size === 0 || only.has(entry.name)));
 
 if (!episodes.length) {
   console.error('沒有符合的分集。可用的分集：');
-  for (const entry of fs.readdirSync(e2eOutputDir)) console.error(`  ${entry}`);
+  for (const entry of fs.readdirSync(recordingsDir)) console.error(`  ${entry}`);
   process.exit(1);
 }
 
 for (const dir of episodes) {
   const episodeId = dir.name;
-  const timelinePath = path.join(e2eOutputDir, episodeId, 'timeline.json');
-  const videoPath = path.join(e2eOutputDir, episodeId, 'recording.webm');
+  const timelinePath = path.join(recordingsDir, episodeId, 'timeline.json');
+  const videoPath = path.join(recordingsDir, episodeId, 'recording.webm');
 
   if (!fs.existsSync(timelinePath)) continue;
   if (!fs.existsSync(videoPath)) {
@@ -135,7 +135,7 @@ for (const dir of episodes) {
   const timeline = JSON.parse(fs.readFileSync(timelinePath, 'utf8'));
   const { filtergraph } = buildFiltergraph(timeline, { fontPath });
 
-  // e2e/output/<id>/captions.vtt is on the recording's clock; the MP4 opens with the title
+  // e2e/recordings/<id>/captions.vtt is on the recording's clock; the MP4 opens with the title
   // card, so the copies beside it are rebuilt on the video's clock.
   fs.writeFileSync(path.join(outDir, `${episodeId}.vtt`), captionsVtt(timeline));
   const chapters = chaptersVtt(timeline);

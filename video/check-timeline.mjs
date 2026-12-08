@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-3.0-only
-// Checks what `pnpm e2e:record` left in e2e/output/<episode>/ before it is rendered into a video:
+// Checks what `pnpm e2e:record` left in e2e/recordings/<episode>/ before it is rendered into a video:
 // a step with no target cannot be given a spotlight, and a caption too long to read in the time
 // its step is on screen is only visible as a problem once it is on the video.
 //
@@ -12,7 +12,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputDir = path.join(repoRoot, 'e2e', 'output');
+const recordingsDir = path.join(repoRoot, 'e2e', 'recordings');
 
 // A caption longer than this is hard to read in the 1.4 s a recorded step stays on screen.
 const MAX_CAPTION_CHARS = 60;
@@ -20,22 +20,22 @@ const MIN_STEP_MS = 500;
 
 const ids = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : fs.existsSync(outputDir)
+  : fs.existsSync(recordingsDir)
     ? fs
-        .readdirSync(outputDir, { withFileTypes: true })
+        .readdirSync(recordingsDir, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name)
     : [];
 
 if (!ids.length) {
-  console.error('No recorded episode in e2e/output/. Run `pnpm e2e:record` first.');
+  console.error('No recorded episode in e2e/recordings/. Run `pnpm e2e:record` first.');
   process.exit(1);
 }
 
 let failed = 0;
 
 for (const id of ids) {
-  const dir = path.join(outputDir, id);
+  const dir = path.join(recordingsDir, id);
   const errors = [];
   const warnings = [];
   const file = (name) => path.join(dir, name);

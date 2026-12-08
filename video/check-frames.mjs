@@ -18,7 +18,7 @@ import { INTRO_MS } from './captions.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const e2eOutputDir = path.join(repoRoot, 'e2e', 'output');
+const recordingsDir = path.join(repoRoot, 'e2e', 'recordings');
 const renderedDir = path.join(__dirname, 'out');
 const framesDir = path.join(__dirname, 'out', 'frames');
 
@@ -99,7 +99,7 @@ let failed = false;
 
 for (const episodeId of episodes) {
   const video = path.join(renderedDir, `${episodeId}.mp4`);
-  const timelinePath = path.join(e2eOutputDir, episodeId, 'timeline.json');
+  const timelinePath = path.join(recordingsDir, episodeId, 'timeline.json');
   const total = durationMs(video);
 
   let points;

@@ -408,7 +408,7 @@ export class TutorialRecorder {
 
   async loginWithCredentials(email: string, password = 'Mock1234!'): Promise<void> {
     const surface = this.meta?.surface ?? 'site';
-    const cacheFile = path.resolve(__dirname, '..', 'output', '.auth-cookies.json');
+    const cacheFile = path.resolve(__dirname, '..', '.cache', 'auth-cookies.json');
     const cacheKey = `${surface}:${email}`;
 
     try {
@@ -477,8 +477,8 @@ export class TutorialRecorder {
       return;
     }
 
-    const outputDir = path.resolve(__dirname, '..', 'output', this.meta.id);
-    await fs.mkdir(outputDir, { recursive: true });
+    const episodeDir = path.resolve(__dirname, '..', 'recordings', this.meta.id);
+    await fs.mkdir(episodeDir, { recursive: true });
 
     const durationMs = Math.max(this.nowMs(), 3000);
     const chapters = this.chapters.map((chapter) => ({
@@ -499,11 +499,11 @@ export class TutorialRecorder {
     };
 
     const timelineJson = JSON.stringify(timeline, null, 2);
-    await fs.writeFile(path.join(outputDir, 'timeline.json'), timelineJson, 'utf8');
-    await fs.writeFile(path.join(outputDir, 'captions.vtt'), buildWebVtt(timeline), 'utf8');
+    await fs.writeFile(path.join(episodeDir, 'timeline.json'), timelineJson, 'utf8');
+    await fs.writeFile(path.join(episodeDir, 'captions.vtt'), buildWebVtt(timeline), 'utf8');
     const chaptersVtt = buildChaptersVtt(timeline);
     if (chaptersVtt) {
-      await fs.writeFile(path.join(outputDir, 'chapters.vtt'), chaptersVtt, 'utf8');
+      await fs.writeFile(path.join(episodeDir, 'chapters.vtt'), chaptersVtt, 'utf8');
     }
 
     const video = this.page.video();
@@ -511,7 +511,7 @@ export class TutorialRecorder {
       await this.page.close();
       // saveAs waits for Playwright to finish writing the file; video.path() can name a file that
       // is not there yet right after the page closes.
-      const recording = path.join(outputDir, 'recording.webm');
+      const recording = path.join(episodeDir, 'recording.webm');
       await video.saveAs(recording);
     }
   }
