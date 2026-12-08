@@ -15,6 +15,7 @@ interface MapZoomButtonsProps {
   minZoom: number;
   maxZoom: number;
   onZoom: (zoom: number) => void;
+  className?: string;
   sx?: BoxProps['sx'];
 }
 
@@ -24,6 +25,7 @@ export function MapZoomButtons({
   minZoom,
   maxZoom,
   onZoom,
+  className,
   sx,
 }: MapZoomButtonsProps) {
   const zoomBy = (step: number) =>
@@ -31,6 +33,7 @@ export function MapZoomButtons({
 
   return (
     <Box
+      className={className}
       sx={[
         {
           display: 'flex',
