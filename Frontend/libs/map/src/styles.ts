@@ -43,6 +43,28 @@ export function withMaxZoom(
   };
 }
 
+/** `style` with the tile address of `source` naming the data source `id` as a query value, so a tile cached under that address is always that source's. A style without that source comes back as it is. */
+export function withTileSource(
+  style: StyleSpecification,
+  source: string,
+  id: string,
+): StyleSpecification {
+  const drawn = style.sources[source];
+  if (!drawn || !('tiles' in drawn) || !drawn.tiles) return style;
+  return {
+    ...style,
+    sources: {
+      ...style.sources,
+      [source]: {
+        ...drawn,
+        tiles: drawn.tiles.map(
+          (tile) => `${tile}?source=${encodeURIComponent(id)}`,
+        ),
+      },
+    },
+  };
+}
+
 /** `style` with every `line-dasharray` removed, so dashed lines draw solid; deck.gl redraws dashed draped lines every frame. */
 export function withoutDashes(style: StyleSpecification): StyleSpecification {
   return {

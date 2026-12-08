@@ -243,28 +243,33 @@ describe('VectorMap credits', () => {
             : Response.json({
                 attribution_text: '© 內政部國土測繪中心',
                 max_zoom: 12,
+                source: 'nlsc',
               }),
       ),
     );
   };
   const flush = () => act(async () => undefined);
+  const basemapStyle = () =>
+    deck.props?.layers.find((layer) => layer.props.style)?.props
+      .style as StyleSpecification;
   const photoMaxZoom = () =>
-    (
-      deck.props?.layers.find((layer) => layer.props.style)?.props
-        .style as StyleSpecification
-    ).sources.photo as { maxzoom?: number };
+    basemapStyle().sources.photo as { maxzoom?: number; tiles?: string[] };
 
-  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail, and stops the photo at the zoom the answer gives', async () => {
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
     vi.useFakeTimers();
     stubCredit(3);
     await show({ basemap: 'satellite', creditsHref: '/sources' });
     await flush();
     for (const wait of [1000, 2000, 4000]) {
       expect(container?.textContent).not.toContain('國土測繪中心');
-      expect(photoMaxZoom().maxzoom).toBe(20);
+      expect(drawnSources(basemapStyle())).not.toContain('photo');
       await act(async () => vi.advanceTimersByTimeAsync(wait));
     }
+    expect(drawnSources(basemapStyle())).toContain('photo');
     expect(photoMaxZoom().maxzoom).toBe(12);
+    expect(photoMaxZoom().tiles).toEqual([
+      '/api/v1/map/tile/satellite/{z}/{x}/{y}?source=nlsc',
+    ]);
     expect(container?.textContent).toBe(
       '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
     );
