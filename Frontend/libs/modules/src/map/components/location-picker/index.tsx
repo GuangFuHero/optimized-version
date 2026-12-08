@@ -66,12 +66,14 @@ interface LocationPickerProps {
   vectorMap?: boolean;
 }
 
-/** Pinned over the map's lower left. It takes no taps: the map under it must stay tappable. */
+/** Pinned over the map's lower left, or its upper left with `top`, clear of the shared map's credits line. It takes no taps: the map under it must stay tappable. */
 function HintPill({
   icon,
+  top = false,
   children,
 }: {
   icon: ReactNode;
+  top?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -79,7 +81,7 @@ function HintPill({
       sx={{
         position: 'absolute',
         left: 10,
-        bottom: 10,
+        ...(top ? { top: 10 } : { bottom: 10 }),
         zIndex: 500,
         display: 'inline-flex',
         alignItems: 'center',
@@ -245,13 +247,17 @@ export function LocationPicker({
         {/* Said while there is a pin too: that it drags is otherwise told nowhere (designer, a004385).
             Until the map is there, there is nothing to tap or drag, so only the locating line shows. */}
         {!webgl2 ? null : status === 'locating' ? (
-          <HintPill icon={<LocateFixed />}>正在取得目前定位…</HintPill>
+          <HintPill icon={<LocateFixed />} top={vectorMap}>
+            正在取得目前定位…
+          </HintPill>
         ) : !mapShown ? null : value ? (
-          <HintPill icon={<Move />}>
+          <HintPill icon={<Move />} top={vectorMap}>
             可拖曳大頭針微調，或點地圖其他位置
           </HintPill>
         ) : (
-          <HintPill icon={<MapPin />}>點地圖任一處放置大頭針</HintPill>
+          <HintPill icon={<MapPin />} top={vectorMap}>
+            點地圖任一處放置大頭針
+          </HintPill>
         )}
       </Box>
 
