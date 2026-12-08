@@ -23,7 +23,7 @@ GET /api/v1/map/tile/satellite/{z}/{x}/{y}
 GET /api/v1/map/attribution/satellite
 ```
 
-All endpoints are **public** (no JWT required). The last two do not name a source: the `SATELLITE_SOURCE` setting (`nlsc` by default, or `nasa_gibs`) picks it, and tiles are served only inside the map's bounds (the project settings' box, else `MAP_BOUNDS`, which covers Taiwan, Penghu, Kinmen and Matsu).
+All endpoints are **public** (no JWT required). The satellite tile takes an optional `source` query parameter (`nlsc` or `nasa_gibs`; the map passes the `source` from `/attribution/satellite`), otherwise the `SATELLITE_SOURCE` setting (`nlsc` by default) picks it, and tiles are served only inside the map's bounds (the project settings' box, else `MAP_BOUNDS`, which covers Taiwan, Penghu, Kinmen and Matsu).
 
 ---
 
