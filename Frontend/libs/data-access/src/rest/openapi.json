@@ -6061,7 +6061,7 @@
           "地圖圖磚"
         ],
         "summary": "Get Satellite Tile For Taiwan",
-        "description": "The satellite tile from the configured provider (`SATELLITE_SOURCE`).\n\nTiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).",
+        "description": "The satellite tile from the provider named by `source`, else the configured one (`SATELLITE_SOURCE`).\n\nTiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).",
         "operationId": "get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get",
         "parameters": [
           {
@@ -6089,6 +6089,26 @@
             "schema": {
               "type": "integer",
               "title": "Y"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "nlsc",
+                    "nasa_gibs"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],
