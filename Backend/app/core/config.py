@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Docker 內部連線預設: redis://redis:6379
     # 本地開發連線預設: redis://localhost:6379
     REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    # 圖磚快取專用的 Redis（allkeys-lru，與上面的 Redis 分開）
+    TILE_REDIS_URL: str = os.getenv("TILE_REDIS_URL", "redis://localhost:6380")
 
     EMAIL_PROVIDER: str = os.getenv("EMAIL_PROVIDER", "console")  # console | smtp2go
     EMAIL_FROM: str = os.getenv("EMAIL_FROM", "no-reply@disaster-rescue.local")
