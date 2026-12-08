@@ -1548,8 +1548,7 @@ async def test_the_new_route_asks_nlsc_for_the_plain_photo_with_y_before_x(tile_
 @pytest.mark.asyncio
 async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
     """The old route still asks nlsc for the mixed photo."""
-    ac, upstream, redis = tile_env
-    app.state.redis = redis
+    ac, upstream, _ = tile_env
 
     response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/857/442")
 
