@@ -1,8 +1,8 @@
 """Map tile proxy service — fetches tiles from upstream sources with Redis caching."""
 
 import base64
-import contextlib
 import re
+import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -13,6 +13,25 @@ import httpx
 from app.core.config import settings
 from app.schemas.map import AttributionResponse
 from app.services.address import NON_STRICT_SSL
+
+# After a tile Redis call fails, the tile Redis is left alone for this long.
+TILE_REDIS_SKIP_SECONDS = 30
+
+# Until when (time.monotonic) tile Redis calls are skipped.
+_tile_redis_skip = {"until": 0.0}
+
+
+async def _try(call, default=None):
+    """Await a Redis call; if Redis is unavailable, return `default` so the cache is skipped."""
+    if time.monotonic() < _tile_redis_skip["until"]:
+        call.close()
+        return default
+    try:
+        return await call
+    except Exception:
+        _tile_redis_skip["until"] = time.monotonic() + TILE_REDIS_SKIP_SECONDS
+        return default
+
 
 # 1×1 transparent PNG (67 bytes)
 BLANK_TILE = base64.b64decode(
@@ -207,12 +226,9 @@ async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
     requests do not each ask GIBS.
     """
     cache_key = f"tile:{source}:date"
-    try:
-        cached = await redis.get(cache_key)
-        if cached:
-            return cached.decode()
-    except Exception:
-        pass  # Redis down — ask GIBS directly
+    cached = await _try(redis.get(cache_key))
+    if cached:
+        return cached.decode()
 
     try:
         async with httpx.AsyncClient(timeout=10.0, headers=upstream_headers()) as client:
@@ -229,8 +245,7 @@ async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
     except Exception:
         return None
 
-    with contextlib.suppress(Exception):
-        await redis.set(cache_key, tile_date, ex=3600)
+    await _try(redis.set(cache_key, tile_date, ex=3600))
 
     return tile_date
 
@@ -249,7 +264,7 @@ async def fetch_tile(
 
     Checks Redis cache first. On miss, fetches upstream and caches result.
     On any upstream error, returns BLANK_TILE.
-    If Redis is unavailable, bypasses cache and fetches upstream directly.
+    If Redis is unavailable, bypasses cache and fetches upstream directly; a failed call skips it for a while.
     A source with `dates_url` resolves its tile date first, and the date becomes part of the cache key.
     `referer` is the Referer of the browser's request, passed on only to a source with `forward_referer`.
     """
@@ -265,12 +280,9 @@ async def fetch_tile(
     cache_key = build_cache_key(source, type_, z, x, y, params)
 
     # --- Cache check ---
-    try:
-        cached = await redis.hgetall(cache_key)
-        if cached and b"data" in cached:
-            return cached[b"data"], cached[b"ct"].decode()
-    except Exception:
-        cached = None  # Redis down — proceed to upstream
+    cached = await _try(redis.hgetall(cache_key), {})
+    if cached and b"data" in cached:
+        return cached[b"data"], cached[b"ct"].decode()
 
     # --- Upstream fetch ---
     url = config.url_template.format(z=z, x=x, y=y, date=params.get("date", ""))
@@ -297,10 +309,7 @@ async def fetch_tile(
 
     # --- Store in cache (best-effort, skip if Redis down) ---
     # An expiry of zero or less deletes the key, so a tile that is already stale is not kept.
-    try:
-        await redis.hset(cache_key, mapping={"data": tile_bytes, "ct": content_type})
-        await redis.expire(cache_key, ttl)
-    except Exception:
-        pass
+    await _try(redis.hset(cache_key, mapping={"data": tile_bytes, "ct": content_type}))
+    await _try(redis.expire(cache_key, ttl))
 
     return tile_bytes, content_type
