@@ -48,7 +48,7 @@ const KIND_CARDS: Record<
     example: '例：大平村交給慈濟基金會',
   },
   mark_zone: {
-    description: '只標出位置，不派單位。可選只給後台看，或公開到前台',
+    description: '只標出位置，不派單位。可選只給管理平台看，或公開到前台',
     example: '例：志工休息區、集合點、物資集散點',
   },
 };
@@ -481,7 +481,7 @@ export function AdminAreaFormPanel({
               >
                 {values.isPublic
                   ? '民眾與志工在前台地圖看得到這一區的名稱、範圍與備註。'
-                  : '只有後台看得到。'}
+                  : '只有管理平台看得到。'}
               </Typography>
             </Stack>
           ) : null}

@@ -89,7 +89,7 @@ function AreaRow({
           </Typography>
           <Box
             component={item.isPublic ? Eye : EyeOff}
-            aria-label={item.isPublic ? '前台可見' : '只有後台看得到'}
+            aria-label={item.isPublic ? '前台可見' : '只有管理平台看得到'}
             sx={{
               width: 14,
               height: 14,
@@ -351,7 +351,7 @@ function visibilityNote(item: AdminAreaListItem) {
 
   return item.isPublic
     ? '民眾與志工在前台地圖看得到這一區的名稱、範圍與備註。'
-    : '只有後台看得到。';
+    : '只有管理平台看得到。';
 }
 
 function DetailSection({
@@ -542,7 +542,7 @@ export function AdminAreaDetailPanel({
                   ? '前台只給登入的人看'
                   : item.isPublic
                     ? '公開到前台'
-                    : '只有後台'}
+                    : '只有管理平台'}
               </Typography>
             </Stack>
           )}

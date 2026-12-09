@@ -96,7 +96,7 @@ function roleLabel(name: string | undefined): string | null {
 function requestedRoleLabel(role: string | null): string {
   if (role === 'government') return TEAM_TYPE_DISPLAY_NAMES.get('gov') ?? role;
   if (role === 'ngo') return TEAM_TYPE_DISPLAY_NAMES.get('ngo') ?? role;
-  return roleLabel(role ?? undefined) ?? '後台人員';
+  return roleLabel(role ?? undefined) ?? '管理平台人員';
 }
 
 interface Described {

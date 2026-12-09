@@ -225,7 +225,7 @@ export function StationFormFields({
               <EyeOff size={12} style={{ flexShrink: 0 }} />
               {contactLocked
                 ? '無個資權限，無法修改聯絡資訊'
-                : '僅後台可見，公開 API 不會回傳'}
+                : '僅管理平台可見，公開 API 不會回傳'}
             </Box>
           }
         >

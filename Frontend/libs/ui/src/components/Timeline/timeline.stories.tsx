@@ -122,7 +122,7 @@ export const Announcements: Story = {
         title: (
           <>
             <span>發布</span>
-            <Badge tone="info">後台</Badge>
+            <Badge tone="info">管理平台</Badge>
             <Badge tone="neutral">已下架</Badge>
           </>
         ),

@@ -229,7 +229,7 @@ export function TicketTable({
             <EmptyState
               icon={<ClipboardList />}
               title="還沒有任何任務單"
-              description="民眾在前台報案、後台人員按「新增任務」代為登錄，或從「新增任務 ▾」匯入 CSV／Excel 後，任務單會出現在這裡。"
+              description="民眾在前台報案、管理平台人員按「新增任務」代為登錄，或從「新增任務 ▾」匯入 CSV／Excel 後，任務單會出現在這裡。"
               action={
                 onCreate ? (
                   <NewTicketButton onCreate={onCreate} onImport={onImport} />

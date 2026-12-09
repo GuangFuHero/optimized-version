@@ -61,7 +61,7 @@ export const ADMIN_PAGE_HELP: Partial<Record<string, PageHelp>> = {
   },
   '/tickets': {
     title: '任務管理',
-    what: '集中管理求助任務單，一張單可含多筆需求。所有後台人員都能查看。',
+    what: '集中管理求助任務單，一張單可含多筆需求。管理平台上所有人都能查看。',
     can: [
       '搜尋、篩選及查看任務',
       '新增或處理求助任務',
@@ -96,7 +96,7 @@ export const ADMIN_PAGE_HELP: Partial<Record<string, PageHelp>> = {
   },
   '/stations': {
     title: '資源站點管理',
-    what: '管理加水、避難、醫療、物資等資源站點。所有後台人員都能查看。',
+    what: '管理加水、避難、醫療、物資等資源站點。管理平台上所有人都能查看。',
     can: [
       '新增、編輯站點及營運狀態',
       '審核民眾修改建議，已採用可撤銷',
@@ -129,7 +129,7 @@ export const ADMIN_PAGE_HELP: Partial<Record<string, PageHelp>> = {
   '/announcements': {
     title: '緊急公告',
     what: '發布紅色公告，顯示在每一頁最上方。',
-    can: ['對前台（民眾與志工）或後台發布', '隨時關閉公告', '查看過去公告'],
+    can: ['對前台（民眾與志工）或管理平台發布', '隨時關閉公告', '查看過去公告'],
     note: '限超級管理員發布。送出後所有人都看得到，請先確認內容。',
   },
   '/briefings': {
