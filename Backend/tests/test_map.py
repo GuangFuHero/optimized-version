@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient
 
 os.environ["ENV"] = "testing"
 
-from app.core.config import settings  # noqa: E402
+from app.core.config import Settings, settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.schemas.map import AttributionResponse  # noqa: E402
 from app.services.tile_proxy import (  # noqa: E402
@@ -363,12 +363,15 @@ async def test_fetch_tile_nasa_gibs_past_max_zoom_returns_blank(fake_redis):
 
 @pytest_asyncio.fixture
 async def map_client():
-    """Provide an HTTP test client with a fake Redis instance attached to app state."""
+    """Provide an HTTP test client with a fake tile Redis; the shared Redis is an unused mock."""
     fake_redis = aioredis.from_url(TEST_REDIS_URL, decode_responses=False)
     await fake_redis.flushdb()
-    app.state.redis = fake_redis
+    app.state.redis = MagicMock()
+    app.state.tile_redis = fake_redis
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac, fake_redis
+    del app.state.redis
+    del app.state.tile_redis
     await fake_redis.flushdb()
     await fake_redis.aclose()
 
@@ -423,6 +426,7 @@ async def test_tile_endpoint_cache_hit_returns_tile(map_client):
     assert resp.status_code == 200
     assert resp.content == b"CACHED_PNG"
     assert resp.headers["content-type"] == "image/jpeg"
+    assert app.state.redis.mock_calls == []
 
 
 @pytest.mark.asyncio
@@ -568,7 +572,7 @@ async def test_fetch_tile_other_sources_keep_their_fixed_ttl(fake_redis):
 @pytest.mark.asyncio
 async def test_tile_endpoint_passes_the_page_origin_as_referer_to_osm_only(map_client):
     """OSM gets the browser's Referer cut to its origin, so no page path or query leaves the platform."""
-    ac, _ = map_client
+    ac, fake_redis = map_client
     referer = {"Referer": "https://admin.example.test/tickets/123?token=secret"}
     response = MagicMock(status_code=200, content=b"TILE", headers={"content-type": "image/png"})
     with patch("app.services.tile_proxy.httpx.AsyncClient", return_value=_client_returning(response)) as cls:
@@ -582,6 +586,8 @@ async def test_tile_endpoint_passes_the_page_origin_as_referer_to_osm_only(map_c
         "Referer": "https://admin.example.test/",
     }
     assert eox_headers == {"User-Agent": settings.UPSTREAM_USER_AGENT}
+    assert (await fake_redis.hgetall("tile:eox:satellite:_:14:13721:7031"))[b"data"] == b"TILE"
+    assert app.state.redis.mock_calls == []
 
 
 @pytest.mark.asyncio
@@ -617,3 +623,11 @@ def test_eox_attribution_is_the_credit_its_licence_asks_for():
     )
     assert attr.attribution_url == "https://cloudless.eox.at"
     assert attr.commercial_use is False
+
+
+def test_settings_accept_the_tile_redis_memory_cap_from_an_env_file(tmp_path):
+    """The cap is read by the compose files, so a .env that sets it must not stop the backend starting."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("TILE_REDIS_MAXMEMORY=300mb\n")
+
+    assert Settings(_env_file=env_file).TILE_REDIS_MAXMEMORY == "300mb"

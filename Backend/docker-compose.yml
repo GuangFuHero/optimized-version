@@ -47,6 +47,20 @@ services:
     networks:
       - app-network
 
+  tile-redis:
+    image: redis:7-alpine
+    # Map tiles only, kept apart from `redis` above; tiles are a disposable LRU cache.
+    command: redis-server --appendonly no --save "" --maxmemory ${TILE_REDIS_MAXMEMORY:-1gb} --maxmemory-policy allkeys-lru
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    networks:
+      - app-network
+
   backend:
     build: .
     # Dev only: override the image CMD to enable hot-reload (code is bind-mounted below).
@@ -60,6 +74,7 @@ services:
       - SQLALCHEMY_DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/postgres
       - SECRET_KEY=your-secret-key-for-local-dev
       - REDIS_URL=redis://redis:6379
+      - TILE_REDIS_URL=redis://tile-redis:6379
       - ENV=development
       # Served over plain http here, where a browser drops a Secure cookie. The other sign-in settings
       # default to this machine's values (ADR-326).
@@ -68,6 +83,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      tile-redis:
         condition: service_healthy
     networks:
       - app-network

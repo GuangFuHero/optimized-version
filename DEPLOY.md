@@ -57,6 +57,7 @@
   │                                  backend 容器 (:8000, FastAPI)                          │
   │                                    ├─ db 容器    (PostGIS + H3, named volume: pgdata)   │
   │                                    ├─ redis 容器 (AOF 持久化, named volume: redisdata)   │
+  │                                    ├─ tile-redis 容器 (圖磚快取, 無持久化)               │
   │                                    └─ retention 容器 (每日自動軟刪除過期通知)             │
   └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -155,10 +156,11 @@ gcloud secrets versions access latest --project=wanguard-250923 --secret=staging
 | **GCP 專案 / VM** | 專案：`wanguard-250923`｜VM：`wanguard-test-01`（`asia-east1-a`，`e2-medium`：2 vCPU、4 GB RAM） |
 | **VM 專案路徑** | `/opt/wanguard`（部署腳本工作目錄為 `/opt/wanguard/Backend`） |
 | **Compose 編排檔** | [`Backend/docker-compose.staging.yml`](Backend/docker-compose.staging.yml)（Project Name 固定為 `backend`） |
-| **資料持久化** | Docker Named Volumes：`backend_pgdata`（PostgreSQL）與 `backend_redisdata`（Redis），跨部署永久保留 |
+| **資料持久化** | Docker Named Volumes：`backend_pgdata`（PostgreSQL）與 `backend_redisdata`（Redis），跨部署永久保留；`tile-redis` 沒有 volume |
 | **對外固定 IP** | `34.80.0.121`（資源名稱：`wanguard-prod-external-ip`）。**切勿釋放此 IP**：簡訊王（KotSMS）與內政部 TGOS 門牌 API 皆綁定此固定 IP 白名單 |
 | **防火牆與開放埠** | GCP 防火牆僅開放 `22/SSH`；網站流量一律走 Cloudflare Tunnel |
 | **資料庫自動備份** | GCS Bucket：`gs://wanguard-250923-db-backups`（每次部署自動備份，保留 30 天） |
+| **圖磚快取（`tile-redis`）** | 只放地圖圖磚的可丟棄快取（不持久化，滿了就丟最久沒用的圖磚）；記憶體上限為 `TILE_REDIS_MAXMEMORY`（Staging 預設 `512mb`），要調整就寫在 [`Backend/scripts/deploy-config.staging.env`](Backend/scripts/deploy-config.staging.env)。內容遺失或容器重建只會讓圖磚重新向上游取得；它沒有回應時，圖磚仍照常提供 |
 | **記憶體保護（Swap）** | 配置 2 GB `/swapfile`（`vm.swappiness=10`），防止 `docker build` 高峰期觸發 Linux OOM Killer 誤殺資料庫 |
 | **磁碟空間門檻** | 每次部署前自動清理超過 7 天的 Docker build cache；若清理後可用空間仍低於 **5 GB**，腳本會安全中止 |
 
@@ -175,7 +177,7 @@ gcloud secrets versions access latest --project=wanguard-250923 --secret=staging
 | **3** | **Checkout** | `git fetch` 並切換（detached HEAD）至目標 Commit 或 `origin/main` | 自動還原 Git 工作目錄，線上服務**完全不受影響** ✅ |
 | **4** | **Generate `.env`** | 從 GCP Secret Manager 讀取機密金鑰，結合 `scripts/deploy-config.staging.env` 產生 `.env` 與 `.env.frontend`（權限 `0600`） | 自動還原 Git 工作目錄，線上服務**完全不受影響** ✅ |
 | **5** | **Build Images** | 建置 `db` 與 `backend` image，再依序建置 `NEXT_APPS` 中的前端 image（一次建置一個以避免 4 GB 記憶體爆掉） | 自動還原 Git 工作目錄，線上服務**完全不受影響** ✅ |
-| **6** | **Infra Up** | 啟動或更新 `db` 與 `redis` 容器，等待 Healthcheck 通過 | 自動還原 Git 工作目錄，舊版後端繼續運行 ✅ |
+| **6** | **Infra Up** | 啟動或更新 `db`、`redis` 與 `tile-redis` 容器，等待 Healthcheck 通過 | 自動還原 Git 工作目錄，舊版後端繼續運行 ✅ |
 | **7** | **DB Backup** | 執行 `pg_dump \| gzip` 並上傳至 `gs://wanguard-250923-db-backups/pre-deploy-<timestamp>.sql.gz` | **備份失敗則絕不執行 Migration**，立即中止 ✅ |
 | **8** | **Migrate & Seed** | 使用新 image 啟動一次性容器執行 `alembic upgrade head` 與 `seed_rbac.py`（若帶 `SEED_MOCK=true` 則重灌測試情境） | PostgreSQL 交易自動回滾失敗的單一 Migration，印出備份路徑並中止 ⚠️ |
 | **9** | **Restart & Gate** | 啟動新版 `backend`、`frontend`、`admin`、`cloudflared`、`retention`，並連續輪詢 `http://localhost:8000/readyz`（最多 60 秒） | **觸發自動回滾（Auto-Rollback）**：自動將 `disaster-backend:prev` 換回 `:latest` 重啟舊版後端，並還原 Git 工作目錄 ✅ |

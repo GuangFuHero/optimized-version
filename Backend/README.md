@@ -67,7 +67,7 @@ docker compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scri
 
 ```bash
 docker compose stop backend          # 先停掉容器版後端，避免搶 port 8000
-docker compose up -d db redis        # 確保資料庫和 Redis 在跑
+docker compose up -d db redis tile-redis  # 確保資料庫和 Redis 在跑
 uv sync                              # 安裝 Python 套件與 dev 依賴至 .venv
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -83,6 +83,7 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | :--- | :--- | :--- |
 | `SQLALCHEMY_DATABASE_URL` | PostgreSQL 連線字串（Docker 容器內由 `docker-compose.yml` 自動覆寫為 `@db:5432`） | `postgresql+asyncpg://postgres:postgres@localhost:5432/postgres` |
 | `REDIS_URL` | Redis 連線字串（Docker 容器內自動覆寫為 `redis://redis:6379`） | `redis://localhost:6379` |
+| `TILE_REDIS_URL` | 地圖圖磚快取專用的 Redis 連線字串（Docker 容器內自動覆寫為 `redis://tile-redis:6379`） | `redis://localhost:6380` |
 | `SECRET_KEY` | JWT 簽章密鑰（本機任意字串皆可，勿使用雲端正式密鑰） | `your-secret-key-for-local-dev` |
 | `AUTH_COOKIE_PREFIX` | 登入 Cookie 名稱前綴（產生 `wgdev_at`、`wgdev_rt`），**必須與 `Frontend/.env` 一致** | `wgdev` |
 | `AUTH_COOKIE_SECURE` | 是否限定 HTTPS 傳送 Cookie。程式碼預設為 `True`，**本機 HTTP 開發必須在 `.env` 設為 `false`** | `false` |

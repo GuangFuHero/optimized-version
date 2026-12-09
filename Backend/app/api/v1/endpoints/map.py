@@ -56,7 +56,7 @@ async def get_tile(
     """
     _validate(type_, source, z)
 
-    redis_client = request.app.state.redis
+    redis_client = request.app.state.tile_redis
     tile_bytes, content_type = await fetch_tile(
         redis=redis_client,
         source=source,

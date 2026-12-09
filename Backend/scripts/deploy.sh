@@ -234,8 +234,14 @@ main() {
         fi
     done
 
-    log "[6/9] starting db + redis (waiting for healthy)"
-    compose up -d --wait db redis
+    local -a infra=(db redis)
+    if grep -qx tile-redis <<< "$services"; then
+        infra+=(tile-redis)
+    else
+        log "skipping tile-redis: $(git rev-parse --short HEAD) does not define it"
+    fi
+    log "[6/9] starting ${infra[*]} (waiting for healthy)"
+    compose up -d --wait "${infra[@]}"
 
     log "[7/9] backing up DB to GCS before migrate"
     local ts
