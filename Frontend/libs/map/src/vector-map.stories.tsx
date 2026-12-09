@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "In Storybook the satellite photo does not show, and with 3D on the terrain stays flat and the areas' fills are missing, because Storybook's static server sends no image type for the recorded tiles; the app's backend does.",
+          "Storybook's static server sends no image type for the recorded tiles, so the preview adds it to the satellite and terrain tiles; the app's backend sends it itself.",
       },
     },
   },
