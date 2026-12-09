@@ -2,7 +2,7 @@
 
 > 災害發生時，讓民眾、志工與救災單位在同一張地圖上回報災情、媒合任務、掌握站點狀態。
 
-**版本**：每一版的變更見 [Releases](https://github.com/GuangFuHero/optimized-version/releases)｜**授權**：程式碼 GPL-3.0-only，設計素材 CC BY-SA 4.0，名稱與 Logo 不授權（見[授權](#授權)）
+**版本**：每一版的變更見 [Releases](https://github.com/GuangFuHero/optimized-version/releases)｜**部署**：先申請[這些服務](#部署之前要先申請的服務)，再照 [`DEPLOY.md`](DEPLOY.md) 部署｜**授權**：程式碼 GPL-3.0-only，設計素材 CC BY-SA 4.0，名稱與 Logo 不授權（見[授權](#授權)）
 
 這是一套開源、不綁定特定災害的救災協作平台。水災、土石流、地震都可以用：部署一套、設定好災害事件，就能讓民眾求助、志工承接、救災單位調度。歡迎各地的救災社群拿去用、一起維護。
 
@@ -64,7 +64,7 @@
 
 ## 12 個共用元件
 
-上面的功能由 12 個共用元件組成。元件 1 至 6 為第一階段（2026/06/15），元件 7 至 12 為第二階段（2026/12/15）；v0.1.0 已包含全部 12 個元件。前端的程式位置省略開頭的 `Frontend/libs/modules/src/`。
+上面的功能由 12 個共用元件組成，元件名稱與《共用元件庫開發規劃報告》相同。元件 1 至 6 為第一階段（2026/06/15），元件 7 至 12 為第二階段（2026/12/15）；v0.1.0 已包含全部 12 個元件。前端的程式位置省略開頭的 `Frontend/libs/modules/src/`。
 
 | # | 元件 | 做什麼 | 主要程式位置 |
 | :--- | :--- | :--- | :--- |
@@ -72,16 +72,18 @@
 | 2 | 使用者登入驗證框架 | Email 或手機註冊；Google、LINE 登入；忘記與重設密碼；帳號安全（新增聯絡方式前需先驗證） | `auth/`、`Backend/app/services/auth_*.py` |
 | 3 | 任務回報 | 建立任務單（標題、地標、地址、樓層、聯絡人、需求、說明、圖片連結）；完整操作日誌與逐單歷史 | `ticket/`、`Backend/app/services/ticket.py` |
 | 4 | 站點回報 | 針對既有資源站點提交修改建議（營運狀態、開放時間、名稱、說明、類型、物資狀態），由管理平台審核 | `station/suggestion/`、`Backend/app/services/suggestion.py` |
-| 5 | 志工需求／任務媒合 | 志工承接「需求」（不是整張任務單）；額滿、釋出、停止招募；任務單狀態由需求自動推算 | `ticket/needs/`、`Backend/app/services/ticket_status.py` |
+| 5 | 需求 / 任務媒合 | 志工承接「需求」（不是整張任務單）；額滿、釋出、停止招募；任務單狀態由需求自動推算 | `ticket/needs/`、`Backend/app/services/ticket_status.py` |
 | 6 | 單點分享 | LINE、Facebook、Threads、X 分享；複製連結；QR Code；分享預覽圖（伺服器端產生） | `point-share/` |
 | 7 | 志工行前資訊 | 管理平台以 Markdown 編輯，存草稿與發布；前台閱讀、勾選攜帶清單、列印 | `briefing/`、`Backend/app/models/briefing.py` |
 | 8 | 緊急資訊公布欄 | 全站橫幅，可指定前台、管理平台或兩邊；手動發布與關閉；上限 50 字 | `announcement/`、`admin/announcement/` |
 | 9 | 數據庫分析儀表板 | 任務數量與狀態、志工需要與缺口、每日趨勢；可以依地區、類型、狀態篩選 | `admin/dashboard/`、`Backend/app/api/v1/endpoints/analytics.py` |
 | 10 | 工作區域分配 | 在管理平台的地圖上圈選責任區、危險區、標示區，把責任區指派給團隊；前台地圖顯示 | `map/areas.ts`、`Backend/app/services/area.py` |
-| 11 | 演算法重複資訊查核 | 新增任務或站點時比對是否已有類似的資料並提示；疑似重複的配對由人在管理平台審核 | `ticket/help-request/`、`admin/dedup/`、`Backend/app/dedup_engine/` |
-| 12 | 直立樓層（開啟空間） | 管理平台為大樓開啟空間、設定樓層；前台可以看各樓層的任務，並在某一層請求協助 | `building/`、`ticket/admin/space/`、`Backend/app/services/building_map.py` |
+| 11 | 人工智慧（AI）重複資訊查核 | 新增任務或站點時，依距離、時間、類型與文字相似度比對是否已有類似的資料並提示；疑似重複的配對由人在管理平台審核 | `ticket/help-request/`、`admin/dedup/`、`Backend/app/dedup_engine/` |
+| 12 | 直立樓層分層標記 | 管理平台為大樓開啟空間、設定樓層；前台可以看各樓層的任務，並在某一層請求協助 | `building/`、`ticket/admin/space/`、`Backend/app/services/building_map.py` |
 
 元件之間的依賴：底圖 ← 任務回報、站點回報、工作區域分配；登入 ← 任務媒合、站點審核、工作區域分配；任務回報 ← 媒合、儀表板、重複查核、直立樓層。
+
+12 個元件在同一套系統裡一起部署，步驟見 [`DEPLOY.md`](DEPLOY.md)；部署之前要先申請的服務見[這裡](#部署之前要先申請的服務)。
 
 ---
 
@@ -186,28 +188,32 @@ pnpm dev
 
 ## 部署到伺服器
 
-要讓別人用網址連進來，照你的情境選一條路，步驟都在 [`DEPLOY.md`](DEPLOY.md)：
+要讓別人用網址連進來：**先申請好下面的服務，再照你的情境選一條路部署**。完整步驟都在 [`DEPLOY.md`](DEPLOY.md)。
+
+### 部署之前：要先申請的服務
+
+從零架設一套之前，下面的服務都要先申請好。有些要人工審核、要綁定主機的固定 IP，審核要好幾個工作天，請提早申請。目前的部署腳本（`deploy.sh`）每一組金鑰都要有才能執行，缺任何一組都會停住。每一項怎麼申請、要填哪些網址，見 [`DEPLOY.md` 第 10 節 Step 1](DEPLOY.md#step-1事前申請外部第三方服務需提前準備)。
+
+| # | 服務 | 用途 | 要取得什麼 | 申請時要注意 |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | 主機的固定 IP | 簡訊王與 TGOS 的白名單 | 一個固定的對外 IP | 主機在 GCP 的話，在 `DEPLOY.md` Step 2 保留；在自己的電腦架設要向網路業者（ISP）申請。拿到之後才能申請第 4、8 項 |
+| 2 | GCP 專案（Secret Manager、Cloud Storage） | 存放金鑰與資料庫備份 | 一個綁定付款方式的 GCP 專案 | 在自己的電腦架設也需要，但不用建 VM |
+| 3 | 網域＋Cloudflare Tunnel | 前台與管理平台的網址、HTTPS | 一個網域、Tunnel Token | 把網域的 Nameserver 改到 Cloudflare，生效約數小時到一天 |
+| 4 | 簡訊王（KotSMS） | 手機 OTP 驗證碼簡訊 | 帳號、密碼 | 要完成實名制簽名審核（程式預設的簽名是「島嶼守望」，與核准的名稱不符會被電信商攔下）；把固定 IP 加入 API 白名單 |
+| 5 | SMTP2GO | Email 驗證碼與通知信 | API Key、已驗證的寄件網域 | 在 DNS 設定 SPF、DKIM，線上即可完成 |
+| 6 | Google OAuth | Google 帳號登入 | Client ID、Client Secret | 在 Google Cloud Console 建立網頁應用程式憑證，填入前台的 callback 網址 |
+| 7 | LINE Login | LINE 帳號登入 | Channel ID、Channel Secret | 在 LINE Developers 建立 LINE Login Channel，狀態要設為 Published 一般民眾才能登入；填入前台的 callback 網址 |
+| 8 | 內政部 TGOS 門牌定位 | 地址與座標互轉 | 兩項服務各自的 APPID、API KEY | 申請「全國門牌位置比對服務」與「坐標回傳門牌服務」；IP 申請表要蓋組織大小章、綁定固定 IP，審核約數個工作天 |
+
+### 選一條路部署
 
 | 情境 | 從哪裡開始 |
 | :--- | :--- |
 | 在 GCP 從零架設一套（正式環境） | [`DEPLOY.md` 第 10 節：從零架設雲端環境](DEPLOY.md#10-從零架設雲端環境one-time-bootstrap) |
 | 在自己的電腦（Ubuntu＋Docker）架設，讓別人連進來（僅供測試） | [`DEPLOY.md` 第 10 節開頭](DEPLOY.md#在自己的電腦上架設要先知道的事) |
-| 更新已經架好的環境 | [`DEPLOY.md` 第 2 節：日常部署速查](DEPLOY.md#2-日常部署速查tldr) |
+| 更新已經架好的環境（不用再申請） | [`DEPLOY.md` 第 2 節：日常部署速查](DEPLOY.md#2-日常部署速查tldr) |
 
 部署方式：一台主機用 Docker Compose 跑前台、管理平台、後端、資料庫與 Redis，透過 Cloudflare Tunnel 提供 HTTPS。`deploy.sh` 一個指令完成資料庫備份、建置、migration 與健康檢查，也能退回指定版本；備份在每次部署前做一次，保留 30 天，平常沒有排程備份。
-
-### 要準備的外部服務
-
-申請方式見 [`DEPLOY.md` 第 10 節 Step 1](DEPLOY.md#step-1事前申請外部第三方服務需提前準備)。有些服務要綁定主機的固定 IP、需要人工審核，請提早申請。
-
-| 服務 | 用途 | 沒設定會怎樣 |
-| :--- | :--- | :--- |
-| GCP 專案（Secret Manager、Cloud Storage） | 存放金鑰與資料庫備份；在自己的電腦架設也需要，但不用建 VM | `deploy.sh` 無法執行 |
-| 網域＋Cloudflare Tunnel | 前台與管理平台的網址、HTTPS | 外面連不進來 |
-| 簡訊服務（目前接簡訊王 KotSMS） | 手機驗證碼 | 不能用手機註冊或驗證手機，也就不能申請後台身分 |
-| Email 服務（目前接 SMTP2GO） | Email 驗證碼與通知信 | 不能用 Email 註冊、重設密碼 |
-| Google OAuth、LINE Login | 第三方帳號登入 | 少了這兩種登入方式，Email、手機＋密碼照樣能用 |
-| 內政部 TGOS 門牌定位 | 地址與座標互轉 | 地址照樣能存，只是不會自動定位 |
 
 各環境要填的環境變數，對照表在 [`DEPLOY.md` 第 6 節](DEPLOY.md#6-環境變數cookiecloudflare-tunnel-與第三方服務設定)；本機的值寫在 [`Backend/.env.example`](Backend/.env.example) 與 [`Frontend/.env.example`](Frontend/.env.example)。地圖底圖與門牌查詢的使用條款見 [`MAP_TERMS.md`](MAP_TERMS.md)。
 
