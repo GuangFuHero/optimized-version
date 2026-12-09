@@ -7,6 +7,7 @@
 | 資料夾 | 版本 | Commit | 說明 |
 |---|---|---|---|
 | `v0.1.0-beta.14/` | v0.1.0-beta.14 | `cae08287` | 送源碼檢測的版本，對應 release 附件 `optimized-version-v0.1.0-beta.14-source-for-scan.zip` |
+| `v0.1.1/` | v0.1.1 | `f15c1863` | 凍結分支 `scanned/v0.1.1`，對應 release 附件 `optimized-version-v0.1.1-source-for-scan.zip`。跟 release 附件的第 1 版比，更正了 uv 映像版本（`0.13.7`）、`aenum`／`colorama`／`pyasn1-modules` 的 BSD 條款、NASA GIBS 的出處備註、後端「被哪些套件引用」欄，以及表格說明頁的範圍與限制；套件、版本、雜湊相同 |
 
 每個版本三個檔：
 
