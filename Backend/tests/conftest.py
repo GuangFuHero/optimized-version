@@ -298,6 +298,14 @@ async def sign_in(db, redis, name: str = "登入的人") -> tuple[str, str, str]
     return user_uuid, act, sid
 
 
+@pytest.fixture(autouse=True)
+def forget_tile_redis_failures(monkeypatch):
+    """Start every test with the tile Redis not skipped, so a failed call does not skip it later."""
+    from app.services import tile_proxy
+
+    monkeypatch.setitem(tile_proxy._tile_redis_skip, "until", 0.0)
+
+
 @pytest.fixture
 def past_the_refresh_grace_period(monkeypatch):
     """Call it to move the session store's clock past the refresh grace period (ADR-330).
