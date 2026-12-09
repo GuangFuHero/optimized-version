@@ -31,7 +31,7 @@ from app.core.config import Settings, settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.project_settings import ProjectSettings  # noqa: E402
 from app.repositories.project_settings_repository import project_settings_repository  # noqa: E402
-from app.services import county_tiles, vector_tiles  # noqa: E402
+from app.services import county_tiles, tile_proxy, vector_tiles  # noqa: E402
 from app.services.address import NON_STRICT_SSL  # noqa: E402
 
 BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
@@ -228,12 +228,6 @@ class DownRedis:
             raise ConnectionError("Redis is down")
 
         return fail
-
-
-@pytest.fixture(autouse=True)
-def forget_tile_redis_failures(monkeypatch):
-    """Start every test with the tile Redis not skipped; all tests of the tile pipeline are in this module."""
-    monkeypatch.setitem(vector_tiles._tile_redis_skip, "until", 0.0)
 
 
 @pytest_asyncio.fixture
@@ -591,7 +585,7 @@ async def test_without_the_tile_redis_tiles_come_from_upstream(tile_env):
     assert down.calls == 1
     await ac.get(path("basemap", 2, 1, 1))
     assert down.calls == 1
-    vector_tiles._tile_redis_skip["until"] = time.monotonic()
+    tile_proxy._tile_redis_skip["until"] = time.monotonic()
     await ac.get(path("basemap", 2, 1, 1))
     assert down.calls == 2
 
@@ -1253,12 +1247,26 @@ async def test_the_setting_picks_the_provider_and_its_attribution(satellite):
 async def test_satellite_tiles_come_from_upstream_when_the_tile_redis_is_down(tile_env):
     """Satellite tiles come from upstream when the tile redis is down."""
     ac, upstream, _ = tile_env
-    app.state.tile_redis = DownRedis()
+    app.state.tile_redis = down = DownRedis()
 
     response = await ac.get(satellite_path(*HUALIEN))
 
     assert response.status_code == 200
     assert response.content == b"JPEG-1"
+
+    # The old route and the GIBS date lookup call a failing tile Redis once, then leave it alone.
+    z, x, y = HUALIEN
+    old_route = "/api/v1/map/tile/satellite/nasa_gibs"
+    tile_proxy._tile_redis_skip["until"] = 0.0
+    down.calls = 0
+    for tile_x in (x, x + 1):
+        assert (await ac.get(f"{old_route}/{z}/{tile_x}/{y}")).content == b"JPEG-1"
+        assert down.calls == 1
+    tile_proxy._tile_redis_skip["until"] = 0.0
+    down.calls = 0
+    for tile_x in (x, x + 1):
+        assert (await ac.get(satellite_path(z, tile_x, y), params={"source": "nasa_gibs"})).status_code == 200
+        assert down.calls == 1
 
 
 @pytest.mark.asyncio
