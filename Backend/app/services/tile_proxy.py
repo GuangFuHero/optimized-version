@@ -309,7 +309,12 @@ async def fetch_tile(
 
     # --- Store in cache (best-effort, skip if Redis down) ---
     # An expiry of zero or less deletes the key, so a tile that is already stale is not kept.
-    await _try(redis.hset(cache_key, mapping={"data": tile_bytes, "ct": content_type}))
-    await _try(redis.expire(cache_key, ttl))
+    async def store() -> None:
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.hset(cache_key, mapping={"data": tile_bytes, "ct": content_type})
+            pipe.expire(cache_key, ttl)
+            await pipe.execute()
+
+    await _try(store())
 
     return tile_bytes, content_type

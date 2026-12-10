@@ -230,6 +230,26 @@ class DownRedis:
         return fail
 
 
+class ExpiryFails:
+    """A Redis that answers like `redis`, except that setting an expiry and transactions fail."""
+
+    def __init__(self, redis):
+        """Wrap `redis`."""
+        self._redis = redis
+
+    def __getattr__(self, name):
+        """Pass a call on to the wrapped Redis."""
+        return getattr(self._redis, name)
+
+    async def expire(self, *args, **kwargs):
+        """Fail, as a Redis that went away between two calls would."""
+        raise ConnectionError("Redis is down")
+
+    def pipeline(self, *args, **kwargs):
+        """Fail, as a Redis that went away between two calls would."""
+        raise ConnectionError("Redis is down")
+
+
 @pytest_asyncio.fixture
 async def tile_env(redis, monkeypatch):
     """(client, upstream, tile redis): requests go to the app, upstream calls to FakeUpstream."""
@@ -1573,8 +1593,8 @@ async def test_the_new_route_asks_nlsc_for_the_plain_photo_with_y_before_x(tile_
 
 @pytest.mark.asyncio
 async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
-    """The old route still asks nlsc for the mixed photo."""
-    ac, upstream, _ = tile_env
+    """The old route still asks nlsc for the mixed photo, and keeps a tile only together with its expiry."""
+    ac, upstream, redis = tile_env
 
     response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/857/442")
 
@@ -1582,6 +1602,13 @@ async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
     assert str(upstream.satellite_reads()[0].url) == (
         "https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/EPSG:3857/10/442/857"
     )
+    assert await redis.ttl("tile:nlsc:satellite:_:10:857:442") > 0
+
+    app.state.tile_redis = ExpiryFails(redis)
+    response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/858/442")
+
+    assert response.status_code == 200
+    assert await redis.ttl("tile:nlsc:satellite:_:10:858:442") != -1
 
 
 @pytest.mark.asyncio
