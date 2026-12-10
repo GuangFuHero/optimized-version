@@ -31,7 +31,7 @@ export const STATION_TYPE_WORD: Record<string, string> = {
   cellular: '通訊',
 };
 export const stationTypeWord = (type?: string | null) =>
-  type ? (STATION_TYPE_WORD[type] ?? type) : '站點';
+  type ? (STATION_TYPE_WORD[type.trim().toLowerCase()] ?? type) : '站點';
 
 /** The app's word for a ticket's status. */
 export const TICKET_STATUS_WORD = {
