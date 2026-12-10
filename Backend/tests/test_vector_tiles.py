@@ -1116,8 +1116,8 @@ async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_m
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-async def test_expired_satellite_tile_is_asked_for_with_its_validators(satellite):
-    """Expired satellite tile is asked for with its validators; a 304 keeps the blob and renews expires."""
+async def test_expired_satellite_tile_is_asked_for_with_its_validators(satellite, monkeypatch):
+    """Expired satellite tile is asked for with its validators; a 304 renews it unless it was replaced."""
     ac, upstream, redis, version = satellite
     key = f"tile:{settings.SATELLITE_SOURCE}:{version}:10/857/442"
     await ac.get(satellite_path(*HUALIEN))
@@ -1134,6 +1134,22 @@ async def test_expired_satellite_tile_is_asked_for_with_its_validators(satellite
     assert float(renewed[b"expires"]) > time.time()
     assert renewed[b"sha"] == record[b"sha"]
     assert len(await redis.keys("blob:*")) == 1
+
+    # A record replaced while the answer was on its way is left as it is.
+    await redis.hset(key, "expires", "1")
+    asked = vector_tiles._satellite_response
+
+    async def replaced_meanwhile(*args):
+        response = await asked(*args)
+        await redis.hset(key, mapping={"sha": "other", "expires": "5", "etag": '"other"'})
+        return response
+
+    monkeypatch.setattr(vector_tiles, "_satellite_response", replaced_meanwhile)
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.content == b"JPEG-1"
+    replaced = await redis.hgetall(key)
+    assert (replaced[b"sha"], replaced[b"expires"], replaced[b"etag"]) == (b"other", b"5", b'"other"')
 
 
 @pytest.mark.asyncio
