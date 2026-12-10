@@ -4,7 +4,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { listNotificationsAsync } from './api';
+import { listNotificationsAsync, type NotificationTypeFilter } from './api';
 import { readsNextPageUnasked, type NotificationRow } from './site-notices';
 
 /**
@@ -18,14 +18,17 @@ import { readsNextPageUnasked, type NotificationRow } from './site-notices';
  */
 export function useNotificationPages<T>({
   listKey,
+  types,
   read,
 }: {
   listKey: readonly string[];
+  types?: readonly NotificationTypeFilter[];
   read: (rows: readonly NotificationRow[]) => T[];
 }) {
   const list = useInfiniteQuery({
-    queryKey: listKey,
-    queryFn: ({ pageParam }) => listNotificationsAsync({ page: pageParam }),
+    queryKey: [...listKey, types ?? null] as const,
+    queryFn: ({ pageParam }) =>
+      listNotificationsAsync({ page: pageParam, types }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) =>
       last.has_more ? pages.length + 1 : undefined,
