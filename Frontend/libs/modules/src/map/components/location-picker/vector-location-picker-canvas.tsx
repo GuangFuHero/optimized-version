@@ -65,6 +65,7 @@ export function VectorLocationPickerCanvas({
     <Box sx={{ position: 'absolute', inset: 0 }}>
       <VectorMap
         basemap="light"
+        contours={false}
         creditsHref={CREDITS_HREF}
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}

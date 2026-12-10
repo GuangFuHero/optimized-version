@@ -540,6 +540,7 @@ describe('the location picker’s vector map', () => {
 
     expect(vectorMap.props?.basemap).toBe('light');
     expect(vectorMap.props?.maxZoom).toBe(18);
+    expect(vectorMap.props?.contours).toBe(false);
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.1,
       latitude: 23.7,
