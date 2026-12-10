@@ -2,7 +2,7 @@
 import type { OverlayData } from './index.ts';
 import { clusterDiameter } from './clusters.ts';
 import { teardropGeometry } from './points.ts';
-import { textWidth } from './sprite.ts';
+import { charWidth, textWidth } from './sprite.ts';
 import type { OverlayStyle } from './style.ts';
 
 /**
@@ -56,10 +56,16 @@ export const clusterTip = (
 /** `text` cut to fit `max` pixels, ending in 「…」 (a line is cut, never wrapped). */
 export function cutText(text: string, max: number, size: number, weight = 400) {
   if (textWidth(text, size, weight) <= max) return text;
-  let cut = text;
-  while (cut.length > 1 && textWidth(`${cut}…`, size, weight) > max)
-    cut = cut.slice(0, -1);
-  return `${cut}…`;
+  const chars = Array.from(text);
+  const ellipsis = charWidth('…', size, weight);
+  let width = 0;
+  let kept = 0;
+  while (
+    kept < chars.length &&
+    Math.ceil(width + charWidth(chars[kept], size, weight) + ellipsis) <= max
+  )
+    width += charWidth(chars[kept++], size, weight);
+  return `${chars.slice(0, Math.max(kept, 1)).join('')}…`;
 }
 
 /** The line a tip shows in `max` pixels: its head and as many whole titles as fit, then 「…」 when some are left out; a line that is still too long is cut with 「…」. */
