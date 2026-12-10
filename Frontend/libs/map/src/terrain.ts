@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core';
 import { _TerrainExtension as TerrainExtension } from '@deck.gl/extensions';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -101,6 +102,7 @@ const LOAD_OPTIONS = { fetch: fetchWithTiles };
 export function createTerrainLayers(
   basemapProps: { id: string },
   exaggeration: number,
+  sunlit: boolean,
 ) {
   const zRange = terrainZRange(exaggeration);
   return [
@@ -114,10 +116,10 @@ export function createTerrainLayers(
       elevationDecoder: elevationDecoder(exaggeration),
       loadOptions: LOAD_OPTIONS,
       operation: 'terrain+draw',
-      // Under deck.gl's default lights flat ground gets ambient + diffuse × 0.58 = 1, so it keeps the flat map's colors while slopes turn lighter or darker.
+      // Flat ground gets ambient + diffuse × 0.58 = 1 under deck.gl's default lights and ambient + diffuse × sin(45°) = 1 under the sun below, so it keeps the flat map's colors while slopes turn lighter or darker.
       material: {
-        ambient: 0.8,
-        diffuse: 0.35,
+        ambient: sunlit ? 0.5 : 0.8,
+        diffuse: sunlit ? 0.7 : 0.35,
         shininess: 0,
         specularColor: [0, 0, 0],
       },
@@ -130,3 +132,14 @@ export function createTerrainLayers(
     }),
   ];
 }
+
+/** One sun in the north-west, 45° above the horizon, and an ambient light; the light basemap's terrain alone is lit by it. */
+export const createSun = () =>
+  new LightingEffect({
+    ambient: new AmbientLight({ color: [255, 255, 255], intensity: 1 }),
+    sun: new DirectionalLight({
+      color: [255, 255, 255],
+      intensity: 1,
+      direction: [0.5, -0.5, -Math.SQRT1_2],
+    }),
+  });
