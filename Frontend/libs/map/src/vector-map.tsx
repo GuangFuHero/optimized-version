@@ -35,7 +35,7 @@ import {
   withoutDashes,
   withoutSource,
 } from './styles.ts';
-import { createTerrainLayers, drapeOnTerrain } from './terrain.ts';
+import { createSun, createTerrainLayers, drapeOnTerrain } from './terrain.ts';
 
 const { color, spacing, typography } = designTokens;
 
@@ -240,6 +240,7 @@ export function VectorMap({
     () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
     [],
   );
+  const sunlit = basemap === 'light';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
   const built = useMemo<Layer[]>(() => {
     if (!fontFamily) return [];
@@ -254,11 +255,12 @@ export function VectorMap({
       : [];
     return threeD
       ? [
-          ...createTerrainLayers(basemapProps, EXAGGERATION),
+          ...createTerrainLayers(basemapProps, EXAGGERATION, sunlit),
           ...drapeOnTerrain(overlays, EXAGGERATION),
         ]
       : [new BasemapLayer(basemapProps), ...overlays];
-  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD]);
+  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD, sunlit]);
+  const sun = useMemo(() => createSun(), []);
   // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
   const layers = useMemo(
     () => withGlowPhase(built, overlayStyle, glowPhase),
@@ -293,6 +295,7 @@ export function VectorMap({
         }}
         onResize={setSize}
         layers={layers}
+        effects={threeD && sunlit ? [sun] : []}
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);

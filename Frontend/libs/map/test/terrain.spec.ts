@@ -81,6 +81,7 @@ describe('createTerrainLayers', () => {
   const [terrain, basemap] = createTerrainLayers(
     { id: 'basemap' },
     1,
+    true,
   ) as unknown as [TerrainLayer, TerrainBasemapLayer];
 
   it('reads the elevation tiles from the backend', () => {

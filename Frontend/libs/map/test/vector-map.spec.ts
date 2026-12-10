@@ -21,6 +21,7 @@ type DeckProps = {
     onTransitionInterrupt?: () => void;
   };
   onViewStateChange: (change: { viewState: object }) => void;
+  effects?: unknown[];
   _pickable?: boolean;
 };
 const deck: { props?: DeckProps } = {};
@@ -184,7 +185,7 @@ describe('VectorMap tilt limit after 3D', () => {
 });
 
 describe('VectorMap with 3D on', () => {
-  it('draws the terrain and the basemap on it, with the buildings and a tilt of up to 60', async () => {
+  it('draws the terrain and the basemap on it, with the buildings and a tilt of up to 60, and lights only the light basemap by the sun', async () => {
     await show({ threeD: true });
     const layers = deck.props?.layers ?? [];
     expect(layers[0]).toBeInstanceOf(TerrainLayer);
@@ -198,6 +199,16 @@ describe('VectorMap with 3D on', () => {
     expect(deck.props?.viewState.maxPitch).toBe(60);
     expect(deck.props?.viewState.pitch).toBe(0);
     expect(deck.props?._pickable).toBe(false);
+    // The north-west sun lights the light basemap's terrain; the others keep deck.gl's default lights.
+    const material = () =>
+      (deck.props?.layers[0].props.material as { ambient: number }).ambient;
+    expect(deck.props?.effects).toHaveLength(1);
+    expect(material()).toBe(0.5);
+    for (const basemap of ['dark', 'satellite'] as const) {
+      await show({ basemap, threeD: true });
+      expect(deck.props?.effects, basemap).toHaveLength(0);
+      expect(material(), basemap).toBe(0.8);
+    }
   });
 });
 
