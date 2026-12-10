@@ -18,7 +18,9 @@ type LngLat = [number, number];
 /** A station type's icon: the type trimmed and in lower case, or the pin for a type outside the app's list. */
 const stationIcon = (type = '') => {
   const key = type.trim().toLowerCase();
-  return Object.hasOwn(STATION_TYPE_WORD, key) ? key : 'other';
+  return Object.prototype.hasOwnProperty.call(STATION_TYPE_WORD, key)
+    ? key
+    : 'other';
 };
 
 /** The one icon set of the map (the admin's teardrops, on every page): a ticket's drop, a station's square with its type's icon, a building's square with the Building icon. */
