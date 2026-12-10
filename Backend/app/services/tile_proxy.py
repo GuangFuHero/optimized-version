@@ -223,7 +223,7 @@ async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
     """Return the second-newest date GIBS lists at dates_url, or None if it cannot be read.
 
     The newest day is often still empty over Taiwan. The answer is cached in Redis for an hour so tile
-    requests do not each ask GIBS.
+    requests do not each ask GIBS; when GIBS cannot be read, the last date it gave is used.
     """
     cache_key = f"tile:{source}:date"
     cached = await _try(redis.get(cache_key))
@@ -243,9 +243,12 @@ async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
             days += [end - timedelta(days=1), end] if start < end else [end]
         tile_date = days[-2 if len(days) > 1 else -1].isoformat()
     except Exception:
-        return None
+        # The last date read has no expiry: the tile Redis is LRU, and a date is a few bytes.
+        last = await _try(redis.get(f"tile:{source}:last-date"))
+        return last.decode() if last else None
 
     await _try(redis.set(cache_key, tile_date, ex=3600))
+    await _try(redis.set(f"tile:{source}:last-date", tile_date))
 
     return tile_date
 
