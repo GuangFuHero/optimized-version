@@ -72,11 +72,12 @@ export function cutText(text: string, max: number, size: number, weight = 400) {
 export function tipText(tip: Tip, max: number, size: number, weight = 400) {
   const titles = tip.titles ?? [];
   if (!titles.length) return cutText(tip.head, max, size, weight);
+  const left = (n: number) => (n < titles.length || tip.more ? '…' : '');
   for (let n = titles.length; n >= 1; n--) {
-    const line = `${tip.head} · ${titles.slice(0, n).join('、')}${n < titles.length || tip.more ? '…' : ''}`;
+    const line = `${tip.head} · ${titles.slice(0, n).join('、')}${left(n)}`;
     if (textWidth(line, size, weight) <= max) return line;
   }
-  return cutText(`${tip.head} · ${titles[0]}`, max, size, weight);
+  return cutText(`${tip.head} · ${titles[0]}${left(1)}`, max, size, weight);
 }
 
 /** Which item a tooltip is for: its id (or, for a cluster, its position). */
