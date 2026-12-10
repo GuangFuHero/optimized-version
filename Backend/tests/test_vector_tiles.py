@@ -1387,21 +1387,29 @@ async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
     upstream.publish("basemap", "20261129", tiles)
     await ac.get(path("basemap", 3, 0, 0))
     in_flight = peak = 0
+    full, go = asyncio.Event(), asyncio.Event()
     handle = upstream.handler
 
-    async def slow(request):
+    async def held(request):
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
-        await asyncio.sleep(0.02)
+        if in_flight == 8:
+            full.set()
+        await go.wait()
         in_flight -= 1
         return handle(request)
 
-    upstream.handler = slow
-
-    responses = await asyncio.gather(
-        *(ac.get(path("basemap", 3, x, y)) for x in range(8) for y in range(1, 8))
-    )
+    upstream.handler = held
+    pending = asyncio.gather(*(ac.get(path("basemap", 3, x, y)) for x in range(8) for y in range(1, 8)))
+    try:
+        await asyncio.wait_for(full.wait(), timeout=5)
+        for _ in range(50):
+            await asyncio.sleep(0)
+        assert in_flight == 8
+    finally:
+        go.set()
+    responses = await asyncio.wait_for(pending, timeout=5)
 
     assert {r.status_code for r in responses} == {200}
     assert peak == 8
@@ -1539,21 +1547,31 @@ async def test_at_most_four_county_queries_run_at_once(tile_env, monkeypatch):
     upstream.publish("buildings", RELEASE, {(2, 1, 1): MVT})
     lock = threading.Lock()
     running = peak = 0
+    full, go = threading.Event(), threading.Event()
 
-    def slow_query(release, bounds):
+    def held_query(release, bounds):
         nonlocal running, peak
         with lock:
             running += 1
             peak = max(peak, running)
-        time.sleep(0.05)
+            if running == 4:
+                full.set()
+        go.wait(timeout=5)
         with lock:
             running -= 1
         return []
 
-    monkeypatch.setattr(county_tiles, "fetch_wkb", slow_query)
+    monkeypatch.setattr(county_tiles, "fetch_wkb", held_query)
     await ac.get(county_path(8, 0, 0))
 
-    responses = await asyncio.gather(*(ac.get(county_path(8, x, 1)) for x in range(12)))
+    pending = asyncio.gather(*(ac.get(county_path(8, x, 1)) for x in range(12)))
+    try:
+        assert await asyncio.to_thread(full.wait, 5)
+        await asyncio.sleep(0.05)
+        assert running == 4
+    finally:
+        go.set()
+    responses = await asyncio.wait_for(pending, timeout=5)
 
     assert {r.status_code for r in responses} == {204}
     assert peak == 4
