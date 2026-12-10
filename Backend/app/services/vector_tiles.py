@@ -511,6 +511,14 @@ async def _satellite_version(redis, name: str, config) -> str | None:
         return await resolve_tile_date(redis, name, config.dates_url)
 
 
+# Renews a tile's record only while it still points at the blob that was revalidated.
+RENEW_IF_UNCHANGED = """
+if redis.call('hget', KEYS[1], 'sha') == ARGV[1] then
+  redis.call('hset', KEYS[1], unpack(ARGV, 2))
+end
+"""
+
+
 async def get_satellite_tile(redis, name: str, z: int, x: int, y: int) -> tuple[bytes, str | None]:  # noqa: C901
     """(bytes, content type) of a satellite tile from source `name`; empty is (b"", None).
 
@@ -553,7 +561,8 @@ async def get_satellite_tile(redis, name: str, z: int, x: int, y: int) -> tuple[
     }
     expires = {"expires": str(time.time() + config.cache_ttl)}
     if response.status_code == 304:
-        await _try(redis.hset(key, mapping={**expires, **validators}))
+        renewed = [field for item in {**expires, **validators}.items() for field in item]
+        await _try(redis.eval(RENEW_IF_UNCHANGED, 1, key, record[b"sha"], *renewed))
         return copy, content_type
     if name == "nlsc" and _is_blank_photo(response):
         await _store(redis, name, version, z, x, y, b"", expires)
