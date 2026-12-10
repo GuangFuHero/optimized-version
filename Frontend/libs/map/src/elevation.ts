@@ -96,8 +96,13 @@ export function createElevationSampler(
       if (tile) tiles.delete(key);
       else {
         tile = loadTile(point);
-        // A failed load is not kept, so the next sample asks again.
-        tile.catch(() => tiles.delete(key));
+        // A failed load, or a tile that is not there, is not kept, so the next sample asks again.
+        tile.then(
+          (pixels) => {
+            if (!pixels && tiles.get(key) === tile) tiles.delete(key);
+          },
+          () => tiles.delete(key),
+        );
       }
       tiles.set(key, tile);
       for (const oldest of tiles.keys()) {
