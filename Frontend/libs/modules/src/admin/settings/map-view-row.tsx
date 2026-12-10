@@ -83,7 +83,7 @@ export function MapViewRow({
   return (
     <SettingsRow
       label="地圖預設位置"
-      help="前台與後台的地圖一打開，會停在這個畫面。沒設定時顯示全台。"
+      help="前台與管理平台的地圖一打開，會停在這個畫面。沒設定時顯示全台。"
     >
       <Stack sx={{ gap: '10px' }}>
         <Typography

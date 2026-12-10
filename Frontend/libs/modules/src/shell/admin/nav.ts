@@ -71,7 +71,7 @@ export const ADMIN_NAV_SECTIONS: readonly {
         label: '緊急公告',
         href: '/announcements',
         Icon: Megaphone,
-        description: '前台與後台的緊急公告',
+        description: '前台與管理平台的緊急公告',
         capability: 'announcement.view_admin',
       },
       {

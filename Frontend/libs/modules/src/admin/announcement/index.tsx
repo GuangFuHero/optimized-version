@@ -63,17 +63,17 @@ const TARGETS: Record<
     tone: 'warning',
   },
   [AnnouncementPlacement.AdminPage]: {
-    label: '後台',
-    hint: '僅後台使用者',
-    audience: '所有後台使用者都看得到，包含其他單位與其他團隊。',
+    label: '管理平台',
+    hint: '僅管理平台使用者',
+    audience: '所有管理平台使用者都看得到，包含其他單位與其他團隊。',
     Icon: Lock,
     tone: 'info',
   },
   [AnnouncementPlacement.All]: {
-    label: '前後台同時',
+    label: '前台與管理平台',
     hint: '兩邊一起關',
     audience:
-      '前台所有人（含未登入的訪客）與所有後台使用者都看得到。發出後無法收回已被看到的內容。',
+      '前台所有人（含未登入的訪客）與所有管理平台使用者都看得到。發出後無法收回已被看到的內容。',
     Icon: Globe2,
     tone: 'secondary',
   },
@@ -309,7 +309,7 @@ function LiveAnnouncement({
         >
           <Box sx={{ ...typography.body[300], color: color.fg.danger }}>
             {announcement.placement === AnnouncementPlacement.All
-              ? '關閉後即刻從前台與後台的所有頁面同時消失。'
+              ? '關閉後即刻從前台與管理平台的所有頁面同時消失。'
               : `關閉後即刻從${target.label}所有頁面消失。`}
             內容保留在歷史紀錄。
           </Box>
@@ -508,7 +508,7 @@ function PublishAnnouncementDialog({
             <Box
               sx={{ ...typography.body[300], color: color.fg.neutral.subtle }}
             >
-              被取代的前後台公告會從兩邊同時消失。
+              被取代的「前台與管理平台」公告會從兩邊同時消失。
             </Box>
           ) : null}
         </Stack>

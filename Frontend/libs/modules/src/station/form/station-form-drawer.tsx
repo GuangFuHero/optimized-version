@@ -93,7 +93,7 @@ export function StationFormLayout({
               {official && pin ? (
                 <>
                   <br />
-                  後台新增的站點會標示為官方
+                  在管理平台新增的站點會標示為官方
                 </>
               ) : null}
             </Typography>

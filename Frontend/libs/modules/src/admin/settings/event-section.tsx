@@ -156,7 +156,7 @@ export function EventSection({
       id="event"
       icon={Radio}
       title="這次災害"
-      who="這一次應變的基本資料。前台與後台所有人都會看到。"
+      who="這一次應變的基本資料。前台與管理平台所有人都會看到。"
     >
       <EventBasics
         key={`${saved.name}\u0000${saved.shortName}`}
