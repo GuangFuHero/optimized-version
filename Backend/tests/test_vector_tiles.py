@@ -1217,6 +1217,28 @@ async def test_gibs_tiles_of_the_last_date_are_served_when_the_date_cannot_be_re
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", ["nasa_gibs"], indirect=True)
+async def test_gibs_empty_answer_is_a_failed_read(satellite):
+    """Gibs empty answer is a failed read: nothing is stored, and an expired copy is served."""
+    ac, upstream, redis, version = satellite
+    key = f"tile:nasa_gibs:{version}:10/857/442"
+    upstream.satellite_body = b""
+
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
+    assert await redis.keys("tile:*:*:10/*") == []
+
+    upstream.satellite_body = b"JPEG-1"
+    await ac.get(satellite_path(*HUALIEN))
+    await redis.hset(key, "expires", "1")
+    upstream.satellite_body = b""
+
+    response = await ac.get(satellite_path(*HUALIEN))
+
+    assert response.content == b"JPEG-1"
+    assert await redis.hget(key, "expires") == b"1"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
 @pytest.mark.parametrize("failure", ["server error", "error page"])
 async def test_satellite_miss_with_upstream_failure_is_empty_and_retried(satellite, failure):

@@ -567,6 +567,8 @@ async def get_satellite_tile(redis, name: str, z: int, x: int, y: int) -> tuple[
     if name == "nlsc" and _is_blank_photo(response):
         await _store(redis, name, version, z, x, y, b"", expires)
         return b"", None
+    if not response.content:
+        return stale
     content_type = response.headers.get("content-type", config.image_format)
     if content_type.partition(";")[0].strip().lower() not in RASTER_TYPES:
         return stale
