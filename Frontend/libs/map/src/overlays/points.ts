@@ -11,9 +11,15 @@ import {
   type Sprite,
 } from './sprite.ts';
 import { mix, type OverlayStyle } from './style.ts';
-import type { Tip } from './tooltip.ts';
+import { STATION_TYPE_WORD, type Tip } from './tooltip.ts';
 
 type LngLat = [number, number];
+
+/** A station type's icon: the type trimmed and in lower case, or the pin for a type outside the app's list. */
+const stationIcon = (type = '') => {
+  const key = type.trim().toLowerCase();
+  return Object.hasOwn(STATION_TYPE_WORD, key) ? key : 'other';
+};
 
 /** The one icon set of the map (the admin's teardrops, on every page): a ticket's drop, a station's square with its type's icon, a building's square with the Building icon. */
 export interface TeardropItem {
@@ -177,7 +183,7 @@ function teardropSprite(item: TeardropItem, style: OverlayStyle) {
     const x = MIDDLE - size / 2;
     const y = centreY - size / 2;
     const inner = glyph(
-      kind === 'station' ? (item.stationType ?? 'other') : 'building',
+      kind === 'station' ? stationIcon(item.stationType) : 'building',
       MIDDLE - t.icon.size / 2,
       centreY - t.icon.size / 2,
       t.icon.size,
