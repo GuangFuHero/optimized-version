@@ -122,7 +122,7 @@ describe('the controls change the built layers', () => {
     );
     expect(svg('ticket-in-progress')).toContain(`fill="${ticket}"/>`);
   });
-  it("a ticket carries its type's icon, each different, and the burst when it has no type", () => {
+  it("a ticket carries its type's icon, each different, and the burst when it has no type; a station's type is read trimmed and in lower case, and a type without an icon is the pin", () => {
     const icon = (taskType?: string) =>
       decoded(
         sprites(
@@ -142,6 +142,18 @@ describe('the controls change the built layers', () => {
     expect(new Set(types.map(icon)).size).toBe(4);
     expect(icon()).toContain('M16.8 25V20.8');
     for (const type of types) expect(icon(type)).not.toContain('M16.8 25V20.8');
+    const stationIcon = (stationType?: string) =>
+      decoded(
+        sprites(
+          createOverlayLayers(
+            { teardrops: [{ position: [0, 0], kind: 'station', stationType }] },
+            BUNDLED_STYLE,
+          ),
+        )[0].url,
+      );
+    expect(stationIcon(' Medical ')).toContain(GLYPHS.medical);
+    for (const type of [undefined, 'unknown', 'building'])
+      expect(stationIcon(type), String(type)).toContain(GLYPHS.other);
   });
   describe('the icon size and line width', () => {
     const icon = (
