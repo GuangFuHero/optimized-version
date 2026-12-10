@@ -21,7 +21,12 @@ import {
   type SampleData,
 } from '../src/overlays/samples.ts';
 import { itemsToOverlayData } from '../src/overlays/scene.ts';
-import { clusterTip, tipText, type Tip } from '../src/overlays/tooltip.ts';
+import {
+  clusterTip,
+  cutText,
+  tipText,
+  type Tip,
+} from '../src/overlays/tooltip.ts';
 
 // The fade is the real one, but counted.
 vi.mock('../src/overlays/fade.ts', async (original) => {
@@ -675,6 +680,21 @@ describe('the one-line tooltip text', () => {
     expect(line.endsWith('…')).toBe(true);
     expect(textWidth(line, 14, 700)).toBeLessThanOrEqual(200);
     expect(line.length).toBeLessThan(long.head.length);
+    // The longest start of the text that fits with 「…」 after it, at least one character.
+    const longest = (text: string, max: number, weight: number) => {
+      let cut = text;
+      while (cut.length > 1 && textWidth(`${cut}…`, 14, weight) > max)
+        cut = cut.slice(0, -1);
+      return `${cut}…`;
+    };
+    const mixed = 'Water 加水站 No.12 · 光復國小 shelter 避難所 (24h)';
+    for (const weight of [400, 700])
+      for (let max = 0; max <= 400; max++)
+        expect(cutText(mixed, max, 14, weight), `${weight}/${max}`).toBe(
+          textWidth(mixed, 14, weight) <= max
+            ? mixed
+            : longest(mixed, max, weight),
+        );
   });
   it('lists as many whole titles of a stack as fit, then 「…」', () => {
     const tip = clusterTip(5, [
