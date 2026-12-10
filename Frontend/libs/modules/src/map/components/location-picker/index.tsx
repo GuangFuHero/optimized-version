@@ -15,14 +15,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import {
-  Button,
-  Callout,
-  designTokens,
-  displayTextSize,
-} from '@rescue-frontend/ui';
+import { Button, designTokens, displayTextSize } from '@rescue-frontend/ui';
 
-import { NO_WEBGL2_WORDING, supportsWebGL2 } from '../vector-map-canvas/webgl2';
+import { supportsWebGL2 } from '../vector-map-canvas/webgl2';
 import { useEventMapView } from '../../hooks/use-event-map-view';
 import { shouldAutoLocate } from './auto-locate';
 import type { PickedPoint } from './types';
@@ -141,8 +136,8 @@ export function LocationPicker({
   // With no point to open at, the map opens at the event's view, so it waits for it.
   const eventMapView = useEventMapView();
   const mapShown = Boolean(initialValue) || eventMapView.ready;
-  // The vector map needs WebGL 2; the drawer mounts on the client only, so this can be read here.
-  const [webgl2] = useState(() => !vectorMap || supportsWebGL2());
+  // The vector map needs WebGL 2, else the Leaflet map is drawn; the drawer mounts on the client only, so this can be read here.
+  const [vector] = useState(() => vectorMap && supportsWebGL2());
 
   /** `asked`: pressed 用目前定位, which overwrites; the first, automatic look does not. */
   const locate = useCallback(
@@ -223,14 +218,8 @@ export function LocationPicker({
           bgcolor: color.bg.neutral.sunken,
         }}
       >
-        {!webgl2 ? (
-          <Box
-            sx={{ display: 'grid', placeItems: 'center', height: '100%', p: 2 }}
-          >
-            <Callout tone="warning">{NO_WEBGL2_WORDING.message}</Callout>
-          </Box>
-        ) : mapShown ? (
-          vectorMap ? (
+        {mapShown ? (
+          vector ? (
             <VectorLocationPickerCanvas
               value={value}
               onPick={handlePick}
@@ -246,16 +235,16 @@ export function LocationPicker({
         ) : null}
         {/* Said while there is a pin too: that it drags is otherwise told nowhere (designer, a004385).
             Until the map is there, there is nothing to tap or drag, so only the locating line shows. */}
-        {!webgl2 ? null : status === 'locating' ? (
-          <HintPill icon={<LocateFixed />} top={vectorMap}>
+        {status === 'locating' ? (
+          <HintPill icon={<LocateFixed />} top={vector}>
             正在取得目前定位…
           </HintPill>
         ) : !mapShown ? null : value ? (
-          <HintPill icon={<Move />} top={vectorMap}>
+          <HintPill icon={<Move />} top={vector}>
             可拖曳大頭針微調，或點地圖其他位置
           </HintPill>
         ) : (
-          <HintPill icon={<MapPin />} top={vectorMap}>
+          <HintPill icon={<MapPin />} top={vector}>
             點地圖任一處放置大頭針
           </HintPill>
         )}
