@@ -715,10 +715,17 @@ describe('the one-line tooltip text', () => {
   it('shows 「…」 after all the listed titles when the cluster has more members than titles', () => {
     expect(fit(clusterTip(12, ['甲', '乙']), 2000)).toBe('12 張 · 甲、乙…');
   });
-  it('cuts the first title when not even one fits', () => {
+  it('cuts the first title when not even one fits, and marks the titles left out with 「…」 even when the first fits whole', () => {
     expect(
       fit(clusterTip(3, ['一個非常非常非常長的標題']), 90).endsWith('…'),
     ).toBe(true);
+    const two = clusterTip(2, ['一個長標題', '二']);
+    const first = `${two.head} · ${two.titles?.[0]}`;
+    const max = textWidth(first, 14, 700);
+    const line = fit(two, max);
+    expect(line.endsWith('…')).toBe(true);
+    expect(textWidth(line, 14, 700)).toBeLessThanOrEqual(max);
+    expect(fit(clusterTip(1, ['一個長標題']), max)).toBe('1 張 · 一個長標題');
   });
 });
 
