@@ -133,7 +133,7 @@ export function createTerrainLayers(
   ];
 }
 
-/** One sun in the north-west, 45° above the horizon, and an ambient light; the light basemap's terrain alone is lit by it. */
+/** One sun in the north-west, 45° above the horizon, and an ambient light; the terrain of every basemap but the satellite is lit by it. */
 export const createSun = () =>
   new LightingEffect({
     ambient: new AmbientLight({ color: [255, 255, 255], intensity: 1 }),

@@ -240,7 +240,7 @@ export function VectorMap({
     () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
     [],
   );
-  const sunlit = basemap === 'light';
+  const sunlit = basemap !== 'satellite';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
   const built = useMemo<Layer[]>(() => {
     if (!fontFamily) return [];
