@@ -117,6 +117,7 @@ class FakeUpstream:
         self.satellite_status = 200
         self.satellite_content_type = "image/jpeg"
         self.satellite_fails = False
+        self.fail_dates = False
 
     def satellite_reads(self) -> list[httpx.Request]:
         """Requests for satellite tile images."""
@@ -165,6 +166,8 @@ class FakeUpstream:
         self.requests.append(request)
         url = str(request.url)
         if url == GIBS_DATES_URL:
+            if self.fail_dates:
+                return httpx.Response(503)
             return httpx.Response(200, text="<Domain>2026-11-20/2026-11-28/P1D</Domain>")
         if url.startswith(SATELLITE_TILE_PREFIXES):
             return self._satellite(request)
@@ -1190,6 +1193,27 @@ async def test_expired_satellite_tile_is_served_when_upstream_fails(satellite, f
     assert response.status_code == 200
     assert response.content == b"JPEG-1"
     assert await redis.hget(key, "expires") == b"1"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("satellite", ["nasa_gibs"], indirect=True)
+async def test_gibs_tiles_of_the_last_date_are_served_when_the_date_cannot_be_read(satellite):
+    """Gibs tiles of the last date are served when the date cannot be read; with no copy they are empty."""
+    ac, upstream, redis, _ = satellite
+    await ac.get(satellite_path(*HUALIEN))
+    await redis.delete("tile:nasa_gibs:date")
+    upstream.fail_dates = True
+
+    cached = await ac.get(satellite_path(*HUALIEN))
+
+    assert cached.status_code == 200
+    assert cached.content == b"JPEG-1"
+
+    upstream.satellite_status = 503
+    assert (await ac.get(satellite_path(10, 858, 442))).status_code == 204
+
+    await redis.delete("tile:nasa_gibs:last-date")
+    assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
 
 
 @pytest.mark.asyncio
