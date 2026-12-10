@@ -110,7 +110,13 @@ describe('createElevationSampler', () => {
     await sampler.at(places[0], 23.95, 12);
     expect(loaded).toHaveLength(KEPT_TILES + 2);
   });
-  it('answers 0 where the tile is missing', async () => {
-    expect(await createElevationSampler(async () => null).at(0, 0, 3)).toBe(0);
+  it('answers 0 where the tile is missing, and asks again next time', async () => {
+    let calls = 0;
+    const sampler = createElevationSampler(async () =>
+      ++calls === 1 ? null : tileOf([100, 100, 100, 100]),
+    );
+    expect(await sampler.at(0, 0, 3)).toBe(0);
+    expect(await sampler.at(0, 0, 3)).toBeCloseTo(100);
+    expect(calls).toBe(2);
   });
 });
