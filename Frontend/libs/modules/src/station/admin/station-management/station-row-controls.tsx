@@ -8,7 +8,7 @@ import {
   useUnassignStation,
   useUpdateStation,
 } from '@rescue-frontend/data-access/admin';
-import { designTokens, type BadgeTone } from '@rescue-frontend/ui';
+import { designTokens, VisuallyHidden, type BadgeTone } from '@rescue-frontend/ui';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { toast } from 'sonner';
@@ -97,7 +97,6 @@ function CellMenu({
     <>
       <ButtonBase
         title={label}
-        aria-label={label}
         onClick={(event) => {
           event.stopPropagation();
           setAnchor(event.currentTarget);
@@ -112,6 +111,7 @@ function CellMenu({
         }}
       >
         {trigger}
+        <VisuallyHidden>{label}</VisuallyHidden>
         <ChevronsUpDown
           size={13}
           color={color.fg.neutral.muted}
