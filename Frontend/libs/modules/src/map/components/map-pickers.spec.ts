@@ -25,7 +25,6 @@ import type {
   MapViewPickerRequest,
   MapViewValue,
 } from './map-view-picker/types';
-import { NO_WEBGL2_WORDING } from './vector-map-canvas/webgl2';
 import { toVectorZoom } from './vector-map-canvas/view';
 
 // The picker reads where the event says maps open, which needs a query client the test has no use for.
@@ -620,7 +619,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
   });
 
-  it('says so, with no map and no hint, in a browser without WebGL 2', async () => {
+  it('draws the Leaflet map, with its hint, in a browser without WebGL 2', async () => {
     const getContext = vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(null);
@@ -642,9 +641,9 @@ describe('the location picker’s vector map', () => {
     Reflect.deleteProperty(navigator, 'geolocation');
 
     expect(container.textContent).toContain('定位中…');
-    expect(container.textContent).toContain(NO_WEBGL2_WORDING.message);
-    expect(container.textContent).not.toContain('正在取得目前定位…');
-    expect(container.textContent).not.toContain('點地圖任一處放置大頭針');
+    expect(container.querySelector('.leaflet-container')).not.toBeNull();
     expect(vectorMap.props).toBeUndefined();
+    expect(container.textContent).toContain('正在取得目前定位…');
+    expect(container.textContent).not.toContain('WebGL 2');
   });
 });
