@@ -21,13 +21,14 @@ const cache = new Map<string, Sprite>();
 export const escapeXml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The width text takes, roughly: a Chinese character is as wide as it is tall, a Latin one about 0.6 of it. */
+/** The width a character takes, roughly: a Chinese character is as wide as it is tall, a Latin one about 0.6 of it. */
+export const charWidth = (char: string, size: number, weight = 400) =>
+  /[⺀-鿿＀-￯]/.test(char) ? size : size * (weight >= 700 ? 0.64 : 0.58);
+
+/** The width `text` takes, in whole pixels. */
 export function textWidth(text: string, size: number, weight = 400) {
   let width = 0;
-  for (const char of text)
-    width += /[⺀-鿿＀-￯]/.test(char)
-      ? size
-      : size * (weight >= 700 ? 0.64 : 0.58);
+  for (const char of text) width += charWidth(char, size, weight);
   return Math.ceil(width);
 }
 
