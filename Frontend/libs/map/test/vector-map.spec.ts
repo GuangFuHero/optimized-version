@@ -204,6 +204,14 @@ describe('VectorMap with 3D on', () => {
       (deck.props?.layers[0].props.material as { ambient: number }).ambient;
     expect(deck.props?.effects).toHaveLength(1);
     expect(material()).toBe(0.5);
+    const [sun] = deck.props?.effects as {
+      directionalLights: { direction: number[] }[];
+    }[];
+    expect(sun.directionalLights[0].direction).toEqual([
+      0.5,
+      -0.5,
+      -Math.SQRT1_2,
+    ]);
     for (const basemap of ['dark', 'satellite'] as const) {
       await show({ basemap, threeD: true });
       expect(deck.props?.effects, basemap).toHaveLength(0);
