@@ -48,6 +48,8 @@ All endpoints are **public** (no JWT required). The satellite tile takes an opti
 | `vector` | `basemap`, `buildings`, `contours`, `counties` |
 | `terrain` | `dem` |
 
+The `vector` and `terrain` combinations have tile routes but no attribution endpoint (it answers 400 for them).
+
 **Validation rules:**
 - Invalid `type`/`source` combo → HTTP 400
 - `z` outside 0–19 → HTTP 400
