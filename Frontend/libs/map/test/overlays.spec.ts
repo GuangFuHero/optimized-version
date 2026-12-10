@@ -430,6 +430,19 @@ describe('no text on the icons', () => {
     expect(heads(SAMPLES.ticket)[0]).toBe('三樓需要輪椅協助 · 待處理');
     expect(heads(SAMPLES.ticket)).toContain('清運淤泥 · 處理中');
     expect(heads(SAMPLES.station)[1]).toBe('光復國小收容所 · 避難');
+    const padded = itemsToOverlayData(
+      [
+        {
+          id: 'padded',
+          component: 'teardrop-station',
+          position: [121.4, 23.6],
+          label: '站',
+          stationType: ' Medical ',
+        },
+      ],
+      { zoom: 20 },
+    );
+    expect(padded.teardrops?.[0].tip?.head).toBe('站 · 醫療');
     expect(heads(SAMPLES.building)[0]).toBe('大馬路 12 號 · 3 件');
     expect(heads(SAMPLES.building)[2]).toBe('社區活動中心');
   });
