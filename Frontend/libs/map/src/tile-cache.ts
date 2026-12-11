@@ -75,6 +75,8 @@ export async function fetchWithTiles(
       })
       .finally(() => loading.delete(input));
     loading.set(input, request);
+    // Callers that stopped waiting leave nobody to handle a failure; each waiter still sees its own.
+    request.catch(() => undefined);
   }
   const result = await until(request, init?.signal);
   return result instanceof Response ? result.clone() : answer(result);
