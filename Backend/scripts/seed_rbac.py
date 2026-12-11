@@ -34,15 +34,16 @@ AsyncSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=F
 ROLES_DATA = [
     {
         # Default platform role every registered account gets (app/services/auth_account.py).
-        # A plain citizen: sees everything (view is public), can create, but only touches
-        # what they themselves created (own).
+        # A plain citizen: sees everything (view is public), files help requests but creates no
+        # station (ADR-464), and only touches what they themselves created (own).
         "name": "user",
         "kind": "platform",
         "permissions": {
             Perm.MAP_VIEW: "all",
             Perm.STATION_VIEW: "all",
             Perm.STATION_VIEW_PII: "own",  # only your own station's contact info; others masked
-            Perm.STATION_ADD: "all",  # ADR-049: anyone (incl. citizens) can register a station
+            # No station.add (ADR-464): stations are created in the back office only. A citizen
+            # still suggests changes to any station through station.contribute.
             Perm.STATION_CONTRIBUTE: "all",  # open crowd-sourcing: property/rating on any station
             Perm.STATION_EDIT: "own",
             Perm.STATION_DELETE: "own",

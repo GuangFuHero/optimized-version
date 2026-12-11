@@ -229,3 +229,18 @@ async def test_a_help_request_is_the_users_even_from_a_back_office_identity(clie
     tasks = body["data"]["createHelpRequest"]["tasks"]
     assert [task["source"] for task in tasks] == ["user"], body
     assert await _task_sources([task["uuid"] for task in tasks]) == ["user"]
+
+
+async def test_a_citizen_granted_as_the_seed_grants_cannot_create_a_station(client, redis):
+    """ADR-464: the platform `user` role the seed grants holds no station.add, so the API refuses it."""
+    from scripts.seed_rbac import ROLES_DATA
+
+    seeded = next(role["permissions"] for role in ROLES_DATA if role["name"] == "user")
+    _, token = await _create_user_with_grants(redis, list(seeded.items()))
+    station = _station(name="志工自建站")
+    body = (await _create(client, token, station)).json()
+    assert body["data"] is None or body["data"].get("createStation") is None, body
+    assert body["errors"], body
+    async with db_ctx() as db:
+        stored = await db.scalar(select(Station.uuid).where(Station.name == "志工自建站"))
+    assert stored is None
