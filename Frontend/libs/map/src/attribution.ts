@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 
-/** The ids of the sources that at least one visible layer draws from, at `zoom` when it is given (a layer draws from its `minzoom` up to, not including, its `maxzoom`). */
+/** The ids of the sources that at least one visible layer draws from, at `zoom` when it is given (a layer draws from the larger of its own and its source's `minzoom` up to, not including, its `maxzoom`). */
 export function drawnSources(
   style: StyleSpecification,
   zoom?: number,
 ): Set<string> {
   return new Set(
-    style.layers.flatMap((layer) =>
-      'source' in layer &&
-      layer.source &&
-      layer.layout?.visibility !== 'none' &&
-      (zoom === undefined ||
-        ((layer.minzoom ?? 0) <= zoom && zoom < (layer.maxzoom ?? Infinity)))
+    style.layers.flatMap((layer) => {
+      if (!('source' in layer) || !layer.source) return [];
+      if (layer.layout?.visibility === 'none') return [];
+      if (zoom === undefined) return [layer.source];
+      const source = style.sources[layer.source];
+      const from = Math.max(
+        layer.minzoom ?? 0,
+        (source && 'minzoom' in source ? source.minzoom : undefined) ?? 0,
+      );
+      return from <= zoom && zoom < (layer.maxzoom ?? Infinity)
         ? [layer.source]
-        : [],
-    ),
+        : [];
+    }),
   );
 }
 
