@@ -20,10 +20,12 @@ export function useTooltip({
   data,
   style,
   project,
+  bounds,
 }: {
   data: OverlayData | null;
   style: OverlayStyle | null;
   project(position: [number, number]): number[] | null;
+  bounds?: { width: number; height: number };
 }) {
   const [target, setTarget] = useState<string | null>(null);
   const shown = data && style ? findTip(data, target, style) : null;
@@ -39,6 +41,8 @@ export function useTooltip({
         tip={shown.tip}
         x={xy[0]}
         y={xy[1] - shown.lift}
+        bottom={xy[1] + shown.drop}
+        bounds={bounds}
         style={style}
       />
     ) : null;

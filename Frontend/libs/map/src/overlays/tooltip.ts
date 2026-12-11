@@ -95,17 +95,22 @@ export const tipTargetOf = (object: unknown): string | null => {
   return item?.tip ? keyOf(item) : null;
 };
 
-/** The tip and position of the item `key` names in the current `data`, and how far above its point its drawing reaches in `style`; null when it is no longer there (moved away, deleted, merged into a cluster). */
+/** The tip and position of the item `key` names in the current `data`, and how far above and below its point its drawing reaches in `style`; null when it is no longer there (moved away, deleted, merged into a cluster). */
 export function findTip(
   data: OverlayData,
   key: string | null,
   style: OverlayStyle,
-): { tip: Tip; position: [number, number]; lift: number } | null {
+): { tip: Tip; position: [number, number]; lift: number; drop: number } | null {
   if (!key) return null;
   const drop = (data.teardrops ?? []).find((i) => keyOf(i) === key);
   if (drop?.tip) {
     const { centre, reach } = teardropGeometry(drop, style);
-    return { tip: drop.tip, position: drop.position, lift: centre + reach };
+    return {
+      tip: drop.tip,
+      position: drop.position,
+      lift: centre + reach,
+      drop: 0,
+    };
   }
   const cluster = (data.clusters ?? []).find((i) => keyOf(i) === key);
   return cluster?.tip
@@ -113,6 +118,29 @@ export function findTip(
         tip: cluster.tip,
         position: cluster.position,
         lift: clusterDiameter(cluster, style) / 2,
+        drop: clusterDiameter(cluster, style) / 2,
       }
     : null;
+}
+
+/** The gap between the tooltip box and the item, in pixels. */
+export const TIP_GAP = 6;
+
+/** The place of a tooltip `box` for an item whose top is at (`x`, `top`) and bottom at `bottom`, in a map of `bounds` (a side of 0 is not known and not enforced): centred on `x` but inside the map's width, above the item unless that would leave the map's top, then below it. */
+export function placeTooltip(
+  x: number,
+  top: number,
+  bottom: number,
+  box: { width: number; height: number },
+  bounds: { width: number; height: number },
+) {
+  const below = bounds.height > 0 && top - TIP_GAP - box.height < 0;
+  return {
+    x:
+      bounds.width > 0
+        ? Math.max(box.width / 2, Math.min(x, bounds.width - box.width / 2))
+        : x,
+    y: below ? bottom : top,
+    below,
+  };
 }

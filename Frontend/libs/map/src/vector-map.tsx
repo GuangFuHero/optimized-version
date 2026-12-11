@@ -237,6 +237,7 @@ export function VectorMap({
     style: overlayStyle,
     project: (position) =>
       new WebMercatorViewport({ ...viewState, ...size }).project(position),
+    bounds: size,
   });
 
   // Relative tile and sprite URLs in the styles resolve against the page's origin.
