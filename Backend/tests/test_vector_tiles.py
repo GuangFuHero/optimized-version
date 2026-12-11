@@ -1414,7 +1414,7 @@ async def test_an_overture_latest_that_is_not_a_release_is_a_discovery_failure(t
 
 @pytest.mark.asyncio
 async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
-    """At most eight upstream requests run at once per source."""
+    """At most eight upstream requests run at once per source, and a cached date and tile need no slot."""
     ac, upstream, _ = tile_env
     tiles = {(3, x, y): gzip.compress(b"%d/%d" % (x, y)) for x in range(8) for y in range(8)}
     upstream.publish("basemap", "20261129", tiles)
@@ -1446,6 +1446,20 @@ async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
 
     assert {r.status_code for r in responses} == {200}
     assert peak == 8
+
+    gibs = {"source": "nasa_gibs"}
+    await ac.get(satellite_path(*HUALIEN), params=gibs)
+    go.clear()
+    full.clear()
+    z, x, y = HUALIEN
+    downloads = asyncio.gather(*(ac.get(satellite_path(z, x + 1 + i, y), params=gibs) for i in range(8)))
+    try:
+        await asyncio.wait_for(full.wait(), timeout=5)
+        cached = await asyncio.wait_for(ac.get(satellite_path(*HUALIEN), params=gibs), timeout=5)
+        assert cached.content == b"JPEG-1"
+    finally:
+        go.set()
+    assert {r.status_code for r in await asyncio.wait_for(downloads, timeout=5)} == {200}
 
 
 def test_county_connection_sends_the_platform_user_agent():

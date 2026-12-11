@@ -511,11 +511,10 @@ def satellite_config(name: str) -> SourceConfig:
 
 
 async def _satellite_version(redis, name: str, config) -> str | None:
-    """NLSC's layer name, or the tile date GIBS serves (its lookup counts against the upstream limit)."""
+    """NLSC's layer name, or the tile date GIBS serves (only asking GIBS for it counts against the limit)."""
     if name == "nlsc":
         return "PHOTO2"
-    async with _LIMITERS[name]:
-        return await resolve_tile_date(redis, name, config.dates_url)
+    return await resolve_tile_date(redis, name, config.dates_url, limiter=_LIMITERS[name])
 
 
 # Renews a tile's record only while it still points at the blob that was revalidated.
