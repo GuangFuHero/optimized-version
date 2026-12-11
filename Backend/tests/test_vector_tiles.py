@@ -1103,6 +1103,38 @@ async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_m
     assert await status(okinawa, minute_later=True) == 200
     assert await status(taiwan) == 204
 
+    # Requests that arrive while the first read is running share it, and a cancelled read is not counted.
+    monkeypatch.setattr(vector_tiles, "_map_bounds_lock", asyncio.Lock())
+    real_read = project_settings_repository.get_singleton
+    gate, entered = asyncio.Event(), asyncio.Event()
+
+    async def gated_read(session):
+        entered.set()
+        await asyncio.wait_for(gate.wait(), timeout=5)
+        return await real_read(session)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(project_settings_repository, "get_singleton", gated_read)
+        cache.update(box=None, read=float("-inf"))
+        both = asyncio.gather(ac.get(taiwan), ac.get(taiwan))
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        for _ in range(50):
+            await asyncio.sleep(0)
+        gate.set()
+        assert [r.status_code for r in await asyncio.wait_for(both, timeout=5)] == [204, 204]
+
+        gate.clear()
+        entered.clear()
+        cache.update(box=None, read=float("-inf"))
+        first = asyncio.create_task(ac.get(taiwan))
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        gate.set()
+        assert await status(okinawa) == 200
+        assert await status(taiwan) == 204
+
     with patch.object(
         project_settings_repository, "get_singleton", side_effect=OperationalError("x", None, Exception())
     ):

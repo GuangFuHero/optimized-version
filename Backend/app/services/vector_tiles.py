@@ -430,30 +430,37 @@ async def _county_tile(redis, z: int, x: int, y: int) -> bytes:
 
 # The box in use and when it was last read from the settings row (time.monotonic).
 _map_bounds_cache: dict = {"box": None, "read": float("-inf")}
+_map_bounds_lock = asyncio.Lock()
 
 
 async def _map_bounds() -> tuple[float, float, float, float]:
     """The box the map serves: the settings row's bounds, else `MAP_BOUNDS`, re-read at most once a minute.
 
-    The request that finds the box stale marks it read first, so concurrent requests keep using the old one;
-    when the database fails the old box stays and the next try is a minute away.
+    Concurrent requests share one read, or keep the box in use while it refreshes. When the database fails
+    the old box stays and the next try is a minute away.
     """
     cache = _map_bounds_cache
-    if time.monotonic() - cache["read"] >= BOUNDS_REFRESH_SECONDS:
-        cache["read"] = time.monotonic()
-        try:
-            async with SessionLocal() as db:
-                row = await project_settings_repository.get_singleton(db)
-        except (SQLAlchemyError, OSError):
-            logger.warning("Could not read the map bounds; keeping the box in use", exc_info=True)
-        else:
-            box = row and (
-                row.map_bounds_west,
-                row.map_bounds_south,
-                row.map_bounds_east,
-                row.map_bounds_north,
-            )
-            cache["box"] = box if box and None not in box else settings.MAP_BOUNDS
+
+    def stale() -> bool:
+        return time.monotonic() - cache["read"] >= BOUNDS_REFRESH_SECONDS
+
+    if stale() and not (cache["box"] and _map_bounds_lock.locked()):
+        async with _map_bounds_lock:
+            if stale():
+                try:
+                    async with SessionLocal() as db:
+                        row = await project_settings_repository.get_singleton(db)
+                except (SQLAlchemyError, OSError):
+                    logger.warning("Could not read the map bounds; keeping the box in use", exc_info=True)
+                else:
+                    box = row and (
+                        row.map_bounds_west,
+                        row.map_bounds_south,
+                        row.map_bounds_east,
+                        row.map_bounds_north,
+                    )
+                    cache["box"] = box if box and None not in box else settings.MAP_BOUNDS
+                cache["read"] = time.monotonic()
     return cache["box"] or settings.MAP_BOUNDS
 
 
