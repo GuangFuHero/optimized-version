@@ -305,7 +305,7 @@ describe('VectorMap credits', () => {
       '/api/v1/map/tile/satellite/{z}/{x}/{y}?source=nlsc',
     ]);
     expect(container?.textContent).toBe(
-      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
+      '© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · © 內政部國土測繪中心 · 資料來源',
     );
     expect(container?.querySelector('a')?.getAttribute('href')).toBe(
       '/sources',
@@ -317,7 +317,7 @@ describe('VectorMap credits', () => {
     await show({ basemap: 'light', creditsHref: '/sources' });
     await flush();
     expect(container?.textContent).toBe(
-      '© OpenStreetMap · Overture · Mapterhorn · Copernicus · 資料來源',
+      '© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
     );
   });
 });
