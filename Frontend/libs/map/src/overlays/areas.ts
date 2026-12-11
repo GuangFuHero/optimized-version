@@ -56,10 +56,10 @@ function fadeImage(
   end: number,
   holes?: [number, number][][],
 ): FadeImage {
-  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end.
+  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end and the holes.
   let mine = images.get(polygon);
   if (!mine) images.set(polygon, (mine = new Map()));
-  const key = `${start}|${end}`;
+  const key = `${start}|${end}|${holes?.length ? JSON.stringify(holes) : ''}`;
   if (!mine.has(key)) {
     const fade = fadeField(polygon, start, end, undefined, holes);
     mine.set(key, fade && { image: canvasOf(fade), bounds: fade.bounds });
