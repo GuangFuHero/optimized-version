@@ -319,5 +319,15 @@ describe('VectorMap credits', () => {
     expect(container?.textContent).toBe(
       '© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
     );
+    // Past the zoom where the counties end, with 3D off, the Overture credit goes.
+    await show({
+      basemap: 'light',
+      creditsHref: '/sources',
+      initialViewState: { longitude: 121.4099, latitude: 23.6446, zoom: 16 },
+    });
+    await flush();
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap contributors · Mapterhorn · Copernicus · 資料來源',
+    );
   });
 });
