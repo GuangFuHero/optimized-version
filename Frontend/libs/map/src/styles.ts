@@ -81,3 +81,20 @@ export function withoutDashes(style: StyleSpecification): StyleSpecification {
     }),
   };
 }
+
+/** `style` with the layer `id` drawn at every zoom from its `minzoom` up. */
+export function withoutMaxZoom(
+  style: StyleSpecification,
+  id: string,
+): StyleSpecification {
+  return {
+    ...style,
+    layers: style.layers.map((layer) =>
+      layer.id === id
+        ? (Object.fromEntries(
+            Object.entries(layer).filter(([key]) => key !== 'maxzoom'),
+          ) as typeof layer)
+        : layer,
+    ),
+  };
+}
