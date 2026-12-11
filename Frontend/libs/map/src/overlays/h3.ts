@@ -9,9 +9,10 @@ export const isTicket = (item: SceneItem) =>
 export const GLOW_LEVELS = ['critical', 'high'] as const;
 export type GlowLevel = (typeof GLOW_LEVELS)[number];
 export const glowLevel = (
-  item: Pick<SceneItem, 'component' | 'priority'>,
+  item: Pick<SceneItem, 'component' | 'priority' | 'dimmed'>,
 ): GlowLevel | undefined =>
   item.component === 'teardrop-ticket-urgent' &&
+  !item.dimmed &&
   (item.priority === 'critical' || item.priority === 'high')
     ? item.priority
     : undefined;
