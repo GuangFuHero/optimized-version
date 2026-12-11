@@ -20,9 +20,12 @@ export function OverlayTooltip({
   style: OverlayStyle;
 }) {
   const t = style.tooltip;
+  // The box is never wider than the map.
+  const cap =
+    bounds.width > 0 ? Math.min(t.maxWidth, bounds.width) : t.maxWidth;
   const line = tipText(
     tip,
-    t.maxWidth - 2 * (t.paddingX + t.borderWidth),
+    cap - 2 * (t.paddingX + t.borderWidth),
     t.titleSize,
     t.titleWeight,
   );
@@ -33,7 +36,7 @@ export function OverlayTooltip({
     bottom,
     {
       width: Math.min(
-        t.maxWidth,
+        cap,
         textWidth(line, t.titleSize, t.titleWeight) + 2 * t.paddingX + edge,
       ),
       height: Math.ceil(t.titleSize * 1.5) + 2 * t.paddingY + edge,
@@ -51,7 +54,7 @@ export function OverlayTooltip({
           ? `translate(-50%, ${TIP_GAP}px)`
           : `translate(-50%, calc(-100% - ${TIP_GAP}px))`,
         pointerEvents: 'none',
-        maxWidth: t.maxWidth,
+        maxWidth: cap,
         padding: `${t.paddingY}px ${t.paddingX}px`,
         background: t.background,
         border: `${t.borderWidth}px solid ${t.border}`,
