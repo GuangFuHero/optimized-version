@@ -86,6 +86,14 @@ describe('fetchWithTiles', () => {
     await expect(waiting).rejects.toThrow('scrolled away');
     await fetchWithTiles(url(1));
     expect(fetchStub).toHaveBeenCalledTimes(1);
+    // A load that fails after its only caller has gone is not an unhandled rejection.
+    fetchStub.mockRejectedValue(new Error('offline'));
+    const gone = new AbortController();
+    gone.abort(new Error('gone'));
+    await expect(
+      fetchWithTiles(url(2), { signal: gone.signal }),
+    ).rejects.toThrow('gone');
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   it('drops the least recently used tile once there are more than MAX_TILES', async () => {
