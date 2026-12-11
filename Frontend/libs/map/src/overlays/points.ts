@@ -39,6 +39,8 @@ export interface TeardropItem {
   glow?: GlowLevel;
   /** A building's open tickets: its count badge. */
   count?: number;
+  /** The words under it, a line each. */
+  captions?: string[];
   selected?: boolean;
   dimmed?: boolean;
 }

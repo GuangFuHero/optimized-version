@@ -421,7 +421,12 @@ describe('VectorMap area popup', () => {
       }),
     );
   const showArea = async (item: SceneItem, props = {}) => {
-    await show({ items: [item], ...props });
+    // The view is over the area, so that its label is on the screen.
+    await show({
+      items: [item],
+      initialViewState: { longitude: 121.4, latitude: 23.6, zoom: 14 },
+      ...props,
+    });
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
   };
 

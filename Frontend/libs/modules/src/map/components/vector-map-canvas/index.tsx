@@ -170,7 +170,7 @@ export function VectorMapCanvas({
   const select = (id: string | null) => {
     if (!id) return;
     if (isLocationCellId(id)) {
-      const cell = locationCells.find((c) => c.id === id.split('#')[0]);
+      const cell = locationCells.find((c) => c.id === id);
       if (cell) onLocationCellClick?.(cell);
       return;
     }
@@ -237,7 +237,6 @@ export function VectorMapCanvas({
             timer.current = window.setTimeout(write, VIEWPORT_SYNC_DEBOUNCE_MS);
         }}
         clusterAppearance={clusterAppearance === 'solid' ? 'solid' : 'gradient'}
-        guestView={locationCells.length > 0}
         draftPoint={draftPoint ? [draftPoint.lng, draftPoint.lat] : null}
         onDraftPointChange={(point) =>
           onDraftPointChange?.(point && { lat: point[1], lng: point[0] })

@@ -5,6 +5,7 @@ import { separateClusters } from './separate.ts';
 import { BUNDLED_STYLE, type OverlayStyle } from './style.ts';
 import {
   clusterTip,
+  cutText,
   stationTypeWord,
   TICKET_STATUS_WORD,
   TIP_MAX_TITLES,
@@ -14,13 +15,14 @@ import Supercluster from 'supercluster';
 import type {
   AreaItem,
   ClusterItem,
+  CellItem,
   OverlayData,
   TeardropItem,
 } from './index.ts';
 
 type LngLat = [number, number];
 
-/** The components `VectorMap` draws from `SceneItem`s; clusters are not among them, they form from the placed points. */
+/** The components `VectorMap` draws from `SceneItem`s (a `cell` is a guest's: its `polygon` the hexagon, `tickets` the count); clusters are not among them, they form from the placed points. */
 export type ComponentKey =
   | 'teardrop-ticket-urgent'
   | 'teardrop-ticket-in-progress'
@@ -29,7 +31,9 @@ export type ComponentKey =
   | 'area-hazard'
   | 'area-team'
   | 'area-mark'
-  | 'area-mark-hidden';
+  | 'area-mark-hidden'
+  | 'cell'
+  | 'cell-urgent';
 
 export interface SceneItem {
   id: string;
@@ -169,6 +173,28 @@ export function tipFor(i: SceneItem, guestView = false): Tip {
   };
 }
 
+/** The most of a building's name its caption shows, in pixels. */
+const CAPTION_MAX_WIDTH = 140;
+
+/** The words under a pin: a station's type, so that a phone, which has no hover, tells the kinds apart; a building's tickets (or, with none, what a tap opens) and its name. */
+function captionsFor(i: SceneItem): string[] | undefined {
+  const { textSize, weight } = BUNDLED_STYLE.caption;
+  if (i.component === 'teardrop-station')
+    return [
+      cutText(
+        stationTypeWord(i.stationType),
+        CAPTION_MAX_WIDTH,
+        textSize,
+        weight,
+      ),
+    ];
+  if (i.component !== 'teardrop-building') return undefined;
+  return [
+    i.tickets ? `${i.tickets} 件` : '看各樓層',
+    ...(i.label ? [cutText(i.label, CAPTION_MAX_WIDTH, textSize, weight)] : []),
+  ];
+}
+
 /** What the overlay components draw for the placed items. */
 export function itemsToOverlayData(
   items: SceneItem[],
@@ -216,10 +242,23 @@ export function itemsToOverlayData(
         taskType: i.taskType,
         glow: glowLevel(i),
         count: i.tickets,
+        captions: captionsFor(i),
         selected: picked(i),
         dimmed: i.dimmed,
       }),
     ),
+    cells: items
+      .filter((i) => i.component === 'cell' || i.component === 'cell-urgent')
+      .map(
+        (i): CellItem => ({
+          id: i.id,
+          position: i.position,
+          ring: i.polygon ?? [],
+          count: i.tickets ?? 0,
+          urgent: i.component === 'cell-urgent',
+          selected: picked(i),
+        }),
+      ),
     areas: items
       .filter((i) => i.component.startsWith('area-'))
       .map(

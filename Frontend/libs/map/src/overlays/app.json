@@ -40,7 +40,41 @@
     }
   },
   "building": {
-    "showCount": true
+    "showCount": false
+  },
+  "caption": {
+    "textSize": 14,
+    "weight": 700,
+    "textColor": "#0F172A",
+    "background": "#FFFFFF",
+    "borderWidth": 1,
+    "radius": 10,
+    "paddingX": 8,
+    "paddingY": 3,
+    "gap": 5,
+    "rowGap": 3
+  },
+  "cell": {
+    "fill": "#E3791E",
+    "edge": "#C46416",
+    "urgentFill": "#D32F2F",
+    "urgentEdge": "#B71C1C",
+    "fillAlpha": 0.28,
+    "selectedFillAlpha": 0.4,
+    "edgeWidth": 2,
+    "selectedEdgeWidth": 4,
+    "label": {
+      "textSize": 18,
+      "smallTextSize": 13,
+      "weight": 800,
+      "color": "#0F172A",
+      "background": "#FFFFFF",
+      "backgroundAlpha": 0,
+      "radius": 8,
+      "paddingX": 6,
+      "paddingY": 2,
+      "spare": 10
+    }
   },
   "teardrop": {
     "alpha": 1,
@@ -227,6 +261,11 @@
       "ringColor": "#0B0F19",
       "ringWidth": 1
     },
+    "cell": {
+      "label": {
+        "backgroundAlpha": 0.9
+      }
+    },
     "cluster": {
       "ringColor": "#0B0F19",
       "ringWidth": 1
@@ -272,6 +311,11 @@
       "area": {
         "team": "#A5B4FC",
         "mark": "#5EEAD4"
+      }
+    },
+    "cell": {
+      "label": {
+        "backgroundAlpha": 0.9
       }
     },
     "glow": {

@@ -24,7 +24,12 @@ export interface AreaItem {
   dimmed?: boolean;
   /** The lines its label opens when clicked (name, teams, note); none opens nothing. */
   popup?: string[];
+  /** Where its label stands; by default the middle of its box. */
+  labelAt?: [number, number];
 }
+
+/** The label layer's id, which is cloned with the labels that fit (`withPlacedLabels`). */
+export const AREA_LABELS_ID = 'overlay-area-labels';
 
 /** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
 function canvasOf(fade: Fade) {
@@ -70,20 +75,15 @@ const PICK_ALPHA = 1 / 255;
 export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden);
 
 /**
- * 危險區 is drawn as stripes by a deck.gl hatch pattern; 責任區 and 標示區 as a tinted fill that fades toward the middle, with an edge. Each has its label.
+ * 危險區 is drawn as stripes by a deck.gl hatch pattern; 責任區 and 標示區 as a tinted fill that fades toward the middle, with an edge.
  */
-export function areaLayers(
-  items: AreaItem[],
-  style: OverlayStyle,
-  fontFamily = style.font.family,
-) {
+export function areaLayers(items: AreaItem[], style: OverlayStyle) {
   const a = style.area;
   const hazard = items.filter((i) => i.kind === 'hazard');
   const zones = items.filter((i) => i.kind !== 'hazard');
   const zoneStyle = (i: AreaItem) => (i.kind === 'team' ? a.team : a.mark);
   const zoneColor = (i: AreaItem) =>
     i.kind === 'team' ? style.tokens.area.team : style.tokens.area.mark;
-  const label = a.label;
   return [
     ...zones.flatMap((i, n) => {
       const z = zoneStyle(i);
@@ -173,11 +173,22 @@ export function areaLayers(
           ),
       } as object),
     }),
+  ];
+}
+
+/** The areas' labels. They stand over a guest's cells, which are drawn over the areas. */
+export function areaLabelLayers(
+  items: AreaItem[],
+  style: OverlayStyle,
+  fontFamily = style.font.family,
+) {
+  const { label } = style.area;
+  return [
     new TextLayer<AreaItem>({
-      id: 'overlay-area-labels',
+      id: AREA_LABELS_ID,
       data: items.filter((i) => i.label),
       pickable: true,
-      getPosition: (i) => ringCentre(i.polygon),
+      getPosition: (i) => i.labelAt ?? ringCentre(i.polygon),
       getText: (i) => i.label,
       getSize: label.textSize,
       getColor: rgba(label.textColor),
