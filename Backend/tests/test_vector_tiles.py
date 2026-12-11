@@ -1242,10 +1242,19 @@ async def test_gibs_tiles_of_the_last_date_are_served_when_the_date_cannot_be_re
     assert cached.status_code == 200
     assert cached.content == b"JPEG-1"
 
+    # The last date is then used without asking GIBS again, for a few minutes only.
+    def date_requests():
+        return [r for r in upstream.requests if str(r.url) == GIBS_DATES_URL]
+
+    asked = len(date_requests())
+    assert 0 < await redis.ttl("tile:nasa_gibs:date") <= 300
+    assert (await ac.get(satellite_path(*HUALIEN))).content == b"JPEG-1"
+    assert len(date_requests()) == asked
+
     upstream.satellite_status = 503
     assert (await ac.get(satellite_path(10, 858, 442))).status_code == 204
 
-    await redis.delete("tile:nasa_gibs:last-date")
+    await redis.delete("tile:nasa_gibs:date", "tile:nasa_gibs:last-date")
     assert (await ac.get(satellite_path(*HUALIEN))).status_code == 204
 
 

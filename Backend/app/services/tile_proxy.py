@@ -34,6 +34,9 @@ async def _try(call, default=None):
         return default
 
 
+# After a failed date lookup the last date is used for this long before GIBS is asked again.
+DATE_RETRY_SECONDS = 300
+
 # 1×1 transparent PNG (67 bytes)
 BLANK_TILE = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAQAABjkB6QAAAABJRU5ErkJggg=="
@@ -249,6 +252,8 @@ async def resolve_tile_date(
     except Exception:
         # The last date read has no expiry: the tile Redis is LRU, and a date is a few bytes.
         last = await _try(redis.get(f"tile:{source}:last-date"))
+        if last:
+            await _try(redis.set(cache_key, last, ex=DATE_RETRY_SECONDS))
         return last.decode() if last else None
 
     await _try(redis.set(cache_key, tile_date, ex=3600))
