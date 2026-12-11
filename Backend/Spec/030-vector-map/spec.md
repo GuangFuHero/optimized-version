@@ -82,7 +82,7 @@
 ### Functional Requirements — 出處標示
 
 - **FR-040**: 地圖角落常駐一行出處，只列目前畫出來的來源，最後一項「資料來源」連到出處頁，例如：
-  `© OpenStreetMap · Overture · Mapterhorn · Copernicus · 國土測繪中心 · 資料來源`。
+  `© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 國土測繪中心 · 資料來源`。
 - **FR-041**: 出處頁列出每個來源的完整標示：Copernicus 的修改資料聲明與免責句、內政部 20 m DTM 的政府資料開放授權顯名聲明、Overture 建物的各來源、衛星來源。
 - **FR-042**: 出處不可只收在 ⓘ 按鈕裡（OpenStreetMap 規定首次顯示時不需互動就看得到）。
 - **FR-043**: `MAP_TERMS.md` 同步更新：加入 Protomaps、Overture、Mapterhorn（含 Copernicus、內政部 DTM），移除不再使用的服務。
