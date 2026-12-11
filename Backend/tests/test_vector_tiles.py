@@ -1073,10 +1073,11 @@ async def test_tiles_are_served_only_inside_the_bounds(satellite, county_queries
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", ["nlsc"], indirect=True)
 async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_minute(
-    satellite, db, fresh_app_engine
+    satellite, db, fresh_app_engine, monkeypatch
 ):
     """The row's bounds replace `MAP_BOUNDS`, a change shows a minute on, a database error keeps the box."""
     ac, _, _, _ = satellite
+    monkeypatch.setattr(settings, "MAP_BOUNDS", (118.13, 21.85, 122.10, 26.40))
     cache = vector_tiles._map_bounds_cache
     taiwan = satellite_path(12, *tile_containing(121.42, 23.66, 12))
     okinawa = satellite_path(12, *tile_containing(127.7, 26.3, 12))
