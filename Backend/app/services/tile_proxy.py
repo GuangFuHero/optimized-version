@@ -1,6 +1,7 @@
 """Map tile proxy service — fetches tiles from upstream sources with Redis caching."""
 
 import base64
+import contextlib
 import re
 import time
 from dataclasses import dataclass
@@ -219,11 +220,14 @@ def get_attribution(type_: str, source: str) -> AttributionResponse | None:
     return ATTRIBUTION_REGISTRY.get((type_, source))
 
 
-async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
+async def resolve_tile_date(
+    redis, source: str, dates_url: str, limiter=contextlib.nullcontext()
+) -> str | None:
     """Return the second-newest date GIBS lists at dates_url, or None if it cannot be read.
 
     The newest day is often still empty over Taiwan. The answer is cached in Redis for an hour so tile
-    requests do not each ask GIBS; when GIBS cannot be read, the last date it gave is used.
+    requests do not each ask GIBS; when GIBS cannot be read, the last date it gave is used. Only the request
+    to GIBS runs inside `limiter`.
     """
     cache_key = f"tile:{source}:date"
     cached = await _try(redis.get(cache_key))
@@ -231,7 +235,7 @@ async def resolve_tile_date(redis, source: str, dates_url: str) -> str | None:
         return cached.decode()
 
     try:
-        async with httpx.AsyncClient(timeout=10.0, headers=upstream_headers()) as client:
+        async with limiter, httpx.AsyncClient(timeout=10.0, headers=upstream_headers()) as client:
             response = await client.get(dates_url)
         # The domain is comma-separated dates or ranges such as "2026-03-02/2026-10-22/P1D", newest last,
         # with gaps between them that GIBS answers with 404. Only each item's last two days can matter.
