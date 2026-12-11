@@ -59,6 +59,9 @@ const getIn = (style: unknown, path: string) =>
       style,
     );
 
+// The app leaves the badge off: a building's count is in the words under it.
+const BADGED = setIn(BUNDLED_STYLE, 'building.showCount', true);
+
 const at = sampleProjector();
 const decoded = (url: string) => decodeURIComponent(url);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -246,10 +249,7 @@ describe('the controls change the built layers', () => {
     });
   });
   describe('the building badge', () => {
-    const badge = (
-      count: number,
-      style: typeof BUNDLED_STYLE = BUNDLED_STYLE,
-    ) => {
+    const badge = (count: number, style: typeof BUNDLED_STYLE = BADGED) => {
       const svg = decoded(
         sprites(
           createOverlayLayers(
@@ -292,7 +292,7 @@ describe('the controls change the built layers', () => {
         badge(
           12,
           setIn(
-            setIn(BUNDLED_STYLE, 'teardrop.badge.offsetX', x),
+            setIn(BADGED, 'teardrop.badge.offsetX', x),
             'teardrop.badge.offsetY',
             y,
           ),
@@ -312,7 +312,7 @@ describe('the controls change the built layers', () => {
         const b = badge(
           123,
           setIn(
-            setIn(BUNDLED_STYLE, 'teardrop.badge.offsetX', x),
+            setIn(BADGED, 'teardrop.badge.offsetX', x),
             'teardrop.badge.offsetY',
             y,
           ),
@@ -331,7 +331,7 @@ describe('the controls change the built layers', () => {
       const reach = (offsetY: number) =>
         teardropGeometry(
           { position: [0, 0], kind: 'building', count: 3 },
-          setIn(BUNDLED_STYLE, 'teardrop.badge.offsetY', offsetY),
+          setIn(BADGED, 'teardrop.badge.offsetY', offsetY),
         ).reach;
       expect(reach(-4) - reach(0)).toBeCloseTo(4);
       expect(reach(0) - reach(3)).toBeCloseTo(3);
@@ -373,7 +373,7 @@ describe('the controls change the built layers', () => {
     const data = SAMPLES.building(at);
     found(data.teardrops)[0].count = 77;
     expect(
-      decoded(sprites(createOverlayLayers(data, BUNDLED_STYLE))[0].url),
+      decoded(sprites(createOverlayLayers(data, BADGED))[0].url),
     ).toContain('>77<');
   });
   it("size: a teardrop's reach grows with its size, and the selected one reaches further", () => {
@@ -412,13 +412,11 @@ describe('no text on the icons', () => {
         expect(decoded(s.url)).not.toContain('<text');
   });
   it("the building's count is a badge, shown or hidden by building.showCount, and none for no tickets", () => {
-    const shown = building(BUNDLED_STYLE);
+    const shown = building(BADGED);
     expect(shown[0]).toContain('>3<');
     expect(shown[1]).toContain('>12<');
     expect(shown[2]).not.toContain('<text');
-    for (const sprite of building(
-      setIn(BUNDLED_STYLE, 'building.showCount', false),
-    ))
+    for (const sprite of building(BUNDLED_STYLE))
       expect(sprite).not.toContain('<text');
   });
   it("the tooltip of a ticket and a station is its name and status or station type, a building's its count", () => {
@@ -928,15 +926,13 @@ describe('an area with no inside', () => {
 
 describe('small things that read the style', () => {
   it("a building's reach covers its badge's top, which is above the square by the badge's height less its overlap", () => {
-    const reach = (count: number, style = BUNDLED_STYLE) =>
+    const reach = (count: number, style = BADGED) =>
       teardropGeometry({ position: [0, 0], kind: 'building', count }, style)
         .reach;
     const { badge, square } = BUNDLED_STYLE.teardrop;
     expect(reach(3)).toBe(square.size / 2 + badge.height - 2);
     expect(reach(0)).toBe(square.size / 2);
-    expect(reach(3, setIn(BUNDLED_STYLE, 'building.showCount', false))).toBe(
-      square.size / 2,
-    );
+    expect(reach(3, BUNDLED_STYLE)).toBe(square.size / 2);
   });
   it("the hazard label's border is the hazard edge token", () => {
     const props = layerNamed(

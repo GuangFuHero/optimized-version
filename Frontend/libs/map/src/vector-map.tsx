@@ -18,9 +18,9 @@ import {
   useState,
 } from 'react';
 
-import { credits } from './attribution.ts';
+import { credits, PHONE_CREDIT } from './attribution.ts';
 import { AreaPopup } from './overlays/AreaPopup.tsx';
-import type { AreaItem } from './overlays/areas.ts';
+import { AREA_LABELS_ID, type AreaItem } from './overlays/areas.ts';
 import type { ClusterItem } from './overlays/clusters.ts';
 import { ringCentre } from './overlays/geometry.ts';
 import { DraftPoint } from './DraftPoint.tsx';
@@ -31,6 +31,11 @@ import {
   BUNDLED_STYLE,
 } from './overlays/index.ts';
 import { withGlowPhase } from './overlays/glow.ts';
+import {
+  placeMapLabels,
+  withPlacedLabels,
+  type PlacedLabels,
+} from './overlays/labels.ts';
 import {
   itemsToOverlayData,
   pickedId,
@@ -69,6 +74,8 @@ const EXAGGERATION = 1;
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
+// How long the view must rest before the labels are placed again.
+const LABEL_DELAY_MS = 150;
 // How far from the edges the members of a tapped cluster are fitted, in pixels.
 const CLUSTER_FIT_PADDING = 50;
 /** The waits before asking for the satellite credit again when a request fails. */
@@ -80,6 +87,8 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** Stands over the credits line, in the same corner. */
+  aboveCredits?: ReactNode;
   /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
   workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
@@ -126,6 +135,7 @@ export function VectorMap({
   basemap,
   contours = true,
   creditsHref,
+  aboveCredits,
   workerBaseUrl,
   initialViewState,
   draftPoint,
@@ -143,6 +153,8 @@ export function VectorMap({
   guestView = false,
 }: VectorMapProps) {
   const wrapper = useRef<HTMLDivElement>(null);
+  // The credits, and what stands over them.
+  const corner = useRef<HTMLDivElement>(null);
   // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
   const [fontFamily, setFontFamily] = useState<string>();
   useEffect(() => {
@@ -371,10 +383,56 @@ export function VectorMap({
     workerBaseUrl,
   ]);
   const sun = useMemo(() => createSun(), []);
-  // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
+  // The labels are placed once the map has a size, when the items change, and when the view comes to rest.
+  const [placed, setPlaced] = useState<PlacedLabels | null>(null);
+  const placeNow = useEffectEvent(() => {
+    const host = wrapper.current;
+    if (!data || !size.width || !host) return;
+    const { left, top } = host.getBoundingClientRect();
+    // Whether a button or a card of the page stands over a point of the map. A drawer or a dialog comes and goes without the labels being placed again, so it does not count.
+    const covered = (x: number, y: number) => {
+      const element = document.elementFromPoint?.(left + x, top + y);
+      return (
+        !!element &&
+        !host.contains(element) &&
+        !element.closest('[role="dialog"], [role="presentation"]')
+      );
+    };
+    const corners = Array.from(corner.current?.children ?? [], (element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        left: box.left - left,
+        top: box.top - top,
+        right: box.right - left,
+        bottom: box.bottom - top,
+      };
+    });
+    setPlaced(
+      placeMapLabels(
+        data,
+        overlayStyle,
+        new WebMercatorViewport({ ...viewState, ...size }),
+        {
+          corners,
+          isCovered: (box) =>
+            [box.left, (box.left + box.right) / 2, box.right].some((x) =>
+              [box.top, box.bottom].some((y) => covered(x, y)),
+            ),
+        },
+      ),
+    );
+  });
+  useEffect(() => placeNow(), [data, overlayStyle, size]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => placeNow(), LABEL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [viewState]);
+
+  // The pulse changes only the glow layer's opacity, and the placed labels only the label layers, so the scene above is not rebuilt for them.
   const layers = useMemo(
-    () => withGlowPhase(built, overlayStyle, glowPhase),
-    [built, overlayStyle, glowPhase],
+    () =>
+      withPlacedLabels(withGlowPhase(built, overlayStyle, glowPhase), placed),
+    [built, overlayStyle, glowPhase, placed],
   );
 
   const viewport = new WebMercatorViewport({ ...viewState, ...size });
@@ -419,11 +477,14 @@ export function VectorMap({
           tooltip.onClick(info, event);
           setPopup(null);
           const label =
-            info.layer?.id === 'overlay-area-labels'
+            info.layer?.id === AREA_LABELS_ID
               ? (info.object as AreaItem)
               : null;
           if (label?.popup?.length) {
-            setPopup({ lines: label.popup, at: ringCentre(label.polygon) });
+            setPopup({
+              lines: label.popup,
+              at: label.labelAt ?? ringCentre(label.polygon),
+            });
             return;
           }
           // An icon's datum holds its item as `item`.
@@ -487,26 +548,50 @@ export function VectorMap({
         />
       )}
       <Box
+        ref={corner}
         sx={{
-          ...typography.body[300],
           position: 'absolute',
           right: 0,
           bottom: 0,
-          px: `${spacing[2]}px`,
-          color: color.fg.neutral.subtle,
-          backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          // The map can be dragged from beside what stands here.
+          pointerEvents: 'none',
         }}
       >
-        {credits(style, satelliteCredit, threeD)
-          .map((credit) => `${credit} · `)
-          .join('')}
-        <Link
-          href={creditsHref}
-          underline="always"
-          sx={{ color: color.brand.primary.subtle }}
+        {aboveCredits}
+        <Box
+          sx={{
+            ...typography.body[300],
+            px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
+            whiteSpace: { mobile: 'nowrap', tablet: 'normal' },
+            color: color.fg.neutral.subtle,
+            backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+            pointerEvents: 'auto',
+          }}
         >
-          資料來源
-        </Link>
+          {credits(style, satelliteCredit, threeD).map((credit) => (
+            <Box
+              key={credit}
+              component="span"
+              sx={
+                credit === PHONE_CREDIT || credit === satelliteCredit
+                  ? undefined
+                  : { display: { mobile: 'none', tablet: 'inline' } }
+              }
+            >
+              {`${credit} · `}
+            </Box>
+          ))}
+          <Link
+            href={creditsHref}
+            underline="always"
+            sx={{ color: color.brand.primary.subtle }}
+          >
+            資料來源
+          </Link>
+        </Box>
       </Box>
     </Box>
   );

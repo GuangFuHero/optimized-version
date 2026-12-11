@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // @vitest-environment jsdom
 import type { SceneItem, VectorMapProps } from '@rescue-frontend/map';
+import { latLngToCell } from 'h3-js';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ const vectorMap: { props?: VectorMapProps } = {};
 vi.mock('@rescue-frontend/map', () => ({
   VectorMap: (props: VectorMapProps) => {
     vectorMap.props = props;
-    return null;
+    return props.aboveCredits ?? null;
   },
 }));
 
@@ -57,9 +58,10 @@ const marker = (
   detailType: 'ticket',
   ...extra,
 });
+const H3_CELL = latLngToCell(23.65, 121.41, 8);
 const cell: RescueMapLocationCell = {
-  id: 'cell:abc',
-  cell: 'abc',
+  id: `cell:${H3_CELL}`,
+  cell: H3_CELL,
   detailType: 'cell',
   position: [23.65, 121.41],
   variant: 'urgent-ticket',
@@ -170,21 +172,27 @@ describe('the scene the canvas hands the vector map', () => {
       }),
     ]);
     expect(vectorMap.props?.selectedId).toBe('t1');
-    expect(vectorMap.props?.guestView).toBe(false);
   });
 
-  it("draws a guest's cell as one ticket for each of its tickets at its centre, in the guest view", async () => {
-    await show({ locationCells: [cell] });
-    expect(items().map((i) => i.id)).toEqual([
-      'cell:abc#0',
-      'cell:abc#1',
-      'cell:abc#2',
-    ]);
-    expect(items()[0]).toMatchObject({
-      component: 'teardrop-ticket-urgent',
-      position: [121.41, 23.65],
+  it("draws a guest's cell as one hexagon with its count, and no pin, which would read as the exact spot", async () => {
+    await show({
+      locationCells: [
+        cell,
+        { ...cell, id: 'cell:calm', variant: 'in-progress' },
+      ],
     });
-    expect(vectorMap.props?.guestView).toBe(true);
+    expect(items().map((i) => i.component)).toEqual(['cell-urgent', 'cell']);
+    expect(items()[0]).toMatchObject({
+      id: cell.id,
+      position: [121.41, 23.65],
+      tickets: 3,
+    });
+    // [longitude, latitude], six corners round the middle.
+    expect(items()[0].polygon).toHaveLength(6);
+    for (const [lng, lat] of items()[0].polygon ?? []) {
+      expect(lng).toBeCloseTo(121.41, 1);
+      expect(lat).toBeCloseTo(23.65, 1);
+    }
   });
 
   it('draws the areas: a 危險區, a 責任區 of two parts, a 標示區 and one the public cannot see, with the label and popup on the first part, and the popup only when the label opens one', async () => {
@@ -240,7 +248,7 @@ describe('the scene the canvas hands the vector map', () => {
 });
 
 describe('what a click gives back', () => {
-  it('a marker, a cell of a guest stack, and the map position as [lat, lng]', async () => {
+  it("a marker, a guest's cell, and the map position as [lat, lng]", async () => {
     const onMarkerClick = vi.fn();
     const onLocationCellClick = vi.fn();
     const onMapClick = vi.fn();
@@ -253,7 +261,7 @@ describe('what a click gives back', () => {
       onMapClick,
     });
     vectorMap.props?.onSelect?.('t1');
-    vectorMap.props?.onSelect?.('cell:abc#1');
+    vectorMap.props?.onSelect?.(cell.id);
     vectorMap.props?.onSelect?.(null);
     vectorMap.props?.onMapClick?.([121.5, 23.7]);
     expect(onMarkerClick).toHaveBeenCalledExactlyOnceWith(t1);

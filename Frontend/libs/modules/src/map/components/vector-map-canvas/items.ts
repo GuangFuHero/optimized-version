@@ -6,7 +6,11 @@ import {
   areaLabelText,
   areaPopupLines,
 } from '../../areas';
-import { getBuildingMarkers, getPinnedMarkers } from '../../location-cells';
+import {
+  getBuildingMarkers,
+  getPinnedMarkers,
+  locationCellBoundary,
+} from '../../location-cells';
 import type {
   RescueMapArea,
   RescueMapLocationCell,
@@ -50,16 +54,14 @@ function markerItem(marker: RescueMapMarkerItem): SceneItem {
   };
 }
 
-/** A guest's cell is as many tickets at its centre; the map keeps them one stack. */
-const cellItems = (cell: RescueMapLocationCell): SceneItem[] =>
-  Array.from({ length: cell.count }, (_, n) => ({
-    id: `${cell.id}#${n}`,
-    component:
-      cell.variant === 'urgent-ticket'
-        ? 'teardrop-ticket-urgent'
-        : 'teardrop-ticket-in-progress',
-    position: lngLat(cell.position),
-  }));
+/** A guest's cell: the hexagon its tickets are somewhere in, never a pin, which would read as the exact spot. */
+const cellItem = (cell: RescueMapLocationCell): SceneItem => ({
+  id: cell.id,
+  component: cell.variant === 'urgent-ticket' ? 'cell-urgent' : 'cell',
+  position: lngLat(cell.position),
+  polygon: locationCellBoundary(cell.cell).map(lngLat),
+  tickets: cell.count,
+});
 
 /** One item for each polygon of an area (its outer ring); the first carries the label and the popup, as the Leaflet map labels an area once. */
 function areaItems(
@@ -102,7 +104,7 @@ export function toSceneItems({
     ...[...getPinnedMarkers(markers), ...getBuildingMarkers(markers)].map(
       markerItem,
     ),
-    ...locationCells.flatMap(cellItems),
+    ...locationCells.map(cellItem),
     ...closureAreas.flatMap((area) => areaItems(area, 'area-hazard')),
     ...publicZones.flatMap((zone) =>
       areaItems(
