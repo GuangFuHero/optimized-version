@@ -68,6 +68,12 @@ describe('VectorMap with 3D off', () => {
     expect(
       drawnSources(layers[0].props.style as StyleSpecification),
     ).not.toContain('buildings');
+    // The flat outlines are not handed over to the 3D buildings, so they draw at every zoom.
+    const flat = (layers[0].props.style as StyleSpecification).layers.find(
+      (layer) => layer.id === 'buildings',
+    );
+    expect(flat).toBeDefined();
+    expect(flat).not.toHaveProperty('maxzoom');
     expect(deck.props?.viewState.maxPitch).toBe(0);
     expect(deck.props?._pickable).toBe(true);
   });
@@ -196,6 +202,12 @@ describe('VectorMap with 3D on', () => {
     expect(drawnSources(layers[1].props.style as StyleSpecification)).toContain(
       'buildings',
     );
+    // With 3D on, the flat outlines stop at the zoom where the extrusion starts.
+    expect(
+      (layers[1].props.style as StyleSpecification).layers.find(
+        (layer) => layer.id === 'buildings',
+      ),
+    ).toHaveProperty('maxzoom', 15);
     expect(deck.props?.viewState.maxPitch).toBe(60);
     expect(deck.props?.viewState.pitch).toBe(0);
     expect(deck.props?._pickable).toBe(false);

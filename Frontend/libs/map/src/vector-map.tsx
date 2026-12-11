@@ -33,6 +33,7 @@ import {
   withMaxZoom,
   withTileSource,
   withoutDashes,
+  withoutMaxZoom,
   withoutSource,
 } from './styles.ts';
 import { createSun, createTerrainLayers, drapeOnTerrain } from './terrain.ts';
@@ -122,7 +123,10 @@ export function VectorMap({
             satelliteSource,
           );
     const shown = contours ? base : withoutSource(base, 'contours');
-    return threeD ? withoutDashes(shown) : withoutSource(shown, 'buildings');
+    // Without the 3D buildings, the flat outlines keep drawing past the zoom where the extrusion would take over.
+    return threeD
+      ? withoutDashes(shown)
+      : withoutMaxZoom(withoutSource(shown, 'buildings'), 'buildings');
   }, [basemap, contours, threeD, satelliteMaxZoom, satelliteSource]);
   const drawsPhoto = basemap === 'satellite';
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
