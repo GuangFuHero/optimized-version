@@ -21,7 +21,7 @@ const vectorMap: { props?: VectorMapProps } = {};
 vi.mock('@rescue-frontend/map', () => ({
   VectorMap: (props: VectorMapProps) => {
     vectorMap.props = props;
-    return null;
+    return props.aboveCredits ?? null;
   },
 }));
 

@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react';
 
-import { credits } from './attribution.ts';
+import { credits, PHONE_CREDIT } from './attribution.ts';
 import { AreaPopup } from './overlays/AreaPopup.tsx';
 import { AREA_LABELS_ID, type AreaItem } from './overlays/areas.ts';
 import type { ClusterItem } from './overlays/clusters.ts';
@@ -87,6 +87,8 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** Stands over the credits line, in the same corner. */
+  aboveCredits?: ReactNode;
   /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
   workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
@@ -133,6 +135,7 @@ export function VectorMap({
   basemap,
   contours = true,
   creditsHref,
+  aboveCredits,
   workerBaseUrl,
   initialViewState,
   draftPoint,
@@ -557,18 +560,30 @@ export function VectorMap({
           pointerEvents: 'none',
         }}
       >
+        {aboveCredits}
         <Box
           sx={{
             ...typography.body[300],
-            px: `${spacing[2]}px`,
+            px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
+            whiteSpace: { mobile: 'nowrap', tablet: 'normal' },
             color: color.fg.neutral.subtle,
             backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
             pointerEvents: 'auto',
           }}
         >
-          {credits(style, satelliteCredit, threeD)
-            .map((credit) => `${credit} · `)
-            .join('')}
+          {credits(style, satelliteCredit, threeD).map((credit) => (
+            <Box
+              key={credit}
+              component="span"
+              sx={
+                credit === PHONE_CREDIT || credit === satelliteCredit
+                  ? undefined
+                  : { display: { mobile: 'none', tablet: 'inline' } }
+              }
+            >
+              {`${credit} · `}
+            </Box>
+          ))}
           <Link
             href={creditsHref}
             underline="always"
