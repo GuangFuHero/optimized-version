@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 
-/** The ids of the sources that at least one visible layer draws from. */
-export function drawnSources(style: StyleSpecification): Set<string> {
+/** The ids of the sources that at least one visible layer draws from, at `zoom` when it is given (a layer draws from its `minzoom` up to, not including, its `maxzoom`). */
+export function drawnSources(
+  style: StyleSpecification,
+  zoom?: number,
+): Set<string> {
   return new Set(
     style.layers.flatMap((layer) =>
-      'source' in layer && layer.source && layer.layout?.visibility !== 'none'
+      'source' in layer &&
+      layer.source &&
+      layer.layout?.visibility !== 'none' &&
+      (zoom === undefined ||
+        ((layer.minzoom ?? 0) <= zoom && zoom < (layer.maxzoom ?? Infinity)))
         ? [layer.source]
         : [],
     ),
@@ -20,13 +27,14 @@ const CREDITS = [
   ['Copernicus', ['dem', 'contours']],
 ] as const;
 
-/** The short credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known. */
+/** The short credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known; with a `zoom`, only the layers drawn at that zoom count. */
 export function credits(
   style: StyleSpecification,
   satellite?: string,
   threeD = false,
+  zoom?: number,
 ): string[] {
-  const used = drawnSources(style);
+  const used = drawnSources(style, zoom);
   if (threeD) used.add('dem');
   return [
     ...CREDITS.filter(([, sources]) => sources.some((id) => used.has(id))).map(

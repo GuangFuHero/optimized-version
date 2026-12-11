@@ -318,7 +318,7 @@ export function VectorMap({
           backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
         }}
       >
-        {credits(style, satelliteCredit, threeD)
+        {credits(style, satelliteCredit, threeD, viewState.zoom)
           .map((credit) => `${credit} · `)
           .join('')}
         <Link
