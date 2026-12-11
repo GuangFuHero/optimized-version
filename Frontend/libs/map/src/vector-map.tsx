@@ -316,10 +316,7 @@ export function VectorMap({
       overlayStyle,
     ],
   );
-  const [popup, setPopup] = useState<{
-    lines: string[];
-    at: [number, number];
-  } | null>(null);
+  const [popup, setPopup] = useState<{ id: string } | null>(null);
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({
     data,
@@ -383,7 +380,11 @@ export function VectorMap({
   );
 
   const viewport = new WebMercatorViewport({ ...viewState, ...size });
-  const popupAt = popup && viewport.project(popup.at);
+  // The popup follows its area: the lines the area has now, and none once it is gone. An area with no id has no popup to follow.
+  const popupArea = popup
+    ? data?.areas?.find((a) => a.id === popup.id && a.popup?.length)
+    : undefined;
+  const popupAt = popupArea && viewport.project(ringCentre(popupArea.polygon));
   return (
     <Box
       ref={wrapper}
@@ -427,8 +428,8 @@ export function VectorMap({
             info.layer?.id === 'overlay-area-labels'
               ? (info.object as AreaItem)
               : null;
-          if (label?.popup?.length) {
-            setPopup({ lines: label.popup, at: ringCentre(label.polygon) });
+          if (label?.id && label.popup?.length) {
+            setPopup({ id: label.id });
             return;
           }
           // An icon's datum holds its item as `item`.
@@ -482,9 +483,9 @@ export function VectorMap({
           {draftPointAction}
         </DraftPoint>
       )}
-      {popup && popupAt && overlayStyle && (
+      {popupArea?.popup && popupAt && overlayStyle && (
         <AreaPopup
-          lines={popup.lines}
+          lines={popupArea.popup}
           style={overlayStyle}
           onClose={() => setPopup(null)}
           x={popupAt[0]}

@@ -459,6 +459,27 @@ describe('VectorMap area popup', () => {
     ).toEqual(['甲區', '一隊、二隊', '<b>備註</b>']);
     expect(popup()?.querySelector('b')).toBeNull();
     expect(onMapClick).toHaveBeenCalledTimes(1);
+    // It follows its area: new lines show, and it closes when the area goes.
+    const showItems = (items: SceneItem[]) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            initialViewState: {
+              longitude: 121.4099,
+              latitude: 23.6446,
+              zoom: 14,
+            },
+            items,
+          }),
+        ),
+      );
+    await showItems([{ ...zone, popup: ['甲區', '改過的備註'] }]);
+    expect(popup()?.textContent).toContain('改過的備註');
+    expect(popup()?.textContent).not.toContain('一隊、二隊');
+    await showItems([]);
+    expect(popup()).toBeNull();
   });
   it('opens nothing for an area without lines, whose label click is a map click', async () => {
     const onMapClick = vi.fn();
