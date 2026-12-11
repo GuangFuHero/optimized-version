@@ -47,6 +47,8 @@ afterEach(() => {
 });
 
 async function show(props: Partial<VectorMapProps> = {}) {
+  // An earlier map of the same test goes first, so its timers and requests stop.
+  act(() => root?.unmount());
   container = document.createElement('div');
   root = createRoot(container);
   const element = createElement(VectorMap, {
