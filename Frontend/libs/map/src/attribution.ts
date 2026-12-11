@@ -19,15 +19,18 @@ export function drawnSources(
   );
 }
 
+const OPENSTREETMAP = '© OpenStreetMap contributors';
+const OVERTURE = `${OPENSTREETMAP}, Overture Maps Foundation`;
+
 /** Credits in the order they are shown, each with the sources that call for it. */
 const CREDITS = [
-  ['© OpenStreetMap', ['protomaps', 'counties']],
-  ['Overture', ['counties', 'buildings']],
+  [OPENSTREETMAP, ['protomaps', 'counties']],
+  [OVERTURE, ['counties', 'buildings']],
   ['Mapterhorn', ['dem', 'contours']],
   ['Copernicus', ['dem', 'contours']],
 ] as const;
 
-/** The short credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known; with a `zoom`, only the layers drawn at that zoom count. */
+/** The credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known; with a `zoom`, only the layers drawn at that zoom count. */
 export function credits(
   style: StyleSpecification,
   satellite?: string,
@@ -36,10 +39,14 @@ export function credits(
 ): string[] {
   const used = drawnSources(style, zoom);
   if (threeD) used.add('dem');
+  const names = CREDITS.filter(([, sources]) =>
+    sources.some((id) => used.has(id)),
+  ).map(([name]) => name);
   return [
-    ...CREDITS.filter(([, sources]) => sources.some((id) => used.has(id))).map(
-      ([name]) => name,
-    ),
+    // The Overture credit already holds the OpenStreetMap one.
+    ...(names.includes(OVERTURE)
+      ? names.filter((name) => name !== OPENSTREETMAP)
+      : names),
     ...(satellite && used.has('photo') ? [satellite] : []),
   ];
 }
