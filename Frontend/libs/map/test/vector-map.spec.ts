@@ -473,7 +473,7 @@ describe('VectorMap area popup', () => {
     expect(popup()?.querySelector('b')).toBeNull();
     expect(onMapClick).toHaveBeenCalledTimes(1);
     // It follows its area: new lines show, and it closes when the area goes.
-    const showItems = (items: SceneItem[]) =>
+    const showItems = (items?: SceneItem[]) =>
       act(async () =>
         root?.render(
           createElement(VectorMap, {
@@ -494,6 +494,13 @@ describe('VectorMap area popup', () => {
     await showItems([]);
     expect(popup()).toBeNull();
     // An area with that id coming back does not bring it back.
+    await showItems([zone]);
+    expect(popup()).toBeNull();
+    // Nor does the map being given no items at all.
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(popup()).not.toBeNull();
+    await showItems();
+    expect(popup()).toBeNull();
     await showItems([zone]);
     expect(popup()).toBeNull();
   });

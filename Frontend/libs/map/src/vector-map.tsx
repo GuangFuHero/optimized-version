@@ -384,7 +384,7 @@ export function VectorMap({
   const popupArea = popup
     ? data?.areas?.find((a) => a.id === popup.id && a.popup?.length)
     : undefined;
-  if (popup && data && !popupArea) setPopup(null);
+  if (popup && !popupArea) setPopup(null);
   const popupAt = popupArea && viewport.project(ringCentre(popupArea.polygon));
   return (
     <Box
