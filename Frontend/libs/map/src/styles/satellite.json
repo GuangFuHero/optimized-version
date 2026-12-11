@@ -578,7 +578,7 @@
       "type": "symbol",
       "source": "protomaps",
       "source-layer": "buildings",
-      "minzoom": 18,
+      "minzoom": 16,
       "filter": [
         "==",
         "kind",
@@ -587,7 +587,7 @@
       "layout": {
         "symbol-placement": "point",
         "text-font": [
-          "Noto Sans Italic"
+          "Noto Sans Regular"
         ],
         "text-field": [
           "get",
@@ -4382,16 +4382,45 @@
       }
     },
     {
-      "id": "roads_labels_major",
+      "id": "roads_labels",
       "type": "symbol",
       "source": "protomaps",
       "source-layer": "roads",
       "minzoom": 11,
       "filter": [
-        "in",
-        "kind",
-        "highway",
-        "major_road"
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "highway",
+              "major_road"
+            ]
+          ]
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "kind"
+            ],
+            "minor_road"
+          ],
+          [
+            ">=",
+            [
+              "zoom"
+            ],
+            15
+          ]
+        ]
       ],
       "layout": {
         "symbol-sort-key": [

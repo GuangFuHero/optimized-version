@@ -68,6 +68,8 @@ export function icons<T extends { position: LngLat }>(
     }),
     getSize: (d) => d.sprite.size,
     sizeUnits: 'pixels',
+    // Loaded as plain images: deck.gl's default, an ImageBitmap, has its alpha multiplied into its colours already, and the layer multiplies it in again, which turns a soft glow black.
+    loadOptions: { image: { type: 'image' } },
     ...(pixelOffset && {
       getPixelOffset: (d: { item: T }) => pixelOffset(d.item),
     }),
