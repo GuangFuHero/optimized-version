@@ -21,8 +21,12 @@ describe('drawnSources', () => {
     const layers = [
       { id: '1', type: 'fill', source: 'a' },
       { id: '2', type: 'fill', source: 'b', layout: { visibility: 'none' } },
+      { id: '3', type: 'fill', source: 'c', minzoom: 15 },
+      { id: '4', type: 'fill', source: 'd', maxzoom: 15 },
     ];
-    expect([...drawnSources(style(layers))]).toEqual(['a']);
+    expect([...drawnSources(style(layers))]).toEqual(['a', 'c', 'd']);
+    expect([...drawnSources(style(layers), 14.9)]).toEqual(['a', 'd']);
+    expect([...drawnSources(style(layers), 15)]).toEqual(['a', 'c']);
   });
 });
 
@@ -44,6 +48,9 @@ describe('credits', () => {
   it('names the elevation credits with 3D on, because the terrain draws the elevation data', () => {
     const noContours = withoutSource(basemapStyles.satellite, 'contours');
     expect(credits(noContours)).not.toContain('Mapterhorn');
+    expect(credits(noContours, undefined, false, 5)).not.toContain(
+      '© OpenStreetMap contributors, Overture Maps Foundation',
+    );
     expect(credits(noContours, undefined, true)).toEqual(
       expect.arrayContaining(['Mapterhorn', 'Copernicus']),
     );
@@ -71,25 +78,6 @@ describe('credits', () => {
     ]);
     expect(credits(basemapStyles.light, '© 內政部國土測繪中心')).not.toContain(
       '© 內政部國土測繪中心',
-    );
-  });
-
-  it('names only the sources drawn at the zoom, a layer drawing from its minzoom up to its maxzoom', () => {
-    const layers = [
-      { id: '1', type: 'fill', source: 'protomaps', maxzoom: 15 },
-      { id: '2', type: 'fill-extrusion', source: 'buildings', minzoom: 15 },
-    ];
-    expect(credits(style(layers), undefined, false, 14.9)).toEqual([
-      '© OpenStreetMap contributors',
-    ]);
-    expect(credits(style(layers), undefined, false, 15)).toEqual([
-      '© OpenStreetMap contributors, Overture Maps Foundation',
-    ]);
-    expect(credits(basemapStyles.satellite, undefined, false, 5)).not.toContain(
-      '© OpenStreetMap contributors, Overture Maps Foundation',
-    );
-    expect(credits(basemapStyles.satellite, undefined, true, 5)).toContain(
-      'Mapterhorn',
     );
   });
 

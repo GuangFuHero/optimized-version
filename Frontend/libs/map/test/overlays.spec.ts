@@ -732,7 +732,11 @@ describe('the one-line tooltip text', () => {
       };
     };
     expect(place(200, 150)).toEqual({ left: 200, top: 150, below: false });
-    const wide = textWidth(tip.head, 14, 700) + 2 * (10 + 1);
+    const { titleSize, titleWeight, paddingX, borderWidth } =
+      BUNDLED_STYLE.tooltip;
+    const wide =
+      textWidth(tip.head, titleSize, titleWeight) +
+      2 * (paddingX + borderWidth);
     expect(place(2, 150).left).toBe(wide / 2);
     expect(place(398, 150).left).toBe(400 - wide / 2);
     expect(place(200, 10)).toEqual({ left: 200, top: 50, below: true });
