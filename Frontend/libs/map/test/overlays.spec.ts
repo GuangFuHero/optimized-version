@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { found } from './found.ts';
 import { showsEdge } from '../src/overlays/areas.ts';
@@ -21,6 +23,7 @@ import {
   type SampleData,
 } from '../src/overlays/samples.ts';
 import { itemsToOverlayData } from '../src/overlays/scene.ts';
+import { OverlayTooltip } from '../src/overlays/Tooltip.tsx';
 import {
   clusterTip,
   cutText,
@@ -708,6 +711,31 @@ describe('the one-line tooltip text', () => {
             ? mixed
             : longest(mixed, max, weight),
         );
+  });
+  it('is placed above its item and centred on it, kept inside the map sideways, and put below the item when there is no room above', () => {
+    const tip = { head: '清運淤泥 · 處理中' };
+    const place = (x: number, y: number) => {
+      const html = renderToStaticMarkup(
+        createElement(OverlayTooltip, {
+          tip,
+          x,
+          y,
+          bottom: y + 40,
+          bounds: { width: 400, height: 300 },
+          style: BUNDLED_STYLE,
+        }),
+      );
+      return {
+        left: Number(/left:([\d.]+)px/.exec(html)?.[1]),
+        top: Number(/top:([\d.]+)px/.exec(html)?.[1]),
+        below: !html.includes('-100%'),
+      };
+    };
+    expect(place(200, 150)).toEqual({ left: 200, top: 150, below: false });
+    const wide = textWidth(tip.head, 14, 700) + 2 * (10 + 1);
+    expect(place(2, 150).left).toBe(wide / 2);
+    expect(place(398, 150).left).toBe(400 - wide / 2);
+    expect(place(200, 10)).toEqual({ left: 200, top: 50, below: true });
   });
   it('lists as many whole titles of a stack as fit, then 「…」', () => {
     const tip = clusterTip(5, [
