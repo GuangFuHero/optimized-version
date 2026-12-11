@@ -365,7 +365,12 @@ describe('VectorMap draft point', () => {
     await fire('pointerdown', grip, 400, 300);
     await fire('pointermove', window, 450, 300);
     expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
-    // Another finger lifting is not the drag's end.
+    // Another finger neither moves the point, nor cancels the drag, nor ends it.
+    await fire('pointermove', window, 700, 300, 2);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    await fire('pointercancel', window, 450, 300, 2);
+    await fire('pointermove', window, 460, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(460);
     await fire('pointerup', window, 500, 300, 2);
     expect(onDraftPointChange).not.toHaveBeenCalled();
     await fire('pointerup', window, 500, 300);
@@ -373,6 +378,14 @@ describe('VectorMap draft point', () => {
     const [point] = onDraftPointChange.mock.calls[0];
     expect(point[0]).toBeGreaterThan(at[0]);
     expect(point[1]).toBeCloseTo(at[1], 3);
+    // A second pointer going down on the grip takes over: the first one's moves and release do nothing.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointerdown', grip, 400, 300, 3);
+    await fire('pointermove', window, 450, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointerup', window, 500, 300);
+    await fire('pointerup', window, 400, 300, 3);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
     // A cancelled drag drops nothing and stops following the pointer; so does a point removed mid-drag.
     await fire('pointerdown', grip, 400, 300);
     await fire('pointermove', window, 450, 300);
@@ -479,6 +492,9 @@ describe('VectorMap area popup', () => {
     expect(popup()?.textContent).toContain('改過的備註');
     expect(popup()?.textContent).not.toContain('一隊、二隊');
     await showItems([]);
+    expect(popup()).toBeNull();
+    // An area with that id coming back does not bring it back.
+    await showItems([zone]);
     expect(popup()).toBeNull();
   });
   it('opens nothing for an area without lines, whose label click is a map click', async () => {

@@ -42,7 +42,7 @@ function canvasOf(fade: Fade) {
   return canvas;
 }
 /**
- * The canvas of an area's fade, made once for a ring and a fade start and end. An outline with no inside (its corners dragged onto one point) has no fill to draw:
+ * The canvas of an area's fade, made once for a ring, a fade start and end and its holes. An outline with no inside (its corners dragged onto one point) has no fill to draw:
  * that is remembered too (as null), so it is not worked out again.
  */
 type FadeImage = {
@@ -56,7 +56,7 @@ function fadeImage(
   end: number,
   holes?: [number, number][][],
 ): FadeImage {
-  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end and the holes.
+  // Keyed on the ring itself, which stays the same array until the area is edited, and on the rest.
   let mine = images.get(polygon);
   if (!mine) images.set(polygon, (mine = new Map()));
   const key = `${start}|${end}|${holes?.length ? JSON.stringify(holes) : ''}`;
