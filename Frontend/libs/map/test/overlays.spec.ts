@@ -740,6 +740,23 @@ describe('the one-line tooltip text', () => {
     expect(place(2, 150).left).toBe(wide / 2);
     expect(place(398, 150).left).toBe(400 - wide / 2);
     expect(place(200, 10)).toEqual({ left: 200, top: 50, below: true });
+    // On a map narrower than the box, the box is cut to the map's width and stays inside it.
+    const narrow = renderToStaticMarkup(
+      createElement(OverlayTooltip, {
+        tip: { head: '這是一個很長很長很長很長很長很長的任務單標題 · 處理中' },
+        x: 2,
+        y: 150,
+        bounds: { width: 240, height: 300 },
+        style: BUNDLED_STYLE,
+      }),
+    );
+    expect(narrow).toContain('max-width:240px');
+    const text = />([^<]*)<\/div>$/.exec(narrow)?.[1] ?? '';
+    expect(text.endsWith('…')).toBe(true);
+    const box =
+      textWidth(text, titleSize, titleWeight) + 2 * (paddingX + borderWidth);
+    expect(box).toBeLessThanOrEqual(240);
+    expect(Number(/left:([\d.]+)px/.exec(narrow)?.[1])).toBe(box / 2);
   });
   it('lists as many whole titles of a stack as fit, then 「…」', () => {
     const tip = clusterTip(5, [
