@@ -54,6 +54,14 @@ describe('credits', () => {
     expect(credits(noContours, undefined, true)).toEqual(
       expect.arrayContaining(['Mapterhorn', 'Copernicus']),
     );
+    // The contours source starts at zoom 11, so below it nothing draws from elevation data unless 3D is on.
+    expect(credits(basemapStyles.satellite, undefined, false, 5)).not.toContain(
+      'Mapterhorn',
+    );
+    expect(credits(basemapStyles.satellite, undefined, false, 11)).toContain(
+      'Mapterhorn',
+    );
+    expect(credits(noContours, undefined, true, 5)).toContain('Mapterhorn');
   });
 
   it('names Mapterhorn and Copernicus only while a layer draws from elevation data', () => {
