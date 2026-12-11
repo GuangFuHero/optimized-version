@@ -380,10 +380,11 @@ export function VectorMap({
   );
 
   const viewport = new WebMercatorViewport({ ...viewState, ...size });
-  // The popup follows its area: the lines the area has now, and none once it is gone. An area with no id has no popup to follow.
+  // The popup follows its area: the lines the area has now, and it is closed for good once the area is gone. An area with no id has no popup to follow.
   const popupArea = popup
     ? data?.areas?.find((a) => a.id === popup.id && a.popup?.length)
     : undefined;
+  if (popup && data && !popupArea) setPopup(null);
   const popupAt = popupArea && viewport.project(ringCentre(popupArea.polygon));
   return (
     <Box
