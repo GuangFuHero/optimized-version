@@ -77,6 +77,23 @@ describe('credits', () => {
     );
   });
 
+  it('names only the sources drawn at the zoom, a layer drawing from its minzoom up to its maxzoom', () => {
+    const layers = [
+      { id: '1', type: 'fill', source: 'protomaps', maxzoom: 15 },
+      { id: '2', type: 'fill-extrusion', source: 'buildings', minzoom: 15 },
+    ];
+    expect(credits(style(layers), undefined, false, 14.9)).toEqual([
+      '© OpenStreetMap',
+    ]);
+    expect(credits(style(layers), undefined, false, 15)).toEqual(['Overture']);
+    expect(credits(basemapStyles.satellite, undefined, false, 5)).not.toContain(
+      'Overture',
+    );
+    expect(credits(basemapStyles.satellite, undefined, true, 5)).toContain(
+      'Mapterhorn',
+    );
+  });
+
   it('is empty without any layer', () => {
     expect(credits(style([]))).toEqual([]);
   });
