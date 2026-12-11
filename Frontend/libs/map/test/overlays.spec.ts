@@ -569,6 +569,23 @@ describe('area boundary lines', () => {
       undefined,
       [hole],
     );
+    // The same ring with other holes (the area edited inside) is worked out again.
+    const other: [number, number][] = [
+      [121.4004, 23.6004],
+      [121.4006, 23.6004],
+      [121.4006, 23.6006],
+    ];
+    createOverlayLayers(
+      { areas: [{ kind: 'team', label: '', polygon: ring, holes: [other] }] },
+      BUNDLED_STYLE,
+    );
+    expect(fadeField).toHaveBeenLastCalledWith(
+      ring,
+      expect.any(Number),
+      expect.any(Number),
+      undefined,
+      [other],
+    );
   });
 });
 describe('the team and mark areas on the dark and satellite maps', () => {
