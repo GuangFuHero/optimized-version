@@ -91,6 +91,17 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
         t('b', 'teardrop-ticket-in-progress', 'critical', 0.0001),
       ),
     ).toBeUndefined();
+    // A dimmed ticket does not glow, whatever its priority.
+    const dimmed = {
+      ...t('d', 'teardrop-ticket-urgent', 'critical', 0.0002),
+      dimmed: true,
+    };
+    expect(
+      glow(t('a', 'teardrop-ticket-urgent', 'medium', 0), dimmed),
+    ).toBeUndefined();
+    expect(glow(t('a', 'teardrop-ticket-urgent', 'high', 0), dimmed)).toBe(
+      'high',
+    );
   });
   it('a scene item that says dimmed is drawn dimmed, and the others are not', () => {
     const data = itemsToOverlayData(
