@@ -55,12 +55,15 @@ export function DraftPoint({
     </>
   );
   const startDrag = (down: React.PointerEvent) => {
+    stopDrag.current?.();
     const [x0, y0] = viewport.project(point);
     const at = (e: PointerEvent) => [
       x0 + e.clientX - down.clientX,
       y0 + e.clientY - down.clientY,
     ];
-    const move = (e: PointerEvent) => setDragged(at(e));
+    const move = (e: PointerEvent) => {
+      if (e.pointerId === down.pointerId) setDragged(at(e));
+    };
     const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -68,12 +71,14 @@ export function DraftPoint({
       stopDrag.current = null;
     };
     const up = (e: PointerEvent) => {
+      if (e.pointerId !== down.pointerId) return;
       stop();
       setDragged(null);
       if (e.clientX !== down.clientX || e.clientY !== down.clientY)
         onChange?.(viewport.unproject(at(e)) as [number, number]);
     };
-    const cancel = () => {
+    const cancel = (e: PointerEvent) => {
+      if (e.pointerId !== down.pointerId) return;
       stop();
       setDragged(null);
     };
