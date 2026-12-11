@@ -29,8 +29,7 @@ describe('drawnSources', () => {
 describe('credits', () => {
   it('names the sources the light style draws, in a fixed order', () => {
     expect(credits(basemapStyles.light)).toEqual([
-      '© OpenStreetMap',
-      'Overture',
+      '© OpenStreetMap contributors, Overture Maps Foundation',
       'Mapterhorn',
       'Copernicus',
     ]);
@@ -52,7 +51,7 @@ describe('credits', () => {
 
   it('names Mapterhorn and Copernicus only while a layer draws from elevation data', () => {
     const noElevation = style([{ id: '1', type: 'fill', source: 'protomaps' }]);
-    expect(credits(noElevation)).toEqual(['© OpenStreetMap']);
+    expect(credits(noElevation)).toEqual(['© OpenStreetMap contributors']);
     expect(
       credits(style([{ id: '1', type: 'line', source: 'contours' }])),
     ).toEqual(['Mapterhorn', 'Copernicus']);
@@ -60,14 +59,12 @@ describe('credits', () => {
 
   it('adds the satellite credit last once it is known, and only for the satellite style', () => {
     expect(credits(basemapStyles.satellite)).toEqual([
-      '© OpenStreetMap',
-      'Overture',
+      '© OpenStreetMap contributors, Overture Maps Foundation',
       'Mapterhorn',
       'Copernicus',
     ]);
     expect(credits(basemapStyles.satellite, '© 內政部國土測繪中心')).toEqual([
-      '© OpenStreetMap',
-      'Overture',
+      '© OpenStreetMap contributors, Overture Maps Foundation',
       'Mapterhorn',
       'Copernicus',
       '© 內政部國土測繪中心',
@@ -83,11 +80,13 @@ describe('credits', () => {
       { id: '2', type: 'fill-extrusion', source: 'buildings', minzoom: 15 },
     ];
     expect(credits(style(layers), undefined, false, 14.9)).toEqual([
-      '© OpenStreetMap',
+      '© OpenStreetMap contributors',
     ]);
-    expect(credits(style(layers), undefined, false, 15)).toEqual(['Overture']);
+    expect(credits(style(layers), undefined, false, 15)).toEqual([
+      '© OpenStreetMap contributors, Overture Maps Foundation',
+    ]);
     expect(credits(basemapStyles.satellite, undefined, false, 5)).not.toContain(
-      'Overture',
+      '© OpenStreetMap contributors, Overture Maps Foundation',
     );
     expect(credits(basemapStyles.satellite, undefined, true, 5)).toContain(
       'Mapterhorn',
@@ -102,10 +101,12 @@ describe('credits', () => {
     const buildingsOnly = style([
       { id: 'b', type: 'fill-extrusion', source: 'buildings' },
     ]);
-    expect(credits(buildingsOnly)).toEqual(['Overture']);
+    expect(credits(buildingsOnly)).toEqual([
+      '© OpenStreetMap contributors, Overture Maps Foundation',
+    ]);
     expect(credits(withoutSource(buildingsOnly, 'buildings'))).toEqual([]);
     expect(credits(withoutSource(basemapStyles.light, 'buildings'))).toContain(
-      'Overture',
+      '© OpenStreetMap contributors, Overture Maps Foundation',
     );
   });
 });
