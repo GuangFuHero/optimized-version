@@ -320,10 +320,20 @@ describe('VectorMap draft point', () => {
   const at: [number, number] = [121.4099, 23.6446];
   const crosshair = () =>
     container?.querySelector<HTMLElement>('[title="拖曳可移動位置"]');
-  const fire = (type: string, target: EventTarget, x: number, y: number) =>
+  // jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
+  const fire = (
+    type: string,
+    target: EventTarget,
+    x: number,
+    y: number,
+    pointerId?: number,
+  ) =>
     act(async () => {
       target.dispatchEvent(
-        new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+        Object.assign(
+          new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+          { pointerId },
+        ),
       );
     });
   const showDraft = async (props: Partial<VectorMapProps> = {}) => {
@@ -355,6 +365,9 @@ describe('VectorMap draft point', () => {
     await fire('pointerdown', grip, 400, 300);
     await fire('pointermove', window, 450, 300);
     expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    // Another finger lifting is not the drag's end.
+    await fire('pointerup', window, 500, 300, 2);
+    expect(onDraftPointChange).not.toHaveBeenCalled();
     await fire('pointerup', window, 500, 300);
     expect(onDraftPointChange).toHaveBeenCalledTimes(1);
     const [point] = onDraftPointChange.mock.calls[0];
