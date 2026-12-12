@@ -11,7 +11,7 @@ import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { credits } from './attribution.ts';
+import { credits, PHONE_CREDIT } from './attribution.ts';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
 import {
   createOverlayLayers,
@@ -313,14 +313,27 @@ export function VectorMap({
           position: 'absolute',
           right: 0,
           bottom: 0,
-          px: `${spacing[2]}px`,
+          px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
+          whiteSpace: { mobile: 'nowrap', tablet: 'normal' },
           color: color.fg.neutral.subtle,
           backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
         }}
       >
-        {credits(style, satelliteCredit, threeD, viewState.zoom)
-          .map((credit) => `${credit} · `)
-          .join('')}
+        {credits(style, satelliteCredit, threeD, viewState.zoom).map(
+          (credit) => (
+            <Box
+              key={credit}
+              component="span"
+              sx={
+                credit === PHONE_CREDIT || credit === satelliteCredit
+                  ? undefined
+                  : { display: { mobile: 'none', tablet: 'inline' } }
+              }
+            >
+              {`${credit} · `}
+            </Box>
+          ),
+        )}
         <Link
           href={creditsHref}
           underline="always"
