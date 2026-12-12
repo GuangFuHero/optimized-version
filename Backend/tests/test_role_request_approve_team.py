@@ -230,8 +230,9 @@ async def test_the_applicant_hears_which_team_they_joined(db):
     reviewer = await _reviewer(db)
     citizen = await _citizen(db)
     citizen_uuid = citizen.uuid
+    team_uuid_str = str(team.uuid)  # read before _apply commits and expires team
     request = await _apply(db, citizen, requested_role="ngo", team_uuid=team.uuid)
-    team_uuid_str, request_uuid_str = str(team.uuid), str(request.uuid)  # read before approve commits
+    request_uuid_str = str(request.uuid)  # _apply's return is still readable, as _approve reads it below
 
     await _approve(db, reviewer, request.uuid)
 
