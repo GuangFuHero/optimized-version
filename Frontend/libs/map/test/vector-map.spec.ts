@@ -378,14 +378,28 @@ describe('VectorMap draft point', () => {
     const [point] = onDraftPointChange.mock.calls[0];
     expect(point[0]).toBeGreaterThan(at[0]);
     expect(point[1]).toBeCloseTo(at[1], 3);
-    // A second pointer going down on the grip takes over: the first one's moves and release do nothing.
+    // A second pointer going down on the grip takes over from where the crosshair is: the first one's moves and release do nothing.
+    const east = (n: number) =>
+      (onDraftPointChange.mock.calls[n][0][0] - at[0]) / (point[0] - at[0]);
     await fire('pointerdown', grip, 400, 300);
-    await fire('pointerdown', grip, 400, 300, 3);
     await fire('pointermove', window, 450, 300);
-    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointerdown', grip, 450, 300, 3);
+    await fire('pointermove', window, 480, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    await fire('pointermove', window, 470, 300, 3);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(470);
     await fire('pointerup', window, 500, 300);
-    await fire('pointerup', window, 400, 300, 3);
-    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
+    await fire('pointerup', window, 470, 300, 3);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(2);
+    // The first drop was 100 px east of the point, this one 70.
+    expect(east(1)).toBeCloseTo(0.7, 3);
+    // Released without moving, a take-over still drops the crosshair where it is.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    await fire('pointerdown', grip, 450, 300, 4);
+    await fire('pointerup', window, 450, 300, 4);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(3);
+    expect(east(2)).toBeCloseTo(0.5, 3);
     // A cancelled drag drops nothing and stops following the pointer; so does a point removed mid-drag.
     await fire('pointerdown', grip, 400, 300);
     await fire('pointermove', window, 450, 300);
@@ -396,7 +410,7 @@ describe('VectorMap draft point', () => {
     await fire('pointerdown', grip, 400, 300);
     await show({ draftPoint: null });
     await fire('pointerup', window, 500, 300);
-    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(3);
   });
   it('lets the point go when the user moves the map, or the page asks for another view', async () => {
     const onDraftPointChange = vi.fn();
