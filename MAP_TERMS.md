@@ -92,7 +92,7 @@
 
 ## Overture Maps
 
-- **資料授權**：ODbL。地圖上標「© OpenStreetMap contributors, Overture Maps Foundation」（<https://docs.overturemaps.org/attribution/>）。建物資料另有 Esri、Google 等來源，授權是 CC BY 4.0，要在出處頁列出。
+- **資料授權**：ODbL。地圖上標「© OpenStreetMap contributors, Overture Maps Foundation」（<https://docs.overturemaps.org/attribution/>）。手機寬度的地圖只標其中的「© OpenStreetMap contributors」，完整的在「資料來源」頁，因為 Overture 的出處條款沒有指定這個出處要放在地圖的哪裡，而 OpenStreetMap 的部分仍留在地圖上。建物資料另有 Esri、Google 等來源，授權是 CC BY 4.0，要在出處頁列出。
 - **縣市界**：用 `division_boundary`（`subtype` 為 `region`、`class` 為 `land`）。臺灣的縣市線全部只來自 OpenStreetMap；臺灣以外的線可能另有來源（geoBoundaries、Esri、LINZ），出處要依每條線的 `sources` 欄位列出。這些來源的授權未確認。
 - **取得規定**：公開的 release 最多保留 60 天（兩個月度 release）。沒有寫讀取限制、速率限制或 User-Agent 規定。官方文件說這些圖磚不是為正式底圖設計的。
 - **平台現況**：建物圖磚和 Protomaps 一樣逐塊讀 PMTiles，版本是 Overture 的 release（查 `https://stac.overturemaps.org/` 的 `latest`）。縣市界由後端程序裡的 DuckDB 依圖磚範圍讀遠端 GeoParquet，只讀那個範圍，不存進資料庫，產生的圖磚存進圖磚 Redis。
