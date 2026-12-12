@@ -25,4 +25,4 @@ The map fills its parent, so give the parent a size. It requests the tiles and t
 
 ## Storybook fixtures
 
-`fixtures/` holds the tiles the stories request at their Guangfu views, recorded from the backend and served by Storybook at the same paths. The satellite tiles come from the backend's current satellite source.
+`fixtures/` holds the tiles the stories request at their Guangfu views, recorded from the backend and served by Storybook at the same paths. Only the vector tiles and the satellite credit are recorded, so the satellite photo and the 3D terrain do not draw in Storybook.
