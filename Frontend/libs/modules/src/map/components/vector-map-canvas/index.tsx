@@ -47,7 +47,7 @@ import {
   type VectorView,
 } from './view';
 
-const { color } = designTokens;
+const { color, spacing } = designTokens;
 
 /** Where the 「資料來源」 link goes. */
 const CREDITS_HREF = '/credits';
@@ -62,8 +62,6 @@ const NO_WEBGL2_WORDING = {
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
 const SCALE_MAX_WIDTH = 120;
-/** The scale line clears the credits line under it. */
-const SCALE_BOTTOM = 28;
 const ZOOM_STEP = 1;
 const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
 
@@ -218,6 +216,23 @@ export function VectorMapCanvas({
         basemap={toBasemap(controller.baseLayer)}
         threeD={threeD}
         creditsHref={CREDITS_HREF}
+        aboveCredits={
+          showScale && (
+            <Box
+              sx={{
+                mr: `${CONTROL_MARGIN}px`,
+                mb: `${spacing[2]}px`,
+                boxSizing: 'border-box',
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+                width: bar.width,
+                ...scaleLineStyle(controller.dataType === 'ticket'),
+              }}
+            >
+              {bar.label}
+            </Box>
+          )
+        }
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
         minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
@@ -276,22 +291,6 @@ export function VectorMapCanvas({
           >
             <Icons.minus />
           </Button>
-        </Box>
-      )}
-      {showScale && (
-        <Box
-          sx={{
-            position: 'absolute',
-            right: CONTROL_MARGIN,
-            bottom: SCALE_BOTTOM,
-            boxSizing: 'border-box',
-            overflow: 'hidden',
-            whiteSpace: 'nowrap',
-            width: bar.width,
-            ...scaleLineStyle(controller.dataType === 'ticket'),
-          }}
-        >
-          {bar.label}
         </Box>
       )}
     </Box>
