@@ -239,6 +239,9 @@ export function teardropLayers(
   zoom?: number,
 ) {
   const w = style.stationWord;
+  // The word fades with its pin (the halo is one colour for the layer, so it stays).
+  const fade = (i: TeardropItem) =>
+    (i.dimmed ? style.tokens.dimmedAlpha : 1) * style.teardrop.alpha;
   return [
     icons('overlay-teardrops', items, (item) => teardropSprite(item, style)),
     // A station's type in words under its pin, from `stationWord.minZoom` up (always, when no zoom is given); it gives way to any area label it overlaps.
@@ -251,7 +254,7 @@ export function teardropLayers(
             getPosition: (i) => i.position,
             getText: (i) => stationTypeWord(i.stationType),
             getSize: w.textSize,
-            getColor: rgba(w.textColor),
+            getColor: (i) => rgba(w.textColor, fade(i)),
             fontFamily,
             fontWeight: w.weight,
             characterSet: 'auto',
