@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 
-import { credits, drawnSources } from '../src/attribution.ts';
+import { credits, drawnSources, onPhone } from '../src/attribution.ts';
 import { basemapStyles, withoutSource } from '../src/styles.ts';
 
 const style = (layers: object[]) =>
@@ -82,6 +82,17 @@ describe('credits', () => {
       '© OpenStreetMap contributors, Overture Maps Foundation',
       'Mapterhorn',
       'Copernicus',
+      '© 內政部國土測繪中心',
+    ]);
+    // A phone's line keeps the OpenStreetMap credit, with the Overture one cut back to it, and the satellite credit.
+    expect(
+      credits(basemapStyles.satellite, '© 內政部國土測繪中心').map((credit) =>
+        onPhone(credit, '© 內政部國土測繪中心'),
+      ),
+    ).toEqual([
+      '© OpenStreetMap contributors',
+      '',
+      '',
       '© 內政部國土測繪中心',
     ]);
     expect(credits(basemapStyles.light, '© 內政部國土測繪中心')).not.toContain(
