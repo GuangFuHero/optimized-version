@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { CollisionFilterExtension } from '@deck.gl/extensions';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { found } from './found.ts';
-import { showsEdge } from '../src/overlays/areas.ts';
+import {
+  AREA_LABEL_PRIORITY,
+  HAZARD_LABEL_PRIORITY,
+  LABEL_COLLISION_GROUP,
+  showsEdge,
+} from '../src/overlays/areas.ts';
 import { fadeField } from '../src/overlays/fade.ts';
 import { GLYPHS } from '../src/overlays/glyphs.ts';
 import {
@@ -954,7 +960,7 @@ describe('small things that read the style', () => {
       square.size / 2,
     );
   });
-  it("the hazard label's border is the hazard edge token", () => {
+  it("the hazard label's border is the hazard edge token, and its place is kept over the other labels", () => {
     const props = layerNamed(
       createOverlayLayers(
         SAMPLES.areas(at),
@@ -964,6 +970,16 @@ describe('small things that read the style', () => {
     );
     const hazard = props.data.find((i: Props) => i.kind === 'hazard');
     expect(props.getBorderColor(hazard).slice(0, 3)).toEqual([0, 255, 0]);
+    // Labels that overlap hide each other, and a danger area keeps its label over the others.
+    expect(props.extensions[0]).toBeInstanceOf(CollisionFilterExtension);
+    expect(props.collisionGroup).toBe(LABEL_COLLISION_GROUP);
+    const priority = (kind: string) =>
+      props.getCollisionPriority(
+        props.data.find((i: Props) => i.kind === kind),
+      );
+    expect(priority('hazard')).toBe(HAZARD_LABEL_PRIORITY);
+    expect(priority('team')).toBe(AREA_LABEL_PRIORITY);
+    expect(priority('hazard')).toBeGreaterThan(priority('mark'));
   });
 });
 
