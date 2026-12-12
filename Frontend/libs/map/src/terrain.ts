@@ -103,6 +103,7 @@ export function createTerrainLayers(
   basemapProps: { id: string },
   exaggeration: number,
   sunlit: boolean,
+  workerBaseUrl?: string,
 ) {
   const zRange = terrainZRange(exaggeration);
   return [
@@ -114,7 +115,13 @@ export function createTerrainLayers(
       maxZoom: DEM_MAX_ZOOM,
       meshMaxError: MESH_MAX_ERROR,
       elevationDecoder: elevationDecoder(exaggeration),
-      loadOptions: LOAD_OPTIONS,
+      // The elevation worker loads from `workerBaseUrl` when it is set.
+      loadOptions: workerBaseUrl
+        ? {
+            ...LOAD_OPTIONS,
+            terrain: { workerUrl: `${workerBaseUrl}/terrain-worker.js` },
+          }
+        : LOAD_OPTIONS,
       operation: 'terrain+draw',
       // Flat ground gets ambient + diffuse × 0.58 = 1 under deck.gl's default lights and ambient + diffuse × sin(45°) = 1 under the sun below, so it keeps the flat map's colors while slopes turn lighter or darker.
       material: {

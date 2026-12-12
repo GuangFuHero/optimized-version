@@ -19,6 +19,9 @@ export const SITE_BASE_LAYERS: readonly RescueMapBaseLayer[] = [
   'nasa_gibs',
   'eox',
   'nlsc',
+  'light',
+  'dark',
+  'satellite',
 ];
 export const SITE_DATA_TYPES: readonly RescueMapDataType[] = [
   'station',

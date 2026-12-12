@@ -11,10 +11,18 @@ import { VectorMap } from '@rescue-frontend/map';
   basemap="light" // 'light' | 'dark' | 'satellite'
   contours // on by default
   creditsHref="/credits"
-  initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }}
-  items={items} // SceneItem[]: tickets, stations, buildings and areas
+  workerBaseUrl="/map-workers" // a folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl's default host
+  initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14 }} // the map jumps to new values
+  items={items} // SceneItem[]: tickets, stations, buildings and areas; an area's `popup` lines open from its label
   selectedId={selectedId}
   onSelect={setSelectedId} // the clicked item's id, or null
+  onMapClick={([longitude, latitude]) => {}} // a click that hits no item or cluster, inside an area too
+  onViewChange={({ longitude, latitude, zoom, bounds }) => {}} // the first view, then every move and size change, the page's asked moves included
+  draftPoint={[121.4099, 23.6446]} // a picked point, drawn as a crosshair that can be dragged; null or none draws nothing
+  onDraftPointChange={(point) => {}} // the new [longitude, latitude] after a drag, or null when the map moves
+  draftPointAction={<button>確定</button>} // floats above the crosshair
+  minZoom={8}
+  maxZoom={18}
   clusterAppearance="gradient" // or 'solid', the admin's flat disc
   threeD // draws the terrain and 3D buildings and allows tilting; off by default
   guestView // the tickets are a guest's, already at their cell's centre; off by default

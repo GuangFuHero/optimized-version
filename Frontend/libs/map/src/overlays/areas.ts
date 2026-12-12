@@ -16,6 +16,8 @@ export interface AreaItem {
   id?: string;
   /** Outer ring, closed or not. */
   polygon: [number, number][];
+  /** Rings of the holes in it, left empty. */
+  holes?: [number, number][][];
   kind: 'hazard' | 'team' | 'mark';
   label: string;
   /** A 標示區 only an admin sees: dashed and fainter. */
@@ -24,6 +26,8 @@ export interface AreaItem {
   highlighted?: boolean;
   /** The others while one is picked: faded. */
   dimmed?: boolean;
+  /** The lines its label opens when clicked (name, teams, note); none opens nothing. */
+  popup?: string[];
 }
 
 /** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
@@ -38,7 +42,7 @@ function canvasOf(fade: Fade) {
   return canvas;
 }
 /**
- * The canvas of an area's fade, made once for a ring and a fade start and end. An outline with no inside (its corners dragged onto one point) has no fill to draw:
+ * The canvas of an area's fade, made once for a ring, a fade start and end and its holes. An outline with no inside (its corners dragged onto one point) has no fill to draw:
  * that is remembered too (as null), so it is not worked out again.
  */
 type FadeImage = {
@@ -50,13 +54,14 @@ function fadeImage(
   polygon: [number, number][],
   start: number,
   end: number,
+  holes?: [number, number][][],
 ): FadeImage {
-  // Keyed on the ring itself, which stays the same array until the area is edited, and on the fade start and end.
+  // Keyed on the ring itself, which stays the same array until the area is edited, and on the rest.
   let mine = images.get(polygon);
   if (!mine) images.set(polygon, (mine = new Map()));
-  const key = `${start}|${end}`;
+  const key = `${start}|${end}|${holes?.length ? JSON.stringify(holes) : ''}`;
   if (!mine.has(key)) {
-    const fade = fadeField(polygon, start, end);
+    const fade = fadeField(polygon, start, end, undefined, holes);
     mine.set(key, fade && { image: canvasOf(fade), bounds: fade.bounds });
   }
   return mine.get(key) ?? null;
@@ -92,7 +97,7 @@ export function areaLayers(
   return [
     ...zones.flatMap((i, n) => {
       const z = zoneStyle(i);
-      const faded = fadeImage(i.polygon, z.fadeStart, z.fadeEnd);
+      const faded = fadeImage(i.polygon, z.fadeStart, z.fadeEnd, i.holes);
       if (!faded) return [];
       const { image, bounds } = faded;
       return new BitmapLayer({
@@ -111,7 +116,7 @@ export function areaLayers(
     new PolygonLayer<AreaItem>({
       id: 'overlay-zones',
       data: zones,
-      getPolygon: (i) => i.polygon,
+      getPolygon: (i) => [i.polygon, ...(i.holes ?? [])],
       stroked: true,
       filled: true,
       lineWidthUnits: 'pixels',
@@ -138,7 +143,7 @@ export function areaLayers(
     new PolygonLayer<AreaItem>({
       id: 'overlay-hazard',
       data: hazard,
-      getPolygon: (i) => i.polygon,
+      getPolygon: (i) => [i.polygon, ...(i.holes ?? [])],
       stroked: true,
       filled: true,
       lineWidthUnits: 'pixels',
@@ -180,7 +185,8 @@ export function areaLayers(
     }),
     new TextLayer<AreaItem>({
       id: 'overlay-area-labels',
-      data: items,
+      data: items.filter((i) => i.label),
+      pickable: true,
       getPosition: (i) => ringCentre(i.polygon),
       getText: (i) => i.label,
       getSize: label.textSize,

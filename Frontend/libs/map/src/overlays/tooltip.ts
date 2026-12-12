@@ -47,11 +47,16 @@ export const clusterTip = (
   count: number,
   titles: string[],
   kind: 'ticket' | 'station' = 'ticket',
-): Tip => ({
-  head: `${count} ${kind === 'station' ? '站' : '張'}`,
-  titles: titles.slice(0, TIP_MAX_TITLES),
-  more: count > Math.min(titles.length, TIP_MAX_TITLES),
-});
+): Tip => {
+  const head = `${count} ${kind === 'station' ? '站' : '張'}`;
+  return titles.length
+    ? {
+        head,
+        titles: titles.slice(0, TIP_MAX_TITLES),
+        more: count > Math.min(titles.length, TIP_MAX_TITLES),
+      }
+    : { head };
+};
 
 /** `text` cut to fit `max` pixels, ending in 「…」 (a line is cut, never wrapped). */
 export function cutText(text: string, max: number, size: number, weight = 400) {

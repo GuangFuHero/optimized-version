@@ -16,6 +16,10 @@ export interface ClusterItem {
   glow?: GlowLevel;
   /** What hovering or tapping the disc says: how many, and the titles of the first few. */
   tip?: Tip;
+  /** The box around the members, [west, south, east, north]: tapping the disc zooms to it. */
+  bounds?: [number, number, number, number];
+  /** One of the members: tapping a guest's stack, which cannot zoom apart, opens it. */
+  firstId?: string;
 }
 
 /** A disc is small under 10 members, medium under 100 and large beyond. */

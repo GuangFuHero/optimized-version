@@ -5,15 +5,20 @@ import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
+import type { SceneItem } from '../src/overlays/scene.ts';
 import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
   viewState: {
+    longitude?: number;
+    zoom?: number;
+    minZoom?: number;
+    maxZoom?: number;
     maxPitch?: number;
     pitch?: number;
     position?: number[];
@@ -21,8 +26,14 @@ type DeckProps = {
     onTransitionInterrupt?: () => void;
   };
   onViewStateChange: (change: { viewState: object }) => void;
+  onResize: (size: { width: number; height: number }) => void;
   effects?: unknown[];
   _pickable?: boolean;
+  onClick: (info: {
+    object?: object | null;
+    coordinate?: number[];
+    layer?: { id: string };
+  }) => void;
 };
 const deck: { props?: DeckProps } = {};
 // deck.gl needs WebGL, so the component is shown with a stand-in that only keeps what it was given.
@@ -39,16 +50,19 @@ vi.mock('@deck.gl/react', () => ({
 
 let root: Root | undefined;
 let container: HTMLElement | undefined;
-afterEach(() => {
+const unmount = () => {
   act(() => root?.unmount());
   container?.remove();
+};
+afterEach(() => {
+  unmount();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
 async function show(props: Partial<VectorMapProps> = {}) {
   // An earlier map of the same test goes first, so its timers and requests stop.
-  act(() => root?.unmount());
+  unmount();
   container = document.createElement('div');
   root = createRoot(container);
   const element = createElement(VectorMap, {
@@ -78,6 +92,11 @@ describe('VectorMap with 3D off', () => {
     expect(flat).not.toHaveProperty('maxzoom');
     expect(deck.props?.viewState.maxPitch).toBe(0);
     expect(deck.props?._pickable).toBe(true);
+    expect(layers[0].props.loadOptions).not.toHaveProperty('mvt');
+    await show({ workerBaseUrl: '/map-workers' });
+    expect(deck.props?.layers[0].props.loadOptions).toMatchObject({
+      mvt: { workerUrl: '/map-workers/mvt-worker.js' },
+    });
   });
 });
 
@@ -126,6 +145,11 @@ describe('VectorMap style', () => {
   });
 });
 
+// jsdom has no canvas: an area's fade picture is drawn on one that shows nothing.
+beforeAll(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+
 describe('VectorMap view changes', () => {
   it("does not keep the controller's camera height, so the flat map is not raised after 3D", async () => {
     await show({ threeD: false });
@@ -141,6 +165,397 @@ describe('VectorMap view changes', () => {
     );
     expect(deck.props?.viewState.position).toBeUndefined();
     expect(deck.props?.viewState).toMatchObject({ longitude: 121.5, zoom: 15 });
+  });
+  it('reports the view once it has a size, and the new view with its bounds on a move', async () => {
+    const onViewChange = vi.fn();
+    await show({ onViewChange });
+    expect(onViewChange).not.toHaveBeenCalled();
+    // deck.gl moves the view once while it starts, before it has a size.
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.4099, latitude: 23.6446, zoom: 14 },
+      }),
+    );
+    expect(onViewChange).not.toHaveBeenCalled();
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange.mock.calls[0][0]).toMatchObject({
+      longitude: 121.4099,
+      latitude: 23.6446,
+      zoom: 14,
+    });
+    expect(onViewChange.mock.calls[0][0].bounds[2]).toBeGreaterThan(121.4099);
+    await act(async () => deck.props?.onResize({ width: 900, height: 600 }));
+    expect(onViewChange).toHaveBeenCalledTimes(2);
+    expect(onViewChange.mock.calls[1][0].bounds[2]).toBeGreaterThan(
+      onViewChange.mock.calls[0][0].bounds[2],
+    );
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
+      }),
+    );
+    const [view] = onViewChange.mock.calls[2];
+    expect(view).toMatchObject({ longitude: 121.5, latitude: 23.7, zoom: 15 });
+    const [west, south, east, north] = view.bounds;
+    expect(west).toBeLessThan(121.5);
+    expect(east).toBeGreaterThan(121.5);
+    expect(south).toBeLessThan(23.7);
+    expect(north).toBeGreaterThan(23.7);
+  });
+  it('jumps and reports when the asked view changes, and not when the same one is shown again', async () => {
+    const onViewChange = vi.fn();
+    const render = (longitude: number) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            onViewChange,
+            initialViewState: { longitude, latitude: 23.6446, zoom: 14 },
+          }),
+        ),
+      );
+    await show({
+      onViewChange,
+      initialViewState: { longitude: 121.4, latitude: 23.6446, zoom: 14 },
+    });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.9, latitude: 23.6446, zoom: 14, pitch: 0 },
+      }),
+    );
+    onViewChange.mockClear();
+    await render(121.4);
+    expect(deck.props?.viewState.longitude).toBe(121.9);
+    expect(onViewChange).not.toHaveBeenCalled();
+    await render(121.6);
+    expect(deck.props?.viewState.longitude).toBe(121.6);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange.mock.calls[0][0]).toMatchObject({ longitude: 121.6 });
+  });
+  it('gives the zoom limits to the view', async () => {
+    await show({ minZoom: 8, maxZoom: 18 });
+    expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
+  });
+});
+
+describe('VectorMap clicks', () => {
+  const ticket = (id: string, position: [number, number]): SceneItem => ({
+    id,
+    component: 'teardrop-ticket-urgent',
+    position,
+    label: id,
+  });
+  const lone = ticket('ticket', [121.4, 23.6]);
+  // deck.gl gives `onClick` the layer's datum, which for an icon layer is `{ item, sprite }`.
+  const datum = (layer: string) =>
+    (
+      deck.props?.layers.find((l) => l.id === layer)?.props as {
+        data: object[];
+      }
+    ).data[0];
+  const click = async (
+    props: Partial<VectorMapProps>,
+    object: object | null | (() => object),
+  ) => {
+    await show({
+      initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+      ...props,
+    });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    await act(async () =>
+      deck.props?.onClick({
+        object: typeof object === 'function' ? object() : object,
+        coordinate: [121.5, 23.7, 0],
+      }),
+    );
+  };
+  it('gives the position of a click on an empty spot or inside an area, and not of one on a ticket', async () => {
+    const onMapClick = vi.fn();
+    const onSelect = vi.fn();
+    await click({ onMapClick, onSelect }, null);
+    await click({ onMapClick, onSelect }, { id: 'zone', polygon: [] });
+    expect(onMapClick.mock.calls).toEqual([[[121.5, 23.7]], [[121.5, 23.7]]]);
+    expect(onSelect.mock.calls).toEqual([[null], [null]]);
+    await click({ onMapClick, onSelect, items: [lone] }, () =>
+      datum('overlay-teardrops'),
+    );
+    expect(onMapClick).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenLastCalledWith('ticket');
+  });
+  describe('on a cluster', () => {
+    const apart = [lone, ticket('other', [121.41, 23.61])];
+    const stacked = [lone, ticket('same', [121.4, 23.6])];
+    const tap = (props: Partial<VectorMapProps>) =>
+      click(props, () => datum('overlay-clusters'));
+    it('zooms to fit its members, no further than maxZoom, and neither selects nor reports a map click', async () => {
+      const onSelect = vi.fn();
+      const onMapClick = vi.fn();
+      const onViewChange = vi.fn();
+      await tap({ items: apart, onSelect, onMapClick, onViewChange });
+      const view = deck.props?.viewState;
+      expect(view?.longitude).toBeCloseTo(121.405);
+      expect(view?.zoom).toBeGreaterThan(10);
+      expect(onViewChange.mock.lastCall?.[0].zoom).toBe(view?.zoom);
+      await tap({ items: apart, maxZoom: 12 });
+      expect(deck.props?.viewState.zoom).toBe(12);
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(onMapClick).not.toHaveBeenCalled();
+    });
+    it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
+      const onSelect = vi.fn();
+      await tap({ items: stacked, guestView: true, onSelect });
+      expect(['ticket', 'same']).toContain(onSelect.mock.calls[0][0]);
+      expect(deck.props?.viewState.zoom).toBe(3);
+      await tap({ items: stacked, onSelect, maxZoom: 18 });
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(deck.props?.viewState.zoom).toBe(18);
+    });
+  });
+});
+
+describe('VectorMap draft point', () => {
+  const at: [number, number] = [121.4099, 23.6446];
+  const crosshair = () =>
+    container?.querySelector<HTMLElement>('[title="拖曳可移動位置"]');
+  // jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
+  const fire = (
+    type: string,
+    target: EventTarget,
+    x: number,
+    y: number,
+    pointerId?: number,
+  ) =>
+    act(async () => {
+      target.dispatchEvent(
+        Object.assign(
+          new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+          { pointerId },
+        ),
+      );
+    });
+  const showDraft = async (props: Partial<VectorMapProps> = {}) => {
+    await show({ draftPoint: at, ...props });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+
+  it('draws the crosshair at the point, with the action above it, and not when the point is null', async () => {
+    const error = vi.spyOn(console, 'error');
+    await showDraft({
+      draftPointAction: createElement('button', null, '確定'),
+    });
+    expect(crosshair()).not.toBeNull();
+    // Four ticks in each of the two strokes, drawn without a duplicate-key warning.
+    expect(crosshair()?.querySelectorAll('line')).toHaveLength(8);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+    expect(container?.querySelector('button')?.textContent).toBe('確定');
+    const place = crosshair()?.parentElement?.style;
+    expect(parseFloat(place?.left ?? '')).toBeCloseTo(400);
+    expect(parseFloat(place?.top ?? '')).toBeCloseTo(300);
+    await show({ draftPoint: null });
+    expect(crosshair()).toBeNull();
+  });
+  it('reports the point it is dropped at, and a drag is not a move of the map', async () => {
+    const onDraftPointChange = vi.fn();
+    await showDraft({ onDraftPointChange });
+    const grip = crosshair() as HTMLElement;
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    // Another finger neither moves the point, nor cancels the drag, nor ends it.
+    await fire('pointermove', window, 700, 300, 2);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    await fire('pointercancel', window, 450, 300, 2);
+    await fire('pointermove', window, 460, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(460);
+    await fire('pointerup', window, 500, 300, 2);
+    expect(onDraftPointChange).not.toHaveBeenCalled();
+    await fire('pointerup', window, 500, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
+    const [point] = onDraftPointChange.mock.calls[0];
+    expect(point[0]).toBeGreaterThan(at[0]);
+    expect(point[1]).toBeCloseTo(at[1], 3);
+    // A press released without moving saves nothing.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointerdown', grip, 400, 300, 3);
+    await fire('pointerup', window, 400, 300, 3);
+    await fire('pointerup', window, 400, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
+    // A second pointer going down on the grip takes over from where the crosshair is: the first one's moves and release do nothing.
+    const east = (n: number) =>
+      (onDraftPointChange.mock.calls[n][0][0] - at[0]) / (point[0] - at[0]);
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    await fire('pointerdown', grip, 450, 300, 3);
+    await fire('pointermove', window, 480, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(450);
+    await fire('pointermove', window, 470, 300, 3);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(470);
+    await fire('pointerup', window, 500, 300);
+    await fire('pointerup', window, 470, 300, 3);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(2);
+    // The first drop was 100 px east of the point, this one 70.
+    expect(east(1)).toBeCloseTo(0.7, 3);
+    // Released without moving, a take-over still drops the crosshair where it is.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    await fire('pointerdown', grip, 450, 300, 4);
+    await fire('pointerup', window, 450, 300, 4);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(3);
+    expect(east(2)).toBeCloseTo(0.5, 3);
+    // A cancelled drag drops nothing and stops following the pointer; so does a point removed mid-drag.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointermove', window, 450, 300);
+    await fire('pointercancel', window, 450, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointermove', window, 600, 300);
+    expect(parseFloat(grip.parentElement?.style.left ?? '')).toBeCloseTo(400);
+    await fire('pointerdown', grip, 400, 300);
+    await show({ draftPoint: null });
+    await fire('pointerup', window, 500, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(3);
+  });
+  it('lets the point go when the user moves the map, or the page asks for another view', async () => {
+    const onDraftPointChange = vi.fn();
+    await showDraft({ onDraftPointChange });
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { longitude: 121.5, latitude: 23.7, zoom: 15 },
+      }),
+    );
+    expect(onDraftPointChange).toHaveBeenLastCalledWith(null);
+    onDraftPointChange.mockClear();
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          draftPoint: at,
+          onDraftPointChange,
+          initialViewState: { longitude: 121.6, latitude: 23.7, zoom: 15 },
+        }),
+      ),
+    );
+    expect(onDraftPointChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('VectorMap area popup', () => {
+  const zone: SceneItem = {
+    id: 'zone',
+    component: 'area-team',
+    position: [121.4, 23.6],
+    label: '甲區',
+    polygon: [
+      [121.39, 23.59],
+      [121.41, 23.59],
+      [121.41, 23.61],
+      [121.39, 23.61],
+    ],
+    popup: ['甲區', '一隊、二隊', '<b>備註</b>'],
+  };
+  const plain: SceneItem = { ...zone, id: 'plain', popup: undefined };
+  const popup = () => container?.querySelector('[data-area-popup]');
+  const datum = (layer: string) =>
+    (
+      deck.props?.layers.find((l) => l.id === layer)?.props as {
+        data: object[];
+      }
+    ).data[0];
+  const click = (object: object | null, layer?: string) =>
+    act(async () =>
+      deck.props?.onClick({
+        object,
+        layer: layer ? { id: layer } : undefined,
+        coordinate: [121.4, 23.6, 0],
+      }),
+    );
+  const showArea = async (item: SceneItem, props = {}) => {
+    await show({ items: [item], ...props });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+
+  it('opens from the label with its lines as text, and the body stays a map click', async () => {
+    const onMapClick = vi.fn();
+    await showArea(zone, { onMapClick });
+    await click(datum('overlay-zones'), 'overlay-zones');
+    expect(popup()).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(
+      Array.from(popup()?.firstElementChild?.children ?? []).map(
+        (c) => c.textContent,
+      ),
+    ).toEqual(['甲區', '一隊、二隊', '<b>備註</b>']);
+    expect(popup()?.querySelector('b')).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+    // It follows its area: new lines show, and it closes when the area goes.
+    const showItems = (items?: SceneItem[]) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            initialViewState: {
+              longitude: 121.4099,
+              latitude: 23.6446,
+              zoom: 14,
+            },
+            items,
+          }),
+        ),
+      );
+    await showItems([{ ...zone, popup: ['甲區', '改過的備註'] }]);
+    expect(popup()?.textContent).toContain('改過的備註');
+    expect(popup()?.textContent).not.toContain('一隊、二隊');
+    await showItems([]);
+    expect(popup()).toBeNull();
+    // An area with that id coming back does not bring it back.
+    await showItems([zone]);
+    expect(popup()).toBeNull();
+    // Nor does the map being given no items at all.
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(popup()).not.toBeNull();
+    await showItems();
+    expect(popup()).toBeNull();
+    await showItems([zone]);
+    expect(popup()).toBeNull();
+  });
+  it('opens nothing for an area without lines, whose label click is a map click', async () => {
+    const onMapClick = vi.fn();
+    await showArea(plain, { onMapClick });
+    await click(datum('overlay-area-labels'), 'overlay-area-labels');
+    expect(popup()).toBeNull();
+    expect(onMapClick).toHaveBeenCalledTimes(1);
+  });
+  it('closes on a click elsewhere, on Escape and on its button, and only one is open', async () => {
+    await show({ items: [zone, { ...zone, id: 'other', popup: ['乙區'] }] });
+    const labels = (
+      deck.props?.layers.find((l) => l.id === 'overlay-area-labels')?.props as {
+        data: object[];
+      }
+    ).data;
+    await click(labels[0], 'overlay-area-labels');
+    await click(labels[1], 'overlay-area-labels');
+    expect(container?.querySelectorAll('[data-area-popup]')).toHaveLength(1);
+    expect(popup()?.textContent).toContain('乙區');
+    await click(null);
+    expect(popup()).toBeNull();
+    await click(labels[0], 'overlay-area-labels');
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(popup()).toBeNull();
+    await click(labels[0], 'overlay-area-labels');
+    await act(async () =>
+      popup()
+        ?.querySelector('button')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    );
+    expect(popup()).toBeNull();
   });
 });
 
@@ -314,9 +729,17 @@ describe('VectorMap credits', () => {
 
   it('has no photo credit on the light basemap', async () => {
     stubCredit();
-    await show({ basemap: 'light', creditsHref: '/sources' });
+    await show({
+      basemap: 'light',
+      creditsHref: '/sources',
+      aboveCredits: createElement('i', null, '比例尺'),
+    });
     await flush();
+    // What the caller stands over the credits line comes first, in the same corner.
     expect(container?.textContent).toBe(
+      '比例尺© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
+    );
+    expect(container?.querySelector('i')?.nextElementSibling?.textContent).toBe(
       '© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
     );
     // Past the zoom where the counties end, with 3D off, the Overture credit goes.

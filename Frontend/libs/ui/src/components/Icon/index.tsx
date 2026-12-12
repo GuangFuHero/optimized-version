@@ -48,6 +48,7 @@ import {
   MapPinPlus,
   Menu,
   Merge,
+  Minus,
   MessageCircle,
   Move,
   Newspaper,
@@ -109,6 +110,7 @@ export function themedIcon(component: LucideIcon) {
 
 export const Icons = {
   plus: themedIcon(Plus),
+  minus: themedIcon(Minus),
   map: themedIcon(MapIcon),
   resources: themedIcon(Package),
   incidentLog: themedIcon(Newspaper),

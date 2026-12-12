@@ -9,9 +9,21 @@ import DeckGL from '@deck.gl/react';
 import { Box, Link } from '@mui/material';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
 import { designTokens, fontStack, withAlpha } from '@rescue-frontend/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { credits, onPhone } from './attribution.ts';
+import { AreaPopup } from './overlays/AreaPopup.tsx';
+import type { AreaItem } from './overlays/areas.ts';
+import type { ClusterItem } from './overlays/clusters.ts';
+import { ringCentre } from './overlays/geometry.ts';
+import { DraftPoint } from './DraftPoint.tsx';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
 import {
   createOverlayLayers,
@@ -58,6 +70,8 @@ const EXAGGERATION = 1;
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
+// How far from the edges the members of a tapped cluster are fitted, in pixels.
+const CLUSTER_FIT_PADDING = 50;
 /** The waits before asking for the satellite credit again when a request fails; the last one repeats until it answers. */
 const CREDIT_RETRY_MS = [1000, 2000, 4000, 30000];
 
@@ -67,13 +81,36 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** Stands over the credits line, in the same corner. */
+  aboveCredits?: ReactNode;
+  /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
+  workerBaseUrl?: string;
+  /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
   initialViewState: { longitude: number; latitude: number; zoom: number };
+  /** A picked point, drawn as a crosshair that can be dragged. */
+  draftPoint?: [number, number] | null;
+  /** Called with the new point when the crosshair is dropped, or with null when the map moves. */
+  onDraftPointChange?(point: [number, number] | null): void;
+  /** Floats above the crosshair and follows it. */
+  draftPointAction?: ReactNode;
+  /** The zoom the map cannot go below or above. */
+  minZoom?: number;
+  maxZoom?: number;
   /** Tickets, stations, buildings and areas to draw on the map. */
   items?: SceneItem[];
   /** The item drawn picked: ringed and larger, and out of its cluster. */
   selectedId?: string | null;
   /** Called with the id of the item that was clicked, or null for a click elsewhere. */
   onSelect?(id: string | null): void;
+  /** Called with the position of a click that hits no ticket, station, building or cluster; a click inside an area counts. */
+  onMapClick?(position: [number, number]): void;
+  /** Called with the view when the map first has a size, and whenever it moves (the page's asked move included) or changes size; `bounds` is [west, south, east, north]. */
+  onViewChange?(view: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    bounds: [number, number, number, number];
+  }): void;
   /** Clusters shade from the kind's colour (gradient), or are the admin's flat disc (solid). */
   clusterAppearance?: 'gradient' | 'solid';
   /** Draws the terrain and the 3D buildings, and lets the map be tilted; off by default. */
@@ -92,10 +129,19 @@ export function VectorMap({
   basemap,
   contours = true,
   creditsHref,
+  aboveCredits,
+  workerBaseUrl,
   initialViewState,
+  draftPoint,
+  onDraftPointChange,
+  draftPointAction,
+  minZoom,
+  maxZoom,
   items,
   selectedId,
   onSelect,
+  onMapClick,
+  onViewChange,
   clusterAppearance = 'gradient',
   threeD = false,
   guestView = false,
@@ -165,7 +211,50 @@ export function VectorMap({
     bearing: 0,
     ...initialViewState,
   });
+  const {
+    longitude: askedLongitude,
+    latitude: askedLatitude,
+    zoom: askedZoom,
+  } = initialViewState;
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const report = (view: View, at = size) => {
+    // Bounds measured on no size mean nothing: the first report waits for one.
+    if (!at.width) return;
+    onViewChange?.({
+      longitude: view.longitude,
+      latitude: view.latitude,
+      zoom: view.zoom,
+      bounds: new WebMercatorViewport({ ...view, ...at }).getBounds(),
+    });
+  };
+  // Any move of the view lets the picked point go, as it does when the page asks for it.
+  const release = () => {
+    if (draftPoint) onDraftPointChange?.(null);
+  };
+  const jump = useEffectEvent(() => {
+    if (
+      viewState.longitude === askedLongitude &&
+      viewState.latitude === askedLatitude &&
+      viewState.zoom === askedZoom
+    )
+      return;
+    const next = {
+      ...viewState,
+      longitude: askedLongitude,
+      latitude: askedLatitude,
+      zoom: askedZoom,
+    };
+    setViewState(next);
+    release();
+    report(next);
+  });
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => jump(), [askedLongitude, askedLatitude, askedZoom]);
+  const moveTo = (next: View) => {
+    release();
+    setViewState(next);
+    report(next);
+  };
   // The ground height under the view centre, in meters; the camera orbits that point while 3D is on.
   const [groundHeight, setGroundHeight] = useState(0);
   const { latitude, longitude, zoom } = viewState;
@@ -230,6 +319,7 @@ export function VectorMap({
       overlayStyle,
     ],
   );
+  const [popup, setPopup] = useState<{ id: string } | null>(null);
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({
     data,
@@ -239,10 +329,16 @@ export function VectorMap({
     bounds: size,
   });
 
-  // Relative tile and sprite URLs in the styles resolve against the page's origin.
+  // Relative tile and sprite URLs in the styles resolve against the page's origin. The tile-reading worker loads from `workerBaseUrl` when it is set.
   const loadOptions = useMemo(
-    () => ({ baseUrl: globalThis.location?.origin, fetch: fetchWithTiles }),
-    [],
+    () => ({
+      baseUrl: globalThis.location?.origin,
+      fetch: fetchWithTiles,
+      ...(workerBaseUrl && {
+        mvt: { workerUrl: `${workerBaseUrl}/mvt-worker.js` },
+      }),
+    }),
+    [workerBaseUrl],
   );
   const sunlit = basemap !== 'satellite';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
@@ -259,7 +355,12 @@ export function VectorMap({
       : [];
     return threeD
       ? [
-          ...createTerrainLayers(basemapProps, EXAGGERATION, sunlit),
+          ...createTerrainLayers(
+            basemapProps,
+            EXAGGERATION,
+            sunlit,
+            workerBaseUrl,
+          ),
           ...drapeOnTerrain(overlays, EXAGGERATION),
         ]
       : [new BasemapLayer(basemapProps), ...overlays];
@@ -272,6 +373,7 @@ export function VectorMap({
     clusterZoom,
     threeD,
     sunlit,
+    workerBaseUrl,
   ]);
   const sun = useMemo(() => createSun(), []);
   // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
@@ -280,6 +382,13 @@ export function VectorMap({
     [built, overlayStyle, glowPhase],
   );
 
+  const viewport = new WebMercatorViewport({ ...viewState, ...size });
+  // The popup follows its area: the lines the area has now, and it is closed for good once the area is gone. An area with no id has no popup to follow.
+  const popupArea = popup
+    ? data?.areas?.find((a) => a.id === popup.id && a.popup?.length)
+    : undefined;
+  if (popup && !popupArea) setPopup(null);
+  const popupAt = popupArea && viewport.project(ringCentre(popupArea.polygon));
   return (
     <Box
       ref={wrapper}
@@ -296,6 +405,8 @@ export function VectorMap({
         _pickable={!threeD}
         viewState={{
           ...viewState,
+          minZoom,
+          maxZoom,
           // Tilting stops with 3D, but the map first levels out from wherever it is tilted.
           maxPitch: threeD || levelling ? MAX_PITCH : 0,
           ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
@@ -304,58 +415,139 @@ export function VectorMap({
           // The camera height comes from the ground under the centre, not from the controller.
           const flat = { ...(next as View & { position?: number[] }) };
           delete flat.position;
-          setViewState(flat);
+          moveTo(flat);
         }}
-        onResize={setSize}
+        onResize={(next) => {
+          // The view is reported when the map first has a size and again at every size change, as its bounds change with it.
+          report(viewState, next);
+          setSize(next);
+        }}
         layers={layers}
         effects={threeD && sunlit ? [sun] : []}
         onHover={tooltip.onHover}
         onClick={(info, event) => {
           tooltip.onClick(info, event);
-          onSelect?.(pickedId(info.object));
+          setPopup(null);
+          const label =
+            info.layer?.id === 'overlay-area-labels'
+              ? (info.object as AreaItem)
+              : null;
+          if (label?.id && label.popup?.length) {
+            setPopup({ id: label.id });
+            return;
+          }
+          // An icon's datum holds its item as `item`.
+          const item = (info.object as { item?: object } | null)?.item;
+          const cluster =
+            item && 'bounds' in item ? (item as ClusterItem) : null;
+          if (cluster?.bounds) {
+            const [west, south, east, north] = cluster.bounds;
+            // A guest's stack sits on one point, so it opens instead of zooming.
+            if (
+              guestView &&
+              cluster.kind === 'ticket' &&
+              west === east &&
+              south === north
+            ) {
+              onSelect?.(cluster.firstId ?? null);
+              return;
+            }
+            const fit = new WebMercatorViewport(size).fitBounds(
+              [
+                [west, south],
+                [east, north],
+              ],
+              { padding: CLUSTER_FIT_PADDING, maxZoom },
+            );
+            moveTo({
+              ...viewState,
+              longitude: fit.longitude,
+              latitude: fit.latitude,
+              zoom: fit.zoom,
+            });
+            return;
+          }
+          // An area is no target: a click inside one is a click on the map.
+          const hit =
+            info.object && !('polygon' in (info.object as object))
+              ? info.object
+              : null;
+          onSelect?.(pickedId(hit));
+          if (!hit && info.coordinate)
+            onMapClick?.([info.coordinate[0], info.coordinate[1]]);
         }}
       />
       {tooltip.element}
+      {draftPoint && (
+        <DraftPoint
+          point={draftPoint}
+          viewport={viewport}
+          onChange={onDraftPointChange}
+        >
+          {draftPointAction}
+        </DraftPoint>
+      )}
+      {popupArea?.popup && popupAt && overlayStyle && (
+        <AreaPopup
+          lines={popupArea.popup}
+          style={overlayStyle}
+          onClose={() => setPopup(null)}
+          x={popupAt[0]}
+          y={popupAt[1]}
+        />
+      )}
       <Box
         sx={{
-          ...typography.body[300],
           position: 'absolute',
           right: 0,
           bottom: 0,
-          px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
-          color: color.fg.neutral.subtle,
-          backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          // The map can be dragged from beside what stands here.
+          pointerEvents: 'none',
         }}
       >
-        {credits(style, satelliteCredit, threeD, viewState.zoom).map(
-          (credit) => {
-            const kept = onPhone(credit, satelliteCredit);
-            return (
-              <Box key={credit} component="span">
-                {kept}
-                <Box
-                  component="span"
-                  sx={
-                    kept === credit
-                      ? undefined
-                      : { display: { mobile: 'none', tablet: 'inline' } }
-                  }
-                >
-                  {credit.slice(kept.length)}
-                  {kept ? '' : ' · '}
-                </Box>
-                {kept ? ' · ' : ''}
-              </Box>
-            );
-          },
-        )}
-        <Link
-          href={creditsHref}
-          underline="always"
-          sx={{ color: color.brand.primary.subtle }}
+        {aboveCredits}
+        <Box
+          sx={{
+            ...typography.body[300],
+            px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
+            color: color.fg.neutral.subtle,
+            backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+            pointerEvents: 'auto',
+          }}
         >
-          資料來源
-        </Link>
+          {credits(style, satelliteCredit, threeD, viewState.zoom).map(
+            (credit) => {
+              const kept = onPhone(credit, satelliteCredit);
+              return (
+                <Box key={credit} component="span">
+                  {kept}
+                  <Box
+                    component="span"
+                    sx={
+                      kept === credit
+                        ? undefined
+                        : { display: { mobile: 'none', tablet: 'inline' } }
+                    }
+                  >
+                    {credit.slice(kept.length)}
+                    {kept ? '' : ' · '}
+                  </Box>
+                  {kept ? ' · ' : ''}
+                </Box>
+              );
+            },
+          )}
+          <Link
+            href={creditsHref}
+            underline="always"
+            sx={{ color: color.brand.primary.subtle }}
+          >
+            資料來源
+          </Link>
+        </Box>
       </Box>
     </Box>
   );
