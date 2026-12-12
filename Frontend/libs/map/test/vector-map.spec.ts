@@ -378,6 +378,12 @@ describe('VectorMap draft point', () => {
     const [point] = onDraftPointChange.mock.calls[0];
     expect(point[0]).toBeGreaterThan(at[0]);
     expect(point[1]).toBeCloseTo(at[1], 3);
+    // A press released without moving saves nothing.
+    await fire('pointerdown', grip, 400, 300);
+    await fire('pointerdown', grip, 400, 300, 3);
+    await fire('pointerup', window, 400, 300, 3);
+    await fire('pointerup', window, 400, 300);
+    expect(onDraftPointChange).toHaveBeenCalledTimes(1);
     // A second pointer going down on the grip takes over from where the crosshair is: the first one's moves and release do nothing.
     const east = (n: number) =>
       (onDraftPointChange.mock.calls[n][0][0] - at[0]) / (point[0] - at[0]);

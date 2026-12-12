@@ -57,8 +57,7 @@ export function DraftPoint({
   const startDrag = (down: React.PointerEvent) => {
     stopDrag.current?.();
     // A take-over starts from where the crosshair is now.
-    const taken = dragged;
-    const [x0, y0] = taken ?? viewport.project(point);
+    const [x0, y0] = dragged ?? viewport.project(point);
     const at = (e: PointerEvent) => [
       x0 + e.clientX - down.clientX,
       y0 + e.clientY - down.clientY,
@@ -76,7 +75,7 @@ export function DraftPoint({
       if (e.pointerId !== down.pointerId) return;
       stop();
       setDragged(null);
-      if (taken || e.clientX !== down.clientX || e.clientY !== down.clientY)
+      if (dragged || e.clientX !== down.clientX || e.clientY !== down.clientY)
         onChange?.(viewport.unproject(at(e)) as [number, number]);
     };
     const cancel = (e: PointerEvent) => {
