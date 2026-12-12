@@ -231,6 +231,7 @@ async def test_the_applicant_hears_which_team_they_joined(db):
     citizen = await _citizen(db)
     citizen_uuid = citizen.uuid
     request = await _apply(db, citizen, requested_role="ngo", team_uuid=team.uuid)
+    team_uuid_str, request_uuid_str = str(team.uuid), str(request.uuid)  # read before approve commits
 
     await _approve(db, reviewer, request.uuid)
 
@@ -243,8 +244,8 @@ async def test_the_applicant_hears_which_team_they_joined(db):
         "requested_role": "ngo",
         "team_name": "光復互助",
         "new_team_name": None,
-        "team_uuid": str(team.uuid),
-        "request_uuid": str(request.uuid),
+        "team_uuid": team_uuid_str,
+        "request_uuid": request_uuid_str,
     }
 
 

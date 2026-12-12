@@ -649,7 +649,7 @@ async def test_reassigning_tells_both_teams(db):
     author = await _user(db, "Author")
     assigner = await _user(db, "Gov admin")
     station = await _station(db, created_by=author, team=old)
-    station_uuid, new_uuid = str(station.uuid), str(new.uuid)
+    station_uuid, new_uuid, old_uuid = str(station.uuid), str(new.uuid), str(old.uuid)
     await _grant(db, assigner, Perm.STATION_ASSIGN, "all", "role-assign", team=gov)
 
     await assign_station(db, actor=assigner, station_uuid=station_uuid, team_uuid=new_uuid)
@@ -658,7 +658,6 @@ async def test_reassigning_tells_both_teams(db):
     assert await _notification_types(db, new_admin) == ["station_assigned"]
     # A non-admin member of the new team also hears it (ADR-465 決定一: not just admins).
     assert await _notification_types(db, new_member) == ["station_assigned"]
-    old_uuid = str(old.uuid)
     sent = dict((await db.execute(select(Notification.type, Notification.params))).all())
     assert sent == {
         "station_assigned": {
