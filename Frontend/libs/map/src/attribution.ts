@@ -35,7 +35,15 @@ const CREDITS = [
 ] as const;
 
 /** The credit a phone's line has room for, beside the satellite photo's; the rest are on the 「資料來源」 page. */
-export const PHONE_CREDIT = '© OpenStreetMap';
+export const PHONE_CREDIT = '© OpenStreetMap contributors';
+
+/** What of `credit` stays on a phone's line: the OpenStreetMap credit (the Overture one is cut back to it) and the satellite photo's whole. */
+export const onPhone = (credit: string, satellite?: string) =>
+  credit.startsWith(PHONE_CREDIT)
+    ? PHONE_CREDIT
+    : credit === satellite
+      ? credit
+      : '';
 
 /** The credits of the sources `style` draws (with 3D on, the terrain draws the elevation data too), plus the satellite credit once it is known; with a `zoom`, only the layers drawn at that zoom count. */
 export function credits(
