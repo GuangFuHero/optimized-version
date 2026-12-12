@@ -12,6 +12,8 @@ interface BackendCall {
   url: URL;
   method: string;
   headers: Headers;
+  /** What the proxy passed as `init.next`: how long Next may keep the answer. */
+  next?: { revalidate?: number | false };
 }
 
 /**
@@ -32,6 +34,7 @@ function fakeBackend(
         url: new URL(request.url),
         method: request.method,
         headers: request.headers,
+        next: init?.next,
       };
       calls.push(call);
       return respond(call);
@@ -261,16 +264,32 @@ describe('site REST proxy', () => {
     }).toEqual({ status: 302, location: google });
   });
 
-  it('fetches public map tiles without the browser cookies, one cached copy for everyone', async () => {
+  it('fetches public map tiles without the browser cookies, one cached copy for everyone, no copy of an empty answer, and none of the credits answer', async () => {
     const calls = fakeBackend(
       () => new Response('png', { headers: { 'content-type': 'image/png' } }),
     );
 
-    await callSiteRest('map/tile/osm/10/857/438', {
+    const tile = await callSiteRest('map/tile/osm/10/857/438', {
       cookie: 'wgdev_at=access-18; wgdev_rt=refresh-18',
     });
 
     expect(calls[0].headers.get('cookie')).toBeNull();
+    expect(tile.headers.get('cache-control')).toMatch(/^public/);
+    expect(calls[0].next?.revalidate).toBeGreaterThan(0);
+
+    fakeBackend(() => new Response(null, { status: 204 }));
+    const empty = await callSiteRest('map/tile/osm/10/857/439');
+
+    expect(empty.status).toBe(204);
+    expect(empty.headers.get('cache-control')).toBe('no-store');
+
+    const credit = fakeBackend(() => Response.json({ max_zoom: 12 }));
+    const answer = await callSiteRest('map/attribution/satellite', {
+      cookie: 'wgdev_at=access-18; wgdev_rt=refresh-18',
+    });
+
+    expect(credit[0].next).toBeUndefined();
+    expect(answer.headers.get('cache-control')).toBe('no-store');
   });
 });
 

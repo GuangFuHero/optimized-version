@@ -1,0 +1,1907 @@
+{
+ "view": {
+  "longitude": 121.4099,
+  "latitude": 23.6446,
+  "zoom": 16,
+  "bearing": 0,
+  "pitch": 0
+ },
+ "items": [
+  {
+   "id": "s001",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4056085,
+    23.6465656
+   ],
+   "label": "三樓需要輪椅協助",
+   "taskType": "rescue",
+   "priority": "critical"
+  },
+  {
+   "id": "s002",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4070032,
+    23.6465656
+   ],
+   "label": "清運淤泥",
+   "taskType": "medical",
+   "priority": "low"
+  },
+  {
+   "id": "s003",
+   "component": "teardrop-station",
+   "position": [
+    121.408398,
+    23.6465656
+   ],
+   "label": "光復國小收容所",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s004",
+   "component": "teardrop-station",
+   "position": [
+    121.4097927,
+    23.6465656
+   ],
+   "label": "供水站",
+   "stationType": "water"
+  },
+  {
+   "id": "s005",
+   "component": "teardrop-building",
+   "position": [
+    121.4056085,
+    23.6453371
+   ],
+   "label": "大馬路 12 號",
+   "tickets": 3
+  },
+  {
+   "id": "s006",
+   "component": "teardrop-building",
+   "position": [
+    121.4072178,
+    23.644944
+   ],
+   "label": "社區活動中心",
+   "tickets": 0
+  },
+  {
+   "id": "s007",
+   "component": "teardrop-station",
+   "position": [
+    121.4089344,
+    23.645288
+   ],
+   "stationType": "shelter"
+  },
+  {
+   "id": "s008",
+   "component": "teardrop-building",
+   "position": [
+    121.4100073,
+    23.645288
+   ]
+  },
+  {
+   "id": "s009",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4110802,
+    23.645288
+   ],
+   "taskType": "supply",
+   "priority": "high"
+  },
+  {
+   "id": "s010",
+   "component": "teardrop-station",
+   "position": [
+    121.4121531,
+    23.645288
+   ],
+   "stationType": "water"
+  },
+  {
+   "id": "s012",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4055782,
+    23.6437704
+   ],
+   "label": "任務單",
+   "taskType": "medical",
+   "priority": "critical"
+  },
+  {
+   "id": "s013",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4056344,
+    23.6437827
+   ],
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "high"
+  },
+  {
+   "id": "s014",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4056146,
+    23.6437366
+   ],
+   "label": "任務單",
+   "priority": "medium"
+  },
+  {
+   "id": "s015",
+   "component": "teardrop-ticket-urgent",
+   "position": [
+    121.4055326,
+    23.6437143
+   ],
+   "label": "任務單",
+   "taskType": "rescue",
+   "priority": "low"
+  },
+  {
+   "id": "s016",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4070789,
+    23.6437337
+   ],
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "critical"
+  },
+  {
+   "id": "s017",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4070886,
+    23.6438281
+   ],
+   "label": "任務單",
+   "priority": "medium"
+  },
+  {
+   "id": "s018",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4071951,
+    23.6436255
+   ],
+   "label": "任務單",
+   "taskType": "rescue",
+   "priority": "high"
+  },
+  {
+   "id": "s019",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4071048,
+    23.6437916
+   ],
+   "label": "任務單",
+   "taskType": "supply",
+   "priority": "low"
+  },
+  {
+   "id": "s020",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4072561,
+    23.6435923
+   ],
+   "label": "任務單",
+   "taskType": "medical",
+   "priority": "critical"
+  },
+  {
+   "id": "s021",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.407241,
+    23.6437439
+   ],
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "medium"
+  },
+  {
+   "id": "s022",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4073609,
+    23.6438402
+   ],
+   "label": "任務單",
+   "priority": "high"
+  },
+  {
+   "id": "s023",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4073255,
+    23.6437734
+   ],
+   "label": "任務單",
+   "taskType": "rescue",
+   "priority": "low"
+  },
+  {
+   "id": "s024",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4071109,
+    23.6438206
+   ],
+   "label": "任務單",
+   "taskType": "supply",
+   "priority": "critical"
+  },
+  {
+   "id": "s025",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4071603,
+    23.6436285
+   ],
+   "label": "任務單",
+   "taskType": "medical",
+   "priority": "medium"
+  },
+  {
+   "id": "s026",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4071219,
+    23.643693
+   ],
+   "label": "任務單",
+   "taskType": "hr",
+   "priority": "high"
+  },
+  {
+   "id": "s027",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4072595,
+    23.6437506
+   ],
+   "label": "任務單",
+   "priority": "low"
+  },
+  {
+   "id": "s028",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4072321,
+    23.6438358
+   ],
+   "label": "任務單",
+   "taskType": "rescue",
+   "priority": "critical"
+  },
+  {
+   "id": "s029",
+   "component": "teardrop-ticket-in-progress",
+   "position": [
+    121.4070855,
+    23.6437964
+   ],
+   "label": "任務單",
+   "taskType": "supply",
+   "priority": "medium"
+  },
+  {
+   "id": "s030",
+   "component": "teardrop-station",
+   "position": [
+    121.4090196,
+    23.6437468
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s031",
+   "component": "teardrop-station",
+   "position": [
+    121.4088467,
+    23.6436785
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s032",
+   "component": "teardrop-station",
+   "position": [
+    121.4089123,
+    23.6438021
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s033",
+   "component": "teardrop-station",
+   "position": [
+    121.4090734,
+    23.6436294
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s034",
+   "component": "teardrop-station",
+   "position": [
+    121.4088136,
+    23.6436833
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s035",
+   "component": "teardrop-station",
+   "position": [
+    121.4089463,
+    23.6435532
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s036",
+   "component": "teardrop-station",
+   "position": [
+    121.4090427,
+    23.6438072
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s037",
+   "component": "teardrop-station",
+   "position": [
+    121.4091611,
+    23.6438806
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s038",
+   "component": "teardrop-station",
+   "position": [
+    121.4088958,
+    23.6436043
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s039",
+   "component": "teardrop-station",
+   "position": [
+    121.4087701,
+    23.6437202
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s040",
+   "component": "teardrop-station",
+   "position": [
+    121.4087169,
+    23.6436427
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s041",
+   "component": "teardrop-station",
+   "position": [
+    121.4090593,
+    23.6436839
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s042",
+   "component": "teardrop-station",
+   "position": [
+    121.4091117,
+    23.643796
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s043",
+   "component": "teardrop-station",
+   "position": [
+    121.4090266,
+    23.6436747
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s044",
+   "component": "teardrop-station",
+   "position": [
+    121.4089721,
+    23.6437344
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s045",
+   "component": "teardrop-station",
+   "position": [
+    121.4090949,
+    23.6435232
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s046",
+   "component": "teardrop-station",
+   "position": [
+    121.4089222,
+    23.6436445
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s047",
+   "component": "teardrop-station",
+   "position": [
+    121.408727,
+    23.6436283
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s048",
+   "component": "teardrop-station",
+   "position": [
+    121.4090039,
+    23.6435022
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s049",
+   "component": "teardrop-station",
+   "position": [
+    121.4090864,
+    23.6438086
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s050",
+   "component": "teardrop-station",
+   "position": [
+    121.4088805,
+    23.6436425
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s051",
+   "component": "teardrop-station",
+   "position": [
+    121.408709,
+    23.643732
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s052",
+   "component": "teardrop-station",
+   "position": [
+    121.4087777,
+    23.643881
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s053",
+   "component": "teardrop-station",
+   "position": [
+    121.4087262,
+    23.6435995
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s054",
+   "component": "teardrop-station",
+   "position": [
+    121.4087594,
+    23.6438246
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s055",
+   "component": "teardrop-station",
+   "position": [
+    121.4088829,
+    23.6435548
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s056",
+   "component": "teardrop-station",
+   "position": [
+    121.4087364,
+    23.6437374
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s057",
+   "component": "teardrop-station",
+   "position": [
+    121.4089577,
+    23.6435497
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s058",
+   "component": "teardrop-station",
+   "position": [
+    121.4090851,
+    23.6435581
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s059",
+   "component": "teardrop-station",
+   "position": [
+    121.4088298,
+    23.6437521
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s060",
+   "component": "teardrop-station",
+   "position": [
+    121.4088677,
+    23.6435493
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s061",
+   "component": "teardrop-station",
+   "position": [
+    121.4091505,
+    23.6438664
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s062",
+   "component": "teardrop-station",
+   "position": [
+    121.4087816,
+    23.6438314
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s063",
+   "component": "teardrop-station",
+   "position": [
+    121.4088085,
+    23.643722
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s064",
+   "component": "teardrop-station",
+   "position": [
+    121.4089765,
+    23.6438181
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s065",
+   "component": "teardrop-station",
+   "position": [
+    121.4087003,
+    23.6437505
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s066",
+   "component": "teardrop-station",
+   "position": [
+    121.4088727,
+    23.6436868
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s067",
+   "component": "teardrop-station",
+   "position": [
+    121.4091483,
+    23.6436331
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s068",
+   "component": "teardrop-station",
+   "position": [
+    121.4089417,
+    23.6436646
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s069",
+   "component": "teardrop-station",
+   "position": [
+    121.4090176,
+    23.6439083
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s070",
+   "component": "teardrop-station",
+   "position": [
+    121.409123,
+    23.6435944
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s071",
+   "component": "teardrop-station",
+   "position": [
+    121.4091112,
+    23.6435866
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s072",
+   "component": "teardrop-station",
+   "position": [
+    121.4088836,
+    23.6437591
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s073",
+   "component": "teardrop-station",
+   "position": [
+    121.4087472,
+    23.6436574
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s074",
+   "component": "teardrop-station",
+   "position": [
+    121.4087278,
+    23.6439026
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s075",
+   "component": "teardrop-station",
+   "position": [
+    121.4087969,
+    23.6438615
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s076",
+   "component": "teardrop-station",
+   "position": [
+    121.4088589,
+    23.6439089
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s077",
+   "component": "teardrop-station",
+   "position": [
+    121.4086985,
+    23.6438663
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s078",
+   "component": "teardrop-station",
+   "position": [
+    121.4087463,
+    23.6437744
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s079",
+   "component": "teardrop-station",
+   "position": [
+    121.4087104,
+    23.6435536
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s080",
+   "component": "teardrop-station",
+   "position": [
+    121.4089883,
+    23.6438674
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s081",
+   "component": "teardrop-station",
+   "position": [
+    121.4088175,
+    23.6437815
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s082",
+   "component": "teardrop-station",
+   "position": [
+    121.4088703,
+    23.6438786
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s083",
+   "component": "teardrop-station",
+   "position": [
+    121.4090991,
+    23.6435022
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s084",
+   "component": "teardrop-station",
+   "position": [
+    121.4089183,
+    23.6437225
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s085",
+   "component": "teardrop-station",
+   "position": [
+    121.4087389,
+    23.6438875
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s086",
+   "component": "teardrop-station",
+   "position": [
+    121.4088601,
+    23.6438172
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s087",
+   "component": "teardrop-station",
+   "position": [
+    121.4090896,
+    23.6438619
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s088",
+   "component": "teardrop-station",
+   "position": [
+    121.4087093,
+    23.6435204
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s089",
+   "component": "teardrop-station",
+   "position": [
+    121.4089477,
+    23.6438683
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s090",
+   "component": "teardrop-station",
+   "position": [
+    121.4089548,
+    23.64392
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s091",
+   "component": "teardrop-station",
+   "position": [
+    121.4089477,
+    23.6435085
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s092",
+   "component": "teardrop-station",
+   "position": [
+    121.4091059,
+    23.6436306
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s093",
+   "component": "teardrop-station",
+   "position": [
+    121.4088216,
+    23.6437731
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s094",
+   "component": "teardrop-station",
+   "position": [
+    121.4087772,
+    23.6435979
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s095",
+   "component": "teardrop-station",
+   "position": [
+    121.4089498,
+    23.6435948
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s096",
+   "component": "teardrop-station",
+   "position": [
+    121.408854,
+    23.6438352
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s097",
+   "component": "teardrop-station",
+   "position": [
+    121.4090815,
+    23.6435058
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s098",
+   "component": "teardrop-station",
+   "position": [
+    121.4091009,
+    23.6435831
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s099",
+   "component": "teardrop-station",
+   "position": [
+    121.4090847,
+    23.6436117
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s100",
+   "component": "teardrop-station",
+   "position": [
+    121.4088054,
+    23.6437078
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s101",
+   "component": "teardrop-station",
+   "position": [
+    121.4088662,
+    23.6439192
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s102",
+   "component": "teardrop-station",
+   "position": [
+    121.4087116,
+    23.6438109
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s103",
+   "component": "teardrop-station",
+   "position": [
+    121.4088207,
+    23.6436322
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s104",
+   "component": "teardrop-station",
+   "position": [
+    121.4091499,
+    23.6437383
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s105",
+   "component": "teardrop-station",
+   "position": [
+    121.4091407,
+    23.6435044
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s106",
+   "component": "teardrop-station",
+   "position": [
+    121.4091492,
+    23.643774
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s107",
+   "component": "teardrop-station",
+   "position": [
+    121.4088024,
+    23.6438336
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s108",
+   "component": "teardrop-station",
+   "position": [
+    121.4087912,
+    23.6438433
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s109",
+   "component": "teardrop-station",
+   "position": [
+    121.408993,
+    23.6435424
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s110",
+   "component": "teardrop-station",
+   "position": [
+    121.4090951,
+    23.6437243
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s111",
+   "component": "teardrop-station",
+   "position": [
+    121.4090066,
+    23.6435859
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s112",
+   "component": "teardrop-station",
+   "position": [
+    121.4087384,
+    23.643646
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s113",
+   "component": "teardrop-station",
+   "position": [
+    121.4091278,
+    23.6435934
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s114",
+   "component": "teardrop-station",
+   "position": [
+    121.4090525,
+    23.643725
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s115",
+   "component": "teardrop-station",
+   "position": [
+    121.4087826,
+    23.6435904
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s116",
+   "component": "teardrop-station",
+   "position": [
+    121.4088553,
+    23.6435854
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s117",
+   "component": "teardrop-station",
+   "position": [
+    121.4091571,
+    23.6437605
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s118",
+   "component": "teardrop-station",
+   "position": [
+    121.4088879,
+    23.6435222
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s119",
+   "component": "teardrop-station",
+   "position": [
+    121.4090405,
+    23.6438582
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s120",
+   "component": "teardrop-station",
+   "position": [
+    121.4087583,
+    23.6438663
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s121",
+   "component": "teardrop-station",
+   "position": [
+    121.4091255,
+    23.6435829
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s122",
+   "component": "teardrop-station",
+   "position": [
+    121.4087674,
+    23.6435743
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s123",
+   "component": "teardrop-station",
+   "position": [
+    121.4091611,
+    23.6436475
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s124",
+   "component": "teardrop-station",
+   "position": [
+    121.4088638,
+    23.6436944
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s125",
+   "component": "teardrop-station",
+   "position": [
+    121.4087602,
+    23.6439255
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s126",
+   "component": "teardrop-station",
+   "position": [
+    121.4091567,
+    23.6436507
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s127",
+   "component": "teardrop-station",
+   "position": [
+    121.408947,
+    23.6435279
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s128",
+   "component": "teardrop-station",
+   "position": [
+    121.4089032,
+    23.6435547
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s129",
+   "component": "teardrop-station",
+   "position": [
+    121.4090884,
+    23.6438404
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s130",
+   "component": "teardrop-station",
+   "position": [
+    121.4088173,
+    23.643805
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s131",
+   "component": "teardrop-station",
+   "position": [
+    121.4088119,
+    23.6436781
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s132",
+   "component": "teardrop-station",
+   "position": [
+    121.4088208,
+    23.6437505
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s133",
+   "component": "teardrop-station",
+   "position": [
+    121.4087602,
+    23.6435382
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s134",
+   "component": "teardrop-station",
+   "position": [
+    121.4088654,
+    23.6437336
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s135",
+   "component": "teardrop-station",
+   "position": [
+    121.4089738,
+    23.6435406
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s136",
+   "component": "teardrop-station",
+   "position": [
+    121.4088969,
+    23.6435348
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s137",
+   "component": "teardrop-station",
+   "position": [
+    121.4089352,
+    23.6437017
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s138",
+   "component": "teardrop-station",
+   "position": [
+    121.4089455,
+    23.6439236
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s139",
+   "component": "teardrop-station",
+   "position": [
+    121.4089061,
+    23.6438525
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s140",
+   "component": "teardrop-station",
+   "position": [
+    121.4087002,
+    23.6435861
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s141",
+   "component": "teardrop-station",
+   "position": [
+    121.4087797,
+    23.6437269
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s142",
+   "component": "teardrop-station",
+   "position": [
+    121.4090407,
+    23.643691
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s143",
+   "component": "teardrop-station",
+   "position": [
+    121.4088523,
+    23.6437075
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s144",
+   "component": "teardrop-station",
+   "position": [
+    121.4089606,
+    23.6435925
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s145",
+   "component": "teardrop-station",
+   "position": [
+    121.4087485,
+    23.6436894
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s146",
+   "component": "teardrop-station",
+   "position": [
+    121.4088157,
+    23.6438119
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s147",
+   "component": "teardrop-station",
+   "position": [
+    121.4090629,
+    23.6437121
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s148",
+   "component": "teardrop-station",
+   "position": [
+    121.4089635,
+    23.643603
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s149",
+   "component": "teardrop-station",
+   "position": [
+    121.4091291,
+    23.64374
+   ],
+   "label": "站點",
+   "stationType": "shelter"
+  },
+  {
+   "id": "s150",
+   "component": "teardrop-station",
+   "position": [
+    121.4106703,
+    23.6437146
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s151",
+   "component": "teardrop-station",
+   "position": [
+    121.4106531,
+    23.6436852
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s152",
+   "component": "teardrop-station",
+   "position": [
+    121.4106428,
+    23.6437102
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s153",
+   "component": "teardrop-station",
+   "position": [
+    121.4106472,
+    23.643646
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s154",
+   "component": "teardrop-station",
+   "position": [
+    121.4106852,
+    23.6436563
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s155",
+   "component": "teardrop-station",
+   "position": [
+    121.4107269,
+    23.6437533
+   ],
+   "label": "站點",
+   "stationType": "water"
+  },
+  {
+   "id": "s156",
+   "component": "teardrop-station",
+   "position": [
+    121.4121735,
+    23.6435761
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s157",
+   "component": "teardrop-station",
+   "position": [
+    121.4122698,
+    23.6438296
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s158",
+   "component": "teardrop-station",
+   "position": [
+    121.4120231,
+    23.6437337
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s159",
+   "component": "teardrop-station",
+   "position": [
+    121.4120063,
+    23.643797
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s160",
+   "component": "teardrop-station",
+   "position": [
+    121.4120065,
+    23.6436622
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s161",
+   "component": "teardrop-station",
+   "position": [
+    121.4122505,
+    23.6435906
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s162",
+   "component": "teardrop-station",
+   "position": [
+    121.4120344,
+    23.6436475
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s163",
+   "component": "teardrop-station",
+   "position": [
+    121.4122081,
+    23.6438277
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s164",
+   "component": "teardrop-station",
+   "position": [
+    121.4122845,
+    23.6435684
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s165",
+   "component": "teardrop-station",
+   "position": [
+    121.4120568,
+    23.6435731
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s166",
+   "component": "teardrop-station",
+   "position": [
+    121.4121181,
+    23.6437195
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s167",
+   "component": "teardrop-station",
+   "position": [
+    121.4123212,
+    23.6436109
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s168",
+   "component": "teardrop-station",
+   "position": [
+    121.4120368,
+    23.643737
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s169",
+   "component": "teardrop-station",
+   "position": [
+    121.4121584,
+    23.6437661
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s170",
+   "component": "teardrop-station",
+   "position": [
+    121.4120486,
+    23.6437725
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s171",
+   "component": "teardrop-station",
+   "position": [
+    121.4122293,
+    23.6438666
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s172",
+   "component": "teardrop-station",
+   "position": [
+    121.4121716,
+    23.6437342
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s173",
+   "component": "teardrop-station",
+   "position": [
+    121.4119876,
+    23.6437685
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s174",
+   "component": "teardrop-station",
+   "position": [
+    121.4121956,
+    23.6437116
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s175",
+   "component": "teardrop-station",
+   "position": [
+    121.4120035,
+    23.6435629
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s176",
+   "component": "teardrop-station",
+   "position": [
+    121.4122521,
+    23.6435671
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s177",
+   "component": "teardrop-station",
+   "position": [
+    121.4120174,
+    23.6437892
+   ],
+   "label": "站點",
+   "stationType": "medical"
+  },
+  {
+   "id": "s178",
+   "component": "area-hazard",
+   "position": [
+    121.4062522,
+    23.6425852
+   ],
+   "polygon": [
+    [
+     121.4051793,
+     23.6431258
+    ],
+    [
+     121.4073251,
+     23.6431258
+    ],
+    [
+     121.4073251,
+     23.6420447
+    ],
+    [
+     121.4051793,
+     23.6420447
+    ],
+    [
+     121.4051793,
+     23.6431258
+    ]
+   ],
+   "label": "危險區 · 淹水"
+  },
+  {
+   "id": "s179",
+   "component": "area-team",
+   "position": [
+    121.4086125,
+    23.6425852
+   ],
+   "polygon": [
+    [
+     121.4075397,
+     23.6431258
+    ],
+    [
+     121.4096854,
+     23.6431258
+    ],
+    [
+     121.4096854,
+     23.6420447
+    ],
+    [
+     121.4075397,
+     23.6420447
+    ],
+    [
+     121.4075397,
+     23.6431258
+    ]
+   ],
+   "label": "責任區 A 組"
+  },
+  {
+   "id": "s180",
+   "component": "area-mark",
+   "position": [
+    121.4109729,
+    23.6425852
+   ],
+   "polygon": [
+    [
+     121.4099,
+     23.6431258
+    ],
+    [
+     121.4120458,
+     23.6431258
+    ],
+    [
+     121.4120458,
+     23.6420447
+    ],
+    [
+     121.4099,
+     23.6420447
+    ],
+    [
+     121.4099,
+     23.6431258
+    ]
+   ],
+   "label": "標示區 · 集合點"
+  },
+  {
+   "id": "s181",
+   "component": "area-mark-hidden",
+   "position": [
+    121.4133332,
+    23.6425852
+   ],
+   "polygon": [
+    [
+     121.4122603,
+     23.6431258
+    ],
+    [
+     121.4144061,
+     23.6431258
+    ],
+    [
+     121.4144061,
+     23.6420447
+    ],
+    [
+     121.4122603,
+     23.6420447
+    ],
+    [
+     121.4122603,
+     23.6431258
+    ]
+   ],
+   "label": "標示區 · 未公開"
+  }
+ ]
+}

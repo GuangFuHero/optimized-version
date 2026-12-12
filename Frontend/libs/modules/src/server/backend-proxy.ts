@@ -128,7 +128,7 @@ async function forwardRequest(
     }
     responseHeaders.set(
       'cache-control',
-      publicMap && upstream.ok
+      publicMap && upstream.status === 200
         ? `public, max-age=${MAP_STALE_SECONDS}, s-maxage=${MAP_CACHE_SECONDS}, stale-while-revalidate=${MAP_STALE_SECONDS}`
         : 'no-store',
     );
@@ -151,7 +151,7 @@ export function createBackendRestHandler(audience: Realm) {
       const publicMap =
         request.method === 'GET' &&
         segments[0] === 'map' &&
-        ['tile', 'attribution'].includes(segments[1] ?? '');
+        segments[1] === 'tile';
       const url = new URL(
         `${getBackendApiBaseUrl()}/v1/${segments.map(encodeURIComponent).join('/')}`,
       );
