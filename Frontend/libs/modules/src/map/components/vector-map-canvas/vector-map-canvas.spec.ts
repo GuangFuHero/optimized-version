@@ -446,6 +446,9 @@ describe('the zoom buttons and the scale line', () => {
   it('writes the scale line of the view in the corner when asked for', async () => {
     await show({ showScale: true });
     expect(container?.textContent).toMatch(/\d+ (m|km)$/);
+    expect(vectorMap.props?.aboveCredits).toBeTruthy();
+    await show({ showScale: false });
+    expect(vectorMap.props?.aboveCredits).toBeFalsy();
   });
 
   it('shows a notice that links to the list, in place of the map, without WebGL 2', async () => {

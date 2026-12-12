@@ -729,9 +729,17 @@ describe('VectorMap credits', () => {
 
   it('has no photo credit on the light basemap', async () => {
     stubCredit();
-    await show({ basemap: 'light', creditsHref: '/sources' });
+    await show({
+      basemap: 'light',
+      creditsHref: '/sources',
+      aboveCredits: createElement('i', null, '比例尺'),
+    });
     await flush();
+    // What the caller stands over the credits line comes first, in the same corner.
     expect(container?.textContent).toBe(
+      '比例尺© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
+    );
+    expect(container?.querySelector('i')?.nextElementSibling?.textContent).toBe(
       '© OpenStreetMap contributors, Overture Maps Foundation · Mapterhorn · Copernicus · 資料來源',
     );
     // Past the zoom where the counties end, with 3D off, the Overture credit goes.
