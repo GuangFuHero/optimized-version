@@ -58,8 +58,8 @@ const EXAGGERATION = 1;
 const ELEVATION_DELAY_MS = 150;
 const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
-/** The waits before asking for the satellite credit again when a request fails. */
-const CREDIT_RETRY_MS = [1000, 2000, 4000];
+/** The waits before asking for the satellite credit again when a request fails; the last one repeats until it answers. */
+const CREDIT_RETRY_MS = [1000, 2000, 4000, 30000];
 
 export interface VectorMapProps {
   basemap: Basemap;
@@ -147,11 +147,10 @@ export function VectorMap({
           setSatelliteSource(source?.source);
         })
         .catch(() => {
-          if (request.signal.aborted || attempt >= CREDIT_RETRY_MS.length)
-            return;
+          if (request.signal.aborted) return;
           timer = window.setTimeout(
             () => load(attempt + 1),
-            CREDIT_RETRY_MS[attempt],
+            CREDIT_RETRY_MS[Math.min(attempt, CREDIT_RETRY_MS.length - 1)],
           );
         });
     load(0);
