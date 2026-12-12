@@ -112,6 +112,43 @@ class NotificationRepository(GenericRepository[Notification]):
             await db.refresh(notification)
         return notification
 
+    async def mark_submitted_resolved(
+        self,
+        db: AsyncSession,
+        *,
+        request_uuid: Any,
+    ) -> int:
+        """Mark every reviewer's 「等你處理」 notice for one role request resolved, and read.
+
+        When an application is closed — a reviewer approves or rejects it, a team suspension
+        auto-rejects it, or the applicant withdraws it — the same `role_request_submitted` notice is
+        still sitting in every other reviewer's list. Flagging
+        it `resolved` lets the front end show 「已處理」 without re-checking the request, and marking it
+        read clears it from the unread badge. A notice already read keeps its own `read_at` (so the
+        read CHECK holds); only rows not yet resolved are touched, so a second close is a no-op.
+
+        This issues the UPDATE on the caller's transaction WITHOUT committing, so it lands together
+        with the review that triggered it — if the review rolls back, so does this.
+        """
+        now = datetime.now(UTC)
+        stmt = (
+            update(self.model)
+            .where(
+                self.model.type == "role_request_submitted",
+                self.model.ref_uuid == request_uuid,
+                self.model.resolved.is_(False),
+                self.model.delete_at.is_(None),
+            )
+            .values(
+                resolved=True,
+                resolved_at=now,
+                read=True,
+                read_at=func.coalesce(self.model.read_at, now),
+            )
+        )
+        result = await db.execute(stmt)
+        return result.rowcount
+
     async def mark_all_as_read(
         self,
         db: AsyncSession,

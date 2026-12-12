@@ -98,6 +98,9 @@ async def test_list_notifications(mock_user, mock_notification):
         assert len(data["items"]) == 1
         assert data["items"][0]["title"] == "⚠️ 緊急工作區指派"
         assert data["items"][0]["priority"] == "urgent"
+        # 「已處理」 status rides along in the contract (BE-040b), false until a reviewer closes it.
+        assert data["items"][0]["resolved"] is False
+        assert data["items"][0]["resolved_at"] is None
 
     app.dependency_overrides.clear()
 

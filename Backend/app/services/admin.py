@@ -24,6 +24,7 @@ from app.models.rbac import Role, UserPermissionAssign, UserRoleAssign
 from app.models.role_request import RoleRequest
 from app.models.team import Team
 from app.repositories.auth_repository import role_repository, user_repository
+from app.repositories.notification_repository import notification_repository
 from app.repositories.session_repository import SessionRepository
 from app.repositories.team_repository import team_repository
 from app.services.auth_account import DEFAULT_PLATFORM_ROLE
@@ -480,6 +481,10 @@ async def set_team_status(db: AsyncSession, *, actor: User, team_uuid: str, new_
     if new_status == "suspended":
         closed = await _close_pending_requests(db, team_id, actor_uuid, _CLOSED_NOTE)
         members = await _team_member_uuids(db, team_id)
+        # Auto-rejecting each request closes it, so its 「等你處理」 notice in every reviewer's list is
+        # now 「已處理」; marked in this transaction so it commits with the suspension.
+        for request_uuid, _applicant_uuid, _requested_role in closed:
+            await notification_repository.mark_submitted_resolved(db, request_uuid=request_uuid)
     await db.commit()
     # Each notice in its own try: one applicant's failing must not keep the team from hearing.
     for request_uuid, applicant_uuid, requested_role in closed:

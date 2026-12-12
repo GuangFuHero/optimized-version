@@ -1717,3 +1717,32 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
      刪除站點、只在後台的公告（`announcement_uuid`）。（「被移出團隊」是團隊成員資格，與既有的
      `task_assignment_removed`＝移出單筆需求不同。）
    - 依通知種類篩選與未讀數在 PR #358（進行中），記回 BE-040；本條不併入其改動。
+
+#### ADR-466 通知「已處理」狀態：申請審完或撤回自動標記其他審核者的同一則
+> **狀態：ACCEPTED。** 決定三見通知跨功能流程（NOTIF-001）；本條記錄後端落地，接在 ADR-465 之後。
+
+**白話**：權限或加入團隊的申請，一旦被審完（通過、退回，或團隊被暫停而連帶退回）或被申請人自己撤回，同一筆
+申請那則「等你處理」通知會同時出現在每個有權審的人清單裡。本條讓這些情況都把其他人（含審的人自己）的那一則
+一次標成「已讀」＋「已處理」，前端看到 `resolved` 就顯示「已處理」，不必再回頭判斷申請本身的狀態。
+
+**Context**：通知原本只有 `read`／`read_at`，分不出「我自己點開讀過」與「別人審掉了、我不用再看」。決定三
+要的是一個前端能直接顯示的狀態，而不是讓前端拿每則通知去反查申請現在是 pending 還是 closed。`role_request_
+submitted` 這則的 `ref_uuid` 就是該申請的 `request_uuid`，把申請關掉的每個進入點都握有它，可據此找出同一筆的所有通知。
+
+**Decision**：
+1. **欄位**：`notifications` 加 `resolved`（bool，server_default false）與 `resolved_at`（timestamptz，
+   nullable），並以 CHECK `ck_notifications_resolved_matches_resolved_at`（`resolved = (resolved_at IS NOT
+   NULL)`）綁兩者，與既有的 `read`／`read_at` 同一手法。additive migration、不回填——既有列為 `resolved=
+   false`／`resolved_at` null，本就滿足 CHECK。欄位名 `resolved` 由後端定（沿用票上建議），寫進 OpenAPI。
+2. **標記**：repository `mark_submitted_resolved(request_uuid)` 把該 `ref_uuid` 的所有未刪除、未 resolved
+   的 `role_request_submitted` 設為 `resolved`＋`read`；已讀過的保留自己的 `read_at`（`coalesce`），故讀
+   CHECK 仍成立。只篩 `role_request_submitted` 這一種「等你處理」通知。此方法不自行 commit，跟著觸發它的審
+   核在同一交易裡落地——審核 rollback，它也 rollback；只標一次（已 resolved 的不再動），第二次呼叫為零改動。
+3. **進入點**：`services/role_request.py` 的 `approve`／`reject`／`withdraw`，與 `services/admin.py` 的
+   `set_team_status` 暫停時逐筆退回的迴圈，各在既有 `db.commit()` 之前呼叫，確保與關掉申請的那個動作同時生效。
+   撤回不另發通知，只是把審核者那則過時的待辦清掉。
+4. **契約**：`NotificationItem` 回應加 `resolved`／`resolved_at`（`Frontend/libs/data-access/src/rest/
+   openapi.json`、`openapi.d.ts` 同步重產）。前端以 `resolved` 顯示「已處理」。
+
+**不在本條範圍**：重複審核的「已處理」走 BE-039 的認領制（已暫停），不套在 dedup；本條只處理權限／加入團隊
+申請（`role_request_submitted`）。收件人 RBAC 與既有通知 params 帶 uuid 見 ADR-465。

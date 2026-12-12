@@ -3639,6 +3639,16 @@ export interface components {
        */
       read_at?: string | null;
       /**
+       * Resolved
+       * @description Whether another reviewer already handled this application notice; show 「已處理」
+       */
+      resolved: boolean;
+      /**
+       * Resolved At
+       * @description Timestamp when marked resolved
+       */
+      resolved_at?: string | null;
+      /**
        * Created At
        * @description Creation timestamp
        */

@@ -91,6 +91,7 @@ class World:
             "team admin": (captain.uuid, admin.uuid, team.uuid),
         }
         boss_ids = (boss.uuid, super_admin.uuid)
+        self.boss_uuid = boss.uuid
         await db.commit()
         self.headers = {who: await auth_headers_for(redis, *ids_) for who, ids_ in ids.items()}
         self.boss = await auth_headers_for(redis, *boss_ids)
@@ -174,6 +175,32 @@ async def test_suspending_rejects_the_teams_pending_requests(client, db_session,
         "team_uuid": world.team,
         "request_uuid": str(request.uuid),
     }
+
+
+@pytest.mark.asyncio
+async def test_suspending_resolves_the_awaiting_notices_of_the_rejected_requests(client, db_session, redis):
+    """決定三: auto-rejecting the pending requests marks the reviewers' 「等你處理」 notices 已處理."""
+    world = await World().build(db_session, redis)
+    request = (await db_session.execute(select(RoleRequest))).scalar_one()
+    db_session.add(
+        Notification(
+            recipient_uuid=world.boss_uuid,
+            type="role_request_submitted",
+            ref_type="role_request",
+            ref_uuid=request.uuid,
+            title="有新的管理權限申請",
+            body="申請人 申請加入「光復隊」。",
+        )
+    )
+    await db_session.commit()
+
+    await world.set(client, "suspended")
+
+    [awaiting] = (
+        await db_session.execute(select(Notification).where(Notification.type == "role_request_submitted"))
+    ).scalars()
+    assert (awaiting.resolved, awaiting.read) == (True, True)
+    assert awaiting.resolved_at is not None and awaiting.read_at is not None
 
 
 @pytest.mark.asyncio

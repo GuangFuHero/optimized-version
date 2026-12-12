@@ -82,11 +82,27 @@ class Notification(Base, UUIDPKMixin, TimestampMixin):
         comment="已讀時間",
     )
 
+    # 「已處理」：另一位審核者審掉同一筆申請後，其他審核者的那則「等你處理」標為已處理，
+    # 與「我自己點開讀了」(read) 分開。只有申請類通知會被標。
+    resolved: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+        comment="是否已由其他審核者處理（申請類通知）",
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="被標為已處理的時間",
+    )
+
     def __init__(self, **kwargs):
-        """Initialize notification model with default uuid, priority, and read status."""
+        """Initialize notification model with default uuid, priority, and read/resolved status."""
         kwargs.setdefault("uuid", _uuid.uuid4())
         kwargs.setdefault("priority", "medium")
         kwargs.setdefault("read", False)
+        kwargs.setdefault("resolved", False)
         super().__init__(**kwargs)
 
     # 複合索引：優化高頻未讀數統計與分頁排序
@@ -104,4 +120,9 @@ class Notification(Base, UUIDPKMixin, TimestampMixin):
         ),
         # `read` repeats `read_at`, kept for the unread index above; the database holds them together.
         CheckConstraint("read = (read_at IS NOT NULL)", name="ck_notifications_read_matches_read_at"),
+        # Same pairing for `resolved`/`resolved_at`, so whatever writes a row keeps them in step.
+        CheckConstraint(
+            "resolved = (resolved_at IS NOT NULL)",
+            name="ck_notifications_resolved_matches_resolved_at",
+        ),
     )

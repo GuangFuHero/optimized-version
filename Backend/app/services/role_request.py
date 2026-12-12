@@ -29,6 +29,7 @@ from app.models.role_request import (
 from app.models.team import Team
 from app.repositories.active_identity_repository import active_identity_repository
 from app.repositories.auth_repository import role_repository
+from app.repositories.notification_repository import notification_repository
 from app.repositories.team_repository import joinable, team_repository
 from app.services.admin import DEFAULT_TEAM_ROLE, SUPER_ADMIN_ROLE_NAME, TEAM_ADMIN_ROLE_NAME, grant_team_role
 from app.services.auth_account import DEFAULT_PLATFORM_ROLE
@@ -364,6 +365,9 @@ async def withdraw(db: AsyncSession, *, actor: User, request_uuid: uuid.UUID) ->
     request = await _lock_pending(db, request_uuid, applicant_uuid=actor.uuid)
     request.status = "withdrawn"
     request.closed_at = datetime.now(UTC)
+    # Withdrawing closes the request too, so the reviewers' 「等你處理」 notice is 「已處理」; no new
+    # notice is sent, this only clears the stale to-do. Marked in this transaction with the withdrawal.
+    await notification_repository.mark_submitted_resolved(db, request_uuid=request_uuid)
     await db.commit()
     await db.refresh(request)
     return request
@@ -455,6 +459,9 @@ async def reject(db: AsyncSession, *, actor: User, request_uuid: uuid.UUID, note
         "team_uuid": str(request.team_uuid) if request.team_uuid is not None else None,
         "request_uuid": str(request_uuid),
     }
+    # Now that this reviewer has closed it, the same 「等你處理」 notice in every reviewer's list
+    # (this one's included) is 「已處理」; marked in this transaction so it commits with the rejection.
+    await notification_repository.mark_submitted_resolved(db, request_uuid=request_uuid)
     await db.commit()
 
     await NotificationService.dispatch(
@@ -589,6 +596,8 @@ async def approve(db: AsyncSession, *, actor: User, request_uuid: uuid.UUID, not
         "team_uuid": str(request.team_uuid) if request.team_uuid is not None else None,
         "request_uuid": str(request_uuid),
     }
+    # Same close here: the 「等你處理」 notice everywhere it still sits is 「已處理」, in this transaction.
+    await notification_repository.mark_submitted_resolved(db, request_uuid=request_uuid)
     await db.commit()
 
     await NotificationService.dispatch(
