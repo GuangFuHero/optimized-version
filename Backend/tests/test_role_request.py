@@ -313,6 +313,8 @@ async def test_reviewers_hear_of_a_new_application(db):
         "team_name": None,
         "new_team_name": None,
         "applicant_name": "王小明",
+        "team_uuid": None,
+        "request_uuid": str(request.uuid),
     }
 
 
@@ -518,10 +520,19 @@ async def test_the_applicant_hears_they_were_turned_down(db, note, body):
     assert (notice.ref_type, notice.ref_uuid) == ("role_request", request_uuid)
     assert notice.title == "你的「政府單位人員」申請沒有通過"
     assert (notice.body, notice.priority) == (body, "medium")
-    assert notice.params.keys() == {"requested_role", "team_name", "new_team_name", "review_note"}
+    assert notice.params.keys() == {
+        "requested_role",
+        "team_name",
+        "new_team_name",
+        "review_note",
+        "team_uuid",
+        "request_uuid",
+    }
     assert (notice.params["requested_role"], notice.params["new_team_name"]) == ("government", None)
     assert notice.params["team_name"].startswith("隊-")
     assert notice.params["review_note"] == note
+    assert notice.params["request_uuid"] == str(request_uuid)
+    assert notice.params["team_uuid"] is not None
 
 
 @pytest.mark.asyncio
@@ -685,7 +696,13 @@ async def test_the_applicant_hears_they_were_approved(db):
     assert (notice.ref_type, notice.ref_uuid) == ("role_request", request_uuid)
     assert notice.title == "你的「資料檢核員」申請通過了"
     assert (notice.body, notice.priority) == ("右上角會出現「前往管理平台」，不需要重新登入。", "high")
-    assert notice.params == {"requested_role": "data_auditor", "team_name": None, "new_team_name": None}
+    assert notice.params == {
+        "requested_role": "data_auditor",
+        "team_name": None,
+        "new_team_name": None,
+        "team_uuid": None,
+        "request_uuid": str(request_uuid),
+    }
 
 
 @pytest.mark.asyncio

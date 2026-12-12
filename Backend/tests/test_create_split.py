@@ -235,6 +235,7 @@ async def test_create_station_behaves_as_before_and_still_notifies(db, monkeypat
         "station_type": "shelter",
         "change": "created",
         "property_name": None,
+        "station_uuid": str(stored.uuid),
     }
 
 

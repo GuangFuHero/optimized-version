@@ -102,6 +102,8 @@ async def test_a_super_admin_approves_a_new_team_and_the_applicant_admins_it(db)
         "requested_role": "government",
         "team_name": None,
         "new_team_name": "花蓮縣光復鄉公所",
+        "team_uuid": None,
+        "request_uuid": str(request.uuid),
     }
 
 
@@ -237,7 +239,13 @@ async def test_the_applicant_hears_which_team_they_joined(db):
     ).scalars()
     assert notice.recipient_uuid == citizen_uuid
     assert notice.body.startswith("你已加入「光復互助」。")
-    assert notice.params == {"requested_role": "ngo", "team_name": "光復互助", "new_team_name": None}
+    assert notice.params == {
+        "requested_role": "ngo",
+        "team_name": "光復互助",
+        "new_team_name": None,
+        "team_uuid": str(team.uuid),
+        "request_uuid": str(request.uuid),
+    }
 
 
 @pytest.mark.asyncio
@@ -251,6 +259,7 @@ async def test_the_teams_admins_hear_of_a_member_request(db):
     reviewer_uuid = reviewer.uuid
     citizen = await _citizen(db)
 
+    team_uuid_str = str(team.uuid)
     await _apply(db, citizen, requested_role="ngo", team_uuid=team.uuid)
 
     notices = list(
@@ -265,6 +274,8 @@ async def test_the_teams_admins_hear_of_a_member_request(db):
         "team_name": "光復在地互助協會",
         "new_team_name": None,
         "applicant_name": "申請人",
+        "team_uuid": team_uuid_str,
+        "request_uuid": str(notices[0].ref_uuid),
     }
 
 

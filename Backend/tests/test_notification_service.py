@@ -46,13 +46,19 @@ async def test_notification_dispatch_actor_exclusion():
 
     # Actor is included in explicit_recipients
     recipients = [actor_id, recipient_a, recipient_b]
+    ticket_uuid, task_uuid = str(uuid.uuid4()), str(uuid.uuid4())
 
     results = await NotificationService.dispatch(
         db=mock_db,
         event_type="task_full",
         title="「搬沙包」已經湊齊人了",
         body="光復路淹水　你仍然在名單上，時間到請照常前往。",
-        params={"ticket_title": "光復路淹水", "task_name": "搬沙包"},
+        params={
+            "ticket_title": "光復路淹水",
+            "task_name": "搬沙包",
+            "ticket_uuid": ticket_uuid,
+            "task_uuid": task_uuid,
+        },
         priority="medium",
         actor_uuid=actor_id,
         ref_type="ticket_task",
@@ -70,7 +76,12 @@ async def test_notification_dispatch_actor_exclusion():
     for n in results:
         assert n.actor_uuid == actor_id
         assert n.type == "task_full"
-        assert n.params == {"ticket_title": "光復路淹水", "task_name": "搬沙包"}
+        assert n.params == {
+            "ticket_title": "光復路淹水",
+            "task_name": "搬沙包",
+            "ticket_uuid": ticket_uuid,
+            "task_uuid": task_uuid,
+        }
         assert n.priority == "medium"
         assert n.read is False
 

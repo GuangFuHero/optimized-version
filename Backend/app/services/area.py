@@ -200,11 +200,17 @@ async def assign_zone_to_team(
                 "assigned_by": str(actor_uid),
             },
         )
-        # 觸發 zone_assigned 通知 (Urgent 等級，送給 NGO Admin)
+        # 觸發 zone_assigned 通知 (Urgent 等級)。收件人＝指派的這一隊全體在籍成員 (ADR-465 決定一)：
+        # 看得到任務管理這個處理頁的人，不再只有 admin。params 帶 team/zone uuid 供深層連結。
         zone_obj = await team_zone_repository.get_by_uuid_active(db, zone_uuid)
-        params = {"zone_name": zone_obj.name if zone_obj else None, "team_name": team_name}
+        params = {
+            "zone_name": zone_obj.name if zone_obj else None,
+            "team_name": team_name,
+            "team_uuid": str(team_uuid),
+            "zone_uuid": str(zone_uuid),
+        }
         zone_name = params["zone_name"] or "工作分區"
-        admins = await NotificationRecipientResolver.resolve_team_admin(db, team_uuid=team_uuid)
+        recipients = await NotificationRecipientResolver.resolve_team(db, team_uuid=team_uuid)
         await NotificationService.dispatch(
             db,
             event_type="zone_assigned",
@@ -215,7 +221,7 @@ async def assign_zone_to_team(
             actor_uuid=actor_uid,
             ref_type="work_zone",
             ref_uuid=zone_uuid,
-            explicit_recipients=admins,
+            explicit_recipients=recipients,
         )
         await db.refresh(assignment)
         return assignment
@@ -244,14 +250,16 @@ async def remove_zone_from_team(db: AsyncSession, *, actor: User, zone_uuid: str
         raise ValueError("A team zone needs at least one team; delete the zone instead")
     await team_zone_assign_repository.remove(db, uuid=existing.uuid)
 
-    # 觸發 zone_unassigned 通知 (High 等級，送給 NGO Admin)
+    # 觸發 zone_unassigned 通知 (High 等級)。收件人同指派：這一隊全體在籍成員 (ADR-465 決定一)。
     zone_obj = await team_zone_repository.get_by_uuid_active(db, zone_uuid)
     params = {
         "zone_name": zone_obj.name if zone_obj else None,
         "team_name": await db.scalar(select(Team.name).where(Team.uuid == team_uuid)),
+        "team_uuid": str(team_uuid),
+        "zone_uuid": str(zone_uuid),
     }
     zone_name = params["zone_name"] or "工作分區"
-    admins = await NotificationRecipientResolver.resolve_team_admin(db, team_uuid=team_uuid)
+    recipients = await NotificationRecipientResolver.resolve_team(db, team_uuid=team_uuid)
     await NotificationService.dispatch(
         db,
         event_type="zone_unassigned",
@@ -262,5 +270,5 @@ async def remove_zone_from_team(db: AsyncSession, *, actor: User, zone_uuid: str
         actor_uuid=actor_uid,
         ref_type="work_zone",
         ref_uuid=zone_uuid,
-        explicit_recipients=admins,
+        explicit_recipients=recipients,
     )

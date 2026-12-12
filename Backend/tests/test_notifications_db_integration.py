@@ -392,8 +392,18 @@ async def test_zone_notices_store_the_zone_and_the_team(db: AsyncSession):
 
     sent = dict((await db.execute(select(Notification.type, Notification.params))).all())
     assert sent == {
-        "zone_assigned": {"zone_name": "大平村", "team_name": "光復救援隊"},
-        "zone_unassigned": {"zone_name": "大平村", "team_name": "鳳林救援隊"},
+        "zone_assigned": {
+            "zone_name": "大平村",
+            "team_name": "光復救援隊",
+            "team_uuid": str(joining_id),
+            "zone_uuid": str(zone_id),
+        },
+        "zone_unassigned": {
+            "zone_name": "大平村",
+            "team_name": "鳳林救援隊",
+            "team_uuid": str(leaving_id),
+            "zone_uuid": str(zone_id),
+        },
     }
 
 
@@ -414,7 +424,7 @@ async def test_notification_dispatch_persists_across_sessions(db: AsyncSession):
         event_type="zone_assigned",
         title="⚠️ 【緊急】新工作分區指派",
         body="您的團隊已獲指派責任分區。",
-        params={"zone_name": "大平村", "team_name": "光復救援隊"},
+        params={"zone_name": "大平村", "team_name": "光復救援隊", "team_uuid": None, "zone_uuid": None},
         priority="urgent",
         actor_uuid=act_id,
         ref_type="work_zone",
@@ -617,6 +627,7 @@ async def test_operational_property_update_notifies_gov(db: AsyncSession):
         "station_type": "shelter",
         "change": "status",
         "property_name": "beds_available",
+        "station_uuid": str(station_id),
     }
 
 
@@ -755,6 +766,7 @@ async def test_approved_suggestion_on_boolean_property_notifies_gov(db: AsyncSes
         "station_type": "shelter",
         "change": "status",
         "property_name": "is_open",
+        "station_uuid": str(station_id),
     }
 
 
@@ -902,7 +914,7 @@ async def test_urgent_notifications_sort_above_newer_ones(db: AsyncSession):
         event_type="zone_assigned",
         title="⚠️ 【緊急】新工作分區指派",
         body="您的團隊已獲指派責任分區。",
-        params={"zone_name": "大平村", "team_name": "光復救援隊"},
+        params={"zone_name": "大平村", "team_name": "光復救援隊", "team_uuid": None, "zone_uuid": None},
         priority="urgent",
         explicit_recipients=[rec_id],
     )
@@ -912,7 +924,13 @@ async def test_urgent_notifications_sort_above_newer_ones(db: AsyncSession):
             event_type="resource_station_updated",
             title=f"🏢 新建物資資源站 {n}",
             body="新建物資資源站。",
-            params={"station_name": None, "station_type": None, "change": "created", "property_name": None},
+            params={
+                "station_name": None,
+                "station_type": None,
+                "change": "created",
+                "property_name": None,
+                "station_uuid": None,
+            },
             priority="medium",
             explicit_recipients=[rec_id],
         )

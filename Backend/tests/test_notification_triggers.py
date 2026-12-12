@@ -27,7 +27,7 @@ def mock_actor():
 
 @pytest.mark.asyncio
 async def test_assign_zone_triggers_notification(mock_actor):
-    """Verify assign_zone_to_team dispatches urgent zone_assigned notification to NGO admin."""
+    """Verify assign_zone_to_team dispatches urgent zone_assigned to the assigned team's members."""
     mock_db = AsyncMock()
     zone_id = str(uuid.uuid4())
     team_id = str(uuid.uuid4())
@@ -59,7 +59,7 @@ async def test_assign_zone_triggers_notification(mock_actor):
             return_value=mock_assignment,
         ),
         patch(
-            "app.services.area.NotificationRecipientResolver.resolve_team_admin",
+            "app.services.area.NotificationRecipientResolver.resolve_team",
             new_callable=AsyncMock,
             return_value=[admin_id],
         ),
@@ -77,7 +77,12 @@ async def test_assign_zone_triggers_notification(mock_actor):
         mock_dispatch.assert_called_once()
         call_kwargs = mock_dispatch.call_args.kwargs
         assert call_kwargs["event_type"] == "zone_assigned"
-        assert call_kwargs["params"] == {"zone_name": "花蓮第一搜救區", "team_name": "慈濟搜救隊"}
+        assert call_kwargs["params"] == {
+            "zone_name": "花蓮第一搜救區",
+            "team_name": "慈濟搜救隊",
+            "team_uuid": team_id,
+            "zone_uuid": zone_id,
+        }
         assert call_kwargs["priority"] == "urgent"
         assert call_kwargs["ref_type"] == "work_zone"
         assert call_kwargs["ref_uuid"] == zone_id
@@ -100,6 +105,7 @@ async def test_task_assignment_triggers_notification(mock_actor):
     # FOR UPDATE, ticket first), then the claim count. Working out the ticket's status afterwards
     # is patched out: this test is about the notices.
     mock_ticket = Tickets(title="物資需求", created_by=str(uuid.uuid4()))
+    mock_ticket.uuid = uuid.uuid4()
     mock_db.scalar = AsyncMock(side_effect=[mock_task.ticket_uuid, mock_ticket, mock_task, 0])
 
     with (
@@ -144,7 +150,12 @@ async def test_task_assignment_triggers_notification(mock_actor):
         assert mock_dispatch.call_count == 2
         call_kwargs = mock_dispatch.call_args_list[0].kwargs
         assert call_kwargs["event_type"] == "task_assignment_created"
-        assert call_kwargs["params"] == {"ticket_title": "物資需求", "task_name": "物資配送任務"}
+        assert call_kwargs["params"] == {
+            "ticket_title": "物資需求",
+            "task_name": "物資配送任務",
+            "ticket_uuid": str(mock_ticket.uuid),
+            "task_uuid": task_id,
+        }
         assert call_kwargs["priority"] == "high"
         assert call_kwargs["ref_type"] == "ticket_task"
         assert call_kwargs["ref_uuid"] == mock_task.uuid
@@ -154,6 +165,8 @@ async def test_task_assignment_triggers_notification(mock_actor):
         assert requester_kwargs["params"] == {
             "ticket_title": "物資需求",
             "task_name": "物資配送任務",
+            "ticket_uuid": str(mock_ticket.uuid),
+            "task_uuid": task_id,
             "assignee_name": "Assignee",
             "claimed": 1,
             "quantity": None,
@@ -208,7 +221,11 @@ async def test_add_team_member_triggers_notification(mock_actor):
         mock_dispatch.assert_called_once()
         call_kwargs = mock_dispatch.call_args.kwargs
         assert call_kwargs["event_type"] == "team_member_added"
-        assert call_kwargs["params"] == {"team_name": "紅十字搜救第一隊", "role": "ngo_member"}
+        assert call_kwargs["params"] == {
+            "team_name": "紅十字搜救第一隊",
+            "role": "ngo_member",
+            "team_uuid": team_id,
+        }
         assert call_kwargs["priority"] == "high"
         assert call_kwargs["ref_type"] == "team"
         assert call_kwargs["explicit_recipients"] == [user_id]

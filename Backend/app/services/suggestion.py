@@ -286,6 +286,7 @@ async def merge_station_suggestions(
     decided_at = await db.scalar(select(func.clock_timestamp()))
     # The name the suggesters knew, read before a merge that renames the station writes the new one.
     station_params = _station_params(station)
+    station_uuid = str(station.uuid)  # read before the commit expires the station
     changes, touched = await _apply_decisions(db, station, decisions, rows_by_field, decided_at)
     if changes:
         # An approval is an update at its own time, even one that wrote a property or an unchanged value.
@@ -323,7 +324,7 @@ async def merge_station_suggestions(
     operational = _operational_changes(touched, changes)
     await db.commit()
     await _notify_operational(db, operational, actor_uid)
-    await _notify_suggesters(db, station_params, outcomes, actor_uid)
+    await _notify_suggesters(db, station_params, outcomes, actor_uid, station_uuid)
     # Refresh last: the commits above expire the merge.
     await db.refresh(merge)
     return merge
@@ -507,7 +508,9 @@ async def _property_names(db: AsyncSession, rows: list[StationUpdateSuggestion])
     return {str(uuid): name for uuid, name in found}
 
 
-async def _notify_suggesters(db: AsyncSession, station_params: dict, outcomes, actor_uid: str):
+async def _notify_suggesters(
+    db: AsyncSession, station_params: dict, outcomes, actor_uid: str, station_uuid: str
+):
     """Tell each suggester whether their suggestion was adopted, adopted with edits, or not adopted.
 
     Not adopted covers both not_adopted and rejected rows, which read the same to a suggester.
@@ -530,7 +533,13 @@ async def _notify_suggesters(db: AsyncSession, station_params: dict, outcomes, a
             event_type=event_type,
             title=title,
             body=body,
-            params={**station_params, "field": field_name, "property_name": property_name},
+            params={
+                **station_params,
+                "field": field_name,
+                "property_name": property_name,
+                "suggestion_uuid": str(suggestion_uuid),
+                "station_uuid": station_uuid,
+            },
             actor_uuid=actor_uid,
             ref_type="station_suggestion",
             ref_uuid=suggestion_uuid,
