@@ -289,12 +289,12 @@ describe('VectorMap credits', () => {
   const photoMaxZoom = () =>
     basemapStyle().sources.photo as { maxzoom?: number; tiles?: string[] };
 
-  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time and then every 30 s, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
     vi.useFakeTimers();
-    stubCredit(3);
+    stubCredit(5);
     await show({ basemap: 'satellite', creditsHref: '/sources' });
     await flush();
-    for (const wait of [1000, 2000, 4000]) {
+    for (const wait of [1000, 2000, 4000, 30000, 30000]) {
       expect(container?.textContent).not.toContain('國土測繪中心');
       expect(drawnSources(basemapStyle())).not.toContain('photo');
       await act(async () => vi.advanceTimersByTimeAsync(wait));
