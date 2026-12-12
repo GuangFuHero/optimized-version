@@ -158,6 +158,15 @@
       "alpha": 0.7
     }
   },
+  "stationWord": {
+    "textSize": 12,
+    "weight": 700,
+    "textColor": "#0F172A",
+    "haloColor": "#FFFFFF",
+    "haloWidth": 3,
+    "offset": 4,
+    "minZoom": 16
+  },
   "glow": {
     "clusters": true,
     "pulsePeriod": 3,
@@ -257,6 +266,10 @@
       "hidden": {
         "fillAlpha": 0.16
       }
+    },
+    "stationWord": {
+      "textColor": "#E2E8F0",
+      "haloColor": "#0B0F19"
     }
   },
   "satellite": {
@@ -304,6 +317,10 @@
       "restEdge": {
         "width": 1
       }
+    },
+    "stationWord": {
+      "textColor": "#FFFFFF",
+      "haloColor": "#0F172A"
     }
   }
 }
