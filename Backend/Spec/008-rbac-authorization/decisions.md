@@ -1662,3 +1662,58 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 ## 附錄 C. 對 RBAC_SPEC_OPEN_QUESTIONS 的解答
 - #10 兩軸組合 → ADR-019（union/OR、無 override、跨 team 404）。
 - #1~9,#11,#12（gov/ngo/auditor 權限細節）→ §3/§9 seed 對 C 版矩陣時逐條落定。
+
+#### ADR-465 指派類通知的收件人依 RBAC 擴大，通知 params 帶實體 uuid
+> **狀態：ACCEPTED。** 決定一、二見通知跨功能流程（NOTIF-001）；本條記錄後端落地。
+
+**白話**：責任區、物資站的指派與解除通知，收件人從「只有該隊 admin」改成「指派的那一隊全體在籍後台
+成員」——看得到處理頁的人都收到，不再只有管理員。同時既有通知的 params 一律帶上組深層連結需要的 uuid
+（隊、區、站、申請、建議），因為一筆通知只有一個 `ref_uuid`，深連結常要兩個 id（例如一個責任區要帶它的
+隊、一筆申請要帶它的 request、一筆建議結果要帶它的站）。
+
+**Context**：決定一的規則是「在當下的 RBAC 下，看得到處理這件事那一頁的人就收到」。但任務管理清單
+（`graphql/tickets/queries.py` 檢查 `ticket.view`）與資源站點管理清單（`graphql/geo/queries.py` 檢查
+`station.view`）所檢查的 `ticket.view`／`station.view` 都在 `PUBLIC_PERMS`（`core/permissions.py`）——
+全世界持有，無法當收件人過濾條件。真正把後台「處理」動作關起來的是 `ticket.assign`（協調者派工）與
+`station.edit`（編輯站點、處理修改建議）。而這一輪要補的落差（NOTIF-001 §3 第 5 點）正是：NGO 一般成員
+收不到指派通知，收件人要「不再只有管理員」。`resolve_team(team_uuid)` 回傳的恰好是該隊全體持 team-role 的
+在籍成員（admin＋member；純志工是平台 `user`、無 team-role，不在內），即該隊的後台成員。因此忠實的最小
+改動＝把 `resolve_team_admin` 換成 `resolve_team`。
+
+**Decision**：
+1. **收件人**：`zone_assigned`／`zone_unassigned`（`services/area.py`）、`station_assigned`／
+   `station_unassigned`（`services/station.py`）改用 `resolve_team(指派／解除的那一隊)`。
+   - capability 依據（給 Carol 檢視，可再收緊）：責任區的處理頁＝任務管理，其 API 檢查 `ticket.view`；
+     站點的處理頁＝資源站點管理，其 API 檢查 `station.view`；兩者皆 `PUBLIC_PERMS`，故不以單一 capability
+     過濾，改以「該隊在籍後台成員」為收件人。若日後要再細分（只發給持 `ticket.assign`／`station.edit`
+     的人），可在 `resolve_team` 上疊 capability 過濾。
+2. **params 帶 uuid**：既有通知補上組深連結用的 uuid（值為字串或 null，key 永遠存在）。前端路由 param 以
+   #360（`Frontend/libs/modules/src/route/admin-routes.ts` 的 `ADMIN_ROUTE_PARSERS`）為準。對照表：
+
+   | 通知種類 | params 新增的 uuid | 前端落點（路由 param） |
+   |---|---|---|
+   | `zone_assigned`／`zone_unassigned` | `team_uuid`、`zone_uuid` | `/map?zone=` 或 `/tickets?team=`（`?zone=` 待 #360 後續 PR 疊上） |
+   | `station_assigned`／`station_unassigned` | `team_uuid`、`station_uuid` | `/stations?station=`（`team` 可選） |
+   | `resource_station_updated`（新建站點、狀態更新） | `station_uuid` | `/stations?station=` |
+   | `team_member_added` | `team_uuid`（另已帶 `role`） | `role` 為 admin：`/teams?team=`；一般成員不加連結 |
+   | `team_suspended` | `team_uuid` | 不加連結 |
+   | `role_request_submitted` | `team_uuid`（平台身分／新隊為 null）、`request_uuid` | 有隊 `/teams?team=&tab=queue` 選取該筆；平台身分／新隊走 `/users?tab=queue` |
+   | `role_request_approved`／`role_request_rejected` | `team_uuid`（非加入既有團隊為 null）、`request_uuid` | 通過：「前往管理平台」；退回：前台「申請管理權限」抽屜 |
+   | `station_suggestion_adopted`／`_adopted_edited`／`_not_adopted`（建議結果） | `suggestion_uuid`、`station_uuid` | 前台「我回報的站點」捲到該筆 |
+   | `task_deleted`／`task_assignment_created`／`task_assignment_removed`／`task_full`／`task_recruiting_stopped`／`task_claimed`（承接的單有變更） | `ticket_uuid`、`task_uuid` | 前台那張單；有變更打開「操作紀錄」分頁 |
+   | `ticket_deleted`（整張單刪除） | `ticket_uuid`（整張單沒有單一需求可帶，故無 `task_uuid`） | 前台那張單 |
+
+   `ref_uuid` 維持帶主要實體（zone／station／team／role_request／station_suggestion／ticket／ticket_task），uuid key 補足一個 id
+   不夠時所需的其它 id。每種型別的 `PARAM_KEYS` 是唯一事實來源：key 一律存在，值為字串或 null；`station_
+   suggestion_created`（送出）走側欄紅點、不在表上，維持原本不帶 uuid。
+
+3. **不在本條範圍**：
+   - 申請審完把其他審核者的同一則標「已處理」在 BE-040b（含 migration）；通知回應的狀態欄位名由後端定、
+     寫進 OpenAPI（票上暫稱 `resolved`），只套權限／加入團隊申請，不預設 dedup 認領制。
+   - 重複審核待審（`dedup_review_pending`）的 `pair_uuid`、`tab` 歸 BE-039（認領制重寫 dedup、已暫停）。
+   - 站點側欄待審紅點沿用既有 `stationFacets.pendingReviewCount`（依 `station.review` 範圍），後端不改。
+   - 新增通知種類歸 BE-041，本條只補既有種類：志工取消媒合、志工已移出媒合、責任區內新單／需求每次更新
+     （含 `ticket_uuids`／`task_uuids`、匯入合併）、被移出團隊、團隊角色變更、被指派平台身分、站點建議撤銷、
+     刪除站點、只在後台的公告（`announcement_uuid`）。（「被移出團隊」是團隊成員資格，與既有的
+     `task_assignment_removed`＝移出單筆需求不同。）
+   - 依通知種類篩選與未讀數在 PR #358（進行中），記回 BE-040；本條不併入其改動。

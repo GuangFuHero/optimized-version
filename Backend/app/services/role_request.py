@@ -311,6 +311,10 @@ async def submit(
             "team_name": team_name,
             "new_team_name": target.new_team_name,
             "applicant_name": applicant_name,
+            # team_uuid: null for a platform role or a brand-new team; request_uuid: the application
+            # itself, so the reviewer lands on and selects that row (ADR-465 決定二).
+            "team_uuid": str(joined_team_uuid) if joined_team_uuid is not None else None,
+            "request_uuid": str(request_uuid),
         },
         actor_uuid=applicant_uuid,
         ref_type="role_request",
@@ -448,6 +452,8 @@ async def reject(db: AsyncSession, *, actor: User, request_uuid: uuid.UUID, note
         "team_name": team_name,
         "new_team_name": request.new_team_name,
         "review_note": note,
+        "team_uuid": str(request.team_uuid) if request.team_uuid is not None else None,
+        "request_uuid": str(request_uuid),
     }
     await db.commit()
 
@@ -580,6 +586,8 @@ async def approve(db: AsyncSession, *, actor: User, request_uuid: uuid.UUID, not
         "requested_role": request.requested_role,
         "team_name": team_name if request.team_uuid is not None else None,
         "new_team_name": request.new_team_name,
+        "team_uuid": str(request.team_uuid) if request.team_uuid is not None else None,
+        "request_uuid": str(request_uuid),
     }
     await db.commit()
 

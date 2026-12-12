@@ -229,7 +229,7 @@ async def test_everyone_on_its_needs_hears_once(db):
         [notice] = await _notices(db, person)
         assert notice.title == f"你承接的求助「{TITLE}」已刪除"
         assert notice.body == "整張求助單已經刪除，你承接的需求都不用前往了。"
-        assert notice.params == {"ticket_title": TITLE}
+        assert notice.params == {"ticket_title": TITLE, "ticket_uuid": ticket_uuid}
         assert notice.priority == "high"
         assert (notice.ref_type, str(notice.ref_uuid)) == ("ticket", ticket_uuid)
     assert await _notices(db, told_before) == []

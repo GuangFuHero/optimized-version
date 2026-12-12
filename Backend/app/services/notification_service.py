@@ -7,30 +7,37 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.notification import Notification
 
-# The `params` keys each notice type stores, so a client can write the sentence itself. Every key is
-# always present; a name the source row lacks is null, and the ids stay in ref_type/ref_uuid.
+# The `params` keys each notice type stores, so a client can write the sentence itself and build the
+# deep link into the back office. Every key is always present; a name or id the source row lacks is
+# null. ref_type/ref_uuid still carry the one primary entity; the *_uuid keys below carry the extra
+# ids a link needs when one id is not enough (a zone needs its team too, an application its request).
+# The route param each *_uuid feeds is in the BE-040 ## Decisions table (ADR-465).
 _STATION = ("station_name", "station_type")
 _STATION_SUGGESTION = (*_STATION, "field", "property_name")  # property_name: null for a station field
+_SUGGESTION_RESULT = (*_STATION_SUGGESTION, "suggestion_uuid", "station_uuid")  # a result links to the row
 _TASK = ("ticket_title", "task_name")
+_TASK_LINK = (*_TASK, "ticket_uuid", "task_uuid")  # a need links to its ticket and the need itself
 _ROLE_REQUEST = ("requested_role", "team_name", "new_team_name")  # government, ngo or data_auditor
 PARAM_KEYS: dict[str, frozenset[str]] = {
     type_: frozenset(keys)
     for type_, keys in {
         "station_suggestion_created": _STATION_SUGGESTION,
-        "station_suggestion_adopted": _STATION_SUGGESTION,
-        "station_suggestion_adopted_edited": _STATION_SUGGESTION,
-        "station_suggestion_not_adopted": _STATION_SUGGESTION,
+        "station_suggestion_adopted": _SUGGESTION_RESULT,
+        "station_suggestion_adopted_edited": _SUGGESTION_RESULT,
+        "station_suggestion_not_adopted": _SUGGESTION_RESULT,
         # change: "created" for a new station, "status" when property_name's live value changed.
-        "resource_station_updated": (*_STATION, "change", "property_name"),
-        "station_assigned": (*_STATION, "team_name"),
-        "station_unassigned": (*_STATION, "team_name"),
-        "zone_assigned": ("zone_name", "team_name"),
-        "zone_unassigned": ("zone_name", "team_name"),
-        "team_member_added": ("team_name", "role"),  # role: the team role granted, e.g. member/admin
-        "team_suspended": ("team_name",),
-        "role_request_submitted": (*_ROLE_REQUEST, "applicant_name"),
-        "role_request_approved": _ROLE_REQUEST,
-        "role_request_rejected": (*_ROLE_REQUEST, "review_note"),
+        "resource_station_updated": (*_STATION, "change", "property_name", "station_uuid"),
+        "station_assigned": (*_STATION, "team_name", "team_uuid", "station_uuid"),
+        "station_unassigned": (*_STATION, "team_name", "team_uuid", "station_uuid"),
+        "zone_assigned": ("zone_name", "team_name", "team_uuid", "zone_uuid"),
+        "zone_unassigned": ("zone_name", "team_name", "team_uuid", "zone_uuid"),
+        # role: the team role granted, e.g. member/admin. team_uuid: the team joined.
+        "team_member_added": ("team_name", "role", "team_uuid"),
+        "team_suspended": ("team_name", "team_uuid"),
+        # team_uuid: null for a platform role or a brand-new team. request_uuid: always the application.
+        "role_request_submitted": (*_ROLE_REQUEST, "applicant_name", "team_uuid", "request_uuid"),
+        "role_request_approved": (*_ROLE_REQUEST, "team_uuid", "request_uuid"),
+        "role_request_rejected": (*_ROLE_REQUEST, "review_note", "team_uuid", "request_uuid"),
         "announcement_published": ("placement",),  # the public excerpt, when there is one, is the body
         "dedup_review_pending": ("count",),
         "dedup_task_merged": ("primary_title",),
@@ -46,13 +53,14 @@ PARAM_KEYS: dict[str, frozenset[str]] = {
             "canceled_tasks",
         ),
         "dedup_ticket_updated": ("primary_title",),
-        "ticket_deleted": ("ticket_title",),
-        "task_deleted": _TASK,
-        "task_assignment_created": _TASK,
-        "task_assignment_removed": _TASK,
-        "task_full": _TASK,
-        "task_recruiting_stopped": _TASK,
-        "task_claimed": (*_TASK, "assignee_name", "claimed", "quantity"),  # quantity: null when uncapped
+        "ticket_deleted": ("ticket_title", "ticket_uuid"),  # the whole ticket: no one need to link
+        "task_deleted": _TASK_LINK,
+        "task_assignment_created": _TASK_LINK,
+        "task_assignment_removed": _TASK_LINK,
+        "task_full": _TASK_LINK,
+        "task_recruiting_stopped": _TASK_LINK,
+        # quantity: null when uncapped
+        "task_claimed": (*_TASK_LINK, "assignee_name", "claimed", "quantity"),
         "ticket_audit_issue": ("ticket_title", "recipient"),  # recipient: requester or volunteer
     }.items()
 }
