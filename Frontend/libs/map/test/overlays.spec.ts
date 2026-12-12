@@ -740,6 +740,23 @@ describe('the one-line tooltip text', () => {
     expect(place(2, 150).left).toBe(wide / 2);
     expect(place(398, 150).left).toBe(400 - wide / 2);
     expect(place(200, 10)).toEqual({ left: 200, top: 50, below: true });
+    // An item outside the map has no tooltip; one on its edge still has.
+    const html = (x: number, y: number) =>
+      renderToStaticMarkup(
+        createElement(OverlayTooltip, {
+          tip,
+          x,
+          y,
+          bottom: y + 40,
+          bounds: { width: 400, height: 300 },
+          style: BUNDLED_STYLE,
+        }),
+      );
+    expect(html(200, 350)).toBe('');
+    expect(html(-10, 150)).toBe('');
+    expect(html(410, 150)).toBe('');
+    expect(html(200, -50)).toBe('');
+    expect(html(0, 150)).not.toBe('');
     // On a map narrower than the box, the box is cut to the map's width and stays inside it.
     const narrow = renderToStaticMarkup(
       createElement(OverlayTooltip, {

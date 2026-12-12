@@ -29,6 +29,12 @@ export function OverlayTooltip({
     t.titleSize,
     t.titleWeight,
   );
+  // An item panned out of the map takes its tooltip with it; the target stays, so the tooltip returns with the item.
+  if (
+    bounds.width > 0 &&
+    (x < 0 || x > bounds.width || bottom < 0 || y > bounds.height)
+  )
+    return null;
   const edge = 2 * t.borderWidth;
   const place = placeTooltip(
     x,
