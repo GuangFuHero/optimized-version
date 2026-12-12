@@ -18,13 +18,12 @@ import {
   withBasemap,
   BUNDLED_STYLE,
 } from './overlays/index.ts';
-import { withGlowPhase } from './overlays/glow.ts';
 import {
   itemsToOverlayData,
   pickedId,
   type SceneItem,
 } from './overlays/scene.ts';
-import { useGlowPhase } from './overlays/useGlowPhase.ts';
+import { useStilled } from './overlays/useStilled.ts';
 import { useTooltip } from './overlays/useTooltip.tsx';
 import { fetchWithTiles } from './tile-cache.ts';
 import {
@@ -230,7 +229,7 @@ export function VectorMap({
       overlayStyle,
     ],
   );
-  const glowPhase = useGlowPhase(data && overlayStyle);
+  const stilled = useStilled();
   const tooltip = useTooltip({
     data,
     style: overlayStyle,
@@ -255,7 +254,7 @@ export function VectorMap({
       fontFamily,
     };
     const overlays = data
-      ? createOverlayLayers(data, overlayStyle, fontFamily, clusterZoom)
+      ? createOverlayLayers(data, overlayStyle, fontFamily, clusterZoom, stilled)
       : [];
     return threeD
       ? [
@@ -272,13 +271,11 @@ export function VectorMap({
     clusterZoom,
     threeD,
     sunlit,
+    stilled,
   ]);
   const sun = useMemo(() => createSun(), []);
-  // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
-  const layers = useMemo(
-    () => withGlowPhase(built, overlayStyle, glowPhase),
-    [built, overlayStyle, glowPhase],
-  );
+  // The pulse runs in the shader from the layer's own clock, so it never rebuilds the scene.
+  const layers = built;
 
   return (
     <Box

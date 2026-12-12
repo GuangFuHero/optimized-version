@@ -8,7 +8,6 @@ import { useMemo } from 'react';
 
 import { VectorMap } from '../../vector-map.tsx';
 import type { Basemap } from '../../styles.ts';
-import { withGlowPhase } from '../glow.ts';
 import { BUNDLED_STYLE, createOverlayLayers, withBasemap } from '../index.ts';
 import {
   SAMPLE_SIZE,
@@ -19,7 +18,7 @@ import {
 } from '../samples.ts';
 import { OverlayTooltip } from '../Tooltip.tsx';
 import { findTip } from '../tooltip.ts';
-import { useGlowPhase } from '../useGlowPhase.ts';
+import { useStilled } from '../useStilled.ts';
 import { useTooltip } from '../useTooltip.tsx';
 
 const { typography } = designTokens;
@@ -36,10 +35,10 @@ interface Props {
 export function Stage({ basemap, data, description }: Props) {
   const style = useMemo(() => withBasemap(BUNDLED_STYLE, basemap), [basemap]);
   const sample = useMemo(() => data(sampleProjector()), [data]);
-  const glowPhase = useGlowPhase(style);
+  const stilled = useStilled();
   const built = useMemo(
     () => [
-      ...createOverlayLayers(sample, style),
+      ...createOverlayLayers(sample, style, undefined, undefined, stilled),
       // The caption under each sample names its state; the stories draw them, the app does not.
       new TextLayer({
         id: 'captions',
@@ -57,12 +56,9 @@ export function Stage({ basemap, data, description }: Props) {
         backgroundPadding: [4, 2],
       }),
     ],
-    [sample, style],
+    [sample, style, stilled],
   );
-  const layers = useMemo(
-    () => withGlowPhase(built, style, glowPhase),
-    [built, style, glowPhase],
-  );
+  const layers = built;
   const viewport = useMemo(
     () => new WebMercatorViewport({ ...SAMPLE_VIEW, ...SAMPLE_SIZE }),
     [],

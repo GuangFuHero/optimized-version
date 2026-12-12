@@ -55,9 +55,11 @@ export function icons<T extends { position: LngLat }>(
   spriteOf: (item: T) => Sprite,
   pickable = true,
   pixelOffset?: (item: T) => [number, number],
+  extra?: object,
 ) {
   const drawn = items.map((item) => ({ item, sprite: spriteOf(item) }));
   return new IconLayer({
+    ...extra,
     id,
     data: drawn,
     getPosition: (d) => d.item.position,
