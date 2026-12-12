@@ -22,6 +22,8 @@ function row(overrides: Partial<NotificationRow> = {}): NotificationRow {
     body: '3 張工單疑似重複',
     read: false,
     read_at: null,
+    resolved: false,
+    resolved_at: null,
     created_at: '2026-10-21T06:05:00Z',
     ...overrides,
   };

@@ -324,6 +324,7 @@ async def test_approving_marks_every_reviewers_awaiting_notice_resolved(db):
     r1, r2 = await _reviewer(db), await _reviewer(db)
     citizen = await _citizen(db, "王小明")
     r1_uuid, r2_uuid, citizen_uuid = r1.uuid, r2.uuid, citizen.uuid
+    await _role(db, "data_auditor", {})  # approving a data_auditor request grants this role, so it must exist
     request = await _submit(db, citizen, "data_auditor")
     request_uuid = request.uuid
 
