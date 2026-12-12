@@ -437,6 +437,14 @@ describe('no text on the icons', () => {
     expect(words.extensions[0]).toBeInstanceOf(CollisionFilterExtension);
     expect(words.collisionGroup).toBe(LABEL_COLLISION_GROUP);
     expect(words.getCollisionPriority).toBeLessThan(AREA_LABEL_PRIORITY);
+    // A dimmed station's word fades with its pin.
+    const alpha = (color: number[]) => color[3] / 255;
+    const dimmed = { ...words.data[0], dimmed: true };
+    expect(alpha(words.getColor(words.data[0]))).toBeCloseTo(1, 2);
+    expect(alpha(words.getColor(dimmed))).toBeCloseTo(
+      BUNDLED_STYLE.tokens.dimmedAlpha,
+      2,
+    );
   });
   it("the building's count is a badge, shown or hidden by building.showCount, and none for no tickets", () => {
     const shown = building(BUNDLED_STYLE);
