@@ -11100,6 +11100,24 @@
             "title": "Read At",
             "description": "Timestamp when read"
           },
+          "resolved": {
+            "type": "boolean",
+            "title": "Resolved",
+            "description": "Whether another reviewer already handled this application notice; show 「已處理」"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At",
+            "description": "Timestamp when marked resolved"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -11122,7 +11140,8 @@
           "priority",
           "title",
           "body",
-          "read"
+          "read",
+          "resolved"
         ],
         "title": "NotificationItem",
         "description": "Schema representing a single notification item."

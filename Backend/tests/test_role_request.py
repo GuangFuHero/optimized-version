@@ -319,6 +319,109 @@ async def test_reviewers_hear_of_a_new_application(db):
 
 
 @pytest.mark.asyncio
+async def test_approving_marks_every_reviewers_awaiting_notice_resolved(db):
+    """決定三: once one reviewer approves, the 「等你處理」 notice everywhere shows 「已處理」 and reads."""
+    r1, r2 = await _reviewer(db), await _reviewer(db)
+    citizen = await _citizen(db, "王小明")
+    r1_uuid, r2_uuid, citizen_uuid = r1.uuid, r2.uuid, citizen.uuid
+    await _role(db, "data_auditor", {})  # approving a data_auditor request grants this role, so it must exist
+    request = await _submit(db, citizen, "data_auditor")
+    request_uuid = request.uuid
+
+    awaiting = await _notices(db, "role_request_submitted")
+    assert {n.recipient_uuid for n in awaiting} == {r1_uuid, r2_uuid}
+    assert not any(n.resolved or n.read for n in awaiting)
+
+    await _approve(db, r1, request_uuid)
+
+    awaiting = await _notices(db, "role_request_submitted")
+    assert {n.recipient_uuid for n in awaiting} == {r1_uuid, r2_uuid}
+    assert all(n.resolved and n.read for n in awaiting)
+    assert all(n.resolved_at is not None and n.read_at is not None for n in awaiting)
+    # The applicant's own outcome notice is not an 「等你處理」 one, so it is left untouched.
+    [outcome] = await _notices(db, "role_request_approved")
+    assert (outcome.recipient_uuid, outcome.resolved, outcome.resolved_at) == (citizen_uuid, False, None)
+
+
+@pytest.mark.asyncio
+async def test_rejecting_marks_every_reviewers_awaiting_notice_resolved(db):
+    """Rejecting closes the request just the same, so the awaiting notice is resolved and read."""
+    r1, r2 = await _reviewer(db), await _reviewer(db)
+    citizen = await _citizen(db, "王小明")
+    r1_uuid, r2_uuid, citizen_uuid = r1.uuid, r2.uuid, citizen.uuid
+    request = await _submit(db, citizen, "data_auditor")
+
+    await _reject(db, r1, request.uuid)
+
+    awaiting = await _notices(db, "role_request_submitted")
+    assert {n.recipient_uuid for n in awaiting} == {r1_uuid, r2_uuid}
+    assert all(n.resolved and n.read for n in awaiting)
+    [outcome] = await _notices(db, "role_request_rejected")
+    assert (outcome.recipient_uuid, outcome.resolved) == (citizen_uuid, False)
+
+
+@pytest.mark.asyncio
+async def test_resolving_awaiting_notices_is_scoped_to_the_request_and_idempotent(db):
+    """Only this request's `role_request_submitted` notices are touched; a second close is a no-op."""
+    from app.repositories.notification_repository import notification_repository
+
+    me, peer = User(name="審核者甲"), User(name="審核者乙")
+    db.add_all([me, peer])
+    await db.flush()
+    this_req, other_req = uuid.uuid4(), uuid.uuid4()
+    already_read_at = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def _awaiting(recipient, ref_uuid, **extra):
+        return Notification(
+            recipient_uuid=recipient,
+            type="role_request_submitted",
+            ref_type="role_request",
+            ref_uuid=ref_uuid,
+            title="有新的管理權限申請",
+            body="申請人 申請加入。",
+            **extra,
+        )
+
+    mine = _awaiting(me.uuid, this_req)
+    peers = _awaiting(peer.uuid, this_req, read=True, read_at=already_read_at)  # one reviewer already read it
+    wrong_type = Notification(
+        recipient_uuid=me.uuid,
+        type="role_request_approved",
+        ref_type="role_request",
+        ref_uuid=this_req,
+        title="t",
+        body="b",
+    )
+    other_requests = _awaiting(me.uuid, other_req)
+    db.add_all([mine, peers, wrong_type, other_requests])
+    await db.flush()
+    mine_uuid, peers_uuid, wrong_uuid, other_uuid = (
+        mine.uuid,
+        peers.uuid,
+        wrong_type.uuid,
+        other_requests.uuid,
+    )
+
+    touched = await notification_repository.mark_submitted_resolved(db, request_uuid=this_req)
+    await db.commit()
+
+    assert touched == 2  # both awaiting notices for this request, not the other type nor the other request
+
+    async def _get(u) -> Notification:
+        return (await db.execute(select(Notification).where(Notification.uuid == u))).scalar_one()
+
+    mine, peers = await _get(mine_uuid), await _get(peers_uuid)
+    assert (mine.resolved, mine.read) == (True, True)
+    assert mine.resolved_at is not None and mine.read_at is not None
+    assert (peers.resolved, peers.read) == (True, True)
+    assert peers.read_at == already_read_at  # an already-read notice keeps its own read time
+    assert (await _get(wrong_uuid)).resolved is False
+    assert (await _get(other_uuid)).resolved is False
+
+    assert await notification_repository.mark_submitted_resolved(db, request_uuid=this_req) == 0
+
+
+@pytest.mark.asyncio
 async def test_no_one_can_apply_while_applying_is_switched_off(db):
     """A super admin pauses applications by revoking role_request.add from `user` at runtime."""
     user = User(name="申請人")
@@ -396,6 +499,22 @@ async def test_withdrawing_tells_no_one(db):
 
     sent = (await db.execute(select(Notification.type))).scalars().all()
     assert sent == ["role_request_submitted"]
+
+
+@pytest.mark.asyncio
+async def test_withdrawing_marks_the_reviewers_awaiting_notice_resolved(db):
+    """決定三: withdrawing closes the request too, so the reviewers' 「等你處理」 notice shows 「已處理」."""
+    reviewer = await _reviewer(db)
+    citizen = await _citizen(db)
+    reviewer_uuid = reviewer.uuid
+    request = await _submit(db, citizen)
+
+    await _withdraw(db, citizen, request.uuid)
+
+    [awaiting] = await _notices(db, "role_request_submitted")
+    assert awaiting.recipient_uuid == reviewer_uuid
+    assert (awaiting.resolved, awaiting.read) == (True, True)
+    assert awaiting.resolved_at is not None and awaiting.read_at is not None
 
 
 @pytest.mark.asyncio

@@ -26,6 +26,8 @@ function row(overrides: Partial<NotificationRow> = {}): NotificationRow {
     body: '大進村獨居長者物資配送　目前 2/6 人',
     read: false,
     read_at: null,
+    resolved: false,
+    resolved_at: null,
     created_at: '2026-10-21T06:05:00Z',
     ...overrides,
   };

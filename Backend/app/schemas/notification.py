@@ -27,6 +27,11 @@ class NotificationItem(BaseModel):
     )
     read: bool = Field(..., description="Read status")
     read_at: datetime | None = Field(None, description="Timestamp when read")
+    resolved: bool = Field(
+        ...,
+        description="Whether another reviewer already handled this application notice; show 「已處理」",
+    )
+    resolved_at: datetime | None = Field(None, description="Timestamp when marked resolved")
     created_at: datetime | None = Field(None, description="Creation timestamp")
 
 
