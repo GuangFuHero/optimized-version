@@ -137,10 +137,7 @@ SPDX-License-Identifier = "ODbL-1.0 AND CC-BY-4.0"
 # Elevation data from Mapterhorn: the Ministry of the Interior's 20 m DTM in Taiwan, Copernicus
 # GLO-30 elsewhere; the contours are drawn from it.
 [[annotations]]
-path = [
-  "Frontend/libs/map/fixtures/api/v1/map/tile/terrain/**",
-  "Frontend/libs/map/fixtures/api/v1/map/tile/vector/contours/**",
-]
+path = "Frontend/libs/map/fixtures/api/v1/map/tile/vector/contours/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = [
   "Mapterhorn",
@@ -148,10 +145,3 @@ SPDX-FileCopyrightText = [
   "2010-2014 DLR e.V. and 2014-2018 Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA",
 ]
 SPDX-License-Identifier = "OGDL-Taiwan-1.0 AND LicenseRef-Copernicus-DEM"
-
-# Satellite photos from the National Land Surveying and Mapping Center.
-[[annotations]]
-path = "Frontend/libs/map/fixtures/api/v1/map/tile/satellite/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "內政部國土測繪中心 (National Land Surveying and Mapping Center)"
-SPDX-License-Identifier = "LicenseRef-NLSC-Terms"
