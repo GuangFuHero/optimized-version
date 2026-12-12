@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Storybook's static server sends no image type for the recorded tiles, so the preview adds it to the satellite and terrain tiles; the app's backend sends it itself.",
+          "In Storybook the satellite photo and the 3D terrain do not draw, because only the vector tiles are recorded; the app's backend serves the rest.",
       },
     },
   },
