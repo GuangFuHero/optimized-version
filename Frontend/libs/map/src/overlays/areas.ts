@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { FillStyleExtension, PathStyleExtension } from '@deck.gl/extensions';
+import {
+  CollisionFilterExtension,
+  FillStyleExtension,
+  PathStyleExtension,
+} from '@deck.gl/extensions';
 import { BitmapLayer, PolygonLayer, TextLayer } from '@deck.gl/layers';
 import { fadeField, type Fade } from './fade.ts';
 import { ringCentre } from './geometry.ts';
@@ -60,6 +64,12 @@ function fadeImage(
 
 /** The zone layer's own fill is only there to be picked (a click inside selects the area): the visible fill is the fade image under it. */
 const PICK_ALPHA = 1 / 255;
+
+/** The collision group of the area labels and the station words: labels that would overlap hide each other, and the higher priority stays. */
+export const LABEL_COLLISION_GROUP = 'overlay-labels';
+/** A danger area's label stays over the other areas' labels. */
+export const HAZARD_LABEL_PRIORITY = 2;
+export const AREA_LABEL_PRIORITY = 1;
 
 /** An area has a boundary line only while it is picked; a hidden 標示區 keeps its dashed one always. The dark and satellite maps may add a thin line to every area (`area.restEdge`). */
 export const showsEdge = (i: AreaItem) => !!(i.highlighted || i.hidden);
@@ -185,6 +195,13 @@ export function areaLayers(
       getBorderColor: (i) =>
         rgba(i.kind === 'hazard' ? style.tokens.area.hazardEdge : label.border),
       getBorderWidth: label.borderWidth,
+      extensions: [new CollisionFilterExtension()],
+      // Props of the collision extension, which the layer's type does not list.
+      ...({
+        collisionGroup: LABEL_COLLISION_GROUP,
+        getCollisionPriority: (i: AreaItem) =>
+          i.kind === 'hazard' ? HAZARD_LABEL_PRIORITY : AREA_LABEL_PRIORITY,
+      } as object),
     }),
   ];
 }
