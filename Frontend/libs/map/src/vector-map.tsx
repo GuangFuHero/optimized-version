@@ -323,7 +323,6 @@ export function VectorMap({
           right: 0,
           bottom: 0,
           px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
-          whiteSpace: { mobile: 'nowrap', tablet: 'normal' },
           color: color.fg.neutral.subtle,
           backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
         }}
