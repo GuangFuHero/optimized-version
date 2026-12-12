@@ -6055,13 +6055,92 @@
         }
       }
     },
+    "/api/v1/map/tile/satellite/{z}/{x}/{y}": {
+      "get": {
+        "tags": [
+          "地圖圖磚"
+        ],
+        "summary": "Get Satellite Tile For Taiwan",
+        "description": "The satellite tile from the provider named by `source`, else the configured one (`SATELLITE_SOURCE`).\n\nTiles outside the map's bounds (Taiwan, Penghu, Kinmen and Matsu by default) are empty (204).",
+        "operationId": "get_satellite_tile_for_taiwan_api_v1_map_tile_satellite__z___x___y__get",
+        "parameters": [
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Z"
+            }
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "X"
+            }
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Y"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "nlsc",
+                    "nasa_gibs"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/map/tile/{type_}/{source}/{z}/{x}/{y}": {
       "get": {
         "tags": [
           "地圖圖磚"
         ],
         "summary": "Get Tile",
-        "description": "Proxy a map tile from an upstream source with Redis caching.\n\n**type** — `satellite` or `road`\n\n**source** — one of:\n- satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)\n- road: `osm` (image/png)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19)\n\nTiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.\n\nReturns the raw tile image bytes with the upstream Content-Type header.\nOn upstream error, returns a 1×1 transparent PNG.",
+        "description": "Proxy a map tile from an upstream source with Redis caching.\n\n**type** — `satellite`, `road`, `vector` or `terrain`\n\n**source** — one of:\n- satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)\n- road: `osm` (image/png)\n- vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles\n- terrain: `dem` (image/webp elevation tiles)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at\nthe deepest zoom of its archive)\n\nTiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.\nA vector or terrain tile is kept until its source publishes a new version, which is looked for weekly,\nand one outside the map's bounds is empty (204).\n\nReturns the raw tile image bytes with the upstream Content-Type header.\nOn upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the\nprevious version's copy when there is one.",
         "operationId": "get_tile_api_v1_map_tile__type____source___z___x___y__get",
         "parameters": [
           {
@@ -6125,6 +6204,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/attribution/satellite": {
+      "get": {
+        "tags": [
+          "地圖圖磚"
+        ],
+        "summary": "Get Satellite Attribution",
+        "description": "Attribution of the configured satellite provider, and the deepest zoom its tiles are served at.",
+        "operationId": "get_satellite_attribution_api_v1_map_attribution_satellite_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SatelliteAttributionResponse"
                 }
               }
             }
@@ -12834,6 +12935,87 @@
         ],
         "title": "RowErrorResponse",
         "description": "One problem with one row, addressed the way the user sees the file."
+      },
+      "SatelliteAttributionResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "attribution_text": {
+            "type": "string",
+            "title": "Attribution Text"
+          },
+          "attribution_url": {
+            "type": "string",
+            "title": "Attribution Url"
+          },
+          "image_format": {
+            "type": "string",
+            "title": "Image Format"
+          },
+          "commercial_use": {
+            "type": "boolean",
+            "title": "Commercial Use"
+          },
+          "requires_logo": {
+            "type": "boolean",
+            "title": "Requires Logo"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "max_zoom": {
+            "type": "integer",
+            "title": "Max Zoom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "type",
+          "name",
+          "license",
+          "attribution_text",
+          "attribution_url",
+          "image_format",
+          "commercial_use",
+          "requires_logo",
+          "max_zoom"
+        ],
+        "title": "SatelliteAttributionResponse",
+        "description": "Attribution of the configured satellite provider, with the deepest zoom the route serves."
       },
       "Scope": {
         "type": "string",

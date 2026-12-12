@@ -24,3 +24,9 @@ class AttributionResponse(BaseModel):
         if self.requires_logo and self.logo_url is None:
             raise ValueError("logo_url must be provided when requires_logo is True")
         return self
+
+
+class SatelliteAttributionResponse(AttributionResponse):
+    """Attribution of the configured satellite provider, with the deepest zoom the route serves."""
+
+    max_zoom: int

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import Settings
 from app.core.permissions import Perm
 from app.db.triggers import AUDITED_TABLES
 from app.models.auth import User
@@ -47,14 +48,56 @@ async def test_second_row_is_rejected(db):
     [
         {"map_center_lat": 121.418, "map_center_lng": 23.67, "map_zoom": 14},
         {"map_center_lat": 23.67, "map_center_lng": 121.418, "map_zoom": 19},
+        {"map_bounds_west": 118.13, "map_bounds_south": 21.85},
+        {
+            "map_bounds_west": 122.1,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 118.13,
+            "map_bounds_north": 26.4,
+        },
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 26.4,
+            "map_bounds_east": 122.1,
+            "map_bounds_north": 21.85,
+        },
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 222.1,
+            "map_bounds_north": 26.4,
+        },
+        {"map_bounds_west": 0, "map_bounds_south": 0, "map_bounds_east": 0, "map_bounds_north": 0},
+        {
+            "map_bounds_west": 118.13,
+            "map_bounds_south": 21.85,
+            "map_bounds_east": 122.1,
+            "map_bounds_north": 95,
+        },
     ],
-    ids=["swapped-centre", "zoom-19"],
+    ids=[
+        "swapped-centre",
+        "zoom-19",
+        "half-set-bounds",
+        "west-past-east",
+        "south-past-north",
+        "longitude-222",
+        "empty-box",
+        "latitude-95",
+    ],
 )
 async def test_a_view_the_map_cannot_open_is_refused_by_the_table(db, view):
-    """The table holds the API's ranges too, so a row written past the API cannot hand the map a bad view."""
+    """The table holds the API's ranges too, so a row written past the API cannot hold a bad view or box.
+
+    The `MAP_BOUNDS` setting refuses the same boxes.
+    """
     db.add(ProjectSettings(name="花蓮 0816", **view))
     with pytest.raises(IntegrityError):
         await db.commit()
+    box = tuple(view.get(f"map_bounds_{edge}") for edge in ("west", "south", "east", "north"))
+    if None not in box:
+        with pytest.raises(ValueError, match="MAP_BOUNDS"):
+            Settings(MAP_BOUNDS=box)
 
 
 async def test_disaster_types_round_trips_as_a_list(db):
