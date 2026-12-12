@@ -35,8 +35,8 @@ const tickets = items.filter((i) => i.component !== 'teardrop-station');
 
 describe("the guest view: tickets at their cell's centre, clustered like any others", () => {
   it('keeps the positions it is given', () => {
-    const { teardrops: pins } = view(20, [items[3], items[4]]);
-    expect(found(pins).find((p) => p.id === 'far')?.position).toEqual(FAR);
+    const { clusters, teardrops: pins } = view(20, [items[3], items[4]]);
+    expect(found(clusters)[0].position).toEqual(FAR);
     expect(found(pins).find((p) => p.id === 's')?.position).toEqual(
       items[4].position,
     );
@@ -57,6 +57,13 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
   it('glows the stack as its most urgent waiting ticket does, and lists the titles in its tooltip', () => {
     const stack = found(view(16).clusters).find((c) => c.count === 3);
     expect(stack?.glow).toBe('high');
+    // A lone urgent ticket glows as a bubble of one.
+    const critical: SceneItem = {
+      ...ticket('z', 'teardrop-ticket-urgent', FAR, '急'),
+      priority: 'critical',
+    };
+    const alone = found(view(16, [critical]).clusters);
+    expect(alone.map((c) => [c.count, c.glow])).toEqual([[1, 'critical']]);
     expect(stack?.tip).toEqual({
       head: '3 張',
       titles: ['甲', '乙', '丙'],
@@ -89,14 +96,21 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
     expect(found(app.teardrops).map((p) => p.id)).toContain('b');
   });
 
-  it('draws a lone picked ticket as a selected pin', () => {
-    const lone = itemsToOverlayData(items, {
-      zoom: 22,
-      guestView: true,
-      selectedId: 'far',
-    });
-    expect(found(lone.teardrops).find((p) => p.id === 'far')?.selected).toBe(
-      true,
-    );
+  it('draws a lone ticket, picked or not, as a round bubble of one and not as a pin', () => {
+    for (const selectedId of [undefined, 'far']) {
+      const lone = itemsToOverlayData(items, {
+        zoom: 22,
+        guestView: true,
+        selectedId,
+      });
+      expect(found(lone.teardrops).map((p) => p.id)).toEqual(['s']);
+      const bubble = found(lone.clusters).find((c) => c.count === 1);
+      expect(bubble?.position).toEqual(FAR);
+      expect(bubble?.tip).toEqual({
+        head: '1 張',
+        titles: ['遠'],
+        more: false,
+      });
+    }
   });
 });
