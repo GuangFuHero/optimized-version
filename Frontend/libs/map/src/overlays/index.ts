@@ -15,16 +15,17 @@ export interface OverlayData {
   teardrops?: TeardropItem[];
 }
 
-/** Every overlay component's layers, bottom to top: areas, the glows, the teardrops and the clusters. The area labels use `fontFamily`, by default the style's. */
+/** Every overlay component's layers, bottom to top: areas, the glows, the teardrops and the clusters. The area labels and the station words use `fontFamily`, by default the style's; the station words are left out below their `stationWord.minZoom` when a `zoom` is given. */
 export function createOverlayLayers(
   data: OverlayData,
   style: OverlayStyle,
   fontFamily?: string,
+  zoom?: number,
 ) {
   return [
     ...areaLayers(data.areas ?? [], style, fontFamily),
     ...glowLayers(data.teardrops ?? [], data.clusters ?? [], style),
-    ...teardropLayers(data.teardrops ?? [], style),
+    ...teardropLayers(data.teardrops ?? [], style, fontFamily, zoom),
     ...clusterLayers(data.clusters ?? [], style),
   ];
 }

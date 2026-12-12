@@ -33,6 +33,7 @@ import { OverlayTooltip } from '../src/overlays/Tooltip.tsx';
 import {
   clusterTip,
   cutText,
+  stationTypeWord,
   tipText,
   type Tip,
 } from '../src/overlays/tooltip.ts';
@@ -419,6 +420,23 @@ describe('no text on the icons', () => {
         'overlay-teardrops',
       ))
         expect(decoded(s.url)).not.toContain('<text');
+    // A station's type is written under its pin from zoom 16, not at 15, and gives way to any area label.
+    const wordsAt = (zoom: number) =>
+      createOverlayLayers(
+        SAMPLES.station(at),
+        BUNDLED_STYLE,
+        undefined,
+        zoom,
+      ).find((l) => l.id === 'overlay-station-words');
+    expect(wordsAt(15)).toBeUndefined();
+    const words = found(wordsAt(16)).props as Props;
+    expect(words.data.length).toBeGreaterThan(0);
+    for (const d of words.data) {
+      expect(words.getText(d)).toBe(stationTypeWord(d.stationType));
+    }
+    expect(words.extensions[0]).toBeInstanceOf(CollisionFilterExtension);
+    expect(words.collisionGroup).toBe(LABEL_COLLISION_GROUP);
+    expect(words.getCollisionPriority).toBeLessThan(AREA_LABEL_PRIORITY);
   });
   it("the building's count is a badge, shown or hidden by building.showCount, and none for no tickets", () => {
     const shown = building(BUNDLED_STYLE);

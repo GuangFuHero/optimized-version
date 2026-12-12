@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { IconLayer } from '@deck.gl/layers';
+import { CollisionFilterExtension } from '@deck.gl/extensions';
+import { IconLayer, TextLayer } from '@deck.gl/layers';
+import { LABEL_COLLISION_GROUP } from './areas.ts';
 import { GLYPHS } from './glyphs.ts';
 import type { GlowLevel } from './h3.ts';
 import {
@@ -10,8 +12,8 @@ import {
   escapeXml,
   type Sprite,
 } from './sprite.ts';
-import { mix, type OverlayStyle } from './style.ts';
-import { STATION_TYPE_WORD, type Tip } from './tooltip.ts';
+import { mix, rgba, type OverlayStyle } from './style.ts';
+import { STATION_TYPE_WORD, stationTypeWord, type Tip } from './tooltip.ts';
 
 type LngLat = [number, number];
 
@@ -230,8 +232,43 @@ const dropPath = (r: number) =>
   `M ${-r} ${r} L ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0 A ${r} ${r} 0 0 1 0 ${r} Z`;
 
 /** Tickets, stations and buildings, with the dimmed and selected states. A waiting ticket is a filled drop and one in progress an outlined one, each with its type's icon (a burst when it has none), a building its count when `building.showCount` is on. */
-export function teardropLayers(items: TeardropItem[], style: OverlayStyle) {
+export function teardropLayers(
+  items: TeardropItem[],
+  style: OverlayStyle,
+  fontFamily = style.font.family,
+  zoom?: number,
+) {
+  const w = style.stationWord;
   return [
     icons('overlay-teardrops', items, (item) => teardropSprite(item, style)),
+    // A station's type in words under its pin, from `stationWord.minZoom` up (always, when no zoom is given); it gives way to any area label it overlaps.
+    ...(zoom !== undefined && zoom < w.minZoom
+      ? []
+      : [
+          new TextLayer<TeardropItem>({
+            id: 'overlay-station-words',
+            data: items.filter((i) => i.kind === 'station'),
+            getPosition: (i) => i.position,
+            getText: (i) => stationTypeWord(i.stationType),
+            getSize: w.textSize,
+            getColor: rgba(w.textColor),
+            fontFamily,
+            fontWeight: w.weight,
+            characterSet: 'auto',
+            fontSettings: { sdf: true },
+            outlineWidth: w.haloWidth,
+            outlineColor: rgba(w.haloColor),
+            getTextAnchor: 'middle',
+            getAlignmentBaseline: 'top',
+            getPixelOffset: [0, w.offset],
+            pickable: false,
+            extensions: [new CollisionFilterExtension()],
+            // Props of the collision extension, which the layer's type does not list.
+            ...({
+              collisionGroup: LABEL_COLLISION_GROUP,
+              getCollisionPriority: 0,
+            } as object),
+          }),
+        ]),
   ];
 }

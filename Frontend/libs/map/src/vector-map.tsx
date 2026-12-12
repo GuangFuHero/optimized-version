@@ -255,7 +255,7 @@ export function VectorMap({
       fontFamily,
     };
     const overlays = data
-      ? createOverlayLayers(data, overlayStyle, fontFamily)
+      ? createOverlayLayers(data, overlayStyle, fontFamily, clusterZoom)
       : [];
     return threeD
       ? [
@@ -263,7 +263,16 @@ export function VectorMap({
           ...drapeOnTerrain(overlays, EXAGGERATION),
         ]
       : [new BasemapLayer(basemapProps), ...overlays];
-  }, [style, loadOptions, fontFamily, data, overlayStyle, threeD, sunlit]);
+  }, [
+    style,
+    loadOptions,
+    fontFamily,
+    data,
+    overlayStyle,
+    clusterZoom,
+    threeD,
+    sunlit,
+  ]);
   const sun = useMemo(() => createSun(), []);
   // The pulse changes only the glow layer's opacity, so the scene above is not rebuilt for it.
   const layers = useMemo(
