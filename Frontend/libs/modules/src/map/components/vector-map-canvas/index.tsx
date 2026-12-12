@@ -3,7 +3,7 @@
 
 import { Box } from '@mui/material';
 import { VectorMap } from '@rescue-frontend/map';
-import { Button, Callout, designTokens, Icons } from '@rescue-frontend/ui';
+import { Callout, designTokens } from '@rescue-frontend/ui';
 import Link from 'next/link';
 import {
   useEffect,
@@ -33,11 +33,7 @@ import type {
   RescueMapViewportStoreLike,
 } from '../../types';
 import { createMapViewportStore } from '../../viewport-store';
-import {
-  CONTROL_MARGIN,
-  scaleLineStyle,
-  zoomPillStyle,
-} from '../map-control-styles';
+import { CONTROL_MARGIN, scaleLineStyle } from '../map-control-styles';
 import { toSceneItems } from './items';
 import {
   fromVectorZoom,
@@ -46,23 +42,19 @@ import {
   toVectorZoom,
   type VectorView,
 } from './view';
+import { NO_WEBGL2_WORDING, supportsWebGL2 } from './webgl2';
+import { MapZoomButtons } from './zoom-buttons';
 
 const { color, spacing } = designTokens;
 
 /** Where the 「資料來源」 link goes. */
-const CREDITS_HREF = '/credits';
+export const CREDITS_HREF = '/credits';
 /** The folder of the site's public files that holds the tile-reading workers. */
-const WORKER_BASE_URL = '/map-workers';
-// The words of the notice for a browser without WebGL 2.
-const NO_WEBGL2_WORDING = {
-  message: '這個瀏覽器無法顯示地圖（需要 WebGL 2）。',
-  listLink: '改看列表',
-};
+export const WORKER_BASE_URL = '/map-workers';
 /** The same wait as the Leaflet canvas before a view is written to the controller. */
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
 const SCALE_MAX_WIDTH = 120;
-const ZOOM_STEP = 1;
 const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
 
 interface VectorMapCanvasProps {
@@ -82,9 +74,6 @@ interface VectorMapCanvasProps {
   clusterAppearance?: RescueMapClusterAppearance;
   threeD?: boolean;
 }
-
-const supportsWebGL2 = () =>
-  Boolean(document.createElement('canvas').getContext('webgl2'));
 
 /** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
 export function VectorMapCanvas({
@@ -176,14 +165,6 @@ export function VectorMapCanvas({
     if (marker) onMarkerClick(marker);
   };
 
-  const zoomBy = (step: number) => {
-    const zoom = Math.min(
-      toVectorZoom(MAP_VIEW_MAX_ZOOM),
-      Math.max(toVectorZoom(MAP_VIEW_MIN_ZOOM), view.zoom + step),
-    );
-    setView({ ...view, zoom });
-  };
-
   const bar = scaleBar(
     view.latitude,
     fromVectorZoom(view.zoom),
@@ -260,38 +241,18 @@ export function VectorMapCanvas({
         draftPointAction={draftPointAction}
       />
       {showZoomControl && (
-        <Box
+        <MapZoomButtons
+          zoom={view.zoom}
+          minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
+          maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+          onZoom={(zoom) => setView({ ...view, zoom })}
           sx={{
             position: 'absolute',
             top: zoomControlTop ?? CONTROL_MARGIN,
             right: zoomControlTop === undefined ? CONTROL_MARGIN : 16,
             display: { mobile: 'none', tablet: 'flex' },
-            flexDirection: 'column',
-            bgcolor: color.bg.neutral.default,
-            ...zoomPillStyle,
           }}
-        >
-          <Button
-            iconOnly
-            variant="ghost"
-            aria-label="放大"
-            title="放大"
-            disabled={view.zoom >= toVectorZoom(MAP_VIEW_MAX_ZOOM)}
-            onClick={() => zoomBy(ZOOM_STEP)}
-          >
-            <Icons.plus />
-          </Button>
-          <Button
-            iconOnly
-            variant="ghost"
-            aria-label="縮小"
-            title="縮小"
-            disabled={view.zoom <= toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-            onClick={() => zoomBy(-ZOOM_STEP)}
-          >
-            <Icons.minus />
-          </Button>
-        </Box>
+        />
       )}
     </Box>
   );

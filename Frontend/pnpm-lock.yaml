@@ -189,6 +189,12 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.90.0
         version: 5.104.1(react@19.2.5)
+      leaflet:
+        specifier: ^1.9.4
+        version: 1.9.4
+      leaflet.markercluster:
+        specifier: ^1.5.3
+        version: 1.5.3(leaflet@1.9.4)
       lucide-react:
         specifier: ^0.577.0
         version: 0.577.0(react@19.2.5)
