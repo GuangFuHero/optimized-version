@@ -4,6 +4,10 @@ import { sprite } from './sprite.ts';
 import type { OverlayStyle } from './style.ts';
 import { clusterDiameter, type ClusterItem } from './clusters.ts';
 import { GLOW_LEVELS, type GlowLevel } from './h3.ts';
+import { PulseExtension, type PulseKind } from './pulse.ts';
+
+// One instance for every pulsing layer: deck.gl treats a new extension object as a change.
+const PULSE_EXTENSION = new PulseExtension();
 
 /**
  * A soft glow of the level's colour around a waiting ticket's disc. Where the level has a `ringWidth` a crisp ring and keyline stand outside it; `ringOnly` draws just those (what a ping spreads).
@@ -77,6 +81,7 @@ export function glowLayers(
   teardrops: TeardropItem[],
   clusters: ClusterItem[],
   style: OverlayStyle,
+  stilled = false,
 ) {
   return GLOW_LEVELS.flatMap((level) => {
     const drops = teardrops
@@ -101,6 +106,10 @@ export function glowLayers(
         all,
         (g) => halo(g.radius, g.above, level, style),
         false,
+        undefined,
+        style.glow[level].pulse
+          ? pulsing({ kind: 'glow', style, stilled })
+          : undefined,
       ),
     ];
     if (pings(style, level))
@@ -111,35 +120,33 @@ export function glowLayers(
           (g) => halo(g.radius, g.above, level, style, true),
           false,
           (g) => [0, -g.above],
+          pulsing({ kind: 'ping', style, stilled }),
         ),
       );
     return layers;
   });
 }
 
-/**
- * `layers` with the pulsing glow layers' opacity and the ping layers' scale and opacity set for `phase`. Only those layers are cloned; with nothing animated the same array comes back.
- */
-export function withGlowPhase<
-  L extends {
-    id: string;
-    clone(props: { opacity: number; sizeScale?: number }): L;
-  },
->(layers: L[], style: OverlayStyle, phase: number): L[] {
-  const pulsing = GLOW_LEVELS.filter((level) => style.glow[level].pulse).map(
-    glowLayerId,
-  );
-  const pinging = GLOW_LEVELS.filter((level) => pings(style, level)).map(
-    pingLayerId,
-  );
-  if (!pulsing.length && !pinging.length) return layers;
-  const pulse = { opacity: glowOpacity(style, phase) };
-  const ping = pingLook(style, phase);
-  return layers.map((l) =>
-    pulsing.includes(l.id)
-      ? l.clone(pulse)
-      : pinging.includes(l.id)
-        ? l.clone(ping)
-        : l,
-  );
+/** The extension and settings that pulse a layer in the shader. */
+function pulsing({
+  kind,
+  style,
+  stilled,
+}: {
+  kind: PulseKind;
+  style: OverlayStyle;
+  stilled: boolean;
+}) {
+  return {
+    extensions: [PULSE_EXTENSION],
+    pulse: {
+      kind,
+      period: style.glow.pulsePeriod,
+      minOpacity: style.glow.minOpacity,
+      scale: style.glow.pingScale,
+      opacity: style.glow.pingOpacity,
+      stilled,
+    },
+  };
 }
+
