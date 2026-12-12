@@ -157,11 +157,27 @@ export function itemsToOverlayData(
   // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
   const apart = (i: SceneItem) =>
     picked(i) && !(options.guestView && isTicket(i));
-  const { clusters, single } = clusterPoints(
+  const grouped = clusterPoints(
     items.filter((i) => !apart(i)),
     zoom,
     options.clusterAppearance,
   );
+  // In the guest view a ticket alone in its cell is a cluster of one, so it draws as the round bubble with no point.
+  const alone = options.guestView ? grouped.single.filter(isTicket) : [];
+  const single = grouped.single.filter((i) => !alone.includes(i));
+  const clusters = [
+    ...grouped.clusters,
+    ...alone.map(
+      (i): ClusterItem => ({
+        position: i.position,
+        count: 1,
+        kind: 'ticket',
+        solid: options.clusterAppearance === 'solid',
+        glow: glowLevel(i),
+        tip: clusterTip(1, [i.label ?? ''], 'ticket'),
+      }),
+    ),
+  ];
   const points = [
     ...single,
     ...items.filter((i) => clusterKind(i) && apart(i)),
