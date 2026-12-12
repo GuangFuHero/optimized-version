@@ -81,6 +81,8 @@ export interface VectorMapProps {
   contours?: boolean;
   /** Where the 「資料來源」 link goes. */
   creditsHref: string;
+  /** Stands over the credits line, in the same corner. */
+  aboveCredits?: ReactNode;
   /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
   workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
@@ -127,6 +129,7 @@ export function VectorMap({
   basemap,
   contours = true,
   creditsHref,
+  aboveCredits,
   workerBaseUrl,
   initialViewState,
   draftPoint,
@@ -495,44 +498,56 @@ export function VectorMap({
       )}
       <Box
         sx={{
-          ...typography.body[300],
           position: 'absolute',
           right: 0,
           bottom: 0,
-          px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
-          color: color.fg.neutral.subtle,
-          backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          // The map can be dragged from beside what stands here.
+          pointerEvents: 'none',
         }}
       >
-        {credits(style, satelliteCredit, threeD, viewState.zoom).map(
-          (credit) => {
-            const kept = onPhone(credit, satelliteCredit);
-            return (
-              <Box key={credit} component="span">
-                {kept}
-                <Box
-                  component="span"
-                  sx={
-                    kept === credit
-                      ? undefined
-                      : { display: { mobile: 'none', tablet: 'inline' } }
-                  }
-                >
-                  {credit.slice(kept.length)}
-                  {kept ? '' : ' · '}
-                </Box>
-                {kept ? ' · ' : ''}
-              </Box>
-            );
-          },
-        )}
-        <Link
-          href={creditsHref}
-          underline="always"
-          sx={{ color: color.brand.primary.subtle }}
+        {aboveCredits}
+        <Box
+          sx={{
+            ...typography.body[300],
+            px: { mobile: `${spacing[1]}px`, tablet: `${spacing[2]}px` },
+            color: color.fg.neutral.subtle,
+            backgroundColor: withAlpha(color.bg.neutral.default, 0.8),
+            pointerEvents: 'auto',
+          }}
         >
-          資料來源
-        </Link>
+          {credits(style, satelliteCredit, threeD, viewState.zoom).map(
+            (credit) => {
+              const kept = onPhone(credit, satelliteCredit);
+              return (
+                <Box key={credit} component="span">
+                  {kept}
+                  <Box
+                    component="span"
+                    sx={
+                      kept === credit
+                        ? undefined
+                        : { display: { mobile: 'none', tablet: 'inline' } }
+                    }
+                  >
+                    {credit.slice(kept.length)}
+                    {kept ? '' : ' · '}
+                  </Box>
+                  {kept ? ' · ' : ''}
+                </Box>
+              );
+            },
+          )}
+          <Link
+            href={creditsHref}
+            underline="always"
+            sx={{ color: color.brand.primary.subtle }}
+          >
+            資料來源
+          </Link>
+        </Box>
       </Box>
     </Box>
   );
