@@ -11,7 +11,6 @@ from app.models.notification import Notification
 # deep link into the back office. Every key is always present; a name or id the source row lacks is
 # null. ref_type/ref_uuid still carry the one primary entity; the *_uuid keys below carry the extra
 # ids a link needs when one id is not enough (a zone needs its team too, an application its request).
-# The route param each *_uuid feeds is in the BE-040 ## Decisions table (ADR-465).
 _STATION = ("station_name", "station_type")
 _STATION_SUGGESTION = (*_STATION, "field", "property_name")  # property_name: null for a station field
 _SUGGESTION_RESULT = (*_STATION_SUGGESTION, "suggestion_uuid", "station_uuid")  # a result links to the row
