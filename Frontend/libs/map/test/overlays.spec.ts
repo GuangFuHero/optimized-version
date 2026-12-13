@@ -16,10 +16,9 @@ import {
   glowOpacity,
   pingLook,
   pings,
-  withGlowPhase,
 } from '../src/overlays/glow.ts';
 import { BADGE_STROKE, BOX, teardropGeometry } from '../src/overlays/points.ts';
-import { mix, rgba, withBasemap } from '../src/overlays/style.ts';
+import { mix, rgba, withBasemap, type OverlayStyle } from '../src/overlays/style.ts';
 import { BUNDLED_STYLE, createOverlayLayers } from '../src/overlays/index.ts';
 import { PAD, textWidth } from '../src/overlays/sprite.ts';
 import {
@@ -37,6 +36,11 @@ import {
   tipText,
   type Tip,
 } from '../src/overlays/tooltip.ts';
+
+/** A layer's pulse settings, which only the glow and ping layers carry. */
+const pulseOf = (layer: { props: object }) =>
+  (layer.props as { pulse?: { kind: string; period: number; minOpacity: number; stilled: boolean } })
+    .pulse;
 
 // The fade is the real one, but counted.
 vi.mock('../src/overlays/fade.ts', async (original) => {
@@ -687,33 +691,53 @@ describe('the glow by priority', () => {
     );
     expect(Math.max(...seen)).toBeCloseTo(1);
     expect(Math.min(...seen)).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
-    const layers = createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE);
-    const phased = withGlowPhase(layers, BUNDLED_STYLE, 0.5);
-    expect(
-      found(phased.find((l) => l.id === 'overlay-glow-critical')).props.opacity,
-    ).toBeCloseTo(BUNDLED_STYLE.glow.minOpacity);
-    // Only the pulsing level's layer is cloned.
-    expect(phased.filter((l, i) => l !== layers[i]).map((l) => l.id)).toEqual([
-      'overlay-glow-critical',
-    ]);
+    // Only a pulsing level's glow layer carries the pulse; the shader reads it from there.
+    const pulsed = (style: OverlayStyle) =>
+      createOverlayLayers(SAMPLES.ticket(at), style)
+        .filter((l) => l.id.startsWith('overlay-glow-') && pulseOf(l))
+        .map((l) => l.id);
+    expect(pulsed(BUNDLED_STYLE)).toEqual(['overlay-glow-critical']);
+    const critical = found(
+      createOverlayLayers(SAMPLES.ticket(at), BUNDLED_STYLE).find(
+        (l) => l.id === 'overlay-glow-critical',
+      ),
+    );
+    expect(pulseOf(critical)).toMatchObject({
+      kind: 'glow',
+      period: BUNDLED_STYLE.glow.pulsePeriod,
+      minOpacity: BUNDLED_STYLE.glow.minOpacity,
+      stilled: false,
+    });
+    expect(critical.props.extensions).toHaveLength(1);
     const both = setIn(
       setIn(BUNDLED_STYLE, 'glow.high.pulse', true),
       'glow.critical.pulse',
       false,
     );
-    expect(
-      withGlowPhase(layers, both, 0.5)
-        .filter((l, i) => l !== layers[i])
-        .map((l) => l.id),
-    ).toEqual(['overlay-glow-high']);
+    expect(pulsed(both)).toEqual(['overlay-glow-high']);
     const none = setIn(
       setIn(BUNDLED_STYLE, 'glow.high.pulse', false),
       'glow.critical.pulse',
       false,
     );
-    expect(withGlowPhase(layers, none, 0.5)).toBe(layers);
+    expect(pulsed(none)).toEqual([]);
+  });
+
+  it('holds the pulse still for a viewer who asked for less motion', () => {
+    const still = createOverlayLayers(
+      SAMPLES.ticket(at),
+      BUNDLED_STYLE,
+      undefined,
+      undefined,
+      true,
+    );
+    const critical = found(
+      still.find((l) => l.id === 'overlay-glow-critical'),
+    );
+    expect(pulseOf(critical)?.stilled).toBe(true);
   });
 });
+
 
 describe('the one-line tooltip text', () => {
   const fit = (tip: Tip, max: number) => tipText(tip, max, 14, 700);
@@ -1337,23 +1361,17 @@ describe('the ring glow on the dark and satellite maps', () => {
     expect(glowSvg(layers, 'overlay-ping-critical')).not.toContain(
       'radialGradient',
     );
-    const at = (phase: number) =>
-      found(
-        withGlowPhase(layers, style, phase).find(
-          (l) => l.id === 'overlay-ping-critical',
-        ),
-      ).props as Props;
+    // The curve the shader applies, checked here in the same terms.
+    const at = (phase: number) => pingLook(style, phase);
     expect(at(0).sizeScale).toBeCloseTo(1);
     expect(at(0).opacity).toBeCloseTo(style.glow.pingOpacity);
     expect(at(0.5).sizeScale).toBeCloseTo(1 + (style.glow.pingScale - 1) / 2);
     expect(at(0.5).opacity).toBeCloseTo(style.glow.pingOpacity / 2);
     expect(at(0.99).opacity).toBeLessThan(0.05);
     expect(at(0.99).sizeScale).toBeCloseTo(style.glow.pingScale, 1);
-    // Only the ping layer is cloned: the steady glows keep their opacity.
+    // Only the ping layer pulses; the steady glows carry no pulse.
     expect(
-      withGlowPhase(layers, style, 0.5)
-        .filter((l, i) => l !== layers[i])
-        .map((l) => l.id),
+      layers.filter((l) => pulseOf(l)).map((l) => l.id),
     ).toEqual(['overlay-ping-critical']);
   });
   it('a level with ping on but no ring does not ping: no layer, and nothing to animate', () => {
