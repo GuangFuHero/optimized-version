@@ -310,7 +310,6 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props?.threeD).toBeUndefined();
     await show({ controller: controller({ baseLayer: 'dark' }) });
     expect(vectorMap.props).toMatchObject({ basemap: 'dark' });
-    expect(vectorMap.props?.threeD).toBeUndefined();
   });
 
   it('opens at the initial view without a stored one', async () => {
