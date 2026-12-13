@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { found } from './found.ts';
 import { itemsToOverlayData, type SceneItem } from '../src/overlays/scene.ts';
-import { TIP_MAX_TITLES } from '../src/overlays/tooltip.ts';
+import { TIP_MAX_TITLES, tipText } from '../src/overlays/tooltip.ts';
 
 // Where the backend puts a guest's tickets: the centre of their cell, so tickets of one cell share a point.
 const CENTRE: [number, number] = [121.41033872574867, 23.646991666980337];
@@ -69,6 +69,19 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
       titles: ['甲', '乙', '丙'],
       more: false,
     });
+    // Unnamed tickets (a guest's have no title) leave just the count.
+    const unnamed = (n: number, at: [number, number]) =>
+      Array.from({ length: n }, (_, i) =>
+        ticket(`u${i}`, 'teardrop-ticket-in-progress', at, ''),
+      );
+    for (const [n, at] of [
+      [1, FAR],
+      [3, CENTRE],
+    ] as const) {
+      const tip = found(view(16, unnamed(n, at)).clusters)[0].tip;
+      expect(tip?.titles).toEqual([]);
+      expect(tipText(found(tip), 400, 14, 700)).toBe(`${n} 張`);
+    }
   });
 
   it('lists the first titles of a bigger stack and counts the rest', () => {
