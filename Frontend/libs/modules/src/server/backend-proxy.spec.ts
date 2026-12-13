@@ -264,7 +264,7 @@ describe('site REST proxy', () => {
     }).toEqual({ status: 302, location: google });
   });
 
-  it('fetches public map tiles without the browser cookies, one cached copy for everyone, no copy of an empty answer, and none of the credits answer', async () => {
+  it('fetches public map tiles without the browser cookies, one cached copy for everyone, no copy of an empty answer, and for the credits answer neither cookies nor a copy', async () => {
     const calls = fakeBackend(
       () => new Response('png', { headers: { 'content-type': 'image/png' } }),
     );
@@ -288,6 +288,7 @@ describe('site REST proxy', () => {
       cookie: 'wgdev_at=access-18; wgdev_rt=refresh-18',
     });
 
+    expect(credit[0].headers.get('cookie')).toBeNull();
     expect(credit[0].next).toBeUndefined();
     expect(answer.headers.get('cache-control')).toBe('no-store');
   });
