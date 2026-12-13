@@ -94,7 +94,9 @@ class NotificationRecipientResolver:
 
         Membership is the grant (ADR-072). `distinct` because a user could hold more than one
         role in the same team over time; without it the same recipient would be dispatched to
-        twice.
+        twice. A soft-deleted team has no members to tell, the same as `resolve_team_admin`: a
+        station or zone still pointing at it reads as unassigned (ADR-285 decision 8), so
+        reassigning it must not notify that team's former members.
         """
         team_uid_str = _to_uuid_str(team_uuid)
         if not team_uid_str:
@@ -103,8 +105,10 @@ class NotificationRecipientResolver:
         stmt = (
             select(User.uuid)
             .join(UserRoleAssign, UserRoleAssign.user_uuid == User.uuid)
+            .join(Team, Team.uuid == UserRoleAssign.team_uuid)
             .where(
                 User.delete_at.is_(None),
+                Team.delete_at.is_(None),
                 UserRoleAssign.team_uuid == team_uid_str,
             )
             .distinct()

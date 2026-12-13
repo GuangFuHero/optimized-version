@@ -85,6 +85,32 @@ async def test_a_soft_deleted_team_has_no_admins_to_notify(db: AsyncSession):
 
 
 @pytest.mark.asyncio
+async def test_resolve_team_skips_a_soft_deleted_team(db: AsyncSession):
+    """A soft-deleted team has no members to tell, the same as resolve_team_admin.
+
+    A station or zone still pointing at a deleted team reads as unassigned (ADR-285 decision 8),
+    so reassigning it away must notify none of that team's former members — neither admin nor
+    plain member.
+    """
+    team = Team(name="已解散隊", type="ngo", status="active", delete_at=datetime.now(UTC))
+    admin_role = Role(name="admin", kind="team")
+    member_role = Role(name="member", kind="team")
+    former_admin, former_member = User(name="Former 隊長"), User(name="Former 隊員")
+    db.add_all([team, admin_role, member_role, former_admin, former_member])
+    await db.flush()
+    db.add_all(
+        [
+            UserRoleAssign(user_uuid=former_admin.uuid, role_uuid=admin_role.uuid, team_uuid=team.uuid),
+            UserRoleAssign(user_uuid=former_member.uuid, role_uuid=member_role.uuid, team_uuid=team.uuid),
+        ]
+    )
+    team_id = team.uuid
+    await db.commit()
+
+    assert await NotificationRecipientResolver.resolve_team(db, team_uuid=team_id) == []
+
+
+@pytest.mark.asyncio
 async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to(db: AsyncSession):
     """Gov staff plus the admins of the team running the station — not whoever's zone covers it.
 
