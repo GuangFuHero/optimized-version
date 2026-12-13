@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {
-  Box,
   Route,
   Ban,
   MapPin,
@@ -140,14 +139,6 @@ export const VECTOR_BASEMAP_CONFIG: Record<
     preview: TERRAIN_PREVIEW,
     icon: Satellite,
   },
-};
-
-/** The 3D switch of the vector map's layer panel, drawn as an overlay layer's row. */
-export const VECTOR_THREE_D_CONFIG: RescueMapOverlayLayerConfig = {
-  label: '3D',
-  description: '地形起伏與立體建物',
-  color: color.brand.secondary.default,
-  icon: Box,
 };
 
 export const isVectorBasemap = (

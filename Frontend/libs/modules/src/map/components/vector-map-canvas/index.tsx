@@ -80,7 +80,6 @@ interface VectorMapCanvasProps {
   showZoomControl?: boolean;
   zoomControlTop?: number;
   clusterAppearance?: RescueMapClusterAppearance;
-  threeD?: boolean;
 }
 
 const supportsWebGL2 = () =>
@@ -102,7 +101,6 @@ export function VectorMapCanvas({
   showZoomControl = false,
   zoomControlTop,
   clusterAppearance,
-  threeD = false,
 }: VectorMapCanvasProps) {
   const [webgl2] = useState(supportsWebGL2);
   const items = useMemo(
@@ -214,7 +212,6 @@ export function VectorMapCanvas({
     <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
       <VectorMap
         basemap={toBasemap(controller.baseLayer)}
-        threeD={threeD}
         creditsHref={CREDITS_HREF}
         aboveCredits={
           showScale && (

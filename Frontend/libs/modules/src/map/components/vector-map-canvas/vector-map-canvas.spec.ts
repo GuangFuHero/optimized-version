@@ -301,18 +301,16 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props).toMatchObject({ minZoom: 6, maxZoom: 17 });
   });
 
-  it('draws the basemap of the controller’s layer, flat unless 3D is on', async () => {
+  it('draws the basemap of the controller’s layer, flat', async () => {
     await show({ controller: controller({ baseLayer: 'nlsc' }) });
     expect(vectorMap.props).toMatchObject({
       basemap: 'satellite',
-      threeD: false,
       workerBaseUrl: '/map-workers',
     });
-    await show({
-      controller: controller({ baseLayer: 'dark' }),
-      threeD: true,
-    });
-    expect(vectorMap.props).toMatchObject({ basemap: 'dark', threeD: true });
+    expect(vectorMap.props?.threeD).toBeUndefined();
+    await show({ controller: controller({ baseLayer: 'dark' }) });
+    expect(vectorMap.props).toMatchObject({ basemap: 'dark' });
+    expect(vectorMap.props?.threeD).toBeUndefined();
   });
 
   it('opens at the initial view without a stored one', async () => {
