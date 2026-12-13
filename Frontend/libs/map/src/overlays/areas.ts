@@ -6,6 +6,10 @@ import {
 } from '@deck.gl/extensions';
 import { BitmapLayer, PolygonLayer, TextLayer } from '@deck.gl/layers';
 import { fadeField, type Fade } from './fade.ts';
+import { FadeCurveExtension } from './fade-extension.ts';
+
+// One instance for every area's fill: deck.gl treats a new extension object as a change.
+const FADE_CURVE_EXTENSION = new FadeCurveExtension();
 import { ringCentre } from './geometry.ts';
 import { rgba, type OverlayStyle } from './style.ts';
 
@@ -28,8 +32,11 @@ export interface AreaItem {
 
 /** A fade as a canvas: white, with the fade as its alpha, so that the layer's tint and opacity are all that is needed to draw it. */
 function canvasOf(fade: Fade) {
+  // The depth goes in the red channel, with the picture left opaque: a canvas is taken as having
+  // its alpha multiplied into its colours, which would scale a depth kept in the alpha channel
+  // away before the shader ever saw it.
   const pixels = new Uint8ClampedArray(fade.width * fade.height * 4).fill(255);
-  fade.alpha.forEach((a, i) => (pixels[4 * i + 3] = a));
+  fade.depth.forEach((d, i) => (pixels[4 * i] = d));
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [fade.width, fade.height];
   canvas
@@ -44,6 +51,8 @@ function canvasOf(fade: Fade) {
 type FadeImage = {
   image: HTMLCanvasElement;
   bounds: [number, number, number, number];
+  /** How much depth one texel covers, which sets how far the outline is softened. */
+  pixel: number;
 } | null;
 const images = new WeakMap<[number, number][], Map<string, FadeImage>>();
 function fadeImage(
@@ -57,7 +66,10 @@ function fadeImage(
   const key = `${start}|${end}`;
   if (!mine.has(key)) {
     const fade = fadeField(polygon, start, end);
-    mine.set(key, fade && { image: canvasOf(fade), bounds: fade.bounds });
+    mine.set(
+      key,
+      fade && { image: canvasOf(fade), bounds: fade.bounds, pixel: fade.pixel },
+    );
   }
   return mine.get(key) ?? null;
 }
@@ -94,12 +106,21 @@ export function areaLayers(
       const z = zoneStyle(i);
       const faded = fadeImage(i.polygon, z.fadeStart, z.fadeEnd);
       if (!faded) return [];
-      const { image, bounds } = faded;
+      const { image, bounds, pixel } = faded;
       return new BitmapLayer({
         id: `overlay-zone-fade-${i.id ?? n}`,
         image,
         bounds,
-        tintColor: rgba(zoneColor(i)).slice(0, 3) as [number, number, number],
+        extensions: [FADE_CURVE_EXTENSION],
+        fadeCurve: {
+          start: z.fadeStart,
+          end: z.fadeEnd,
+          pixel,
+          tint: (rgba(zoneColor(i)).slice(0, 3) as number[]).map(
+            (c) => c / 255,
+          ) as [number, number, number],
+        },
+
         opacity: i.hidden
           ? a.hidden.fillAlpha
           : i.dimmed

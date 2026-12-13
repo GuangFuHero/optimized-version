@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 import { found } from './found.ts';
-import { fadeField, fadeValue, type Fade } from '../src/overlays/fade.ts';
+import {
+  fadeField,
+  fadeValue,
+  OUTSIDE,
+  type Fade,
+} from '../src/overlays/fade.ts';
 
-const field = (...args: Parameters<typeof fadeField>) =>
-  found(fadeField(...args));
+const curves = new WeakMap<Fade, { start: number; end: number }>();
+const field = (...args: Parameters<typeof fadeField>) => {
+  const made = found(fadeField(...args));
+  curves.set(made, { start: args[1], end: args[2] });
+  return made;
+};
 
 describe('fadeValue', () => {
   it('is all of the fill up to the start, nothing at the end and beyond, and a straight line between', () => {
@@ -44,7 +53,20 @@ function at(fade: Fade, lng: number, lat: number) {
     fade.height - 1,
     Math.max(0, Math.floor(((n - lat) / (n - s)) * fade.height)),
   );
-  return fade.alpha[row * fade.width + col];
+  return shaded(fade, row * fade.width + col);
+}
+
+/**
+ * The alpha the shader works out for one texel: the stored depth put through the same fade
+ * curve. `fadeField` now stores the depth and leaves the curve to the shader, so the tests
+ * apply it here to go on checking the fill as it is drawn.
+ */
+function shaded(fade: Fade, i: number) {
+  const { start, end } = curves.get(fade) ?? { start: 0, end: 1 };
+  // The same two steps the shader takes: read the depth past the outside band, then the curve.
+  const depth = (fade.depth[i] / 255 - OUTSIDE) / (1 - OUTSIDE);
+  if (depth <= 0) return 0;
+  return Math.round(255 * fadeValue(depth, start, end));
 }
 const box = (
   w: number,
@@ -119,11 +141,11 @@ describe('the fill of an area, from the outline to the deepest point', () => {
   });
   it('takes a ring left open and a tiny one without trouble', () => {
     expect(
-      field(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33, 1).alpha
+      field(box(121.4, 23.6, 121.402, 23.602).slice(0, 4), 0.33, 1).depth
         .length,
     ).toBeGreaterThan(0);
     expect(
-      field(box(121.4, 23.6, 121.40001, 23.60001), 0.33, 1).alpha.length,
+      field(box(121.4, 23.6, 121.40001, 23.60001), 0.33, 1).depth.length,
     ).toBeGreaterThan(0);
   });
   it("is a picture whose edges are the grid's: square pixels on the ground, and an area's outline is where its fill ends", () => {
@@ -154,13 +176,21 @@ describe('the fill of an area, from the outline to the deepest point', () => {
     expect(Math.max(thin.width, thin.height)).toBeLessThanOrEqual(768);
     const [w, s, e, n] = thin.bounds;
     const col = Math.floor(thin.width / 2);
-    // Across the width, from one long side to the middle line, the alpha steps down in many small steps, not one.
+    // Across the width, from one long side to the middle line, the depth climbs in many small
+    // steps, not one, so the shader has a gradient to lay its fade curve on. (The alpha itself
+    // is flat near the outline wherever the curve starts past it, which is the curve's doing.)
     const across = Array.from(
       { length: thin.height },
-      (_, row) => thin.alpha[row * thin.width + col],
+      (_, row) => thin.depth[row * thin.width + col],
     ).slice(0, Math.floor(thin.height / 2));
-    expect(across.some((a, i) => i > 0 && a < across[i - 1])).toBe(true);
+    expect(across.some((d, i) => i > 0 && d > across[i - 1])).toBe(true);
     expect(new Set(across).size).toBeGreaterThan(8);
+    // The fill still fades across that width: whole at the sides, gone at the middle line.
+    const alphas = Array.from({ length: thin.height }, (_, row) =>
+      shaded(thin, row * thin.width + col),
+    );
+    expect(Math.max(...alphas)).toBe(255);
+    expect(Math.min(...alphas)).toBe(0);
     expect(w).toBeLessThan(e);
     expect(s).toBeLessThan(n);
   });

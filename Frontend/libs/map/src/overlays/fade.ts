@@ -3,6 +3,13 @@ type LngLat = [number, number];
 
 /** The longer side of a fade image has `FADE_SIZE` pixels, at most `MAX_LONG`; the shorter has at least `MIN_SHORT`, so a thin area still fades across its width. */
 const FADE_SIZE = 96;
+/**
+ * Where the outline sits in the stored depth, leaving room below it for the texels outside the
+ * area; `OUTSIDE_TEXELS` is how many texels of that room there are, so the shader can soften the
+ * outline without the fill creeping past it.
+ */
+export const OUTSIDE = 0.25;
+const OUTSIDE_TEXELS = 2;
 const MIN_SHORT = 24;
 const MAX_LONG = 768;
 
@@ -16,11 +23,20 @@ export function fadeValue(depth: number, start: number, end: number) {
   return depth <= from ? 1 : Math.max(0, 1 - (depth - from) / (to - from));
 }
 
-/** The fill of one area as a picture: `alpha` (0 to 255, rows from north to south) over `bounds` ([west, south, east, north]). */
+/**
+ * The fill of one area as a distance field: `depth` holds how deep inside the outline each
+ * pixel is, 0 at the outline and 255 at the deepest point, rows from north to south, over
+ * `bounds` ([west, south, east, north]). The fade curve is applied where it is drawn, not here,
+ * so the edge stays sharp however far the area is zoomed in.
+ *
+ * `pixel` is how much depth one texel of the picture covers, as a share of the full depth; the
+ * shader uses it to soften the outline by about one texel however the picture is stretched.
+ */
 export interface Fade {
   width: number;
   height: number;
-  alpha: Uint8ClampedArray;
+  depth: Uint8ClampedArray;
+  pixel: number;
   bounds: [number, number, number, number];
 }
 
@@ -104,24 +120,30 @@ export function fadeField(
       deepest = Math.max(deepest, signed);
     }
   }
-  const alpha = new Uint8ClampedArray(width * height);
-  for (let i = 0; i < alpha.length; i++) {
-    const cover = Math.min(1, Math.max(0, 0.5 + depth[i] / pixel));
-    alpha[i] = Math.round(
+  // The depth each texel holds. Storing the distance rather than the finished alpha is what
+  // keeps the edge sharp when the picture is stretched: a distance stays nearly straight
+  // between texels, where a fade curve does not.
+  //
+  // The outline sits at OUTSIDE, not at 0, so that the texels just outside it keep their
+  // distance too. Without that room the picture could not tell an outside texel from one right
+  // on the outline, and interpolating toward the edge would pull the fill outwards.
+  const stored = new Uint8ClampedArray(width * height);
+  const outward = Math.max(pixel * OUTSIDE_TEXELS, Number.MIN_VALUE);
+  for (let i = 0; i < stored.length; i++) {
+    const d = depth[i];
+    stored[i] = Math.round(
       255 *
-        cover *
-        fadeValue(
-          deepest > 0 ? Math.max(0, depth[i]) / deepest : 0,
-          start,
-          end,
-        ),
+        (d >= 0
+          ? OUTSIDE + (1 - OUTSIDE) * (deepest > 0 ? Math.min(1, d / deepest) : 0)
+          : OUTSIDE * Math.max(0, 1 + d / outward)),
     );
   }
   // The picture is exactly the grid: `width` × `height` pixels from (x0, y1) down and to the right.
   return {
     width,
     height,
-    alpha,
+    depth: stored,
+    pixel: deepest > 0 ? ((1 - OUTSIDE) * pixel) / deepest : 1,
     bounds: [x0 / k, y1 - height * pixel, (x0 + width * pixel) / k, y1],
   };
 }
