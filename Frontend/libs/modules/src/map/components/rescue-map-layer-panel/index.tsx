@@ -19,7 +19,6 @@ import {
   OVERLAY_LAYER_CONFIG,
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
   VECTOR_BASEMAP_CONFIG,
-  VECTOR_THREE_D_CONFIG,
 } from '../../constants';
 import type {
   RescueMapBaseLayer,
@@ -54,18 +53,14 @@ interface RescueMapLayerPanelProps {
   controller: RescueMapControllerValue;
   /** Use a layer's guest wording (`guestLabel`, `guestDescription`, `guestNote`). */
   guestLayerCopy?: boolean;
-  /** The map is the shared vector map: the panel offers its basemaps and a 3D switch. */
+  /** The map is the shared vector map: the panel offers its basemaps. */
   vectorMap?: boolean;
-  threeD?: boolean;
-  onThreeDChange?: (on: boolean) => void;
 }
 
 function RescueMapLayerPanelContent({
   controller,
   guestLayerCopy = false,
   vectorMap = false,
-  threeD = false,
-  onThreeDChange,
   mobile,
 }: RescueMapLayerPanelProps & { mobile: boolean }) {
   // SAFETY: each config is a complete Record keyed only by the base layers it holds.
@@ -258,32 +253,17 @@ function RescueMapLayerPanelContent({
       </Typography>
 
       <Stack spacing={1.2} sx={{ mt: 2 }}>
-        {[
-          ...RESCUE_MAP_OVERLAY_LAYER_ORDER.map((key) => ({
-            key,
-            value: OVERLAY_LAYER_CONFIG[key],
-            active: controller.enabledOverlayLayers.includes(key),
-            toggle: () => controller.toggleOverlayLayer(key),
-          })),
-          ...(vectorMap
-            ? [
-                {
-                  key: 'three-d',
-                  value: VECTOR_THREE_D_CONFIG,
-                  active: threeD,
-                  toggle: () => onThreeDChange?.(!threeD),
-                },
-              ]
-            : []),
-        ].map(({ key, value, active, toggle }) => {
+        {RESCUE_MAP_OVERLAY_LAYER_ORDER.map((key) => {
+          const value = OVERLAY_LAYER_CONFIG[key];
           const Icon = value.icon;
+          const active = controller.enabledOverlayLayers.includes(key);
           const disabled = Boolean(value.disabledReason);
 
           return (
             <ButtonBase
               key={key}
               disabled={disabled}
-              onClick={toggle}
+              onClick={() => controller.toggleOverlayLayer(key)}
               sx={{
                 width: '100%',
                 borderRadius: `${designTokens.radius[36]}px`,
@@ -379,8 +359,6 @@ export function RescueMapLayerPanel({
   controller,
   guestLayerCopy,
   vectorMap,
-  threeD,
-  onThreeDChange,
 }: RescueMapLayerPanelProps) {
   // Each drawer opens at its own width only. One hidden by CSS is still an open modal, the top one,
   // so MUI hid the other from screen readers and only the hidden one heard Esc.
@@ -435,8 +413,6 @@ export function RescueMapLayerPanel({
           controller={controller}
           guestLayerCopy={guestLayerCopy}
           vectorMap={vectorMap}
-          threeD={threeD}
-          onThreeDChange={onThreeDChange}
           mobile
         />
       </SwipeableDrawer>
@@ -473,8 +449,6 @@ export function RescueMapLayerPanel({
           controller={controller}
           guestLayerCopy={guestLayerCopy}
           vectorMap={vectorMap}
-          threeD={threeD}
-          onThreeDChange={onThreeDChange}
           mobile={false}
         />
       </Drawer>
