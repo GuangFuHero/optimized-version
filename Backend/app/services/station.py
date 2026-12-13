@@ -353,8 +353,8 @@ async def assign_station(
     """Hand a station to the one team that runs it, or unassign it with `team_uuid=None` (ADR-285).
 
     Idempotent like assign_zone_to_team: assigning the team it already has changes nothing and
-    tells nobody. Otherwise the new team's admins hear they got it and the old team's admins
-    that they lost it.
+    tells nobody. Otherwise the whole new team hears it got the station and the whole old team
+    that it lost it (every member, not only admins).
 
     The station row stays locked FOR UPDATE until the write commits, so a second assignment
     racing this one reads the team this one left it with. Without the lock both would read

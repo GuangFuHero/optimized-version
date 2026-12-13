@@ -1664,7 +1664,9 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 - #1~9,#11,#12（gov/ngo/auditor 權限細節）→ §3/§9 seed 對 C 版矩陣時逐條落定。
 
 #### ADR-465 指派類通知的收件人依 RBAC 擴大，通知 params 帶實體 uuid
-> **狀態：ACCEPTED。** 決定一、二見通知跨功能流程（NOTIF-001）；本條記錄後端落地。
+> **狀態：ACCEPTED**
+>
+> 本條記錄指派類通知的收件人與通知 params 帶實體 uuid 的後端做法。
 
 **白話**：責任區、物資站的指派與解除通知，收件人從「只有該隊 admin」改成「指派的那一隊全體在籍後台
 成員」——看得到處理頁的人都收到，不再只有管理員。同時既有通知的 params 一律帶上組深層連結需要的 uuid
@@ -1701,7 +1703,7 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
    | `role_request_approved`／`role_request_rejected` | `team_uuid`（非加入既有團隊為 null）、`request_uuid` | 通過：「前往管理平台」；退回：前台「申請管理權限」抽屜 |
    | `station_suggestion_adopted`／`_adopted_edited`／`_not_adopted`（建議結果） | `suggestion_uuid`、`station_uuid` | 前台「我回報的站點」捲到該筆 |
    | `task_deleted`／`task_assignment_created`／`task_assignment_removed`／`task_full`／`task_recruiting_stopped`／`task_claimed`（承接的單有變更） | `ticket_uuid`、`task_uuid` | 前台那張單；有變更打開「操作紀錄」分頁 |
-   | `ticket_deleted`（整張單刪除） | `ticket_uuid`（整張單沒有單一需求可帶，故無 `task_uuid`） | 前台那張單 |
+   | `ticket_deleted`（整張單刪除） | `ticket_uuid`（整張單沒有單一需求可帶，故無 `task_uuid`） | 不加連結（單已刪，前端不據此連結） |
 
    `ref_uuid` 維持帶主要實體（zone／station／team／role_request／station_suggestion／ticket／ticket_task），uuid key 補足一個 id
    不夠時所需的其它 id。每種型別的 `PARAM_KEYS` 是唯一事實來源：key 一律存在，值為字串或 null；`station_

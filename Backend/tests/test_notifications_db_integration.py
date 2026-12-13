@@ -352,16 +352,36 @@ async def test_new_suggestion_reaches_gov_members_but_not_ngo_members(db: AsyncS
 
 @pytest.mark.asyncio
 async def test_zone_notices_store_the_zone_and_the_team(db: AsyncSession):
-    """Assigning and removing a team zone each tell that team's admins, naming the zone and the team."""
+    """Assigning and removing a team zone each tell the whole team, naming the zone and the team.
+
+    Every member of the team hears it now, not only its admins (resolve_team), and a user with no
+    role in the team is not told.
+    """
     from unittest.mock import AsyncMock, patch
 
     from app.services import area as area_service
 
     admin_role = Role(name="admin", kind="team")
+    member_role = Role(name="member", kind="team")
     joining = Team(name="光復救援隊", type="ngo", status="active")
     leaving = Team(name="鳳林救援隊", type="ngo", status="active")
     joining_admin, leaving_admin, assigner = User(name="甲隊長"), User(name="乙隊長"), User(name="政府專員")
-    db.add_all([admin_role, joining, leaving, joining_admin, leaving_admin, assigner])
+    joining_member, leaving_member = User(name="甲隊員"), User(name="乙隊員")
+    outsider = User(name="路人")  # no role in either team: resolve_team must leave them out
+    db.add_all(
+        [
+            admin_role,
+            member_role,
+            joining,
+            leaving,
+            joining_admin,
+            leaving_admin,
+            assigner,
+            joining_member,
+            leaving_member,
+            outsider,
+        ]
+    )
     await db.flush()
     polygon_wkt = "SRID=4326;POLYGON((121.5 23.9, 121.7 23.9, 121.7 24.1, 121.5 24.1, 121.5 23.9))"
     zone = TeamZone(name="大平村", geometry=WKTElement(polygon_wkt, srid=4326))
@@ -370,11 +390,16 @@ async def test_zone_notices_store_the_zone_and_the_team(db: AsyncSession):
     db.add_all(
         [
             UserRoleAssign(user_uuid=joining_admin.uuid, role_uuid=admin_role.uuid, team_uuid=joining.uuid),
+            UserRoleAssign(user_uuid=joining_member.uuid, role_uuid=member_role.uuid, team_uuid=joining.uuid),
             UserRoleAssign(user_uuid=leaving_admin.uuid, role_uuid=admin_role.uuid, team_uuid=leaving.uuid),
+            UserRoleAssign(user_uuid=leaving_member.uuid, role_uuid=member_role.uuid, team_uuid=leaving.uuid),
             TeamZoneAssign(team_uuid=leaving.uuid, zone_uuid=zone.uuid, assigned_by=str(assigner.uuid)),
         ]
     )
     zone_id, joining_id, leaving_id, assigner_id = zone.uuid, joining.uuid, leaving.uuid, assigner.uuid
+    joining_admin_id, joining_member_id = joining_admin.uuid, joining_member.uuid
+    leaving_admin_id, leaving_member_id = leaving_admin.uuid, leaving_member.uuid
+    outsider_id = outsider.uuid
     await db.commit()
 
     with (
@@ -405,6 +430,18 @@ async def test_zone_notices_store_the_zone_and_the_team(db: AsyncSession):
             "zone_uuid": str(zone_id),
         },
     }
+
+    rows = (await db.execute(select(Notification.type, Notification.recipient_uuid))).all()
+    recipients_by_type: dict[str, set[str]] = {}
+    for notice_type, recipient in rows:
+        recipients_by_type.setdefault(notice_type, set()).add(str(recipient))
+    assert recipients_by_type == {
+        "zone_assigned": {str(joining_admin_id), str(joining_member_id)},
+        "zone_unassigned": {str(leaving_admin_id), str(leaving_member_id)},
+    }
+    # The user with no role in either team is told nothing — the denied half of the rule.
+    assert str(outsider_id) not in recipients_by_type["zone_assigned"]
+    assert str(outsider_id) not in recipients_by_type["zone_unassigned"]
 
 
 @pytest.mark.asyncio
