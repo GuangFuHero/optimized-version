@@ -47,11 +47,15 @@ export const clusterTip = (
   count: number,
   titles: string[],
   kind: 'ticket' | 'station' = 'ticket',
-): Tip => ({
-  head: `${count} ${kind === 'station' ? '站' : '張'}`,
-  titles: titles.slice(0, TIP_MAX_TITLES),
-  more: count > Math.min(titles.length, TIP_MAX_TITLES),
-});
+): Tip => {
+  // A member with no title (a guest's ticket has none) adds nothing to list.
+  const named = titles.filter(Boolean);
+  return {
+    head: `${count} ${kind === 'station' ? '站' : '張'}`,
+    titles: named.slice(0, TIP_MAX_TITLES),
+    more: count > Math.min(named.length, TIP_MAX_TITLES),
+  };
+};
 
 /** `text` cut to fit `max` pixels, ending in 「…」 (a line is cut, never wrapped). */
 export function cutText(text: string, max: number, size: number, weight = 400) {
