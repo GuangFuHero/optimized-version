@@ -320,7 +320,7 @@ async def test_reviewers_hear_of_a_new_application(db):
 
 @pytest.mark.asyncio
 async def test_approving_marks_every_reviewers_awaiting_notice_resolved(db):
-    """決定三: once one reviewer approves, the 「等你處理」 notice everywhere shows 「已處理」 and reads."""
+    """Once one reviewer approves, the 「等你處理」 notice everywhere shows 「已處理」 and reads."""
     r1, r2 = await _reviewer(db), await _reviewer(db)
     citizen = await _citizen(db, "王小明")
     r1_uuid, r2_uuid, citizen_uuid = r1.uuid, r2.uuid, citizen.uuid
@@ -503,7 +503,7 @@ async def test_withdrawing_tells_no_one(db):
 
 @pytest.mark.asyncio
 async def test_withdrawing_marks_the_reviewers_awaiting_notice_resolved(db):
-    """決定三: withdrawing closes the request too, so the reviewers' 「等你處理」 notice shows 「已處理」."""
+    """Withdrawing closes the request too, so the reviewers' 「等你處理」 notice shows 「已處理」."""
     reviewer = await _reviewer(db)
     citizen = await _citizen(db)
     reviewer_uuid = reviewer.uuid

@@ -122,10 +122,11 @@ class NotificationRepository(GenericRepository[Notification]):
 
         When an application is closed — a reviewer approves or rejects it, a team suspension
         auto-rejects it, or the applicant withdraws it — the same `role_request_submitted` notice is
-        still sitting in every other reviewer's list. Flagging
-        it `resolved` lets the front end show 「已處理」 without re-checking the request, and marking it
-        read clears it from the unread badge. A notice already read keeps its own `read_at` (so the
-        read CHECK holds); only rows not yet resolved are touched, so a second close is a no-op.
+        still sitting in every other reviewer's list. Stamping `resolved_at` lets the front end show
+        「已處理」 (the derived `resolved` flag) without re-checking the request, and marking it read
+        clears it from the unread badge. A notice already read keeps its own `read_at` (so the read
+        CHECK holds); only rows not yet resolved (`resolved_at IS NULL`) are touched, so a second
+        close is a no-op.
 
         This issues the UPDATE on the caller's transaction WITHOUT committing, so it lands together
         with the review that triggered it — if the review rolls back, so does this.
@@ -136,11 +137,10 @@ class NotificationRepository(GenericRepository[Notification]):
             .where(
                 self.model.type == "role_request_submitted",
                 self.model.ref_uuid == request_uuid,
-                self.model.resolved.is_(False),
+                self.model.resolved_at.is_(None),
                 self.model.delete_at.is_(None),
             )
             .values(
-                resolved=True,
                 resolved_at=now,
                 read=True,
                 read_at=func.coalesce(self.model.read_at, now),

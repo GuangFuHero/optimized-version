@@ -1,16 +1,19 @@
-"""notifications: add `resolved` / `resolved_at` for the 「已處理」 status
+"""notifications: add `resolved_at` for the 「已處理」 status
 
 Revision ID: b7f0c2a914de
 Revises: 162b65c8ff5f
 Create Date: 2026-12-12 21:00:00.000000
 
 When one reviewer closes a role request, the same `role_request_submitted` notice sits unactioned
-in every other reviewer's list. A new `resolved` flag (with its `resolved_at` timestamp) lets the
-front end show 「已處理」 without re-checking the request, kept apart from `read` (which only means a
-recipient opened it). Both columns are additive: existing rows get `resolved=false`, `resolved_at`
-null, which already satisfies the CHECK, so no backfill is needed. The CHECK pairs the two the way
-`ck_notifications_read_matches_read_at` pairs `read`/`read_at`. Downgrade drops the CHECK then the
-columns.
+in every other reviewer's list. A single `resolved_at` timestamp lets the front end show 「已處理」
+without re-checking the request, kept apart from `read` (which only means a recipient opened it);
+the boolean `resolved` is derived from `resolved_at` in the model, not stored, so there is no second
+copy of the fact to keep in step and no CHECK.
+
+The column is additive and nullable. One backfill then marks the notices of applications that were
+already closed before this deploys, using the request's `closed_at`, so they do not look like open
+to-dos once the front end reads 「已處理」 from this column. Downgrade drops the column, which drops
+the backfilled values with it.
 """
 
 from collections.abc import Sequence
@@ -24,36 +27,40 @@ down_revision: str | Sequence[str] | None = "162b65c8ff5f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_CHECK = "ck_notifications_resolved_matches_resolved_at"
-_RULE = "resolved = (resolved_at IS NOT NULL)"
-
 
 def upgrade() -> None:
-    """Add `resolved` / `resolved_at` and the CHECK that pairs them."""
-    op.add_column(
-        "notifications",
-        sa.Column(
-            "resolved",
-            sa.Boolean(),
-            server_default=sa.false(),
-            nullable=False,
-            comment="是否已由其他審核者處理（申請類通知）",
-        ),
-    )
+    """Add `resolved_at` and backfill the notices of already-closed applications."""
     op.add_column(
         "notifications",
         sa.Column(
             "resolved_at",
             sa.DateTime(timezone=True),
             nullable=True,
-            comment="被標為已處理的時間",
+            comment="申請結案、這則被標為已處理的時間",
         ),
     )
-    op.create_check_constraint(_CHECK, "notifications", _RULE)
+    # Applications closed before this deploys left their reviewers' 「等你處理」 notice unresolved and
+    # unread. Mark them with the request's closed_at (read_at only if it was still unread), so they do
+    # not read as open to-dos once the front end shows 「已處理」 from resolved_at.
+    op.execute(
+        sa.text(
+            """
+            UPDATE notifications AS n
+            SET resolved_at = rr.closed_at,
+                read = true,
+                read_at = COALESCE(n.read_at, rr.closed_at)
+            FROM role_requests AS rr
+            WHERE n.type = 'role_request_submitted'
+              AND n.ref_uuid = rr.uuid
+              AND rr.status <> 'pending'
+              AND rr.closed_at IS NOT NULL
+              AND n.resolved_at IS NULL
+              AND n.delete_at IS NULL
+            """
+        )
+    )
 
 
 def downgrade() -> None:
-    """Drop the CHECK and the two columns."""
-    op.drop_constraint(_CHECK, "notifications", type_="check")
+    """Drop the column; the backfilled values go with it."""
     op.drop_column("notifications", "resolved_at")
-    op.drop_column("notifications", "resolved")

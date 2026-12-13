@@ -372,6 +372,7 @@ notifications {
     jsonb params "nullable; the values the type's sentence names, keys per type below; NULL on older rows"
     boolean read "default false; CHECK read = (read_at IS NOT NULL) (ADR-439)"
     timestamp read_at "nullable"
+    timestamp resolved_at "nullable; set when the role_request this notice is about is closed. The model derives a resolved bool from it; no stored column and no CHECK, so the fact is not duplicated (ADR-466)"
     timestamp created_at
     timestamp updated_at
     timestamp delete_at

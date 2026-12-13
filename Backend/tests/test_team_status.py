@@ -179,7 +179,7 @@ async def test_suspending_rejects_the_teams_pending_requests(client, db_session,
 
 @pytest.mark.asyncio
 async def test_suspending_resolves_the_awaiting_notices_of_the_rejected_requests(client, db_session, redis):
-    """決定三: auto-rejecting the pending requests marks the reviewers' 「等你處理」 notices 已處理."""
+    """Auto-rejecting the pending requests marks the reviewers' 「等你處理」 notices 已處理."""
     world = await World().build(db_session, redis)
     request = (await db_session.execute(select(RoleRequest))).scalar_one()
     db_session.add(

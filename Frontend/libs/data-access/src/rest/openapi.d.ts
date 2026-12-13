@@ -3640,12 +3640,12 @@ export interface components {
       read_at?: string | null;
       /**
        * Resolved
-       * @description Whether another reviewer already handled this application notice; show 「已處理」
+       * @description Whether the application this notice is about has been closed (approved, rejected or withdrawn); show 「已處理」
        */
       resolved: boolean;
       /**
        * Resolved At
-       * @description Timestamp when marked resolved
+       * @description Timestamp when the application was closed
        */
       resolved_at?: string | null;
       /**
