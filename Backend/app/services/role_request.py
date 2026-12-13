@@ -281,7 +281,11 @@ async def submit(
     )
     db.add(request)
     try:
-        await db.commit()
+        # Flush, don't commit: the request and its 「等你處理」 notices below are committed together
+        # (one transaction), so a concurrent decision can never lock the request and run
+        # mark_submitted_resolved in the gap before the notices exist. The unique-index violation
+        # still surfaces here, at the INSERT.
+        await db.flush()
     except IntegrityError as exc:
         # AC-RE-106 is enforced by uq_role_requests_one_pending rather than by reading first,
         # so two tabs submitting at once cannot both get through. Any other violation is a bug.
@@ -322,7 +326,10 @@ async def submit(
         ref_uuid=request_uuid,
         explicit_recipients=reviewers,
     )
-    # dispatch() commits, which expires `request` again.
+    # dispatch() commits the request (flushed above) together with the notices. With no reviewers it
+    # returns without committing, so commit here to persist the request either way; both commit calls
+    # expire `request`, so refresh before returning.
+    await db.commit()
     await db.refresh(request)
     return request
 
