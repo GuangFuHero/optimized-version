@@ -84,6 +84,8 @@ export function AreaEditor({
           key={`corner-${i}`}
           data-handle="corner"
           onPointerDown={(down) => {
+            // Only the main button drags (touch and pen report 0).
+            if (down.button) return;
             // The outline with this corner at a screen position.
             const moved = (at: number[]) =>
               points.map((p, j) =>
