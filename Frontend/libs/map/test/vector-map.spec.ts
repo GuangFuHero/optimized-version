@@ -267,7 +267,7 @@ describe('VectorMap view changes', () => {
     await render(121.8);
     expect(deck.props?.viewState.transitionInterpolator).toBeUndefined();
   });
-  it('gives the zoom limits to the view', async () => {
+  it('gives the zoom limits, cursor and double-click zoom to the view', async () => {
     await show({ minZoom: 8, maxZoom: 18 });
     expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
     // Unset, the cursor is deck.gl's own; set, it is the page's, and it is given back once unset. Double-click zoom is on unless turned off.
