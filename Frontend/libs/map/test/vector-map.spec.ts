@@ -394,11 +394,17 @@ const fire = (
   x: number,
   y: number,
   pointerId?: number,
+  button = 0,
 ) =>
   act(async () => {
     target.dispatchEvent(
       Object.assign(
-        new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+        new MouseEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          button,
+        }),
         { pointerId },
       ),
     );
@@ -1062,6 +1068,12 @@ describe('VectorMap area editing', () => {
   it('reports the corners once a handle is let go, none while it is dragged, and the outline follows; kept corners put the handle back', async () => {
     const onChange = await edit(corners);
     const [x, y] = projector.project(corners[0]);
+    // Another button than the main one starts no drag.
+    await fire('pointerdown', handles('corner')[0], x, y, undefined, 2);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointerup', window, x + 40, y);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(outline().data).toEqual([corners]);
     await fire('pointerdown', handles('corner')[0], x, y);
     await fire('pointermove', window, x + 40, y);
     expect(onChange).not.toHaveBeenCalled();
