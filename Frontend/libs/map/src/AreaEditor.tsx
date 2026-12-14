@@ -45,10 +45,19 @@ export function AreaEditor({
       boxSizing: 'border-box' as const,
       borderRadius: '50%',
       touchAction: 'none',
+      pointerEvents: 'auto' as const,
     };
   };
   return (
-    <div style={{ position: 'absolute', left: 0, top: 0, zIndex: 4 }}>
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
+        pointerEvents: 'none',
+        zIndex: 4,
+      }}
+    >
       {points.map((from, i) => {
         const to = points[(i + 1) % points.length];
         const middle: LngLat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
