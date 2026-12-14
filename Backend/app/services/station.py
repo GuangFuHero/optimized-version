@@ -70,7 +70,7 @@ OPERATIONAL_PROPERTY_NAMES = {
 async def notify_operational_status_change(
     db: AsyncSession, *, station_uuid: str, property_name: str, actor_uuid: str | None
 ) -> None:
-    """Tell Gov staff and the station's team admins that a station's live status changed.
+    """Tell Gov staff and the station's whole team that a station's live status changed.
 
     Shared by direct property edits and suggestion merges and revokes. Callers commit their
     own write first and pass plain values, because dispatch() commits and expires ORM objects.
@@ -494,7 +494,7 @@ async def update_station_property(
     role (`station.edit=team`) could never edit any property, even on its own stations.
 
     Changing an operational value (OPERATIONAL_PROPERTY_NAMES) also fires
-    `resource_station_updated` to all Gov staff plus the admins of the station's team
+    `resource_station_updated` to all Gov staff plus the station's whole team
     (ADR-285) — those values are EAV rows here, not columns on `stations`. This mutation
     only reaches the Integer ones (it writes `quantity`); the Boolean/Enum ones live in
     `comment` and are changed through the suggestion workflow, which notifies too.

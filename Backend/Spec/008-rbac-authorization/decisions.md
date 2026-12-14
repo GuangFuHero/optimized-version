@@ -1669,9 +1669,10 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 > 本條記錄指派類通知的收件人與通知 params 帶實體 uuid 的後端做法。
 
 **白話**：責任區、物資站的指派與解除通知，收件人從「只有該隊 admin」改成「指派的那一隊全體在籍後台
-成員」——看得到處理頁的人都收到，不再只有管理員。同時既有通知的 params 一律帶上組深層連結需要的 uuid
-（隊、區、站、申請、建議），因為一筆通知只有一個 `ref_uuid`，深連結常要兩個 id（例如一個責任區要帶它的
-隊、一筆申請要帶它的 request、一筆建議結果要帶它的站）。
+成員」——看得到處理頁的人都收到，不再只有管理員。物資站新建與即時狀態更新的通知也一致：收件人
+從「政府團隊＋站點所屬隊 admin」擴成「政府團隊＋站點所屬隊全體在籍後台成員」。同時既有通知的
+params 一律帶上組深層連結需要的 uuid（隊、區、站、申請、建議），因為一筆通知只有一個 `ref_uuid`，
+深連結常要兩個 id（例如一個責任區要帶它的隊、一筆申請要帶它的 request、一筆建議結果要帶它的站）。
 
 **Context**：決定一的規則是「在當下的 RBAC 下，看得到處理這件事那一頁的人就收到」。但任務管理清單
 （`graphql/tickets/queries.py` 檢查 `ticket.view`）與資源站點管理清單（`graphql/geo/queries.py` 檢查
@@ -1689,6 +1690,10 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
      站點的處理頁＝資源站點管理，其 API 檢查 `station.view`；兩者皆 `PUBLIC_PERMS`，故不以單一 capability
      過濾，改以「該隊在籍後台成員」為收件人。若日後要再細分（只發給持 `ticket.assign`／`station.edit`
      的人），可在 `resolve_team` 上疊 capability 過濾。
+   - `resource_station_updated`（物資站新建、即時狀態更新，`services/station.py`）的收件人由
+     `resolve_gov_and_station_team` 解析：政府團隊全體，加上站點所屬那一隊；該隊這一段也改走
+     `resolve_team`，從「只有該隊 admin」擴成「該隊全體在籍後台成員」，與站點指派一致。站點未指派、或所屬
+     團隊已刪除（讀取時當作未指派）時，只通知政府團隊。
 2. **params 帶 uuid**：既有通知補上組深連結用的 uuid（值為字串或 null，key 永遠存在）。前端路由 param
    名以管理平台路由的 param 解析設定為準。對照表：
 

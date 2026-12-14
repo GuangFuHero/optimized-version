@@ -112,10 +112,12 @@ async def test_resolve_team_skips_a_soft_deleted_team(db: AsyncSession):
 
 @pytest.mark.asyncio
 async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to(db: AsyncSession):
-    """Gov staff plus the admins of the team running the station — not whoever's zone covers it.
+    """Gov staff plus the whole team running the station — not whoever's zone covers it.
 
-    ADR-285 decision 10: stations left the zone model, so the zone's team is exactly the one
-    that must NOT be told any more. The zone below covers the station on purpose.
+    The running team's plain members hear it now, not only its admins (resolve_team), matching
+    station assignment. ADR-285 decision 10: stations left the zone model, so the zone's team is
+    exactly the one that must NOT be told any more. The zone below covers the station on purpose,
+    and a user with no team grant is told nothing.
     """
     gov_team = Team(name="花蓮縣應變中心", type="gov", status="active")
     running_team = Team(name="慈濟搜救隊", type="ngo", status="active")
@@ -127,10 +129,13 @@ async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to
     member_role = Role(name="member", kind="team")
     gov_user = User(name="Charlie 政府專員")
     running_admin = User(name="Alice 營運隊長")
+    running_member = User(name="Bob 營運隊員")
     zone_admin = User(name="Dora 責任區隊長")
-    db.add_all([admin_role, member_role, gov_user, running_admin, zone_admin])
+    no_team_user = User(name="Eve 無團隊")
+    db.add_all([admin_role, member_role, gov_user, running_admin, running_member, zone_admin, no_team_user])
     await db.flush()
-    gov_uid, running_admin_uid, zone_admin_uid = gov_user.uuid, running_admin.uuid, zone_admin.uuid
+    gov_uid, running_admin_uid = gov_user.uuid, running_admin.uuid
+    running_member_uid, zone_admin_uid = running_member.uuid, zone_admin.uuid
 
     # Membership is the grant (ADR-072/073): a user with no grant belongs to no team.
     db.add_all(
@@ -138,6 +143,9 @@ async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to
             UserRoleAssign(user_uuid=gov_uid, role_uuid=member_role.uuid, team_uuid=gov_team.uuid),
             UserRoleAssign(
                 user_uuid=running_admin_uid, role_uuid=admin_role.uuid, team_uuid=running_team.uuid
+            ),
+            UserRoleAssign(
+                user_uuid=running_member_uid, role_uuid=member_role.uuid, team_uuid=running_team.uuid
             ),
             UserRoleAssign(user_uuid=zone_admin_uid, role_uuid=admin_role.uuid, team_uuid=zone_team.uuid),
         ]
@@ -162,7 +170,51 @@ async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to
 
     recipients = await NotificationRecipientResolver.resolve_gov_and_station_team(db, station_uuid=station_id)
 
-    assert sorted(recipients) == sorted([str(gov_uid), str(running_admin_uid)])
+    assert sorted(recipients) == sorted([str(gov_uid), str(running_admin_uid), str(running_member_uid)])
+
+
+@pytest.mark.asyncio
+async def test_a_station_of_a_soft_deleted_team_notifies_gov_only(db: AsyncSession):
+    """A station still pointing at a deleted team reads as unassigned, so only Gov is told.
+
+    resolve_team excludes the soft-deleted team, so none of its former members — admin or plain
+    member — hear the station's status change.
+    """
+    gov_team = Team(name="花蓮縣應變中心", type="gov", status="active")
+    gone_team = Team(name="已解散隊", type="ngo", status="active", delete_at=datetime.now(UTC))
+    db.add_all([gov_team, gone_team])
+    await db.flush()
+
+    admin_role = Role(name="admin", kind="team")
+    member_role = Role(name="member", kind="team")
+    gov_user = User(name="Charlie 政府專員")
+    former_admin = User(name="Former 隊長")
+    former_member = User(name="Former 隊員")
+    db.add_all([admin_role, member_role, gov_user, former_admin, former_member])
+    await db.flush()
+    gov_uid = gov_user.uuid
+    db.add_all(
+        [
+            UserRoleAssign(user_uuid=gov_uid, role_uuid=member_role.uuid, team_uuid=gov_team.uuid),
+            UserRoleAssign(user_uuid=former_admin.uuid, role_uuid=admin_role.uuid, team_uuid=gone_team.uuid),
+            UserRoleAssign(
+                user_uuid=former_member.uuid, role_uuid=member_role.uuid, team_uuid=gone_team.uuid
+            ),
+        ]
+    )
+    station = Station(
+        name="失聯站",
+        geometry=WKTElement("SRID=4326;POINT(121.6 23.99)", srid=4326),
+        team_uuid=gone_team.uuid,
+    )
+    db.add(station)
+    await db.flush()
+    station_id = station.uuid
+    await db.commit()
+
+    recipients = await NotificationRecipientResolver.resolve_gov_and_station_team(db, station_uuid=station_id)
+
+    assert recipients == [str(gov_uid)]
 
 
 @pytest.mark.asyncio
