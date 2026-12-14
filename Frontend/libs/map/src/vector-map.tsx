@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {
+  FlyToInterpolator,
   type Layer,
   LinearInterpolator,
   MapView,
@@ -55,11 +56,6 @@ const { color, spacing, typography } = designTokens;
 // tangram's own style type is not exported, and is looser than the style specification's.
 type BasemapStyle = ConstructorParameters<typeof BasemapLayer>[0]['style'];
 
-// Two-finger drag on a touch screen and right- or Ctrl-drag with a mouse tilt and turn the map.
-const VIEW = new MapView({
-  id: 'map',
-  controller: { dragRotate: true, touchRotate: true },
-});
 // How long the view takes to level out when 3D is turned off.
 const TRANSITION_MS = 1000;
 // How far the map may be tilted while 3D is on.
@@ -88,7 +84,13 @@ export interface VectorMapProps {
   /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
   workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
-  initialViewState: { longitude: number; latitude: number; zoom: number };
+  initialViewState: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    /** When the map jumps to these values, it flies there over this many milliseconds. */
+    transitionMs?: number;
+  };
   /** A picked point, drawn as a crosshair that can be dragged. */
   draftPoint?: [number, number] | null;
   /** Called with the new point when the crosshair is dropped, or with null when the map moves. */
@@ -106,11 +108,13 @@ export interface VectorMapProps {
   onSelect?(id: string | null): void;
   /** Called with the position of a click that hits no ticket, station, building or cluster; a click inside an area counts. */
   onMapClick?(position: [number, number]): void;
-  /** Called with the view when the map first has a size, and whenever it moves (the page's asked move included) or changes size; `bounds` is [west, south, east, north]. */
+  /** Called with the view when the map first has a size, and whenever it moves (the page's asked move included) or changes size; `bounds` is [west, south, east, north], `width` and `height` the map's size in px. */
   onViewChange?(view: {
     longitude: number;
     latitude: number;
     zoom: number;
+    width: number;
+    height: number;
     bounds: [number, number, number, number];
   }): void;
   /** Clusters shade from the kind's colour (gradient), or are the admin's flat disc (solid). */
@@ -121,6 +125,26 @@ export interface VectorMapProps {
   guestView?: boolean;
   /** The deepest zoom at which points cluster; past it every point stands alone. Unset, they cluster at every zoom. */
   clusterMaxZoom?: number;
+  /** The cursor over the map; unset, deck.gl's own. */
+  cursor?: string;
+  /** On by default. Off, a double-click is two clicks. */
+  doubleClickZoom?: boolean;
+}
+
+/** The view that shows `bounds` ([west, south, east, north]) on a map of `size`, within `padding` px of the edges and no deeper than `maxZoom`. */
+export function fitView(
+  size: { width: number; height: number },
+  bounds: [number, number, number, number],
+  options: { padding?: number; maxZoom?: number } = {},
+) {
+  const [west, south, east, north] = bounds;
+  return new WebMercatorViewport(size).fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    options,
+  );
 }
 
 type View = VectorMapProps['initialViewState'] & {
@@ -150,6 +174,8 @@ export function VectorMap({
   threeD = false,
   guestView = false,
   clusterMaxZoom,
+  cursor,
+  doubleClickZoom = true,
 }: VectorMapProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
@@ -229,7 +255,17 @@ export function VectorMap({
     longitude: askedLongitude,
     latitude: askedLatitude,
     zoom: askedZoom,
+    transitionMs: askedMs,
   } = initialViewState;
+  // Two-finger drag on a touch screen and right- or Ctrl-drag with a mouse tilt and turn the map.
+  const mapView = useMemo(
+    () =>
+      new MapView({
+        id: 'map',
+        controller: { dragRotate: true, touchRotate: true, doubleClickZoom },
+      }),
+    [doubleClickZoom],
+  );
   const [size, setSize] = useState({ width: 0, height: 0 });
   const report = (view: View, at = size) => {
     // Bounds measured on no size mean nothing: the first report waits for one.
@@ -238,6 +274,7 @@ export function VectorMap({
       longitude: view.longitude,
       latitude: view.latitude,
       zoom: view.zoom,
+      ...at,
       bounds: new WebMercatorViewport({ ...view, ...at }).getBounds(),
     });
   };
@@ -257,6 +294,9 @@ export function VectorMap({
       longitude: askedLongitude,
       latitude: askedLatitude,
       zoom: askedZoom,
+      // Set every time, so an earlier flight's duration does not carry into an instant jump.
+      transitionDuration: askedMs,
+      transitionInterpolator: askedMs ? new FlyToInterpolator() : undefined,
     };
     setViewState(next);
     release();
@@ -416,7 +456,8 @@ export function VectorMap({
       }}
     >
       <DeckGL
-        views={VIEW}
+        views={mapView}
+        {...(cursor && { getCursor: () => cursor })}
         // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked.
         _pickable={!threeD}
         viewState={{
@@ -468,13 +509,10 @@ export function VectorMap({
               onSelect?.(cluster.firstId ?? null);
               return;
             }
-            const fit = new WebMercatorViewport(size).fitBounds(
-              [
-                [west, south],
-                [east, north],
-              ],
-              { padding: CLUSTER_FIT_PADDING, maxZoom },
-            );
+            const fit = fitView(size, cluster.bounds, {
+              padding: CLUSTER_FIT_PADDING,
+              maxZoom,
+            });
             moveTo({
               ...viewState,
               longitude: fit.longitude,
