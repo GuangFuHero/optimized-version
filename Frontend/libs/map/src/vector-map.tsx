@@ -26,6 +26,7 @@ import type { ClusterItem } from './overlays/clusters.ts';
 import { ringCentre } from './overlays/geometry.ts';
 import { DraftPoint } from './DraftPoint.tsx';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
+import { areaEditLayers } from './overlays/areaEditing.ts';
 import {
   createOverlayLayers,
   withBasemap,
@@ -68,6 +69,9 @@ const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
 // How far from the edges the members of a tapped cluster are fitted, in pixels.
 const CLUSTER_FIT_PADDING = 50;
+// A click this soon after a corner, and this near it on the screen, finishes the outline.
+const REPEAT_CLICK_MS = 500;
+const REPEAT_CLICK_PX = 6;
 /** The waits before asking for the satellite credit again when a request fails; the last one repeats until it answers. */
 const CREDIT_RETRY_MS = [1000, 2000, 4000, 30000];
 /** How long one request for the satellite credit may take to be answered before it is given up and asked again. */
@@ -125,6 +129,13 @@ export interface VectorMapProps {
   guestView?: boolean;
   /** The deepest zoom at which points cluster; past it every point stands alone. Unset, they cluster at every zoom. */
   clusterMaxZoom?: number;
+  /** An outline being drawn: its corners, and whether it crosses itself. With `onChange`, each click adds a corner; without, it is only shown. */
+  drawArea?: {
+    points: [number, number][];
+    invalid: boolean;
+    onChange?(points: [number, number][]): void;
+    onFinish?(points: [number, number][]): void;
+  };
   /** The cursor over the map; unset, deck.gl's own. */
   cursor?: string;
   /** On by default. Off, a double-click is two clicks. */
@@ -174,6 +185,7 @@ export function VectorMap({
   threeD = false,
   guestView = false,
   clusterMaxZoom,
+  drawArea,
   cursor,
   doubleClickZoom = true,
 }: VectorMapProps) {
@@ -396,6 +408,8 @@ export function VectorMap({
     }),
     [workerBaseUrl],
   );
+  const drawnPoints = drawArea?.points;
+  const drawnInvalid = !!drawArea?.invalid;
   const sunlit = basemap !== 'satellite';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
   const built = useMemo<Layer[]>(() => {
@@ -406,9 +420,14 @@ export function VectorMap({
       loadOptions,
       fontFamily,
     };
-    const overlays = data
-      ? createOverlayLayers(data, overlayStyle, fontFamily, clusterZoom)
-      : [];
+    const overlays = [
+      ...(data
+        ? createOverlayLayers(data, overlayStyle, fontFamily, clusterZoom)
+        : []),
+      ...(drawnPoints
+        ? areaEditLayers(drawnPoints, drawnInvalid, overlayStyle)
+        : []),
+    ];
     return threeD
       ? [
           ...createTerrainLayers(
@@ -425,6 +444,8 @@ export function VectorMap({
     loadOptions,
     fontFamily,
     data,
+    drawnPoints,
+    drawnInvalid,
     overlayStyle,
     clusterZoom,
     threeD,
@@ -444,6 +465,8 @@ export function VectorMap({
     ? data?.areas?.find((a) => a.id === popup.id && a.popup?.length)
     : undefined;
   if (popup && !popupArea) setPopup(null);
+  // When the last corner was added by a click: a quick repeat click on it finishes the outline.
+  const lastCornerAt = useRef(0);
   const popupAt = popupArea && viewport.project(ringCentre(popupArea.polygon));
   return (
     <Box
@@ -458,8 +481,8 @@ export function VectorMap({
       <DeckGL
         views={mapView}
         {...(cursor && { getCursor: () => cursor })}
-        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked.
-        _pickable={!threeD}
+        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked; nor can anything while an outline is drawn.
+        _pickable={!threeD && !drawArea}
         viewState={{
           ...viewState,
           minZoom,
@@ -483,6 +506,29 @@ export function VectorMap({
         effects={threeD && sunlit ? [sun] : []}
         onHover={tooltip.onHover}
         onClick={(info, event) => {
+          if (drawArea?.onChange) {
+            if (!info.coordinate) return;
+            const at: [number, number] = [
+              info.coordinate[0],
+              info.coordinate[1],
+            ];
+            const { points } = drawArea;
+            const last = points[points.length - 1];
+            const now = Date.now();
+            if (last && now - lastCornerAt.current < REPEAT_CLICK_MS) {
+              const [x, y] = viewport.project(last);
+              const [cx, cy] = viewport.project(at);
+              if (Math.hypot(x - cx, y - cy) <= REPEAT_CLICK_PX) {
+                if (points.length >= 3 && !drawArea.invalid)
+                  drawArea.onFinish?.(points);
+                return;
+              }
+            }
+            if (last && last[0] === at[0] && last[1] === at[1]) return;
+            drawArea.onChange([...points, at]);
+            lastCornerAt.current = now;
+            return;
+          }
           tooltip.onClick(info, event);
           setPopup(null);
           const label =

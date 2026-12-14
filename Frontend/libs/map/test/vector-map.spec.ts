@@ -815,3 +815,158 @@ describe('VectorMap credits', () => {
     );
   });
 });
+
+describe('VectorMap area drawing', () => {
+  const corners: [number, number][] = [
+    [121.4, 23.63],
+    [121.42, 23.63],
+    [121.41, 23.65],
+  ];
+  // One screen pixel in degrees of longitude at the starting zoom.
+  const px = 360 / (512 * 2 ** 14);
+  const draw = async (props: Partial<VectorMapProps>) => {
+    await show(props);
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+  const rerender = (props: Partial<VectorMapProps>) =>
+    act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+          ...props,
+        }),
+      ),
+    );
+  const click = (
+    [longitude, latitude]: [number, number],
+    object: object | null = null,
+  ) =>
+    act(async () =>
+      deck.props?.onClick({ object, coordinate: [longitude, latitude, 0] }),
+    );
+  const layer = (id: string) =>
+    deck.props?.layers.find((l) => l.id === id)?.props as Record<
+      string,
+      unknown
+    >;
+
+  it('draws an open dashed line through two corners and a closed polygon from three, red while it crosses itself, with a circle on each corner', async () => {
+    await draw({ drawArea: { points: corners.slice(0, 2), invalid: false } });
+    expect(layer('overlay-area-edit-outline')).toMatchObject({
+      data: [corners.slice(0, 2)],
+      getColor: [15, 23, 42, 255],
+      getDashArray: [6, 6],
+      pickable: false,
+    });
+    expect(layer('overlay-area-edit-outline').getPolygon).toBeUndefined();
+    expect(layer('overlay-area-edit-vertices')).toMatchObject({
+      data: corners.slice(0, 2),
+      getRadius: 6,
+      getFillColor: [255, 255, 255, 255],
+      getLineColor: [15, 23, 42, 255],
+      pickable: false,
+    });
+    await rerender({ drawArea: { points: corners, invalid: true } });
+    expect(layer('overlay-area-edit-outline')).toMatchObject({
+      data: [corners],
+      getLineColor: [211, 47, 47, 255],
+      getFillColor: [211, 47, 47, 46],
+      getDashArray: [6, 6],
+    });
+    expect(layer('overlay-area-edit-vertices').getLineColor).toEqual([
+      211, 47, 47, 255,
+    ]);
+    await rerender({ drawArea: { points: corners, invalid: false } });
+    expect(layer('overlay-area-edit-outline').getLineColor).toEqual([
+      15, 23, 42, 255,
+    ]);
+  });
+  it('turns every click into a corner, even on a ticket, and picks nothing', async () => {
+    const [onSelect, onMapClick, onChange] = [vi.fn(), vi.fn(), vi.fn()];
+    const ticket: SceneItem = {
+      id: 'ticket',
+      component: 'teardrop-ticket-urgent',
+      position: [121.4, 23.6],
+    };
+    await draw({
+      items: [ticket],
+      onSelect,
+      onMapClick,
+      drawArea: { points: corners.slice(0, 2), invalid: false, onChange },
+    });
+    expect(deck.props?._pickable).toBe(false);
+    await click(corners[2], { id: 'ticket', item: ticket });
+    expect(onChange).toHaveBeenCalledWith(corners);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+  it('shows the outline only, and clicks stay map clicks, without onChange', async () => {
+    const onMapClick = vi.fn();
+    await draw({
+      onMapClick,
+      drawArea: { points: corners.slice(0, 2), invalid: false },
+    });
+    expect(layer('overlay-area-edit-outline')).toBeDefined();
+    await click(corners[2]);
+    expect(onMapClick).toHaveBeenCalledWith(corners[2]);
+  });
+  describe('a quick repeat click on the last corner', () => {
+    const last = corners[2];
+    const [onChange, onFinish] = [vi.fn(), vi.fn()];
+    // Adds the last corner by a click, then shows the outline with it, as the page does.
+    const withCorners = async (invalid = false) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onChange.mockClear();
+      onFinish.mockClear();
+      const drawArea = {
+        points: corners.slice(0, 2),
+        invalid,
+        onChange,
+        onFinish,
+      };
+      await draw({ drawArea });
+      await click(last);
+      await rerender({ drawArea: { ...drawArea, points: corners } });
+      onChange.mockClear();
+    };
+    const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+    const near = (px_: number): [number, number] => [
+      last[0] + px_ * px,
+      last[1],
+    ];
+    it('finishes a valid outline of three corners, and adds nothing', async () => {
+      await withCorners();
+      later(100);
+      await click(near(3));
+      expect(onFinish).toHaveBeenCalledWith(corners);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+    it('does nothing while the outline crosses itself', async () => {
+      await withCorners(true);
+      later(100);
+      await click(near(3));
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+    it('is a new corner after 500 ms or farther than 6 px, and a click on the last corner itself adds nothing', async () => {
+      await withCorners();
+      later(600);
+      await click(near(3));
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      later(100);
+      await click(near(10));
+      expect(onChange).toHaveBeenCalledTimes(2);
+      later(600);
+      await click(last);
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(onFinish).not.toHaveBeenCalled();
+    });
+  });
+});
