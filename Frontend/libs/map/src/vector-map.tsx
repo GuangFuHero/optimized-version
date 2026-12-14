@@ -495,7 +495,10 @@ export function VectorMap({
     >
       <DeckGL
         views={mapView}
-        {...(cursor && { getCursor: () => cursor })}
+        // Always given: deck.gl merges props, so a dropped getCursor would keep returning the old cursor.
+        getCursor={({ isDragging }) =>
+          cursor ?? (isDragging ? 'grabbing' : 'grab')
+        }
         // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked; nor can anything while an outline is drawn or changed.
         _pickable={!threeD && !drawArea && !editArea}
         viewState={{
