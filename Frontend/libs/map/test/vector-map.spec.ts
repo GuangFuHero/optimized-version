@@ -1030,6 +1030,11 @@ describe('VectorMap area editing', () => {
     expect(deck.props?._pickable).toBe(false);
     expect(handles('corner')).toHaveLength(4);
     expect(handles('midpoint')).toHaveLength(4);
+    // The corners come last, so they are painted over the 「+」 handles.
+    expect(
+      handles('midpoint')[3].compareDocumentPosition(handles('corner')[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const [x, y] = projector.project(corners[2]);
     expect(centre(handles('corner')[2])[0]).toBeCloseTo(x);
     expect(centre(handles('corner')[2])[1]).toBeCloseTo(y);
