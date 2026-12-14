@@ -158,6 +158,34 @@
       "alpha": 0.7
     }
   },
+  "areaEdit": {
+    "stroke": "#0F172A",
+    "invalid": "#D32F2F",
+    "width": 2.5,
+    "dash": [
+      6,
+      6
+    ],
+    "fillAlpha": 0.18,
+    "vertex": {
+      "radius": 6,
+      "width": 3,
+      "fill": "#FFFFFF"
+    },
+    "corner": {
+      "size": 16,
+      "border": 3,
+      "fill": "#FFFFFF"
+    },
+    "midpoint": {
+      "size": 14,
+      "border": 1.5,
+      "color": "#64748B",
+      "fill": "#FFFFFF",
+      "glyph": "+",
+      "glyphSize": 11
+    }
+  },
   "stationWord": {
     "textSize": 12,
     "weight": 700,
