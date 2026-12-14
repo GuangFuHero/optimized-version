@@ -951,13 +951,12 @@ describe('VectorMap area drawing', () => {
 
   it('draws an open dashed line through two corners and a closed polygon from three, red while it crosses itself, with a circle on each corner', async () => {
     await draw({ drawArea: { points: corners.slice(0, 2), invalid: false } });
-    expect(layer('overlay-area-edit-outline')).toMatchObject({
+    expect(layer('overlay-area-edit-line')).toMatchObject({
       data: [corners.slice(0, 2)],
       getColor: [15, 23, 42, 255],
       getDashArray: [6, 6],
       pickable: false,
     });
-    expect(layer('overlay-area-edit-outline').getPolygon).toBeUndefined();
     expect(layer('overlay-area-edit-vertices')).toMatchObject({
       data: corners.slice(0, 2),
       getRadius: 6,
@@ -1005,7 +1004,7 @@ describe('VectorMap area drawing', () => {
       onMapClick,
       drawArea: { points: corners.slice(0, 2), invalid: false },
     });
-    expect(layer('overlay-area-edit-outline')).toBeDefined();
+    expect(layer('overlay-area-edit-line')).toBeDefined();
     await click(corners[2]);
     expect(onMapClick).toHaveBeenCalledWith(corners[2]);
   });
