@@ -1126,6 +1126,13 @@ describe('VectorMap area editing', () => {
     await fire('pointerup', window, x + 40, y);
     await fire('click', handles('corner')[1], x + 40, y);
     expect(onChange).toHaveBeenCalledTimes(1);
+    // A corner dragged away and back to its start stays: that is a drag, not a click.
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointermove', window, x, y);
+    await fire('pointerup', window, x, y);
+    await fire('click', handles('corner')[1], x, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
     vi.setSystemTime(Date.now() + 100);
     // A press that moves 2 px is still a click.
     await fire('pointerdown', handles('corner')[1], x, y);

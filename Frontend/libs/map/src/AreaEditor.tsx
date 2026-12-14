@@ -92,21 +92,25 @@ export function AreaEditor({
                 j === i ? (viewport.unproject(at) as LngLat) : p,
               );
             const [x0, y0] = viewport.project(corner);
+            // Whether the press has ever moved far enough to be a drag, even if it came back.
+            let dragged = false;
             start(
               down,
               [x0, y0],
               (at) => {
                 onPreview(null);
-                if (!at) return;
+                if (!dragged) return;
+                droppedAt.current = Date.now();
+                if (at) onChange(moved(at));
+              },
+              (at) => {
                 if (
-                  Math.abs(at[0] - x0) + Math.abs(at[1] - y0) <
+                  Math.abs(at[0] - x0) + Math.abs(at[1] - y0) >=
                   CLICK_TOLERANCE_PX
                 )
-                  return;
-                droppedAt.current = Date.now();
-                onChange(moved(at));
+                  dragged = true;
+                onPreview(moved(at));
               },
-              (at) => onPreview(moved(at)),
             );
           }}
           onClick={() => {
