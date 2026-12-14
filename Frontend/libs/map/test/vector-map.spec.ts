@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { LinearInterpolator } from '@deck.gl/core';
+import { FlyToInterpolator, LinearInterpolator } from '@deck.gl/core';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -10,12 +10,16 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
 import type { SceneItem } from '../src/overlays/scene.ts';
-import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
+import { fitView, VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
+  views?: { props: { controller: { doubleClickZoom?: boolean } } };
+  getCursor?: () => string;
   viewState: {
     longitude?: number;
+    transitionDuration?: number;
+    transitionInterpolator?: unknown;
     zoom?: number;
     minZoom?: number;
     maxZoom?: number;
@@ -187,10 +191,13 @@ describe('VectorMap view changes', () => {
       longitude: 121.4099,
       latitude: 23.6446,
       zoom: 14,
+      width: 800,
+      height: 600,
     });
     expect(onViewChange.mock.calls[0][0].bounds[2]).toBeGreaterThan(121.4099);
     await act(async () => deck.props?.onResize({ width: 900, height: 600 }));
     expect(onViewChange).toHaveBeenCalledTimes(2);
+    expect(onViewChange.mock.calls[1][0]).toMatchObject({ width: 900 });
     expect(onViewChange.mock.calls[1][0].bounds[2]).toBeGreaterThan(
       onViewChange.mock.calls[0][0].bounds[2],
     );
@@ -209,14 +216,19 @@ describe('VectorMap view changes', () => {
   });
   it('jumps and reports when the asked view changes, and not when the same one is shown again', async () => {
     const onViewChange = vi.fn();
-    const render = (longitude: number) =>
+    const render = (longitude: number, transitionMs?: number) =>
       act(async () =>
         root?.render(
           createElement(VectorMap, {
             basemap: 'light',
             creditsHref: '#',
             onViewChange,
-            initialViewState: { longitude, latitude: 23.6446, zoom: 14 },
+            initialViewState: {
+              longitude,
+              latitude: 23.6446,
+              zoom: 14,
+              transitionMs,
+            },
           }),
         ),
       );
@@ -238,10 +250,28 @@ describe('VectorMap view changes', () => {
     expect(deck.props?.viewState.longitude).toBe(121.6);
     expect(onViewChange).toHaveBeenCalledTimes(1);
     expect(onViewChange.mock.calls[0][0]).toMatchObject({ longitude: 121.6 });
+    expect(deck.props?.viewState.transitionInterpolator).toBeUndefined();
+    // With transitionMs the jump flies; a change of transitionMs alone moves nothing.
+    await render(121.7, 800);
+    expect(deck.props?.viewState.transitionDuration).toBe(800);
+    expect(deck.props?.viewState.transitionInterpolator).toBeInstanceOf(
+      FlyToInterpolator,
+    );
+    await render(121.7, 500);
+    expect(deck.props?.viewState.transitionDuration).toBe(800);
+    // An instant jump after a flight does not fly.
+    await render(121.8);
+    expect(deck.props?.viewState.transitionInterpolator).toBeUndefined();
   });
   it('gives the zoom limits to the view', async () => {
     await show({ minZoom: 8, maxZoom: 18 });
     expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
+    // The cursor is given to deck.gl only when set, and double-click zoom is on unless turned off.
+    expect(deck.props).not.toHaveProperty('getCursor');
+    expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(true);
+    await show({ cursor: 'crosshair', doubleClickZoom: false });
+    expect(deck.props?.getCursor?.()).toBe('crosshair');
+    expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(false);
   });
 });
 
@@ -307,6 +337,24 @@ describe('VectorMap clicks', () => {
       expect(deck.props?.viewState.zoom).toBe(12);
       expect(onSelect).not.toHaveBeenCalled();
       expect(onMapClick).not.toHaveBeenCalled();
+      // The same fit is the exported one, which maxZoom caps.
+      const size = { width: 800, height: 600 };
+      const box: [number, number, number, number] = [
+        121.4, 23.6, 121.41, 23.61,
+      ];
+      expect(fitView(size, box, { padding: 50 }).zoom).toBe(view?.zoom);
+      expect(fitView(size, box, { maxZoom: 5 }).zoom).toBe(5);
+      // Below the view's zoom, clusterMaxZoom leaves the two tickets as teardrops.
+      await show({
+        items: apart,
+        clusterMaxZoom: 2,
+        initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+      });
+      const drawn = (id: string) =>
+        (deck.props?.layers.find((l) => l.id === id)?.props.data ??
+          []) as unknown[];
+      expect(drawn('overlay-clusters')).toEqual([]);
+      expect(drawn('overlay-teardrops')).toHaveLength(2);
     });
     it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
       const onSelect = vi.fn();

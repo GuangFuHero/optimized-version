@@ -219,7 +219,8 @@ export function VectorMapCanvas({
         selectedId={controller.selectedMarkerId}
         onSelect={select}
         onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
-        onViewChange={({ bounds, ...next }) => {
+        onViewChange={({ longitude, latitude, zoom, bounds }) => {
+          const next = { longitude, latitude, zoom };
           setView(next);
           // The opening view goes to the controller at once, as the Leaflet canvas does; later ones wait.
           const opening = !latest.current;
