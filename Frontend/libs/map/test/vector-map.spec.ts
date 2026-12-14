@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { FlyToInterpolator, LinearInterpolator } from '@deck.gl/core';
+import {
+  FlyToInterpolator,
+  LinearInterpolator,
+  WebMercatorViewport,
+} from '@deck.gl/core';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -368,26 +372,26 @@ describe('VectorMap clicks', () => {
   });
 });
 
+// jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
+const fire = (
+  type: string,
+  target: EventTarget,
+  x: number,
+  y: number,
+  pointerId?: number,
+) =>
+  act(async () => {
+    target.dispatchEvent(
+      Object.assign(
+        new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+        { pointerId },
+      ),
+    );
+  });
 describe('VectorMap draft point', () => {
   const at: [number, number] = [121.4099, 23.6446];
   const crosshair = () =>
     container?.querySelector<HTMLElement>('[title="拖曳可移動位置"]');
-  // jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
-  const fire = (
-    type: string,
-    target: EventTarget,
-    x: number,
-    y: number,
-    pointerId?: number,
-  ) =>
-    act(async () => {
-      target.dispatchEvent(
-        Object.assign(
-          new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
-          { pointerId },
-        ),
-      );
-    });
   const showDraft = async (props: Partial<VectorMapProps> = {}) => {
     await show({ draftPoint: at, ...props });
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
@@ -1038,5 +1042,120 @@ describe('VectorMap area drawing', () => {
       expect(onChange).toHaveBeenCalledTimes(2);
       expect(onFinish).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('VectorMap area editing', () => {
+  const corners: [number, number][] = [
+    [121.405, 23.64],
+    [121.415, 23.64],
+    [121.415, 23.65],
+    [121.405, 23.65],
+  ];
+  const projector = new WebMercatorViewport({
+    longitude: 121.4099,
+    latitude: 23.6446,
+    zoom: 14,
+    width: 800,
+    height: 600,
+  });
+  const handles = (kind: string) =>
+    Array.from(
+      container?.querySelectorAll<HTMLElement>(`[data-handle="${kind}"]`) ?? [],
+    );
+  const centre = (el: HTMLElement) => [
+    parseFloat(el.style.left) + parseFloat(el.style.width) / 2,
+    parseFloat(el.style.top) + parseFloat(el.style.height) / 2,
+  ];
+  const outline = () =>
+    deck.props?.layers.find((l) => l.id === 'overlay-area-edit-outline')
+      ?.props as { data: [number, number][][]; getLineColor: number[] };
+  const edit = async (
+    points: [number, number][],
+    onChange = vi.fn(),
+    invalid = false,
+  ) => {
+    await show({ editArea: { points, invalid, onChange } });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    return onChange;
+  };
+
+  it('puts a handle on each corner and a 「+」 on each edge, and draws nothing under three corners; invalid colours the outline and the borders', async () => {
+    await edit(corners);
+    expect(deck.props?._pickable).toBe(false);
+    expect(handles('corner')).toHaveLength(4);
+    expect(handles('midpoint')).toHaveLength(4);
+    const [x, y] = projector.project(corners[2]);
+    expect(centre(handles('corner')[2])[0]).toBeCloseTo(x);
+    expect(centre(handles('corner')[2])[1]).toBeCloseTo(y);
+    const [mx, my] = projector.project([
+      (corners[3][0] + corners[0][0]) / 2,
+      (corners[3][1] + corners[0][1]) / 2,
+    ]);
+    expect(centre(handles('midpoint')[3])[0]).toBeCloseTo(mx);
+    expect(centre(handles('midpoint')[3])[1]).toBeCloseTo(my);
+    expect(handles('midpoint')[0].textContent).toBe('+');
+    expect(outline().data).toEqual([corners]);
+    expect(outline().getLineColor).toEqual([15, 23, 42, 255]);
+    expect(handles('corner')[0].style.borderColor).toBe('#0f172a');
+    await edit(corners, vi.fn(), true);
+    expect(outline().getLineColor).toEqual([211, 47, 47, 255]);
+    expect(handles('corner')[0].style.borderColor).toBe('#d32f2f');
+    await edit(corners.slice(0, 2));
+    expect(outline()).toBeUndefined();
+    expect(handles('corner')).toHaveLength(0);
+    expect(handles('midpoint')).toHaveLength(0);
+  });
+  it('reports the corners once a handle is let go, none while it is dragged, and the outline follows; kept corners put the handle back', async () => {
+    const onChange = await edit(corners);
+    const [x, y] = projector.project(corners[0]);
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(outline().data[0][0][0]).toBeGreaterThan(corners[0][0]);
+    expect(outline().data[0].slice(1)).toEqual(corners.slice(1));
+    expect(centre(handles('corner')[0])[0]).toBeCloseTo(x + 40);
+    await fire('pointerup', window, x + 40, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const [next] = onChange.mock.calls[0];
+    expect(next).toHaveLength(4);
+    expect(next[0][0]).toBeGreaterThan(corners[0][0]);
+    expect(next.slice(1)).toEqual(corners.slice(1));
+    expect(outline().data).toEqual([corners]);
+    expect(centre(handles('corner')[0])[0]).toBeCloseTo(x);
+  });
+  it('removes a corner by a click with four, not with three, and not right after a drag', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const onChange = await edit(corners);
+    const [x, y] = projector.project(corners[1]);
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointerup', window, x + 40, y);
+    await fire('click', handles('corner')[1], x + 40, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 100);
+    await fire('click', handles('corner')[1], x, y);
+    expect(onChange).toHaveBeenLastCalledWith([
+      corners[0],
+      corners[2],
+      corners[3],
+    ]);
+    const three = await edit(corners.slice(0, 3));
+    await fire('click', handles('corner')[0], x, y);
+    expect(three).not.toHaveBeenCalled();
+  });
+  it('adds a corner at the middle of an edge by a click on its 「+」, after the edge’s first corner', async () => {
+    const onChange = await edit(corners);
+    await fire('click', handles('midpoint')[1], 0, 0);
+    expect(onChange).toHaveBeenCalledWith([
+      corners[0],
+      corners[1],
+      [
+        (corners[1][0] + corners[2][0]) / 2,
+        (corners[1][1] + corners[2][1]) / 2,
+      ],
+      corners[2],
+      corners[3],
+    ]);
   });
 });

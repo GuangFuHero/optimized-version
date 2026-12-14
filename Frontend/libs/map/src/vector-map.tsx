@@ -26,6 +26,7 @@ import type { ClusterItem } from './overlays/clusters.ts';
 import { ringCentre } from './overlays/geometry.ts';
 import { DraftPoint } from './DraftPoint.tsx';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
+import { AreaEditor } from './AreaEditor.tsx';
 import { areaEditLayers } from './overlays/areaEditing.ts';
 import {
   createOverlayLayers,
@@ -136,6 +137,12 @@ export interface VectorMapProps {
     onChange?(points: [number, number][]): void;
     onFinish?(points: [number, number][]): void;
   };
+  /** An outline being changed: a handle on each corner to drag, or click away, and a 「+」 on each edge to add a corner. `onChange` gets the corners once a handle is let go. */
+  editArea?: {
+    points: [number, number][];
+    invalid: boolean;
+    onChange(points: [number, number][]): void;
+  };
   /** The cursor over the map; unset, deck.gl's own. */
   cursor?: string;
   /** On by default. Off, a double-click is two clicks. */
@@ -186,6 +193,7 @@ export function VectorMap({
   guestView = false,
   clusterMaxZoom,
   drawArea,
+  editArea,
   cursor,
   doubleClickZoom = true,
 }: VectorMapProps) {
@@ -420,8 +428,15 @@ export function VectorMap({
     }),
     [workerBaseUrl],
   );
-  const drawnPoints = drawArea?.points;
-  const drawnInvalid = !!drawArea?.invalid;
+  // The corners while one of them is dragged.
+  const [preview, setPreview] = useState<[number, number][] | null>(null);
+  const outline =
+    drawArea ??
+    (editArea && editArea.points.length >= 3
+      ? { ...editArea, points: preview ?? editArea.points }
+      : undefined);
+  const drawnPoints = outline?.points;
+  const drawnInvalid = !!outline?.invalid;
   const sunlit = basemap !== 'satellite';
   // The layer keeps its id across basemaps, so switching changes only the style; tiles already loaded come from `fetchWithTiles`' memory.
   const built = useMemo<Layer[]>(() => {
@@ -493,8 +508,8 @@ export function VectorMap({
       <DeckGL
         views={mapView}
         {...(cursor && { getCursor: () => cursor })}
-        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked; nor can anything while an outline is drawn.
-        _pickable={!threeD && !drawArea}
+        // deck.gl's picking pass fails on draped layers, so with 3D on nothing can be picked; nor can anything while an outline is drawn or changed.
+        _pickable={!threeD && !drawArea && !editArea}
         viewState={{
           ...viewState,
           minZoom,
@@ -601,6 +616,16 @@ export function VectorMap({
         >
           {draftPointAction}
         </DraftPoint>
+      )}
+      {editArea && editArea.points.length >= 3 && overlayStyle && (
+        <AreaEditor
+          points={preview ?? editArea.points}
+          invalid={editArea.invalid}
+          viewport={viewport}
+          style={overlayStyle}
+          onChange={editArea.onChange}
+          onPreview={setPreview}
+        />
       )}
       {popupArea?.popup && popupAt && overlayStyle && (
         <AreaPopup
