@@ -1088,6 +1088,34 @@ describe('VectorMap area editing', () => {
     expect(next.slice(1)).toEqual(corners.slice(1));
     expect(outline().data).toEqual([corners]);
     expect(centre(handles('corner')[0])[0]).toBeCloseTo(x);
+    // A cancelled drag gives the outline back and reports nothing.
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    expect(outline().data).not.toEqual([corners]);
+    await fire('pointercancel', window, x + 40, y);
+    expect(outline().data).toEqual([corners]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // Fewer than three corners while the pointer is down clears the dragged outline.
+    const render = (points: [number, number][]) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            initialViewState: {
+              longitude: 121.4099,
+              latitude: 23.6446,
+              zoom: 14,
+            },
+            editArea: { points, invalid: false, onChange },
+          }),
+        ),
+      );
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await render(corners.slice(0, 2));
+    await render(corners);
+    expect(outline().data).toEqual([corners]);
   });
   it('removes a corner by a click with four, not with three, and not right after a drag', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
