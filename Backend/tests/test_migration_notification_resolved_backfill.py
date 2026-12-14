@@ -130,34 +130,63 @@ async def _run() -> dict:
             await _user(conn, recipient)
             await _request(conn, reqs["pending"], status="pending", closed_at=None, created_by=recipient)
             for name in ("approved", "rejected", "withdrawn"):
-                await _request(
-                    conn, reqs[name], status=name, closed_at=_CLOSED[name], created_by=recipient
-                )
+                await _request(conn, reqs[name], status=name, closed_at=_CLOSED[name], created_by=recipient)
             # The three closed applications' submitted notices: the rejected one already read.
             await _notice(
-                conn, "pending", type_="role_request_submitted", ref_uuid=reqs["pending"],
-                recipient=recipient, read=False, read_at=None,
+                conn,
+                "pending",
+                type_="role_request_submitted",
+                ref_uuid=reqs["pending"],
+                recipient=recipient,
+                read=False,
+                read_at=None,
             )
             await _notice(
-                conn, "approved", type_="role_request_submitted", ref_uuid=reqs["approved"],
-                recipient=recipient, read=False, read_at=None,
+                conn,
+                "approved",
+                type_="role_request_submitted",
+                ref_uuid=reqs["approved"],
+                recipient=recipient,
+                read=False,
+                read_at=None,
             )
             await _notice(
-                conn, "rejected", type_="role_request_submitted", ref_uuid=reqs["rejected"],
-                recipient=recipient, read=True, read_at=_ALREADY_READ_AT,
+                conn,
+                "rejected",
+                type_="role_request_submitted",
+                ref_uuid=reqs["rejected"],
+                recipient=recipient,
+                read=True,
+                read_at=_ALREADY_READ_AT,
             )
             await _notice(
-                conn, "withdrawn", type_="role_request_submitted", ref_uuid=reqs["withdrawn"],
-                recipient=recipient, read=False, read_at=None,
+                conn,
+                "withdrawn",
+                type_="role_request_submitted",
+                ref_uuid=reqs["withdrawn"],
+                recipient=recipient,
+                read=False,
+                read_at=None,
             )
             # A notice of another type, and a soft-deleted submitted notice: both out of the backfill.
             await _notice(
-                conn, "approved_notice", type_="role_request_approved", ref_uuid=reqs["approved"],
-                recipient=recipient, read=False, read_at=None,
+                conn,
+                "approved_notice",
+                type_="role_request_approved",
+                ref_uuid=reqs["approved"],
+                recipient=recipient,
+                read=False,
+                read_at=None,
             )
             await _notice(
-                conn, "deleted", type_="role_request_submitted", ref_uuid=reqs["approved"],
-                recipient=recipient, read=False, read_at=None, delete_at=_CLOSED["approved"],
+                conn,
+                "deleted",
+                type_="role_request_submitted",
+                ref_uuid=reqs["approved"],
+                recipient=recipient,
+                read=False,
+                read_at=None,
+                delete_at=_CLOSED["approved"],
             )
 
         code, stderr = await _alembic(url, "upgrade", _REVISION)
