@@ -1109,6 +1109,8 @@ describe('VectorMap area editing', () => {
     expect(deck.props?._pickable).toBe(false);
     expect(handles('corner')).toHaveLength(4);
     expect(handles('midpoint')).toHaveLength(4);
+    // The handles are clipped to the map.
+    expect(handles('corner')[0].parentElement?.style.overflow).toBe('hidden');
     // The corners come last, so they are painted over the 「+」 handles.
     expect(
       handles('midpoint')[3].compareDocumentPosition(handles('corner')[0]) &
