@@ -14,7 +14,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
 import type { SceneItem } from '../src/overlays/scene.ts';
-import { fitView, VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
+import {
+  fitBounds,
+  VectorMap,
+  type VectorMapProps,
+} from '../src/vector-map.tsx';
 
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
@@ -357,8 +361,8 @@ describe('VectorMap clicks', () => {
       const box: [number, number, number, number] = [
         121.4, 23.6, 121.41, 23.61,
       ];
-      expect(fitView(size, box, { padding: 50 }).zoom).toBe(view?.zoom);
-      expect(fitView(size, box, { maxZoom: 5 }).zoom).toBe(5);
+      expect(fitBounds(size, box, { padding: 50 }).zoom).toBe(view?.zoom);
+      expect(fitBounds(size, box, { maxZoom: 5 }).zoom).toBe(5);
       // Below the view's zoom, clusterMaxZoom leaves the two tickets as teardrops.
       await show({
         items: apart,

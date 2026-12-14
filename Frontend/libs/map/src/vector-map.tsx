@@ -150,7 +150,7 @@ export interface VectorMapProps {
 }
 
 /** The view that shows `bounds` ([west, south, east, north]) on a map of `size`, within `padding` px of the edges and no deeper than `maxZoom`. */
-export function fitView(
+export function fitBounds(
   size: { width: number; height: number },
   bounds: [number, number, number, number],
   options: { padding?: number; maxZoom?: number } = {},
@@ -573,7 +573,7 @@ export function VectorMap({
               onSelect?.(cluster.firstId ?? null);
               return;
             }
-            const fit = fitView(size, cluster.bounds, {
+            const fit = fitBounds(size, cluster.bounds, {
               padding: CLUSTER_FIT_PADDING,
               maxZoom,
             });
