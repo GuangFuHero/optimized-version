@@ -995,6 +995,21 @@ describe('VectorMap area drawing', () => {
       await click(last);
       expect(onChange).toHaveBeenCalledTimes(2);
       expect(onFinish).not.toHaveBeenCalled();
+      // Two corners are nothing to finish: a quick repeat click does nothing.
+      const two = {
+        points: corners.slice(0, 1),
+        invalid: false,
+        onChange,
+        onFinish,
+      };
+      await draw({ drawArea: two });
+      await click(corners[1]);
+      await rerender({ drawArea: { ...two, points: corners.slice(0, 2) } });
+      onChange.mockClear();
+      later(100);
+      await click([corners[1][0] + 3 * px, corners[1][1]]);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onFinish).not.toHaveBeenCalled();
     });
   });
 });
