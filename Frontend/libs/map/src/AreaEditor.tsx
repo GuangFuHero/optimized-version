@@ -81,7 +81,12 @@ export function AreaEditor({
         <div
           key={`corner-${i}`}
           data-handle="corner"
-          onPointerDown={(down) =>
+          onPointerDown={(down) => {
+            // The outline with this corner at a screen position.
+            const moved = (at: number[]) =>
+              points.map((p, j) =>
+                j === i ? (viewport.unproject(at) as LngLat) : p,
+              );
             start(
               down,
               viewport.project(corner),
@@ -89,20 +94,11 @@ export function AreaEditor({
                 onPreview(null);
                 if (!at) return;
                 droppedAt.current = Date.now();
-                onChange(
-                  points.map((p, j) =>
-                    j === i ? (viewport.unproject(at) as LngLat) : p,
-                  ),
-                );
+                onChange(moved(at));
               },
-              (at) =>
-                onPreview(
-                  points.map((p, j) =>
-                    j === i ? (viewport.unproject(at) as LngLat) : p,
-                  ),
-                ),
-            )
-          }
+              (at) => onPreview(moved(at)),
+            );
+          }}
           onClick={() => {
             if (Date.now() - droppedAt.current < DRAG_CLICK_GUARD_MS) return;
             if (points.length > 3) onChange(points.filter((_, j) => j !== i));
