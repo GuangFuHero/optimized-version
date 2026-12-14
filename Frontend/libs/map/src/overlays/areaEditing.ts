@@ -34,7 +34,7 @@ export function areaEditLayers(
           ...dashed,
         })
       : new PathLayer<LngLat[]>({
-          id: 'overlay-area-edit-outline',
+          id: 'overlay-area-edit-line',
           data: [points],
           getPath: (d) => d,
           widthUnits: 'pixels',
