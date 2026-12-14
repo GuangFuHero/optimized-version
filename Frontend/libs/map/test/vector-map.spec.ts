@@ -19,7 +19,7 @@ import { fitView, VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
   views?: { props: { controller: { doubleClickZoom?: boolean } } };
-  getCursor?: () => string;
+  getCursor?: (state: { isDragging: boolean }) => string;
   viewState: {
     longitude?: number;
     transitionDuration?: number;
@@ -270,12 +270,27 @@ describe('VectorMap view changes', () => {
   it('gives the zoom limits to the view', async () => {
     await show({ minZoom: 8, maxZoom: 18 });
     expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
-    // The cursor is given to deck.gl only when set, and double-click zoom is on unless turned off.
-    expect(deck.props).not.toHaveProperty('getCursor');
+    // Unset, the cursor is deck.gl's own; set, it is the page's, and it is given back once unset. Double-click zoom is on unless turned off.
+    expect(deck.props?.getCursor?.({ isDragging: false })).toBe('grab');
     expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(true);
     await show({ cursor: 'crosshair', doubleClickZoom: false });
-    expect(deck.props?.getCursor?.()).toBe('crosshair');
+    expect(deck.props?.getCursor?.({ isDragging: true })).toBe('crosshair');
     expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(false);
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+        }),
+      ),
+    );
+    expect(deck.props?.getCursor?.({ isDragging: false })).toBe('grab');
+    expect(deck.props?.getCursor?.({ isDragging: true })).toBe('grabbing');
   });
 });
 
