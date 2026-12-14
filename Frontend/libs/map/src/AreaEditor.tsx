@@ -47,6 +47,36 @@ export function AreaEditor({
   };
   return (
     <div style={{ position: 'absolute', left: 0, top: 0, zIndex: 4 }}>
+      {points.map((from, i) => {
+        const to = points[(i + 1) % points.length];
+        const middle: LngLat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+        return (
+          <div
+            key={`midpoint-${i}`}
+            data-handle="midpoint"
+            onClick={() =>
+              onChange([
+                ...points.slice(0, i + 1),
+                middle,
+                ...points.slice(i + 1),
+              ])
+            }
+            style={{
+              ...place(middle, e.midpoint.size),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: e.midpoint.fill,
+              border: `${e.midpoint.border}px solid ${e.midpoint.color}`,
+              color: e.midpoint.color,
+              font: `700 ${e.midpoint.glyphSize}px/1 sans-serif`,
+              cursor: 'copy',
+            }}
+          >
+            {e.midpoint.glyph}
+          </div>
+        );
+      })}
       {points.map((corner, i) => (
         <div
           key={`corner-${i}`}
@@ -85,36 +115,6 @@ export function AreaEditor({
           }}
         />
       ))}
-      {points.map((from, i) => {
-        const to = points[(i + 1) % points.length];
-        const middle: LngLat = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-        return (
-          <div
-            key={`midpoint-${i}`}
-            data-handle="midpoint"
-            onClick={() =>
-              onChange([
-                ...points.slice(0, i + 1),
-                middle,
-                ...points.slice(i + 1),
-              ])
-            }
-            style={{
-              ...place(middle, e.midpoint.size),
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: e.midpoint.fill,
-              border: `${e.midpoint.border}px solid ${e.midpoint.color}`,
-              color: e.midpoint.color,
-              font: `700 ${e.midpoint.glyphSize}px/1 sans-serif`,
-              cursor: 'copy',
-            }}
-          >
-            {e.midpoint.glyph}
-          </div>
-        );
-      })}
     </div>
   );
 }
