@@ -8,6 +8,8 @@ type LngLat = [number, number];
 
 // A click this soon after a drag ended is its release, not a click.
 const DRAG_CLICK_GUARD_MS = 50;
+// A press that moves less than this, in px (|dx| + |dy|), is a click with a little hand jitter, not a drag.
+const CLICK_TOLERANCE_PX = 3;
 
 /** The handles of an outline being changed: a dot on each corner to drag, or click away, and a 「+」 on each edge to add a corner. */
 export function AreaEditor({
@@ -87,12 +89,18 @@ export function AreaEditor({
               points.map((p, j) =>
                 j === i ? (viewport.unproject(at) as LngLat) : p,
               );
+            const [x0, y0] = viewport.project(corner);
             start(
               down,
-              viewport.project(corner),
+              [x0, y0],
               (at) => {
                 onPreview(null);
                 if (!at) return;
+                if (
+                  Math.abs(at[0] - x0) + Math.abs(at[1] - y0) <
+                  CLICK_TOLERANCE_PX
+                )
+                  return;
                 droppedAt.current = Date.now();
                 onChange(moved(at));
               },
