@@ -1158,7 +1158,12 @@ describe('VectorMap area editing', () => {
     await fire('click', handles('corner')[1], x + 40, y);
     expect(onChange).toHaveBeenCalledTimes(1);
     vi.setSystemTime(Date.now() + 100);
+    // A press that moves 2 px is still a click.
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 2, y);
+    await fire('pointerup', window, x + 2, y);
     await fire('click', handles('corner')[1], x, y);
+    expect(onChange).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenLastCalledWith([
       corners[0],
       corners[2],
