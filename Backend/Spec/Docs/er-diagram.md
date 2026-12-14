@@ -384,24 +384,30 @@ notifications {
 %% params lets the client write each sentence itself; a row whose params is NULL shows title/body.
 %% Every key listed for a type is present, null when the row lacks the value
 %% (NotificationService.PARAM_KEYS enforces the list):
-%%   station_suggestion_created / _adopted / _adopted_edited / _not_adopted:
+%%   station_suggestion_created:
 %%     station_name, station_type, field (column code), property_name (null for a station field)
+%%   station_suggestion_adopted / _adopted_edited / _not_adopted:
+%%     station_name, station_type, field, property_name, suggestion_uuid, station_uuid
 %%   resource_station_updated: station_name, station_type, change ("created" | "status"),
-%%     property_name (the live-status property that changed; null when created)
-%%   station_assigned, station_unassigned: station_name, station_type, team_name
-%%   zone_assigned, zone_unassigned: zone_name, team_name
-%%   team_member_added: team_name, role (team role granted) · team_suspended: team_name
-%%   role_request_submitted: requested_role, team_name, new_team_name, applicant_name
-%%   role_request_approved: requested_role, team_name, new_team_name
-%%   role_request_rejected: requested_role, team_name, new_team_name, review_note
+%%     property_name (the live-status property that changed; null when created), station_uuid
+%%   station_assigned, station_unassigned: station_name, station_type, team_name, team_uuid, station_uuid
+%%   zone_assigned, zone_unassigned: zone_name, team_name, team_uuid, zone_uuid
+%%   team_member_added: team_name, role (team role granted), team_uuid · team_suspended: team_name, team_uuid
+%%   role_request_submitted: requested_role, team_name, new_team_name, applicant_name,
+%%     team_uuid, request_uuid
+%%   role_request_approved: requested_role, team_name, new_team_name, team_uuid, request_uuid
+%%   role_request_rejected: requested_role, team_name, new_team_name, review_note,
+%%     team_uuid, request_uuid
 %%   announcement_published: placement · dedup_review_pending: count
 %%   dedup_task_merged, dedup_ticket_contact_changed, dedup_ticket_updated: primary_title
 %%   dedup_task_canceled: primary_title, task_ticket ("secondary" | "primary")
 %%   dedup_ticket_merged: primary_title, secondary_title, absorbed_tasks, moved_tasks, canceled_tasks
-%%   ticket_deleted: ticket_title · ticket_audit_issue: ticket_title, recipient ("requester" | "volunteer")
+%%   ticket_deleted: ticket_title, ticket_uuid (the whole ticket: no one need to link)
+%%   ticket_audit_issue: ticket_title, recipient ("requester" | "volunteer")
 %%   task_deleted, task_assignment_created, task_assignment_removed, task_full,
-%%     task_recruiting_stopped: ticket_title, task_name
-%%   task_claimed: ticket_title, task_name, assignee_name, claimed, quantity (null when uncapped)
+%%     task_recruiting_stopped: ticket_title, task_name, ticket_uuid, task_uuid
+%%   task_claimed: ticket_title, task_name, ticket_uuid, task_uuid, assignee_name, claimed,
+%%     quantity (null when uncapped)
 %% INDEX: ix_notifications_recipient_unread  ON (recipient_uuid, read, delete_at) -- unread badge count
 %% INDEX: ix_notifications_recipient_created ON (recipient_uuid, created_at)      -- feed pagination
 users ||--o{ notifications : "receives"

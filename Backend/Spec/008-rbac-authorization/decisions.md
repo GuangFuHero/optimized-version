@@ -1677,7 +1677,7 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 （`graphql/tickets/queries.py` 檢查 `ticket.view`）與資源站點管理清單（`graphql/geo/queries.py` 檢查
 `station.view`）所檢查的 `ticket.view`／`station.view` 都在 `PUBLIC_PERMS`（`core/permissions.py`）——
 全世界持有，無法當收件人過濾條件。真正把後台「處理」動作關起來的是 `ticket.assign`（協調者派工）與
-`station.edit`（編輯站點、處理修改建議）。而這一輪要補的落差（NOTIF-001 §3 第 5 點）正是：NGO 一般成員
+`station.edit`（編輯站點、處理修改建議）。而這一輪要補的落差正是：NGO 一般成員
 收不到指派通知，收件人要「不再只有管理員」。`resolve_team(team_uuid)` 回傳的恰好是該隊全體持 team-role 的
 在籍成員（admin＋member；純志工是平台 `user`、無 team-role，不在內），即該隊的後台成員。因此忠實的最小
 改動＝把 `resolve_team_admin` 換成 `resolve_team`。
@@ -1689,12 +1689,12 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
      站點的處理頁＝資源站點管理，其 API 檢查 `station.view`；兩者皆 `PUBLIC_PERMS`，故不以單一 capability
      過濾，改以「該隊在籍後台成員」為收件人。若日後要再細分（只發給持 `ticket.assign`／`station.edit`
      的人），可在 `resolve_team` 上疊 capability 過濾。
-2. **params 帶 uuid**：既有通知補上組深連結用的 uuid（值為字串或 null，key 永遠存在）。前端路由 param 以
-   #360（`Frontend/libs/modules/src/route/admin-routes.ts` 的 `ADMIN_ROUTE_PARSERS`）為準。對照表：
+2. **params 帶 uuid**：既有通知補上組深連結用的 uuid（值為字串或 null，key 永遠存在）。前端路由 param
+   名以管理平台路由的 param 解析設定為準。對照表：
 
    | 通知種類 | params 新增的 uuid | 前端落點（路由 param） |
    |---|---|---|
-   | `zone_assigned`／`zone_unassigned` | `team_uuid`、`zone_uuid` | `/map?zone=` 或 `/tickets?team=`（`?zone=` 待 #360 後續 PR 疊上） |
+   | `zone_assigned`／`zone_unassigned` | `team_uuid`、`zone_uuid` | `/map?zone=` 或 `/tickets?team=`（`?zone=` 待前端路由後續補上） |
    | `station_assigned`／`station_unassigned` | `team_uuid`、`station_uuid` | `/stations?station=`（`team` 可選） |
    | `resource_station_updated`（新建站點、狀態更新） | `station_uuid` | `/stations?station=` |
    | `team_member_added` | `team_uuid`（另已帶 `role`） | `role` 為 admin：`/teams?team=`；一般成員不加連結 |
@@ -1710,15 +1710,15 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
    suggestion_created`（送出）走側欄紅點、不在表上，維持原本不帶 uuid。
 
 3. **不在本條範圍**：
-   - 申請審完把其他審核者的同一則標「已處理」在 BE-040b（含 migration）；通知回應的狀態欄位名由後端定、
-     寫進 OpenAPI（票上暫稱 `resolved`），只套權限／加入團隊申請，不預設 dedup 認領制。
-   - 重複審核待審（`dedup_review_pending`）的 `pair_uuid`、`tab` 歸 BE-039（認領制重寫 dedup、已暫停）。
+   - 申請審完把其他審核者的同一則標「已處理」在後續條目（含 migration）；通知回應的狀態欄位名由後端定、
+     寫進 OpenAPI（暫稱 `resolved`），只套權限／加入團隊申請，不預設 dedup 認領制。
+   - 重複審核待審（`dedup_review_pending`）的 `pair_uuid`、`tab` 歸認領制重寫 dedup 的工作（已暫停）。
    - 站點側欄待審紅點沿用既有 `stationFacets.pendingReviewCount`（依 `station.review` 範圍），後端不改。
-   - 新增通知種類歸 BE-041，本條只補既有種類：志工取消媒合、志工已移出媒合、責任區內新單／需求每次更新
+   - 新增通知種類另立條目，本條只補既有種類：志工取消媒合、志工已移出媒合、責任區內新單／需求每次更新
      （含 `ticket_uuids`／`task_uuids`、匯入合併）、被移出團隊、團隊角色變更、被指派平台身分、站點建議撤銷、
      刪除站點、只在後台的公告（`announcement_uuid`）。（「被移出團隊」是團隊成員資格，與既有的
      `task_assignment_removed`＝移出單筆需求不同。）
-   - 依通知種類篩選與未讀數在 PR #358（進行中），記回 BE-040；本條不併入其改動。
+   - 依通知種類篩選與未讀數由另一支 PR 處理（進行中）；本條不併入其改動。
 
 #### ADR-466 通知「已處理」狀態：申請審完或撤回自動標記其他審核者的同一則
 > **狀態：ACCEPTED。**
