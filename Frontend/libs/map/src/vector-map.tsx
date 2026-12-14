@@ -119,6 +119,8 @@ export interface VectorMapProps {
   threeD?: boolean;
   /** The tickets are a guest's, placed at their cell's centre by the backend: a cell's stack is never split. */
   guestView?: boolean;
+  /** The deepest zoom at which points cluster; past it every point stands alone. Unset, they cluster at every zoom. */
+  clusterMaxZoom?: number;
 }
 
 type View = VectorMapProps['initialViewState'] & {
@@ -147,6 +149,7 @@ export function VectorMap({
   clusterAppearance = 'gradient',
   threeD = false,
   guestView = false,
+  clusterMaxZoom,
 }: VectorMapProps) {
   const wrapper = useRef<HTMLDivElement>(null);
   // tangram draws labels on a canvas, which cannot resolve the `var()` inside `fontStack`.
@@ -328,6 +331,7 @@ export function VectorMap({
             zoom: viewState.zoom,
             clusterAppearance,
             guestView,
+            clusterMaxZoom,
             style: overlayStyle,
           })
         : null,
@@ -339,6 +343,7 @@ export function VectorMap({
       clusterZoom,
       clusterAppearance,
       guestView,
+      clusterMaxZoom,
       overlayStyle,
     ],
   );

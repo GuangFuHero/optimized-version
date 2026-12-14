@@ -35,6 +35,13 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
     expect(clusters).toHaveLength(1);
     expect(clusters[0]).toMatchObject({ count: 2, kind: 'station' });
     expect(single.map((i) => i.id).sort()).toEqual(['c', 'far']);
+    // The same items cluster up to clusterMaxZoom and stand alone above it.
+    expect(
+      clusterPoints(items, 16, 'gradient', false, 16).clusters,
+    ).toHaveLength(1);
+    const above = clusterPoints(items, 16.5, 'gradient', false, 15);
+    expect(above.clusters).toEqual([]);
+    expect(above.single).toHaveLength(4);
   });
   it('never puts a ticket and a station at the very same point in one cluster', () => {
     const same = [
@@ -118,12 +125,20 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       [
         { ...near('a', 'teardrop-station', 0), dimmed: true },
         near('b', 'teardrop-station', 0.1),
+        { ...item('x', 'area-mark'), dimmed: true, highlighted: true },
+        item('y', 'area-mark'),
       ],
       { zoom: 16 },
     );
     expect((data.teardrops ?? []).map((t) => !!t.dimmed)).toEqual([
       true,
       false,
+    ]);
+    expect(
+      (data.areas ?? []).map((a) => [!!a.dimmed, !!a.highlighted]),
+    ).toEqual([
+      [true, true],
+      [false, false],
     ]);
   });
   it('lets them go at a zoom where 10 m is more than 80 px', () => {
