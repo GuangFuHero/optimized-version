@@ -1,18 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Box, Stack, Typography } from '@mui/material';
-import { Package } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { MapPin } from 'lucide-react';
 
-import { ADMIN_MAP_PRIORITIES } from '@rescue-frontend/modules';
+import { LegendSwatch } from '@rescue-frontend/modules';
 
 import { AreaSwatch } from './area-swatch';
 import { designTokens } from '@rescue-frontend/ui';
 
 const { color, radius, shadow, typography } = designTokens;
 
+/** What the vector map draws for a ticket: a waiting one glows by its priority, a taken one is outlined, a finished one is faded. */
+const TICKET_ROWS: {
+  label: string;
+  swatch: ComponentProps<typeof LegendSwatch>;
+}[] = [
+  {
+    label: '生命危急',
+    swatch: { kind: 'drop', look: 'filled', glow: 'critical' },
+  },
+  { label: '緊急', swatch: { kind: 'drop', look: 'filled', glow: 'high' } },
+  { label: '處理中、一般、低', swatch: { kind: 'drop', look: 'outlined' } },
+  { label: '已完成', swatch: { kind: 'drop', look: 'faded' } },
+];
+
 /**
- * What the colours and shapes on 互助地圖 mean (prototype `map-app.jsx`): a ticket's priority, a
- * resource station, and the stripes of a 危險區, the only stripes on the map. The pins are drawn
- * as this says (`toAdminMapPin`).
+ * What the pins on 互助地圖 mean: a ticket's priority and state, a resource station, and the stripes
+ * of a 危險區, the only stripes on the map. The vector map draws them as this says.
  */
 export function AdminMapLegend() {
   return (
@@ -34,48 +48,24 @@ export function AdminMapLegend() {
           color: color.fg.neutral.muted,
         }}
       >
-        優先級
+        任務單
       </Typography>
-      {ADMIN_MAP_PRIORITIES.map((priority) => (
+      {TICKET_ROWS.map(({ label, swatch }) => (
         <Stack
-          key={priority.value}
+          key={label}
           direction="row"
           spacing={1}
           sx={{ alignItems: 'center' }}
         >
-          <Box
-            sx={{
-              width: 11,
-              height: 11,
-              mx: '1px',
-              borderRadius: '50%',
-              bgcolor: priority.color,
-              boxShadow: `0 0 0 2px ${color.bg.neutral.default}, 0 0 0 3px ${color.border.default}`,
-            }}
-          />
+          <LegendSwatch {...swatch} />
           <Typography sx={{ ...typography.label[300], whiteSpace: 'nowrap' }}>
-            {priority.label}
+            {label}
           </Typography>
         </Stack>
       ))}
       <Box sx={{ height: '1px', my: 0.25, bgcolor: color.border.default }} />
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Box
-          sx={{
-            width: 14,
-            height: 14,
-            borderRadius: `${designTokens.radius[4]}px`,
-            bgcolor: color.fg.neutral.default,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Box
-            component={Package}
-            sx={{ width: 9, height: 9, color: color.fg.inverse }}
-          />
-        </Box>
+        <LegendSwatch kind="station" icon={MapPin} />
         <Typography sx={{ ...typography.label[300], whiteSpace: 'nowrap' }}>
           資源站點
         </Typography>

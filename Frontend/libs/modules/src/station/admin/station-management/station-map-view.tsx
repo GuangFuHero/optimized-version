@@ -22,12 +22,14 @@ import {
 import { useEventCallback } from 'usehooks-ts';
 
 import { Map } from '../../../map';
+import { LegendSwatch } from '../../../map/legend-swatch';
 import { useMapView } from '../../../map/hooks/use-map-view';
 import type {
   RescueMapControllerValue,
   RescueMapHandle,
   RescueMapMarkerItem,
 } from '../../../map/types';
+import { getStationTypeLucideIcon } from '../../station-type-icon';
 import { decideStationFit } from './model/station-map-fit';
 import {
   getPresentStationTypes,
@@ -436,11 +438,7 @@ function SelectedStationCard({
 }
 
 /** Prototype station-map.jsx:210-216 — a pin per type on the map, bottom left. */
-function TypeLegend({
-  types,
-}: {
-  types: { type: string; label: string; color: string }[];
-}) {
+function TypeLegend({ types }: { types: { type: string; label: string }[] }) {
   return (
     <Box
       component="ul"
@@ -471,7 +469,7 @@ function TypeLegend({
       >
         站點類型
       </Typography>
-      {types.map(({ type, label, color: fill }) => (
+      {types.map(({ type, label }) => (
         <Box
           component="li"
           key={type}
@@ -486,15 +484,9 @@ function TypeLegend({
               flexShrink: 0,
             }}
           >
-            <Box
-              component="span"
-              sx={{
-                width: 13,
-                height: 13,
-                borderRadius: '50% 50% 50% 0',
-                transform: 'rotate(-45deg)',
-                bgcolor: fill,
-              }}
+            <LegendSwatch
+              kind="station"
+              icon={getStationTypeLucideIcon(type)}
             />
           </Box>
           <Typography

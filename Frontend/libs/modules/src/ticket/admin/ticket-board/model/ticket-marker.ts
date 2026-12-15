@@ -9,7 +9,6 @@ import {
 import type { RescueMapMarkerItem } from '../../../../map/types';
 import { stationPoint } from '../../../../station/station-point';
 import {
-  TICKET_PRIORITIES,
   UNTITLED_TICKET,
   type TicketPin,
   type TicketPriority,
@@ -20,7 +19,7 @@ const c = designTokens.primitives.color;
 /**
  * Pin colour per priority on the admin ticket map, as the design prototype has it (tk-map.jsx's
  * `PRI_HEX`): three colours, medium and low sharing the blue. Each is the token with that exact
- * hex (#D32F2F, #F57C00, #2592B9). The legend reads the same record.
+ * hex (#D32F2F, #F57C00, #2592B9).
  */
 export const TICKET_PRIORITY_PIN_COLORS: Record<TicketPriority, string> = {
   critical: c.red[500],
@@ -29,24 +28,8 @@ export const TICKET_PRIORITY_PIN_COLORS: Record<TicketPriority, string> = {
   low: c.blue[400],
 };
 
-/**
- * The map legend, as the design draws it (tk-map.jsx): one entry per pin colour, in priority
- * order, named by the most urgent priority drawn in it — 生命危急、緊急、一般, the blue standing
- * for 一般 and 低 alike.
- */
-export function ticketPriorityLegend(
-  label: (priority: TicketPriority) => string,
-): { color: string; label: string }[] {
-  const entries = new Map<string, string>();
-  for (const priority of TICKET_PRIORITIES) {
-    const color = TICKET_PRIORITY_PIN_COLORS[priority];
-    if (!entries.has(color)) entries.set(color, label(priority));
-  }
-  return [...entries].map(([color, name]) => ({ color, label: name }));
-}
-
 /** A finished ticket stays on the map, faded. */
-export function isTicketClosed(row: Pick<TicketPin, 'status'>): boolean {
+export function isTicketClosed(row: { status?: string | null }): boolean {
   return row.status === 'completed' || row.status === 'cancelled';
 }
 
@@ -65,6 +48,8 @@ export function toTicketMarker(row: TicketPin): RescueMapMarkerItem | null {
         : 'in-progress',
     detailType: 'ticket',
     locationCell: row.locationCell,
+    // The vector map glows a waiting ticket by its priority.
+    ticketMeta: { priority: row.priority },
     pin: {
       color: TICKET_PRIORITY_PIN_COLORS[row.priority],
       dimmed: isTicketClosed(row),

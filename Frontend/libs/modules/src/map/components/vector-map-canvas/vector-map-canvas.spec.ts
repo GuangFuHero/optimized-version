@@ -143,6 +143,9 @@ describe('the scene the canvas hands the vector map', () => {
             variant: 'resource-station',
             stationMeta: { type: 'water' },
           }),
+          marker('sp1', {
+            pin: { shape: 'square', color: '#000', count: 2, dimmed: true },
+          }),
           marker('b1', {
             building: { uuid: 'u', ticketCount: 4, shortfall: null },
           }),
@@ -168,6 +171,12 @@ describe('the scene the canvas hands the vector map', () => {
         id: 's1',
         component: 'teardrop-station',
         stationType: 'water',
+      }),
+      expect.objectContaining({
+        id: 'sp1',
+        component: 'teardrop-building',
+        tickets: 2,
+        dimmed: true,
       }),
       expect.objectContaining({
         id: 'b1',

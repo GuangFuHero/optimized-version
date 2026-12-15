@@ -23,11 +23,14 @@ function markerItem(marker: RescueMapMarkerItem): SceneItem {
     position: lngLat(marker.position),
     label: marker.title,
   };
-  if (marker.building) {
+  if (marker.building || marker.pin?.shape === 'square') {
     return {
       ...base,
       component: 'teardrop-building',
-      tickets: shownBuildingTickets(marker),
+      tickets: marker.building
+        ? shownBuildingTickets(marker)
+        : marker.pin?.count,
+      dimmed: marker.pin?.dimmed,
     };
   }
   if (marker.detailType === 'station') {
