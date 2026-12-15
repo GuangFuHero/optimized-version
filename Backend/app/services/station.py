@@ -70,7 +70,7 @@ OPERATIONAL_PROPERTY_NAMES = {
 async def notify_operational_status_change(
     db: AsyncSession, *, station_uuid: str, property_name: str, actor_uuid: str | None
 ) -> None:
-    """Tell Gov staff and the station's team admins that a station's live status changed.
+    """Tell Gov staff and the station's whole team that a station's live status changed.
 
     Shared by direct property edits and suggestion merges and revokes. Callers commit their
     own write first and pass plain values, because dispatch() commits and expires ORM objects.
@@ -81,6 +81,7 @@ async def notify_operational_status_change(
         "station_type": station.type if station else None,
         "change": "status",
         "property_name": property_name,
+        "station_uuid": station_uuid,
     }
     station_name = params["station_name"] or "物資站"
     recipients = await NotificationRecipientResolver.resolve_gov_and_station_team(db, station_uuid)
@@ -207,6 +208,7 @@ async def announce_station_created(db: AsyncSession, *, station: Station, actor_
             "station_type": station.type,
             "change": "created",
             "property_name": None,
+            "station_uuid": str(station.uuid),
         },
         priority="medium",
         actor_uuid=actor_uuid,
@@ -351,8 +353,8 @@ async def assign_station(
     """Hand a station to the one team that runs it, or unassign it with `team_uuid=None` (ADR-285).
 
     Idempotent like assign_zone_to_team: assigning the team it already has changes nothing and
-    tells nobody. Otherwise the new team's admins hear they got it and the old team's admins
-    that they lost it.
+    tells nobody. Otherwise the whole new team hears it got the station and the whole old team
+    that it lost it (every member, not only admins).
 
     The station row stays locked FOR UPDATE until the write commits, so a second assignment
     racing this one reads the team this one left it with. Without the lock both would read
@@ -389,19 +391,26 @@ async def assign_station(
     old_team_name = await db.scalar(select(Team.name).where(Team.uuid == old_team)) if old_team else None
     actor_uid = actor.uuid
     updated = await station_repository.update(db, db_obj=station, obj_in={"team_uuid": team_uuid})
-    team_admins = NotificationRecipientResolver.resolve_team_admin
+    # 收件人＝那一隊全體在籍成員 (ADR-465 決定一)：看得到資源站點管理這個處理頁的人，不再只有 admin。
+    # params 帶 team/station uuid 供深層連結。
+    team_members = NotificationRecipientResolver.resolve_team
     if new_team:
         await NotificationService.dispatch(
             db,
             event_type="station_assigned",
             title=f"新指派物資站：{station_name}",
             body=f"您的團隊已獲指派負責物資站「{station_name}」。",
-            params={**params, "team_name": new_team_name},
+            params={
+                **params,
+                "team_name": new_team_name,
+                "team_uuid": new_team,
+                "station_uuid": station_uuid,
+            },
             priority="high",
             actor_uuid=actor_uid,
             ref_type="station",
             ref_uuid=station_uuid,
-            explicit_recipients=await team_admins(db, team_uuid=new_team),
+            explicit_recipients=await team_members(db, team_uuid=new_team),
         )
     if old_team:
         await NotificationService.dispatch(
@@ -409,12 +418,17 @@ async def assign_station(
             event_type="station_unassigned",
             title=f"物資站指派已解除：{station_name}",
             body=f"您的團隊對物資站「{station_name}」的指派已解除。",
-            params={**params, "team_name": old_team_name},
+            params={
+                **params,
+                "team_name": old_team_name,
+                "team_uuid": old_team,
+                "station_uuid": station_uuid,
+            },
             priority="medium",
             actor_uuid=actor_uid,
             ref_type="station",
             ref_uuid=station_uuid,
-            explicit_recipients=await team_admins(db, team_uuid=old_team),
+            explicit_recipients=await team_members(db, team_uuid=old_team),
         )
     await db.refresh(updated)
     return updated
@@ -480,7 +494,7 @@ async def update_station_property(
     role (`station.edit=team`) could never edit any property, even on its own stations.
 
     Changing an operational value (OPERATIONAL_PROPERTY_NAMES) also fires
-    `resource_station_updated` to all Gov staff plus the admins of the station's team
+    `resource_station_updated` to all Gov staff plus the station's whole team
     (ADR-285) — those values are EAV rows here, not columns on `stations`. This mutation
     only reaches the Integer ones (it writes `quantity`); the Boolean/Enum ones live in
     `comment` and are changed through the suggestion workflow, which notifies too.

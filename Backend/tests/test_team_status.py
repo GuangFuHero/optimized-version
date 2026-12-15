@@ -171,6 +171,8 @@ async def test_suspending_rejects_the_teams_pending_requests(client, db_session,
         "team_name": "光復隊",
         "new_team_name": None,
         "review_note": note,
+        "team_uuid": world.team,
+        "request_uuid": str(request.uuid),
     }
 
 
@@ -206,7 +208,7 @@ async def test_suspending_tells_everyone_in_the_team_once(client, db_session, re
     assert (notice.ref_type, str(notice.ref_uuid)) == ("team", world.team)
     assert notice.title == "「光復隊」已暫停"
     assert "光復隊" in notice.body
-    assert notice.params == {"team_name": "光復隊"}
+    assert notice.params == {"team_name": "光復隊", "team_uuid": world.team}
 
 
 @pytest.mark.asyncio

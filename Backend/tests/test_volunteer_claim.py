@@ -390,6 +390,7 @@ async def test_the_requester_hears_who_claimed_their_need(db):
     """The requester is told a volunteer is coming, and who — not just that a count moved."""
     task = await _need(db, quantity=3)
     task_uuid, requester = str(task.uuid), str(task.created_by)
+    ticket_uuid = str(task.ticket_uuid)
     volunteer = await _volunteer(db, "陳志工")
 
     await _claim(db, volunteer, task_uuid)
@@ -400,6 +401,8 @@ async def test_the_requester_hears_who_claimed_their_need(db):
     assert notice.params == {
         "ticket_title": "需要清淤人力",
         "task_name": "清淤",
+        "ticket_uuid": ticket_uuid,
+        "task_uuid": task_uuid,
         "assignee_name": "陳志工",
         "claimed": 1,
         "quantity": 3,
@@ -469,6 +472,7 @@ async def test_the_claim_that_fills_a_need_tells_the_others_already_on_it(db):
     """Only at the moment the need fills: everyone already signed up hears they are complete."""
     task = await _need(db, quantity=2)
     task_uuid, requester = str(task.uuid), str(task.created_by)
+    ticket_uuid = str(task.ticket_uuid)
     first = await _volunteer(db, "先到")
     last = await _volunteer(db, "補滿")
     first_uuid, last_uuid = str(first.uuid), str(last.uuid)
@@ -480,7 +484,12 @@ async def test_the_claim_that_fills_a_need_tells_the_others_already_on_it(db):
     [notice] = await _notices(db, first_uuid, "task_full")
     assert notice.title == "「清淤」已經湊齊人了"
     assert notice.body == "需要清淤人力　你仍然在名單上，時間到請照常前往。"
-    assert notice.params == {"ticket_title": "需要清淤人力", "task_name": "清淤"}
+    assert notice.params == {
+        "ticket_title": "需要清淤人力",
+        "task_name": "清淤",
+        "ticket_uuid": ticket_uuid,
+        "task_uuid": task_uuid,
+    }
     assert await _notices(db, last_uuid, "task_full") == []
     assert await _notices(db, requester, "task_full") == []
 
@@ -589,6 +598,7 @@ async def test_everyone_on_the_need_hears_it_stopped_and_still_goes(db):
     """One notice per person on it. They stay on it, so it tells them to go as planned."""
     task = await _need(db, quantity=5)
     task_uuid = str(task.uuid)
+    ticket_uuid = str(task.ticket_uuid)
     first, second = await _volunteer(db, "甲"), await _volunteer(db, "乙")
     volunteer_uuids = [str(first.uuid), str(second.uuid)]
     await _claim(db, first, task_uuid)
@@ -603,7 +613,12 @@ async def test_everyone_on_the_need_hears_it_stopped_and_still_goes(db):
         assert notice.title == "「清淤」已停止招募"
         assert notice.body == "需要清淤人力　建單者已停止招募，你仍在名單上，時間到請照常前往。"
         assert notice.priority == "medium"
-        assert notice.params == {"ticket_title": "需要清淤人力", "task_name": "清淤"}
+        assert notice.params == {
+            "ticket_title": "需要清淤人力",
+            "task_name": "清淤",
+            "ticket_uuid": ticket_uuid,
+            "task_uuid": task_uuid,
+        }
     assert await _notices(db, requester_uuid, "task_recruiting_stopped") == []
     assert await _claims(db, task_uuid) == 2
 
@@ -750,6 +765,7 @@ async def test_someone_removed_by_a_coordinator_is_told(db):
     """A coordinator taking someone off a need tells them, by the need's name."""
     task = await _need(db, quantity=5)
     task_uuid = str(task.uuid)
+    ticket_uuid = str(task.ticket_uuid)
     volunteer = await _volunteer(db)
     volunteer_uuid = str(volunteer.uuid)
     coordinator = await _volunteer(db, "協調者", scope="all")
@@ -760,7 +776,12 @@ async def test_someone_removed_by_a_coordinator_is_told(db):
 
     [notice] = await _notices(db, volunteer_uuid, "task_assignment_removed")
     assert (notice.title, notice.priority) == ("你已被移出「清淤」", "high")
-    assert notice.params == {"ticket_title": "需要清淤人力", "task_name": "清淤"}
+    assert notice.params == {
+        "ticket_title": "需要清淤人力",
+        "task_name": "清淤",
+        "ticket_uuid": ticket_uuid,
+        "task_uuid": task_uuid,
+    }
 
 
 @pytest.mark.asyncio

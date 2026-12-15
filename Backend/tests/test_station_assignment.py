@@ -621,7 +621,7 @@ async def test_a_station_cannot_go_to_a_missing_or_inactive_team(db, target, mes
 
 
 async def _admin_of(db, team: Team, admin_role: Role) -> str:
-    """A user holding the team's `admin` role — who `resolve_team_admin` notifies."""
+    """A user holding the team's `admin` role — a team-role holder `resolve_team` notifies (ADR-465)."""
     user = await _user(db, f"{team.name} admin")
     db.add(UserRoleAssign(user_uuid=user.uuid, role_uuid=admin_role.uuid, team_uuid=team.uuid))
     await db.flush()
@@ -640,24 +640,40 @@ async def test_reassigning_tells_both_teams(db):
     old = await _team(db, "Old NGO", "ngo")
     new = await _team(db, "New NGO", "ngo")
     admin_role = Role(name="admin", kind="team")
-    db.add(admin_role)
+    member_role = Role(name="member", kind="team")
+    db.add_all([admin_role, member_role])
     await db.flush()
     old_admin = await _admin_of(db, old, admin_role)
     new_admin = await _admin_of(db, new, admin_role)
+    new_member = await _admin_of(db, new, member_role)  # a plain member, not an admin
     author = await _user(db, "Author")
     assigner = await _user(db, "Gov admin")
     station = await _station(db, created_by=author, team=old)
-    station_uuid, new_uuid = str(station.uuid), str(new.uuid)
+    station_uuid, new_uuid, old_uuid = str(station.uuid), str(new.uuid), str(old.uuid)
     await _grant(db, assigner, Perm.STATION_ASSIGN, "all", "role-assign", team=gov)
 
     await assign_station(db, actor=assigner, station_uuid=station_uuid, team_uuid=new_uuid)
 
     assert await _notification_types(db, old_admin) == ["station_unassigned"]
     assert await _notification_types(db, new_admin) == ["station_assigned"]
+    # A non-admin member of the new team also hears it (ADR-465 決定一: not just admins).
+    assert await _notification_types(db, new_member) == ["station_assigned"]
     sent = dict((await db.execute(select(Notification.type, Notification.params))).all())
     assert sent == {
-        "station_assigned": {"station_name": "old name", "station_type": None, "team_name": "New NGO"},
-        "station_unassigned": {"station_name": "old name", "station_type": None, "team_name": "Old NGO"},
+        "station_assigned": {
+            "station_name": "old name",
+            "station_type": None,
+            "team_name": "New NGO",
+            "team_uuid": new_uuid,
+            "station_uuid": station_uuid,
+        },
+        "station_unassigned": {
+            "station_name": "old name",
+            "station_type": None,
+            "team_name": "Old NGO",
+            "team_uuid": old_uuid,
+            "station_uuid": station_uuid,
+        },
     }
 
 

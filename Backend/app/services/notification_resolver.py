@@ -94,7 +94,9 @@ class NotificationRecipientResolver:
 
         Membership is the grant (ADR-072). `distinct` because a user could hold more than one
         role in the same team over time; without it the same recipient would be dispatched to
-        twice.
+        twice. A soft-deleted team has no members to tell, the same as `resolve_team_admin`: a
+        station or zone still pointing at it reads as unassigned (ADR-285 decision 8), so
+        reassigning it must not notify that team's former members.
         """
         team_uid_str = _to_uuid_str(team_uuid)
         if not team_uid_str:
@@ -103,8 +105,10 @@ class NotificationRecipientResolver:
         stmt = (
             select(User.uuid)
             .join(UserRoleAssign, UserRoleAssign.user_uuid == User.uuid)
+            .join(Team, Team.uuid == UserRoleAssign.team_uuid)
             .where(
                 User.delete_at.is_(None),
+                Team.delete_at.is_(None),
                 UserRoleAssign.team_uuid == team_uid_str,
             )
             .distinct()
@@ -117,11 +121,13 @@ class NotificationRecipientResolver:
         db: AsyncSession,
         station_uuid: str | _uuid.UUID | None = None,
     ) -> list[str]:
-        """Resolve all Gov staff plus the admins of the team the station is assigned to (Q8, ADR-285).
+        """Resolve all Gov staff plus every member of the team the station is assigned to (ADR-285).
 
         Stations left the zone model (ADR-285): which team runs a station is its `team_uuid`,
-        not whose team zone its point falls in, so the zone's team is not told. An unassigned
-        station, or one whose team was deleted, notifies Gov only.
+        not whose team zone its point falls in, so the zone's team is not told. The station's
+        team is resolved through `resolve_team`, so its whole active backoffice roster is told,
+        matching station assignment — not admins alone. An unassigned station, or one whose team
+        was deleted, notifies Gov only.
         """
         recipients: set[str] = set()
 
@@ -140,25 +146,17 @@ class NotificationRecipientResolver:
         gov_res = await db.execute(gov_stmt)
         recipients.update(str(uid) for uid in gov_res.scalars().all())
 
-        # 2. 若指定站點 UUID，找出該站點被指派的 team 的 Admin (ADR-285)
+        # 2. 若指定站點 UUID，找出該站點被指派 team 的全體在籍成員，走 resolve_team
+        #    （已排除軟刪團隊與已刪使用者，與站點指派通知一致，ADR-285）
         station_uid_str = _to_uuid_str(station_uuid)
         if station_uid_str:
-            team_admin_stmt = (
-                select(User.uuid)
-                .join(UserRoleAssign, UserRoleAssign.user_uuid == User.uuid)
-                .join(Role, Role.uuid == UserRoleAssign.role_uuid)
-                .join(Team, Team.uuid == UserRoleAssign.team_uuid)
-                .join(Station, Station.team_uuid == Team.uuid)
-                .where(
-                    Station.uuid == station_uid_str,
-                    User.delete_at.is_(None),
-                    Team.delete_at.is_(None),
-                    Station.delete_at.is_(None),
-                    Role.name == "admin",
-                )
+            team_uuid_stmt = select(Station.team_uuid).where(
+                Station.uuid == station_uid_str,
+                Station.delete_at.is_(None),
             )
-            team_res = await db.execute(team_admin_stmt)
-            recipients.update(str(uid) for uid in team_res.scalars().all())
+            station_team_uuid = (await db.execute(team_uuid_stmt)).scalar_one_or_none()
+            if station_team_uuid:
+                recipients.update(await NotificationRecipientResolver.resolve_team(db, station_team_uuid))
 
         return list(recipients)
 

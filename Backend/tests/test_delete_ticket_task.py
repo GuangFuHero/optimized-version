@@ -243,6 +243,7 @@ async def test_deleting_the_only_claimed_need_leaves_the_ticket_pending(db):
 async def test_everyone_on_the_need_hears_they_need_not_go(db):
     """One high-priority notice per person on it; nobody on another need, nor the requester."""
     ticket = await _ticket(db, status="in_progress")
+    ticket_uuid = str(ticket.uuid)
     task_uuid = str((await _need(db, ticket, claims=("甲", "乙"))).uuid)
     sibling_uuid = str((await _need(db, ticket, "搬家具", claims=("丙",))).uuid)
     on_it, on_sibling = await _volunteers_on(db, task_uuid), await _volunteers_on(db, sibling_uuid)
@@ -255,7 +256,12 @@ async def test_everyone_on_the_need_hears_they_need_not_go(db):
         [notice] = await _notices(db, volunteer_uuid)
         assert notice.title == "你承接的「清淤」已刪除"
         assert notice.body == f"{TITLE}　這筆需求已經刪除，不用前往了。"
-        assert notice.params == {"ticket_title": TITLE, "task_name": "清淤"}
+        assert notice.params == {
+            "ticket_title": TITLE,
+            "task_name": "清淤",
+            "ticket_uuid": ticket_uuid,
+            "task_uuid": task_uuid,
+        }
         assert notice.priority == "high"
     assert await _notices(db, on_sibling[0]) == []
     assert await _notices(db, requester_uuid) == []

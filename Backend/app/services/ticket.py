@@ -690,7 +690,7 @@ async def delete_ticket(db: AsyncSession, *, actor: User, uuid: str) -> None:
         event_type="ticket_deleted",
         title=f"你承接的求助「{ticket_title}」已刪除",
         body="整張求助單已經刪除，你承接的需求都不用前往了。",
-        params={"ticket_title": ticket_title},
+        params={"ticket_title": ticket_title, "ticket_uuid": str(ticket_id)},
         priority="high",
         actor_uuid=actor_uid,
         ref_type="ticket",
@@ -734,6 +734,7 @@ async def delete_ticket_task(db: AsyncSession, *, actor: User, uuid: str) -> Non
     await recompute_ticket_status(db, ticket_uuid=str(ticket.uuid))
     claimants = [str(a.actor_uuid) for a in await task_assignment_repository.list_by_task(db, uuid)]
     task_id, task_name, ticket_title, actor_uid = task.uuid, task.task_name, ticket.title, actor.uuid
+    ticket_id = ticket.uuid
     await db.commit()
 
     await NotificationService.dispatch(
@@ -741,7 +742,12 @@ async def delete_ticket_task(db: AsyncSession, *, actor: User, uuid: str) -> Non
         event_type="task_deleted",
         title=f"你承接的「{task_name}」已刪除",
         body=f"{ticket_title}　這筆需求已經刪除，不用前往了。",
-        params={"ticket_title": ticket_title, "task_name": task_name},
+        params={
+            "ticket_title": ticket_title,
+            "task_name": task_name,
+            "ticket_uuid": str(ticket_id),
+            "task_uuid": str(task_id),
+        },
         priority="high",
         actor_uuid=actor_uid,
         ref_type="ticket_task",
@@ -1127,6 +1133,7 @@ async def assign_task_actor(
     quantity = task.quantity
     fills = quantity is not None and claimed + 1 == quantity
     ticket_title = ticket.title
+    ticket_id = str(ticket.uuid)
     requester = str(ticket.created_by) if ticket.created_by else None
     actor_uid = actor.uuid
     try:
@@ -1156,7 +1163,12 @@ async def assign_task_actor(
         event_type="task_assignment_created",
         title=f"📋 您有新的任務指派：{task_name}",
         body=f"您已獲指派負責工單任務「{task_name}」。",
-        params={"ticket_title": ticket_title, "task_name": task_name},
+        params={
+            "ticket_title": ticket_title,
+            "task_name": task_name,
+            "ticket_uuid": ticket_id,
+            "task_uuid": str(task_id),
+        },
         priority="high",
         actor_uuid=actor_uid,
         ref_type="ticket_task",
@@ -1167,6 +1179,7 @@ async def assign_task_actor(
         await _notify_claim(
             db,
             task_id=task_id,
+            ticket_id=ticket_id,
             task_name=task_name,
             ticket_title=ticket_title,
             requester=requester,
@@ -1179,6 +1192,7 @@ async def assign_task_actor(
         await _notify_need_full(
             db,
             task_id=task_id,
+            ticket_id=ticket_id,
             task_name=task_name,
             ticket_title=ticket_title,
             newcomer=target_actor,
@@ -1249,6 +1263,7 @@ async def stop_recruiting(db: AsyncSession, *, actor: User, task_uuid: str) -> T
     await db.flush()
     await recompute_ticket_status(db, ticket_uuid=str(ticket.uuid))
     task_id, task_name, ticket_title, actor_uid = task.uuid, task.task_name, ticket.title, actor.uuid
+    ticket_id = ticket.uuid
     await db.commit()
 
     await NotificationService.dispatch(
@@ -1256,7 +1271,12 @@ async def stop_recruiting(db: AsyncSession, *, actor: User, task_uuid: str) -> T
         event_type="task_recruiting_stopped",
         title=f"「{task_name}」已停止招募",
         body=f"{ticket_title}　建單者已停止招募，你仍在名單上，時間到請照常前往。",
-        params={"ticket_title": ticket_title, "task_name": task_name},
+        params={
+            "ticket_title": ticket_title,
+            "task_name": task_name,
+            "ticket_uuid": str(ticket_id),
+            "task_uuid": str(task_id),
+        },
         priority="medium",
         actor_uuid=actor_uid,
         ref_type="ticket_task",
@@ -1370,6 +1390,7 @@ async def _notify_claim(
     db: AsyncSession,
     *,
     task_id,
+    ticket_id: str,
     task_name: str,
     ticket_title: str,
     requester: str,
@@ -1392,6 +1413,8 @@ async def _notify_claim(
         params={
             "ticket_title": ticket_title,
             "task_name": task_name,
+            "ticket_uuid": ticket_id,
+            "task_uuid": str(task_id),
             "assignee_name": assignee_name,
             "claimed": claimed,
             "quantity": quantity,
@@ -1408,6 +1431,7 @@ async def _notify_need_full(
     db: AsyncSession,
     *,
     task_id,
+    ticket_id: str,
     task_name: str,
     ticket_title: str,
     newcomer: str,
@@ -1425,7 +1449,12 @@ async def _notify_need_full(
         event_type="task_full",
         title=f"「{task_name}」已經湊齊人了",
         body=f"{ticket_title}　你仍然在名單上，時間到請照常前往。",
-        params={"ticket_title": ticket_title, "task_name": task_name},
+        params={
+            "ticket_title": ticket_title,
+            "task_name": task_name,
+            "ticket_uuid": ticket_id,
+            "task_uuid": str(task_id),
+        },
         priority="medium",
         actor_uuid=actor_uid,
         ref_type="ticket_task",
@@ -1475,6 +1504,7 @@ async def unassign_task_actor(db: AsyncSession, *, actor: User, uuid: str) -> No
     await recompute_ticket_status(db, ticket_uuid=str(ticket.uuid))
     task_id, task_name, deleted = task.uuid, task.task_name, task.delete_at is not None
     ticket_title, removed_actor, actor_uid = ticket.title, str(assignment.actor_uuid), actor.uuid
+    ticket_id = ticket.uuid
     await db.commit()
 
     if deleted:
@@ -1484,7 +1514,12 @@ async def unassign_task_actor(db: AsyncSession, *, actor: User, uuid: str) -> No
         event_type="task_assignment_removed",
         title=f"你已被移出「{task_name}」",
         body=f"{ticket_title}　你已不在這筆需求的名單上，不用前往了。",
-        params={"ticket_title": ticket_title, "task_name": task_name},
+        params={
+            "ticket_title": ticket_title,
+            "task_name": task_name,
+            "ticket_uuid": str(ticket_id),
+            "task_uuid": str(task_id),
+        },
         priority="high",
         actor_uuid=actor_uid,
         ref_type="ticket_task",

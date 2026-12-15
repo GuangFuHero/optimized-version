@@ -112,6 +112,10 @@ async def test_each_outcome_notice_stores_the_station_and_the_field(
     )
 
     sent = [(kind, params) for kind, _, params in await _sent("station_suggestion_%adopted%", first_uuid)]
+    for _, params in sent:
+        # Each result links to its own suggestion row on the reporter's station; the ids ride the params.
+        assert params.pop("station_uuid") == str(sample_station)
+        assert params.pop("suggestion_uuid")
     assert sent == [
         ("station_suggestion_adopted", {**STATION, "field": "quantity", "property_name": "restroom"}),
         ("station_suggestion_adopted_edited", {**STATION, "field": "op_hour", "property_name": None}),
