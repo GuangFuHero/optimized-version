@@ -540,17 +540,20 @@ describe('what the back office asks of the map', () => {
     expect(vectorMap.props).toMatchObject({
       cursor: undefined,
       doubleClickZoom: true,
+      compactCredits: undefined,
       clusterMaxZoom: undefined,
     });
     await show({
       cursor: 'crosshair',
       disableDoubleClickZoom: true,
       clusterMaxZoom: 14,
+      compactCredits: true,
     });
     expect(vectorMap.props).toMatchObject({
       cursor: 'crosshair',
       doubleClickZoom: false,
       clusterMaxZoom: 13,
+      compactCredits: true,
     });
     await show({ clusterMaxZoom: 14, editingArea: true });
     expect(vectorMap.props?.clusterMaxZoom).toBe(-1);

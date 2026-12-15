@@ -385,6 +385,7 @@ describe('the view picker’s vector map', () => {
     expect(vectorMap.props).toMatchObject({
       basemap: 'light',
       contours: false,
+      compactCredits: true,
       minZoom: 6,
       maxZoom: 17,
       initialViewState: { longitude: 120.9, latitude: 23.6, zoom: 7 },
@@ -520,6 +521,7 @@ describe('the location picker’s vector map', () => {
       zoom: toVectorZoom(EVENT_VIEW.zoom),
     });
     expect(vectorMap.props?.draftPoint).toBeNull();
+    expect(vectorMap.props?.compactCredits).toBe(true);
     expect(picked).toEqual([]);
   });
 
