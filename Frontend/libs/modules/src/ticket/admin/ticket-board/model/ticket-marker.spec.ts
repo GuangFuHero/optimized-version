@@ -7,6 +7,7 @@ import type { TicketRow } from './ticket-row';
 import {
   resolveMapSelection,
   TICKET_PRIORITY_PIN_COLORS,
+  ticketPriorityLegend,
   toCreatedTicketMarker,
   toTicketMarker,
   withMarkerSelected,
@@ -82,6 +83,14 @@ describe('toTicketMarker', () => {
       medium: '#2592B9',
       low: '#2592B9',
     });
+  });
+
+  it('lists one legend entry per colour, named by its most urgent priority', () => {
+    expect(ticketPriorityLegend((p) => p)).toEqual([
+      { color: '#D32F2F', label: 'critical' },
+      { color: '#F57C00', label: 'high' },
+      { color: '#2592B9', label: 'medium' },
+    ]);
   });
 });
 
