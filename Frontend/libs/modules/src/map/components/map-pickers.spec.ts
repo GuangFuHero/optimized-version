@@ -20,11 +20,11 @@ import { LocationPicker } from './location-picker';
 import { LocationPickerCanvas } from './location-picker/location-picker-canvas';
 import type { PickedPoint } from './location-picker/types';
 import { VectorLocationPickerCanvas } from './location-picker/vector-location-picker-canvas';
-import { MapViewPickerCanvas } from './map-view-picker/map-view-picker-canvas';
 import type {
   MapViewPickerRequest,
   MapViewValue,
 } from './map-view-picker/types';
+import { VectorMapViewPickerCanvas } from './map-view-picker/vector-map-view-picker-canvas';
 import { toVectorZoom } from './vector-map-canvas/view';
 
 // The picker reads where the event says maps open, which needs a query client the test has no use for.
@@ -187,13 +187,6 @@ function expectStreetBasemap(map: L.Map) {
   expect(host.querySelector('.leaflet-control-attribution')).not.toBeNull();
 }
 
-/** Leaflet's own arithmetic leaves a reported view a hair off the one it was asked for. */
-function expectView(view: MapViewValue | undefined, expected: MapViewValue) {
-  expect(view?.lat).toBeCloseTo(expected.lat, 6);
-  expect(view?.lng).toBeCloseTo(expected.lng, 6);
-  expect(view?.zoom).toBe(expected.zoom);
-}
-
 /** A pin taken hold of and dragged to `to`, still held: Leaflet reports every step it takes. */
 function dragTo(
   marker: L.Marker,
@@ -346,7 +339,7 @@ describe('the location picker’s map', () => {
   });
 });
 
-describe('the view picker’s map', () => {
+describe('the view picker’s vector map', () => {
   let moved: MapViewValue[];
 
   const INITIAL: MapViewValue = { lat: 23.6, lng: 120.9, zoom: 8 };
@@ -358,7 +351,7 @@ describe('the view picker’s map', () => {
     editable: boolean;
     request?: MapViewPickerRequest | null;
   }): ReactElement {
-    return createElement(MapViewPickerCanvas, {
+    return createElement(VectorMapViewPickerCanvas, {
       label: '事件地圖視角',
       initial: INITIAL,
       editable,
@@ -367,131 +360,128 @@ describe('the view picker’s map', () => {
     });
   }
 
+  const report = (longitude: number, latitude: number, zoom: number) =>
+    act(async () =>
+      vectorMap.props?.onViewChange?.({
+        longitude,
+        latitude,
+        zoom,
+        width: 800,
+        height: 600,
+        bounds: [longitude - 1, latitude - 1, longitude + 1, latitude + 1],
+      }),
+    );
+
   beforeEach(() => {
     moved = [];
   });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-  it('reports the view it opens on, once', async () => {
+  it('opens on the initial view, with the zoom limits, and reports every view in Leaflet’s zoom', async () => {
     await renderPanel(pickerView({ editable: true }));
 
-    expect(moved).toHaveLength(1);
-    expectView(moved[0], INITIAL);
-
-    const map = onlyMap();
-
-    expect(map.getZoom()).toBe(INITIAL.zoom);
-    expectStreetBasemap(map);
+    expect(vectorMap.props).toMatchObject({
+      basemap: 'light',
+      contours: false,
+      minZoom: 6,
+      maxZoom: 17,
+      initialViewState: { longitude: 120.9, latitude: 23.6, zoom: 7 },
+    });
+    await report(120.9, 23.6, 7);
+    await report(121.2, 23.9, 10);
+    expect(moved).toEqual([INITIAL, { lat: 23.9, lng: 121.2, zoom: 11 }]);
   });
 
-  it('reports a move, with a centre panned past 180° wrapped back', async () => {
-    await renderPanel(pickerView({ editable: true }));
-
-    const map = onlyMap();
-
-    await rerender(
-      pickerView({
-        editable: true,
-        request: { view: { lat: 23.9, lng: 181, zoom: 11 }, id: 1 },
-      }),
-    );
-    await settle();
-
-    // The backend holds a longitude to -180..180, so that is what goes up.
-    expectView(moved.at(-1), { lat: 23.9, lng: -179, zoom: 11 });
-    expect(map.getCenter().lng).toBeCloseTo(181, 6);
-  });
-
-  it('is a picture and no tab stop when it cannot be moved', async () => {
+  it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons', async () => {
     await renderPanel(pickerView({ editable: false }));
 
-    const map = onlyMap();
-    const host = map.getContainer();
-
-    expect(host.getAttribute('tabindex')).toBeNull();
-    expect(
-      container.querySelector('[role="img"]')?.getAttribute('aria-label'),
-    ).toBe('事件地圖視角');
-    // Nothing zooms it either, and no gesture moves it.
-    expect(host.querySelector('.leaflet-control-zoom')).toBeNull();
-    expect(map.dragging.enabled()).toBe(false);
-    expect(map.scrollWheelZoom.enabled()).toBe(false);
-    expect(map.doubleClickZoom.enabled()).toBe(false);
-    expect(map.touchZoom.enabled()).toBe(false);
-    expect(map.keyboard.enabled()).toBe(false);
-    expect(moved).toHaveLength(1);
-    expectView(moved[0], INITIAL);
+    const host = container.querySelector<HTMLElement>('[role="img"]');
+    expect(host?.getAttribute('aria-label')).toBe('事件地圖視角');
+    expect(host?.hasAttribute('inert')).toBe(true);
+    expect(getComputedStyle(host as HTMLElement).pointerEvents).toBe('none');
+    expect(container.querySelector('button')).toBeNull();
   });
 
-  it('can be moved once the viewer may change it', async () => {
+  it('can be moved once the viewer may change it, and not again when they may not', async () => {
     await renderPanel(pickerView({ editable: false }));
-
-    const map = onlyMap();
-    const host = map.getContainer();
-
     await rerender(pickerView({ editable: true }));
 
-    expect(host.querySelector('.leaflet-control-zoom')).not.toBeNull();
-    expect(host.getAttribute('tabindex')).toBe('0');
-    expect(container.querySelector('[role="application"]')).not.toBeNull();
-    expect(map.dragging.enabled()).toBe(true);
-    expect(map.keyboard.enabled()).toBe(true);
+    const host = container.querySelector<HTMLElement>('[role="application"]');
+    expect(host?.getAttribute('aria-label')).toBe(
+      '事件地圖視角：用方向鍵移動地圖，按 + 或 − 放大縮小',
+    );
+    expect(host?.hasAttribute('inert')).toBe(false);
+    expect(container.querySelectorAll('button')).toHaveLength(2);
 
-    // And off again, when the viewer may not change it after all.
     await rerender(pickerView({ editable: false }));
 
-    expect(host.querySelector('.leaflet-control-zoom')).toBeNull();
-    expect(host.getAttribute('tabindex')).toBeNull();
-    expect(map.dragging.enabled()).toBe(false);
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('[role="img"]')).not.toBeNull();
+  });
+
+  it('zooms by the buttons, one step at a time, within the limits', async () => {
+    await renderPanel(pickerView({ editable: true }));
+
+    const press = (title: string) =>
+      act(async () =>
+        container
+          .querySelector<HTMLButtonElement>(`button[title="${title}"]`)
+          ?.click(),
+      );
+    await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(8);
+    for (let n = 0; n < 12; n++) await press('放大');
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
   });
 
   it('takes a view it is asked for, including the same one again', async () => {
     const asked: MapViewValue = { lat: 24.2, lng: 120.5, zoom: 11 };
 
     await renderPanel(pickerView({ editable: false }));
-
-    const map = onlyMap();
-
     await rerender(
       pickerView({ editable: false, request: { view: asked, id: 1 } }),
     );
-    await settle();
 
-    expect(map.getZoom()).toBe(asked.zoom);
-    expect(
-      map
-        .latLngToContainerPoint(L.latLng(asked.lat, asked.lng))
-        .distanceTo(L.point(MAP_WIDTH / 2, MAP_HEIGHT / 2)),
-    ).toBeLessThan(1);
-    expectView(moved.at(-1), asked);
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 120.5,
+      latitude: 24.2,
+      zoom: 10,
+    });
 
     // Moved elsewhere in the meantime; the same view asked for again, with a new id, brings it back.
-    await act(async () => {
-      map.setView([24.4, 119.9], 9, { animate: false });
-    });
-    await settle();
-
-    expect(map.getZoom()).toBe(9);
-
+    await report(119.9, 24.4, 8);
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(8);
     await rerender(
       pickerView({ editable: false, request: { view: asked, id: 2 } }),
     );
-    await settle();
 
-    expect(map.getZoom()).toBe(asked.zoom);
-    expectView(moved.at(-1), asked);
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 120.5,
+      latitude: 24.2,
+      zoom: 10,
+    });
   });
 
-  it('leaves no observer running once it unmounts, and its map off the page', async () => {
-    await renderPanel(pickerView({ editable: true }));
+  it('makes a fractional zoom whole once the move has settled for 250 ms, and a whole one stays', async () => {
+    vi.useFakeTimers();
+    await rerender(pickerView({ editable: true }));
 
-    const observer = resizeObservers.at(-1);
-    const host = onlyMap().getContainer();
+    await report(121, 23.8, 8.4);
+    await report(121, 23.8, 8.6);
+    await act(async () => vi.advanceTimersByTimeAsync(249));
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(8.6);
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121,
+      latitude: 23.8,
+      zoom: 9,
+    });
 
-    await act(async () => root.unmount());
-
-    expect(observer?.observed).toEqual([host]);
-    expect(observer?.disconnected).toBe(true);
-    expect(container.querySelector('.leaflet-container')).toBeNull();
+    await report(121, 23.8, 9);
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(9);
   });
 });
 

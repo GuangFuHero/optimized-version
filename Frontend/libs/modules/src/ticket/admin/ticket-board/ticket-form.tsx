@@ -415,6 +415,7 @@ export function TicketForm(props: TicketFormProps) {
                     onChange={(point) => set('point', point)}
                     invalid={Boolean(errors.point)}
                     autoLocate={false}
+                    vectorMap
                   />
                   {errors.point ? <ErrorText>{errors.point}</ErrorText> : null}
                 </>
@@ -424,6 +425,7 @@ export function TicketForm(props: TicketFormProps) {
                   <LocationPicker
                     value={values.point}
                     onChange={() => undefined}
+                    vectorMap
                   />
                 </Box>
               ) : null}

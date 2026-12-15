@@ -14,8 +14,8 @@ const { color, radius } = designTokens;
 
 const MapViewPickerCanvas = dynamic(
   () =>
-    import('./map-view-picker-canvas').then(
-      (module) => module.MapViewPickerCanvas,
+    import('./vector-map-view-picker-canvas').then(
+      (module) => module.VectorMapViewPickerCanvas,
     ),
   { ssr: false },
 );

@@ -216,6 +216,7 @@ function CreateSpaceForm({
                 invalid={Boolean(shown('pin'))}
                 height={260}
                 autoLocate={false}
+                vectorMap
               />
               {shown('pin') ? <ErrorText>{shown('pin')}</ErrorText> : null}
             </>
