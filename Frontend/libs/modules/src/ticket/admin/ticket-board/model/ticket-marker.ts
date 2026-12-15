@@ -18,9 +18,9 @@ import {
 const c = designTokens.primitives.color;
 
 /**
- * Pin colour per priority on the admin ticket map, as the design prototype has it (tk-map.jsx's
+ * Pin colour per priority on the Leaflet admin ticket map, as the design prototype has it (tk-map.jsx's
  * `PRI_HEX`): three colours, medium and low sharing the blue. Each is the token with that exact
- * hex (#D32F2F, #F57C00, #2592B9). The legend reads the same record.
+ * hex (#D32F2F, #F57C00, #2592B9). `ticketPriorityLegend` reads the same record.
  */
 export const TICKET_PRIORITY_PIN_COLORS: Record<TicketPriority, string> = {
   critical: c.red[500],

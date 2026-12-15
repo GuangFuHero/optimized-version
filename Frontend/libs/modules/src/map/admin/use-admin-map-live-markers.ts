@@ -25,9 +25,8 @@ const { color } = designTokens;
 export { ADMIN_MAP_LIVE_QUERY_LIMIT } from '@rescue-frontend/data-access/admin';
 
 /**
- * How a marker is drawn on 互助地圖 (prototype `map-canvas.jsx`): a ticket is a dot in its
+ * How a marker is drawn on the Leaflet 互助地圖 (prototype `map-canvas.jsx`): a ticket is a dot in its
  * priority's colour, a station a dark square with its type's icon, and hovering either names it.
- * The pins are the legend's: a 生命危急 ticket is found by its red.
  */
 export function toAdminMapPin(
   marker: RescueMapMarkerItem,
