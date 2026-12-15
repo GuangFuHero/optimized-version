@@ -416,15 +416,6 @@ describe('the view picker’s vector map', () => {
     expect(host?.hasAttribute('inert')).toBe(false);
     expect(container.querySelectorAll('button')).toHaveLength(2);
 
-    await rerender(pickerView({ editable: false }));
-
-    expect(container.querySelector('button')).toBeNull();
-    expect(container.querySelector('[role="img"]')).not.toBeNull();
-  });
-
-  it('zooms by the buttons, one step at a time, within the limits', async () => {
-    await renderPanel(pickerView({ editable: true }));
-
     const press = (title: string) =>
       act(async () =>
         container
@@ -435,6 +426,11 @@ describe('the view picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState?.zoom).toBe(8);
     for (let n = 0; n < 12; n++) await press('放大');
     expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
+
+    await rerender(pickerView({ editable: false }));
+
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('[role="img"]')).not.toBeNull();
   });
 
   it('takes a view it is asked for, including the same one again', async () => {
