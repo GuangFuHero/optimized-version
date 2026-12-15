@@ -2,8 +2,9 @@
 
 # compiled output
 dist
-# the map's tile-reading workers, copied from node_modules when the site's config loads
+# the map's tile-reading workers, copied from node_modules when an app's config loads
 /apps/demo/public/map-workers
+/apps/admin/public/map-workers
 tmp
 out-tsc
 
