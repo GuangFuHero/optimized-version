@@ -105,6 +105,7 @@ interface VectorMapCanvasProps {
   showScale?: boolean;
   showZoomControl?: boolean;
   zoomControlTop?: number;
+  compactCredits?: boolean;
   clusterAppearance?: RescueMapClusterAppearance;
   draftArea?: RescueMapDraftArea | null;
   editArea?: RescueMapEditArea | null;
@@ -133,6 +134,7 @@ export function VectorMapCanvas({
   showScale = false,
   showZoomControl = false,
   zoomControlTop,
+  compactCredits,
   clusterAppearance,
   draftArea,
   editArea,
@@ -301,6 +303,7 @@ export function VectorMapCanvas({
       <VectorMap
         basemap={toBasemap(controller.baseLayer)}
         creditsHref={CREDITS_HREF}
+        compactCredits={compactCredits}
         aboveCredits={
           showScale && (
             <Box

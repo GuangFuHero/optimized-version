@@ -308,6 +308,8 @@ interface MapProps {
    * page puts in the corner (the site's 圖層 button). Default: Leaflet's own margin.
    */
   zoomControlTop?: number;
+  /** The vector map shows its short credits line at every width. */
+  compactCredits?: boolean;
   /** Opt-in cluster look, read once when the map is built. Default: the site's gradient discs. */
   clusterAppearance?: RescueMapClusterAppearance;
   /** Opt-in: markers stop clustering above this zoom (read once). Default: they always cluster. */
@@ -363,6 +365,7 @@ export const Map = memo(function Map({
   hideDetailDrawer = false,
   showZoomControl = false,
   zoomControlTop,
+  compactCredits,
   clusterAppearance,
   clusterMaxZoom,
   onMapReady,
@@ -551,6 +554,7 @@ export const Map = memo(function Map({
               showScale={showScale}
               showZoomControl={showZoomControl}
               zoomControlTop={zoomControlTop}
+              compactCredits={compactCredits}
               clusterAppearance={clusterAppearance}
               viewportStore={viewportStore}
               draftPoint={draftPoint}

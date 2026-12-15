@@ -71,6 +71,7 @@ export function VectorMapViewPickerCanvas({
         basemap="light"
         contours={false}
         creditsHref={CREDITS_HREF}
+        compactCredits
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
         minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}

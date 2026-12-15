@@ -273,6 +273,7 @@ export function TicketMapView({
         >
           <Map
             vectorMap
+            compactCredits
             markers={markers}
             hideDetailDrawer
             showZoomControl
