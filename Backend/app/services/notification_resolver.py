@@ -90,13 +90,15 @@ class NotificationRecipientResolver:
         db: AsyncSession,
         team_uuid: str | _uuid.UUID,
     ) -> list[str]:
-        """Resolve all active members belonging to a specific team.
+        """Resolve the active members of a live, active team.
 
         Membership is the grant (ADR-072). `distinct` because a user could hold more than one
         role in the same team over time; without it the same recipient would be dispatched to
         twice. A soft-deleted team has no members to tell, the same as `resolve_team_admin`: a
         station or zone still pointing at it reads as unassigned (ADR-285 decision 8), so
-        reassigning it must not notify that team's former members.
+        reassigning it must not notify that team's former members. A suspended team
+        (`status != 'active'`) is excluded too: it cannot be assigned work or act on it, so its
+        members are not told about an assignment either.
         """
         team_uid_str = _to_uuid_str(team_uuid)
         if not team_uid_str:
@@ -109,6 +111,7 @@ class NotificationRecipientResolver:
             .where(
                 User.delete_at.is_(None),
                 Team.delete_at.is_(None),
+                Team.status == "active",
                 UserRoleAssign.team_uuid == team_uid_str,
             )
             .distinct()
