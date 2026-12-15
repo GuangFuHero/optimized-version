@@ -557,6 +557,14 @@ export const Map = memo(function Map({
               onDraftPointChange={onDraftPointChange}
               draftPointAction={draftPointAction}
               onViewChange={rememberView}
+              draftArea={draftArea}
+              editArea={editArea}
+              cursor={cursor}
+              disableDoubleClickZoom={disableDoubleClickZoom}
+              editingArea={editingArea}
+              clusterMaxZoom={clusterMaxZoom}
+              // Only the site passes `stationLayout="site"`, and only the site has a list to go to.
+              listLink={stationLayout === 'site'}
             />
           ) : opensAtOnce || opening ? (
             <RescueMapCanvas

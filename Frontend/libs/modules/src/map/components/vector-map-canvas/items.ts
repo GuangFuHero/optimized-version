@@ -82,6 +82,8 @@ function areaItems(
       holes: rings.slice(1).map((ring) => ring.map(lngLat)),
       popup:
         n === 0 && areaLabelOpensPopup(area) ? areaPopupLines(area) : undefined,
+      highlighted: area.highlighted,
+      dimmed: area.dimmed,
     };
   });
 }
