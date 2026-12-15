@@ -3640,7 +3640,7 @@ export interface components {
       read_at?: string | null;
       /**
        * Resolved
-       * @description Whether the application this notice is about has been closed (approved, rejected or withdrawn); show 「已處理」
+       * @description Whether this reviewer's 「等你處理」 notice is for an application since closed (approved, rejected or withdrawn); show 「已處理」. Always false on other notice types
        */
       resolved: boolean;
       /**
