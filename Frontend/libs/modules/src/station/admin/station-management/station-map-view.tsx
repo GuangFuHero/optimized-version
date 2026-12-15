@@ -14,6 +14,7 @@ import {
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Ref,
@@ -100,9 +101,13 @@ export function StationMapView({
       filtersFromLink && readShownFilters('station-management') !== filtersKey,
   );
   const zoom = useMapView(handle)?.zoom ?? null;
-  const markers = rows
-    .map((row) => toStationMarker(row, row.uuid === selectedUuid))
-    .filter((m): m is RescueMapMarkerItem => m !== null);
+  const markers = useMemo(
+    () =>
+      rows
+        .map((row) => toStationMarker(row, row.uuid === selectedUuid))
+        .filter((m): m is RescueMapMarkerItem => m !== null),
+    [rows, selectedUuid],
+  );
   const legend = getPresentStationTypes(rows);
   const selectedRow = rows.find((row) => row.uuid === selectedUuid) ?? null;
 
