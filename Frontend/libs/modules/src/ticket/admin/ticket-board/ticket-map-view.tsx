@@ -363,13 +363,10 @@ function useFrameMatching(
     framedRef.current = request;
     askedRef.current = false;
     rememberShownFilters('ticket-board', filtersKey);
-    const move = framingMove(step, box, (bounds) =>
-      boxFitsWhole(
-        bounds,
-        { x: map.view().width, y: map.view().height },
-        MAP_VIEW_MIN_ZOOM,
-      ),
-    );
+    const move = framingMove(step, box, (bounds) => {
+      const { width, height } = map.view();
+      return boxFitsWhole(bounds, { x: width, y: height }, MAP_VIEW_MIN_ZOOM);
+    });
     frame.setState((current) => ({
       wentHome: move.kind === 'home',
       framed: current.framed + 1,
