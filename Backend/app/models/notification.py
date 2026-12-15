@@ -3,7 +3,7 @@
 import uuid as _uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -115,6 +115,13 @@ class Notification(Base, UUIDPKMixin, TimestampMixin):
             "ix_notifications_recipient_created",
             "recipient_uuid",
             "created_at",
+        ),
+        # Partial index for the close paths (approve/reject/withdraw/suspension and the backfill), which
+        # look up a request's still-open reviewer notices by ref_uuid; keeps that off a full table scan.
+        Index(
+            "ix_notifications_role_request_submitted_unresolved",
+            "ref_uuid",
+            postgresql_where=text("type = 'role_request_submitted' AND resolved_at IS NULL"),
         ),
         # `read` repeats `read_at`, kept for the unread index above; the database holds them together.
         CheckConstraint("read = (read_at IS NOT NULL)", name="ck_notifications_read_matches_read_at"),

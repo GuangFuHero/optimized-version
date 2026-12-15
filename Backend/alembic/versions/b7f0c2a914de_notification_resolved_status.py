@@ -29,7 +29,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Add `resolved_at` and backfill the notices of already-closed applications."""
+    """Add `resolved_at`, index the unresolved submitted notices, and backfill closed applications."""
     op.add_column(
         "notifications",
         sa.Column(
@@ -38,6 +38,16 @@ def upgrade() -> None:
             nullable=True,
             comment="申請結案、這則被標為已處理的時間",
         ),
+    )
+    # Every close path (the backfill below, and each later approve/reject/withdraw/suspension) updates
+    # the still-open role_request_submitted notices by ref_uuid. A partial index on exactly those rows
+    # keeps that lookup off a full scan of notifications as the table grows.
+    op.create_index(
+        "ix_notifications_role_request_submitted_unresolved",
+        "notifications",
+        ["ref_uuid"],
+        unique=False,
+        postgresql_where=sa.text("type = 'role_request_submitted' AND resolved_at IS NULL"),
     )
     # Applications closed before this deploys left their reviewers' 「等你處理」 notice unresolved and
     # unread. Mark them with the request's closed_at (read_at only if it was still unread), so they do
@@ -62,5 +72,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drop the column; the backfilled values go with it."""
+    """Drop the partial index and the column; the backfilled values go with it."""
+    op.drop_index("ix_notifications_role_request_submitted_unresolved", table_name="notifications")
     op.drop_column("notifications", "resolved_at")
