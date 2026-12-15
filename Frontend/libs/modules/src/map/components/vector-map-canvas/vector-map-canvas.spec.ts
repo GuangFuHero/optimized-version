@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // @vitest-environment jsdom
-import type { SceneItem, VectorMapProps } from '@rescue-frontend/map';
+import {
+  fitBounds,
+  type SceneItem,
+  type VectorMapProps,
+} from '@rescue-frontend/map';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   RescueMapControllerValue,
+  RescueMapHandle,
   RescueMapLocationCell,
   RescueMapMarkerItem,
   RescueMapPublicZone,
@@ -18,6 +23,7 @@ import { scaleBar, sameInAddress, toVectorZoom, fromVectorZoom } from './view';
 const vectorMap: { props?: VectorMapProps } = {};
 // deck.gl needs WebGL, so the canvas is shown with a stand-in for the vector map that keeps what it was given.
 vi.mock('@rescue-frontend/map', () => ({
+  fitBounds: vi.fn(() => ({ longitude: 121.5, latitude: 23.5, zoom: 12.5 })),
   VectorMap: (props: VectorMapProps) => {
     vectorMap.props = props;
     return props.aboveCredits ?? null;
@@ -191,13 +197,19 @@ describe('the scene the canvas hands the vector map', () => {
     await show({
       controller: controller({
         closureAreas: [
-          { id: 'h', name: null, polygons: [[ring, hole]] },
+          {
+            id: 'h',
+            name: null,
+            polygons: [[ring, hole]],
+            highlighted: true,
+          },
         ] as never,
         publicZones: [
           zone('team', 'team_zone', {
             teams: ['甲隊'],
             comment: '備註',
             polygons: [[ring], [ring]] as never,
+            dimmed: true,
           }),
           zone('mark', 'mark_zone', { isPublic: true }),
           zone('secret', 'mark_zone', { isPublic: false }),
@@ -227,6 +239,8 @@ describe('the scene the canvas hands the vector map', () => {
       label: '危險區',
       popup: undefined,
     });
+    expect(items()[0]).toMatchObject({ highlighted: true, dimmed: undefined });
+    expect(items()[1]).toMatchObject({ highlighted: undefined, dimmed: true });
     expect(items()[1].holes).toEqual([]);
     expect(items()[1]).toMatchObject({
       label: '責任區・team',
@@ -452,16 +466,179 @@ describe('the zoom buttons and the scale line', () => {
     expect(vectorMap.props?.aboveCredits).toBeFalsy();
   });
 
-  it('shows a notice that links to the list, in place of the map, without WebGL 2', async () => {
+  it('shows a notice in place of the map without WebGL 2, with the link to the list only when asked for', async () => {
     getContext.mockReturnValue(null);
     vectorMap.props = undefined;
-    await show({
+    const withList = {
       controller: controller({ dataType: 'ticket', subDataTypes: ['pending'] }),
-    });
+    };
+    await show(withList);
     expect(vectorMap.props).toBeUndefined();
     expect(container?.textContent).toContain('需要 WebGL 2');
+    expect(container?.querySelector('a')).toBeNull();
+    await show({ ...withList, listLink: true });
     expect(container?.querySelector('a')?.getAttribute('href')).toBe(
       '/list/ticket/pending',
     );
+  });
+});
+
+describe('what the back office asks of the map', () => {
+  const draft = {
+    points: [
+      [23.6, 121.4],
+      [23.7, 121.5],
+    ] as [number, number][],
+    invalid: true,
+  };
+
+  it('hands over an outline being drawn or edited as [lng, lat], and gets the corners back as [lat, lng]', async () => {
+    const onChange = vi.fn();
+    const onFinish = vi.fn();
+    await show({ draftArea: { ...draft, drawing: { onChange, onFinish } } });
+    expect(vectorMap.props?.drawArea).toMatchObject({
+      points: [
+        [121.4, 23.6],
+        [121.5, 23.7],
+      ],
+      invalid: true,
+    });
+    vectorMap.props?.drawArea?.onChange?.([[121.6, 23.8]]);
+    vectorMap.props?.drawArea?.onFinish?.([[121.6, 23.8]]);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([[23.8, 121.6]]);
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith();
+    // Without the page's handlers the outline is only shown.
+    await show({ draftArea: draft });
+    expect(vectorMap.props?.drawArea?.onChange).toBeUndefined();
+    expect(vectorMap.props?.drawArea?.onFinish).toBeUndefined();
+    await show({ editArea: { ...draft, onChange } });
+    expect(vectorMap.props?.drawArea).toBeUndefined();
+    expect(vectorMap.props?.editArea).toMatchObject({
+      points: [
+        [121.4, 23.6],
+        [121.5, 23.7],
+      ],
+      invalid: true,
+    });
+    vectorMap.props?.editArea?.onChange([[121.7, 23.9]]);
+    expect(onChange).toHaveBeenLastCalledWith([[23.9, 121.7]]);
+    await show();
+    expect(vectorMap.props?.editArea).toBeUndefined();
+  });
+
+  it('gives the cursor and the double-click zoom, and clusters up to the page’s zoom in the map’s steps, or not at all while an area is edited', async () => {
+    await show();
+    expect(vectorMap.props).toMatchObject({
+      cursor: undefined,
+      doubleClickZoom: true,
+      clusterMaxZoom: undefined,
+    });
+    await show({
+      cursor: 'crosshair',
+      disableDoubleClickZoom: true,
+      clusterMaxZoom: 14,
+    });
+    expect(vectorMap.props).toMatchObject({
+      cursor: 'crosshair',
+      doubleClickZoom: false,
+      clusterMaxZoom: 13,
+    });
+    await show({ clusterMaxZoom: 14, editingArea: true });
+    expect(vectorMap.props?.clusterMaxZoom).toBe(-1);
+  });
+});
+
+describe('the handle a page steers the map with', () => {
+  const open = async () => {
+    vi.useFakeTimers();
+    const onMapReady = vi.fn<(handle: RescueMapHandle) => void>();
+    await show({ onMapReady });
+    const opening = {
+      longitude: 121.4,
+      latitude: 23.6,
+      zoom: 13,
+      width: 800,
+      height: 600,
+      bounds: [121, 23, 122, 24] as [number, number, number, number],
+    };
+    await act(async () => vectorMap.props?.onViewChange?.(opening));
+    return { onMapReady, opening };
+  };
+
+  it('is handed over once, at the opening view, and reads the reported view in Leaflet’s zoom', async () => {
+    const { onMapReady, opening } = await open();
+    await act(async () =>
+      vectorMap.props?.onViewChange?.({ ...opening, zoom: 14 }),
+    );
+    expect(onMapReady).toHaveBeenCalledTimes(1);
+    expect(onMapReady.mock.calls[0][0].view()).toEqual({
+      center: [23.6, 121.4],
+      zoom: 15,
+      west: 121,
+      south: 23,
+      east: 122,
+      north: 24,
+      width: 800,
+      height: 600,
+    });
+  });
+
+  it('moves to a centre, or to bounds within the zoom limits, jumping or flying', async () => {
+    const { onMapReady } = await open();
+    const handle = onMapReady.mock.calls[0][0];
+    await act(async () =>
+      handle.move({ center: [23.7, 121.5], zoom: 16 }, { duration: 500 }),
+    );
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.5,
+      latitude: 23.7,
+      zoom: 15,
+      transitionMs: 500,
+    });
+    await act(async () =>
+      handle.move({ bounds: [121, 23, 122, 24], padding: 20, maxZoom: 15 }),
+    );
+    expect(fitBounds).toHaveBeenCalledWith(
+      expect.objectContaining({ width: 800, height: 600 }),
+      [121, 23, 122, 24],
+      { padding: 20, maxZoom: 14 },
+    );
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.5,
+      latitude: 23.5,
+      zoom: 12.5,
+    });
+    await act(async () => handle.move({ center: [23.7, 121.5], zoom: 40 }));
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
+    await act(async () => handle.move({ bounds: [121, 23, 122, 24] }));
+    expect(fitBounds).toHaveBeenLastCalledWith(
+      expect.anything(),
+      [121, 23, 122, 24],
+      { padding: undefined, maxZoom: 17 },
+    );
+  });
+
+  it('tells its subscribers of a settled view, and of a move that changes nothing, until they stop', async () => {
+    const { onMapReady, opening } = await open();
+    const handle = onMapReady.mock.calls[0][0];
+    const heard = vi.fn();
+    const stop = handle.subscribe(heard);
+    await act(async () =>
+      vectorMap.props?.onViewChange?.({ ...opening, longitude: 121.6 }),
+    );
+    expect(heard).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(heard).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ center: [23.6, 121.6], zoom: 14 }),
+    );
+    heard.mockClear();
+    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 14 }));
+    expect(heard).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 14 }));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });
