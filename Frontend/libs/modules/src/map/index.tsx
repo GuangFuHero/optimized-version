@@ -228,7 +228,7 @@ const MAP_STATIC_GLOBAL_STYLES = {
 } as const;
 
 interface MapProps {
-  /** Draws with the shared vector map instead of Leaflet. Only what the public site passes is drawn. */
+  /** Draws with the shared vector map instead of Leaflet. */
   vectorMap?: boolean;
   /** 自訂 marker 資料源；未提供時使用預設 mock data。 */
   markers?: readonly RescueMapMarkerItem[];

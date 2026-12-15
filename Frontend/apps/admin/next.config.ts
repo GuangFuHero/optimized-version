@@ -19,8 +19,8 @@ const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
 ];
 
-// The map's tile-reading workers are served from the app itself, copied from the installed packages
-// as the site's config does (apps/demo/next.config.js), which explains why.
+// The map's tile-reading workers are served from the app itself, copied from the installed packages,
+// so nothing is fetched from another site and they match the loaders the map runs.
 function copyMapWorkers() {
   const mapRequire = createRequire(
     path.join(__dirname, '../../libs/map/package.json'),
