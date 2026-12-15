@@ -284,7 +284,14 @@ describe('what a click gives back', () => {
     expect(onMapClick).toHaveBeenCalledExactlyOnceWith([23.7, 121.5]);
   });
 
-  it('a draft point as [lng, lat] there and {lat, lng} back, and null both ways', async () => {
+  it('a draft point or an outline as [lng, lat] there and {lat, lng} or [lat, lng] back, and null both ways', async () => {
+    const draft = {
+      points: [
+        [23.6, 121.4],
+        [23.7, 121.5],
+      ] as [number, number][],
+      invalid: true,
+    };
     const onDraftPointChange = vi.fn();
     await show({ draftPoint: { lat: 23.7, lng: 121.5 }, onDraftPointChange });
     expect(vectorMap.props?.draftPoint).toEqual([121.5, 23.7]);
@@ -296,6 +303,37 @@ describe('what a click gives back', () => {
     ]);
     await show({ draftPoint: null });
     expect(vectorMap.props?.draftPoint).toBeNull();
+    const onChange = vi.fn();
+    const onFinish = vi.fn();
+    await show({ draftArea: { ...draft, drawing: { onChange, onFinish } } });
+    expect(vectorMap.props?.drawArea).toMatchObject({
+      points: [
+        [121.4, 23.6],
+        [121.5, 23.7],
+      ],
+      invalid: true,
+    });
+    vectorMap.props?.drawArea?.onChange?.([[121.6, 23.8]]);
+    vectorMap.props?.drawArea?.onFinish?.([[121.6, 23.8]]);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([[23.8, 121.6]]);
+    expect(onFinish).toHaveBeenCalledExactlyOnceWith();
+    // Without the page's handlers the outline is only shown.
+    await show({ draftArea: draft });
+    expect(vectorMap.props?.drawArea?.onChange).toBeUndefined();
+    expect(vectorMap.props?.drawArea?.onFinish).toBeUndefined();
+    await show({ editArea: { ...draft, onChange } });
+    expect(vectorMap.props?.drawArea).toBeUndefined();
+    expect(vectorMap.props?.editArea).toMatchObject({
+      points: [
+        [121.4, 23.6],
+        [121.5, 23.7],
+      ],
+      invalid: true,
+    });
+    vectorMap.props?.editArea?.onChange([[121.7, 23.9]]);
+    expect(onChange).toHaveBeenLastCalledWith([[23.9, 121.7]]);
+    await show();
+    expect(vectorMap.props?.editArea).toBeUndefined();
   });
 });
 
@@ -312,7 +350,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       }),
     );
 
-  it('opens at the stored view, converted, with the zoom limits', async () => {
+  it('opens at the stored view, converted, with the zoom limits, and takes the page’s cursor, double-click zoom, cluster zoom and credits', async () => {
     const viewportStore = createMapViewportStore({
       position: { center: [23.5, 121.3], zoom: 16 },
     });
@@ -323,7 +361,28 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       latitude: 23.5,
       zoom: 15,
     });
-    expect(vectorMap.props).toMatchObject({ minZoom: 6, maxZoom: 17 });
+    expect(vectorMap.props).toMatchObject({
+      minZoom: 6,
+      maxZoom: 17,
+      cursor: undefined,
+      doubleClickZoom: true,
+      clusterMaxZoom: undefined,
+      compactCredits: undefined,
+    });
+    await show({
+      cursor: 'crosshair',
+      disableDoubleClickZoom: true,
+      clusterMaxZoom: 14,
+      compactCredits: true,
+    });
+    expect(vectorMap.props).toMatchObject({
+      cursor: 'crosshair',
+      doubleClickZoom: false,
+      clusterMaxZoom: 13,
+      compactCredits: true,
+    });
+    await show({ clusterMaxZoom: 14, editingArea: true });
+    expect(vectorMap.props?.clusterMaxZoom).toBe(-1);
   });
 
   it('draws the basemap of the controller’s layer, flat', async () => {
@@ -489,74 +548,6 @@ describe('the zoom buttons and the scale line', () => {
     expect(container?.querySelector('a')?.getAttribute('href')).toBe(
       '/list/ticket/pending',
     );
-  });
-});
-
-describe('what the back office asks of the map', () => {
-  const draft = {
-    points: [
-      [23.6, 121.4],
-      [23.7, 121.5],
-    ] as [number, number][],
-    invalid: true,
-  };
-
-  it('hands over an outline being drawn or edited as [lng, lat], and gets the corners back as [lat, lng]', async () => {
-    const onChange = vi.fn();
-    const onFinish = vi.fn();
-    await show({ draftArea: { ...draft, drawing: { onChange, onFinish } } });
-    expect(vectorMap.props?.drawArea).toMatchObject({
-      points: [
-        [121.4, 23.6],
-        [121.5, 23.7],
-      ],
-      invalid: true,
-    });
-    vectorMap.props?.drawArea?.onChange?.([[121.6, 23.8]]);
-    vectorMap.props?.drawArea?.onFinish?.([[121.6, 23.8]]);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith([[23.8, 121.6]]);
-    expect(onFinish).toHaveBeenCalledExactlyOnceWith();
-    // Without the page's handlers the outline is only shown.
-    await show({ draftArea: draft });
-    expect(vectorMap.props?.drawArea?.onChange).toBeUndefined();
-    expect(vectorMap.props?.drawArea?.onFinish).toBeUndefined();
-    await show({ editArea: { ...draft, onChange } });
-    expect(vectorMap.props?.drawArea).toBeUndefined();
-    expect(vectorMap.props?.editArea).toMatchObject({
-      points: [
-        [121.4, 23.6],
-        [121.5, 23.7],
-      ],
-      invalid: true,
-    });
-    vectorMap.props?.editArea?.onChange([[121.7, 23.9]]);
-    expect(onChange).toHaveBeenLastCalledWith([[23.9, 121.7]]);
-    await show();
-    expect(vectorMap.props?.editArea).toBeUndefined();
-  });
-
-  it('gives the cursor and the double-click zoom, and clusters up to the page’s zoom in the map’s steps, or not at all while an area is edited', async () => {
-    await show();
-    expect(vectorMap.props).toMatchObject({
-      cursor: undefined,
-      doubleClickZoom: true,
-      compactCredits: undefined,
-      clusterMaxZoom: undefined,
-    });
-    await show({
-      cursor: 'crosshair',
-      disableDoubleClickZoom: true,
-      clusterMaxZoom: 14,
-      compactCredits: true,
-    });
-    expect(vectorMap.props).toMatchObject({
-      cursor: 'crosshair',
-      doubleClickZoom: false,
-      clusterMaxZoom: 13,
-      compactCredits: true,
-    });
-    await show({ clusterMaxZoom: 14, editingArea: true });
-    expect(vectorMap.props?.clusterMaxZoom).toBe(-1);
   });
 });
 
