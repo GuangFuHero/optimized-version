@@ -4,7 +4,6 @@
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { Box, Drawer, GlobalStyles, useMediaQuery } from '@mui/material';
-import type { Map as LeafletMap } from 'leaflet';
 import dynamic from 'next/dynamic';
 
 import type { StationDetailActionProps } from '../station/station-detail';
@@ -42,6 +41,7 @@ import type {
   RescueMapDraftPoint,
   RescueMapEditArea,
   RescueMapGoneTicket,
+  RescueMapHandle,
   RescueMapLocationCell,
   RescueMapMarkerItem,
   RescueMapPublicZone,
@@ -313,10 +313,10 @@ interface MapProps {
   /** Opt-in: markers stop clustering above this zoom (read once). Default: they always cluster. */
   clusterMaxZoom?: number;
   /**
-   * Opt-in: receives the Leaflet map once it is built, for callers that steer it themselves, and
-   * whether it opened where this browser last left it (`viewMemoryKey`).
+   * Opt-in: receives the vector map's handle once it is built, for callers that steer it
+   * themselves, and whether it opened where this browser last left it (`viewMemoryKey`).
    */
-  onMapReady?: (map: LeafletMap, opening: { restored: boolean }) => void;
+  onMapReady?: (map: RescueMapHandle, opening: { restored: boolean }) => void;
   /**
    * Which map this is, for it to open where this browser last left it (MAP-VIEW-104). Not given, it
    * remembers nothing and opens at the event's view.
@@ -390,7 +390,7 @@ export const Map = memo(function Map({
 
   // The canvas is built once the opening is worked out (or at a position in the address), and reads
   // this once, as it is built.
-  const handleMapReady = useCallback((map: LeafletMap) => {
+  const handleMapReady = useCallback((map: RescueMapHandle) => {
     onMapReadyRef.current?.(map, {
       restored: openingRef.current?.restored ?? false,
     });
@@ -565,6 +565,7 @@ export const Map = memo(function Map({
               clusterMaxZoom={clusterMaxZoom}
               // Only the site passes `stationLayout="site"`, and only the site has a list to go to.
               listLink={stationLayout === 'site'}
+              onMapReady={onMapReady ? handleMapReady : undefined}
             />
           ) : opensAtOnce || opening ? (
             <RescueMapCanvas
@@ -585,7 +586,6 @@ export const Map = memo(function Map({
               clusterAppearance={clusterAppearance}
               clusterMaxZoom={clusterMaxZoom}
               zoomControlPosition={showZoomControl ? 'topright' : undefined}
-              onMapReady={onMapReady ? handleMapReady : undefined}
               viewportStore={viewportStore}
               draftPoint={draftPoint}
               onDraftPointChange={onDraftPointChange}
