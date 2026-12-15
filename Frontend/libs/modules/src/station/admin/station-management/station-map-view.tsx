@@ -33,7 +33,6 @@ import { getStationTypeLucideIcon } from '../../station-type-icon';
 import { decideStationFit } from './model/station-map-fit';
 import {
   getPresentStationTypes,
-  getStationTypePinColor,
   toStationMarker,
 } from './model/station-marker';
 import type { StationRow } from './model/station-row';
@@ -401,7 +400,7 @@ function SelectedStationCard({
           gap: '6px',
         }}
       >
-        <Tag dot={getStationTypePinColor(row.type)}>{row.typeLabel}</Tag>
+        <Tag>{row.typeLabel}</Tag>
         <StatusBadge status={row.operationalStatus} />
       </Box>
       <Typography

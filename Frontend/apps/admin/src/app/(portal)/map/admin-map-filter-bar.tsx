@@ -28,12 +28,10 @@ const { color, radius, shadow, typography } = designTokens;
 
 function Chip({
   on,
-  dot,
   onClick,
   children,
 }: {
   on: boolean;
-  dot?: string;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -53,18 +51,6 @@ function Chip({
         color: on ? color.fg.neutral.default : color.fg.neutral.subtle,
       }}
     >
-      {dot ? (
-        <Box
-          sx={{
-            width: 8,
-            height: 8,
-            flexShrink: 0,
-            bgcolor: dot,
-            borderRadius: '50% 50% 50% 0',
-            transform: 'rotate(-45deg)',
-          }}
-        />
-      ) : null}
       {children}
     </ButtonBase>
   );
@@ -337,7 +323,6 @@ export function AdminMapFilterBar({
             {ADMIN_MAP_PRIORITIES.map((priority) => (
               <Chip
                 key={priority.value}
-                dot={priority.color}
                 on={filters.priorities.includes(priority.value)}
                 onClick={() => set('priorities', priority.value)}
               >
