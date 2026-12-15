@@ -13,10 +13,10 @@ const { primitives } = designTokens;
 const c = primitives.color;
 
 /**
- * Pin colour per station type on the admin map. The prototype's `TYPE_HEX`
+ * Pin colour per station type on the Leaflet admin map. The prototype's `TYPE_HEX`
  * (`Design/後台/js/admin/station-v2/station-map.jsx:15-22`) covers shelter, supply, medical, water,
  * charging and other; the types it lacks take neighbouring steps of the same primitive ramps.
- * The map's own legend and pins read this, nothing else — the table's type tone stays its own.
+ * Only the Leaflet pins read this; the table's type tone stays its own.
  */
 export const STATION_TYPE_PIN_COLORS: Record<StationTypeValue, string> = {
   shelter: designTokens.color.bg.map.shelterStation,
