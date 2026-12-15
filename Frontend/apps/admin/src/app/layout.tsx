@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import 'leaflet/dist/leaflet.css';
-import 'leaflet.markercluster/dist/MarkerCluster.css';
-import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import { DocumentLayout } from '@rescue-frontend/modules/document';
 import type { ReactNode } from 'react';
 

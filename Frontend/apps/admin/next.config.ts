@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { composePlugins, withNx } from '@nx/next';
 import type { WithNxOptions } from '@nx/next/plugins/with-nx';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { contentSecurityPolicy } from '@rescue-frontend/modules/content-security-policy';
@@ -17,6 +19,27 @@ const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
 ];
 
+// The map's tile-reading workers are served from the app itself, copied from the installed packages
+// as the site's config does (apps/demo/next.config.js), which explains why.
+function copyMapWorkers() {
+  const mapRequire = createRequire(
+    path.join(__dirname, '../../libs/map/package.json'),
+  );
+  const folder = path.join(__dirname, 'public/map-workers');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const [user, loader, file] of [
+    ['@deck.gl-community/geo-layers', '@loaders.gl/mvt', 'mvt-worker.js'],
+    ['@deck.gl/geo-layers', '@loaders.gl/terrain', 'terrain-worker.js'],
+  ]) {
+    const entry = createRequire(mapRequire.resolve(user)).resolve(loader);
+    fs.copyFileSync(
+      path.join(path.dirname(entry), file),
+      path.join(folder, file),
+    );
+  }
+}
+copyMapWorkers();
+
 const nextConfig = {
   nx: {},
   poweredByHeader: false,
@@ -28,6 +51,7 @@ const nextConfig = {
     '@rescue-frontend/ui',
     '@rescue-frontend/modules',
     '@rescue-frontend/leaflet',
+    '@rescue-frontend/map',
     '@rescue-frontend/data-access',
   ],
   output: 'standalone',
