@@ -119,7 +119,7 @@ interface VectorMapCanvasProps {
   listLink?: boolean;
 }
 
-/** The site's map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the site passes. */
+/** The map drawn with the shared vector map: what `RescueMapCanvas` draws for the props the pages pass. */
 export function VectorMapCanvas({
   controller,
   onMarkerClick,

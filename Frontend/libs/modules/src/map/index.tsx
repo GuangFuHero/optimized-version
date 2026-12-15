@@ -316,7 +316,8 @@ interface MapProps {
   clusterMaxZoom?: number;
   /**
    * Opt-in: receives the vector map's handle once it is built, for callers that steer it
-   * themselves, and whether it opened where this browser last left it (`viewMemoryKey`).
+   * themselves, and whether it opened where this browser last left it (`viewMemoryKey`). Only with
+   * `vectorMap`.
    */
   onMapReady?: (map: RescueMapHandle, opening: { restored: boolean }) => void;
   /**
