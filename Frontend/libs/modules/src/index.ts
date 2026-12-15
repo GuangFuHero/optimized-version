@@ -91,6 +91,7 @@ export type {
   RescueMapDataType,
   RescueMapDraftPoint,
   RescueMapGoneTicket,
+  RescueMapHandle,
   RescueMapMarkerItem,
   RescueMapOverlayLayer,
   RescueMapRouteState,
