@@ -8,6 +8,7 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useStore } from 'zustand';
 
+import { isTicketClosed } from '../../ticket/admin/ticket-board/model/ticket-marker';
 import type { RescueMapMarkerItem } from '../types';
 import { designTokens } from '@rescue-frontend/ui';
 import { ADMIN_MAP_PRIORITIES } from './map-filter';
@@ -48,6 +49,7 @@ export function toAdminMapPin(
     ...marker,
     pin: {
       shape: 'dot',
+      dimmed: isTicketClosed({ status: marker.ticketMeta?.status }),
       color:
         ADMIN_MAP_PRIORITIES.find((entry) => entry.value === priority)?.color ??
         color.bg.info.default,

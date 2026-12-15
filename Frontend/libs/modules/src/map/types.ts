@@ -253,6 +253,8 @@ export interface RescueMapPinAppearance {
    * and not just a different colour, so the two read apart at a glance (prototype `map-canvas.jsx`).
    */
   shape?: 'drop' | 'square' | 'dot' | 'station';
+  /** The tickets in a `square`, which the vector map draws as a building with this count. */
+  count?: number;
 }
 
 /** Opt-in hover tooltip for a marker. Plain text; it is escaped. */

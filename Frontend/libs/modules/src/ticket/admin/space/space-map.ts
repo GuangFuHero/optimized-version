@@ -22,7 +22,7 @@ import {
 export const SPACE_PIN_EMPTY = designTokens.color.fg.neutral.muted;
 
 /** The legend's entry for the square pin. */
-export const SPACE_LEGEND_LABEL = '開啟的空間';
+export const SPACE_LEGEND_LABEL = '空間';
 
 /** Marker ids for spaces: never a ticket uuid, nor a location cell's `cell:` id. */
 const SPACE_MARKER_PREFIX = 'space:';
@@ -52,6 +52,7 @@ export function toSpaceMarker(row: SpaceListRow): RescueMapMarkerItem | null {
     detailType: 'ticket',
     pin: {
       shape: 'square',
+      count: row.ticketCount,
       color: spacePinColor(row.priority),
       dimmed: row.status === 'done',
       selected: false,

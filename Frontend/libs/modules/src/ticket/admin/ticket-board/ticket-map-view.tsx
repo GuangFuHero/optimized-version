@@ -7,12 +7,13 @@ import {
   useTicketsExtent,
 } from '@rescue-frontend/data-access/admin';
 import { Button, Callout, designTokens, Tag } from '@rescue-frontend/ui';
-import { Building2, ChevronRight, MapPinOff, X } from 'lucide-react';
+import { ChevronRight, MapPinOff, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type RefObject,
 } from 'react';
 import { useEventCallback } from 'usehooks-ts';
@@ -24,6 +25,7 @@ import {
   rememberShownFilters,
 } from '../../../admin/shared/model/shown-filters';
 import { Map } from '../../../map';
+import { LegendSwatch } from '../../../map/legend-swatch';
 import { MAP_VIEW_MIN_ZOOM } from '../../../map/constants';
 import { useEventMapView } from '../../../map/hooks/use-event-map-view';
 import { useMapView } from '../../../map/hooks/use-map-view';
@@ -58,7 +60,6 @@ import {
 } from './model/ticket-filters';
 import {
   resolveMapSelection,
-  ticketPriorityLegend,
   toTicketMarker,
   withMarkerSelected,
 } from './model/ticket-marker';
@@ -87,7 +88,25 @@ const latLng = ([lat, lng]: MapPoint): [number, number] => [lat, lng];
 /** A pan or zoom settles this long before the map asks for the tickets in view. */
 const VIEWPORT_DEBOUNCE_MS = 300;
 
-const LEGEND = ticketPriorityLegend(ticketPriorityLabel);
+/** What the vector map draws for a ticket: the glow of a waiting one by its priority, outlined once taken, faded once finished. */
+const LEGEND: { label: string; swatch: ComponentProps<typeof LegendSwatch> }[] =
+  [
+    {
+      label: ticketPriorityLabel('critical'),
+      swatch: { kind: 'drop', look: 'filled', glow: 'critical' },
+    },
+    {
+      label: ticketPriorityLabel('high'),
+      swatch: { kind: 'drop', look: 'filled', glow: 'high' },
+    },
+    {
+      label: `${ticketPriorityLabel('medium')}、${ticketPriorityLabel('low')}`,
+      swatch: { kind: 'drop', look: 'outlined' },
+    },
+    { label: '已完成、已取消', swatch: { kind: 'drop', look: 'faded' } },
+  ];
+/** A count to show on the space's swatch. */
+const SPACE_LEGEND_COUNT = 3;
 
 interface TicketMapViewProps {
   /** The board's filters: the map loads only matching tickets inside its view. */
@@ -922,22 +941,13 @@ function PriorityLegend({ withSpaces }: { withSpaces: boolean }) {
       >
         優先級
       </Typography>
-      {LEGEND.map(({ color: pinColor, label }) => (
+      {LEGEND.map(({ label, swatch }) => (
         <Box
           component="li"
-          key={pinColor}
+          key={label}
           sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Box
-            component="span"
-            sx={{
-              width: 13,
-              height: 13,
-              borderRadius: '50% 50% 50% 0',
-              transform: 'rotate(-45deg)',
-              bgcolor: pinColor,
-            }}
-          />
+          <LegendSwatch {...swatch} />
           <Typography
             component="span"
             sx={{
@@ -960,20 +970,7 @@ function PriorityLegend({ withSpaces }: { withSpaces: boolean }) {
             component="li"
             sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Box
-              component="span"
-              sx={{
-                width: 15,
-                height: 15,
-                borderRadius: `${radius.sm}px`,
-                bgcolor: color.fg.neutral.muted,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Building2 size={10} color={color.bg.neutral.default} />
-            </Box>
+            <LegendSwatch kind="space" count={SPACE_LEGEND_COUNT} />
             <Typography
               component="span"
               sx={{
