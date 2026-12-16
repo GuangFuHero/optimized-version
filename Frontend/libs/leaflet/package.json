@@ -9,8 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./geometry": "./src/geometry.ts",
-    "./edit-sync": "./src/edit-sync.ts",
-    "./labels": "./src/labels.ts"
+    "./edit-sync": "./src/edit-sync.ts"
   },
   "files": [
     "dist"
@@ -28,10 +27,6 @@
       "./edit-sync": {
         "types": "./dist/edit-sync.d.ts",
         "import": "./dist/edit-sync.js"
-      },
-      "./labels": {
-        "types": "./dist/labels.d.ts",
-        "import": "./dist/labels.js"
       }
     }
   },
