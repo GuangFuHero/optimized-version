@@ -27,7 +27,7 @@ interface VectorMapViewPickerCanvasProps {
   request: MapViewPickerRequest | null;
 }
 
-/** The view picker drawn with the shared vector map: `MapViewPickerCanvas`, in place of Leaflet. */
+/** The view picker drawn with the shared vector map. */
 export function VectorMapViewPickerCanvas({
   label,
   initial,

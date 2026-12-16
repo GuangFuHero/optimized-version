@@ -66,8 +66,7 @@ function RescueMapLayerPanelContent({
       Pick<
         RescueMapBaseLayerConfig,
         'label' | 'description' | 'preview' | 'icon'
-      > &
-        Partial<RescueMapBaseLayerConfig>,
+      >,
     ]
   >;
   return (
@@ -136,103 +135,87 @@ function RescueMapLayerPanelContent({
       </Typography>
 
       <Stack spacing={1.2} sx={{ mt: 2 }}>
-        {baseLayers
-          .filter(([, value]) => !value.hidden)
-          .map(([key, value]) => {
-            const Icon = value.icon;
-            const active = key === controller.baseLayer;
-            const disabled = Boolean(value.disabledReason);
+        {baseLayers.map(([key, value]) => {
+          const Icon = value.icon;
+          const active = key === controller.baseLayer;
 
-            return (
-              <ButtonBase
-                key={key}
-                disabled={disabled}
-                onClick={() => controller.setBaseLayer(key)}
+          return (
+            <ButtonBase
+              key={key}
+              onClick={() => controller.setBaseLayer(key)}
+              sx={{
+                width: '100%',
+                borderRadius: `${designTokens.radius[36]}px`,
+                textAlign: 'left',
+              }}
+            >
+              <Box
                 sx={{
                   width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.4,
+                  p: 1.2,
                   borderRadius: `${designTokens.radius[36]}px`,
-                  textAlign: 'left',
+                  border: `1px solid ${
+                    active
+                      ? color.brand.secondary.default
+                      : color.border.default
+                  }`,
+                  backgroundColor: active
+                    ? color.bg.secondary.subtle
+                    : color.bg.neutral.default,
+                  boxShadow: active ? shadow.md : 'none',
                 }}
               >
                 <Box
                   sx={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.4,
-                    p: 1.2,
-                    borderRadius: `${designTokens.radius[36]}px`,
-                    border: `1px solid ${
-                      active
-                        ? color.brand.secondary.default
-                        : color.border.default
-                    }`,
-                    backgroundColor: active
-                      ? color.bg.secondary.subtle
-                      : color.bg.neutral.default,
-                    opacity: disabled ? 0.52 : 1,
-                    boxShadow: active ? shadow.md : 'none',
+                    width: 72,
+                    height: 56,
+                    borderRadius: `${designTokens.radius[24]}px`,
+                    background: value.preview,
+                    border: `1px solid ${color.border.default}`,
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: active
+                      ? color.brand.secondary.subtle
+                      : color.fg.neutral.subtle,
                   }}
                 >
-                  <Box
+                  <Icon size={26} />
+                </Box>
+
+                <Box sx={{ flex: 1 }}>
+                  <Typography
                     sx={{
-                      width: 72,
-                      height: 56,
-                      borderRadius: `${designTokens.radius[24]}px`,
-                      background: value.preview,
-                      border: `1px solid ${color.border.default}`,
-                      display: 'grid',
-                      placeItems: 'center',
-                      color: active
-                        ? color.brand.secondary.subtle
-                        : color.fg.neutral.subtle,
+                      fontSize: displayTextSize[16],
+                      fontWeight: 800,
+                      color: color.fg.neutral.default,
                     }}
                   >
-                    <Icon size={26} />
-                  </Box>
-
-                  <Box sx={{ flex: 1 }}>
-                    <Typography
-                      sx={{
-                        fontSize: displayTextSize[16],
-                        fontWeight: 800,
-                        color: color.fg.neutral.default,
-                      }}
-                    >
-                      {value.label}
-                    </Typography>
-                    <Typography
-                      sx={{
-                        mt: 0.35,
-                        fontSize: displayTextSize[12],
-                        color: color.fg.neutral.subtle,
-                      }}
-                    >
-                      {value.disabledReason ?? value.description}
-                    </Typography>
-                    {value.licenseNote ? (
-                      <Typography
-                        sx={{
-                          mt: 0.35,
-                          fontSize: displayTextSize[11],
-                          color: color.fg.warning,
-                        }}
-                      >
-                        {value.licenseNote}
-                      </Typography>
-                    ) : null}
-                  </Box>
-
-                  {active ? (
-                    <Box
-                      component={Check}
-                      sx={{ color: color.brand.secondary.subtle }}
-                    />
-                  ) : null}
+                    {value.label}
+                  </Typography>
+                  <Typography
+                    sx={{
+                      mt: 0.35,
+                      fontSize: displayTextSize[12],
+                      color: color.fg.neutral.subtle,
+                    }}
+                  >
+                    {value.description}
+                  </Typography>
                 </Box>
-              </ButtonBase>
-            );
-          })}
+
+                {active ? (
+                  <Box
+                    component={Check}
+                    sx={{ color: color.brand.secondary.subtle }}
+                  />
+                ) : null}
+              </Box>
+            </ButtonBase>
+          );
+        })}
       </Stack>
 
       <Typography

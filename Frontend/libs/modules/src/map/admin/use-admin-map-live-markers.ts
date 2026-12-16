@@ -20,24 +20,17 @@ import type { MapViewportStore } from '../viewport-store';
 
 export { ADMIN_MAP_LIVE_QUERY_LIMIT } from '@rescue-frontend/data-access/admin';
 
-/**
- * How a marker is drawn on the 互助地圖 (prototype `map-canvas.jsx`): a ticket is a dot, a station a
- * dark square with its type's icon. The vector map reads the shape and `dimmed` from it.
- */
+/** How a marker is drawn on the 互助地圖. The vector map reads only `dimmed` from it. */
 export function toAdminMapPin(
   marker: RescueMapMarkerItem,
 ): RescueMapMarkerItem {
   if (marker.detailType === 'station') {
-    return {
-      ...marker,
-      pin: { shape: 'station' },
-    };
+    return marker;
   }
 
   return {
     ...marker,
     pin: {
-      shape: 'dot',
       dimmed: isTicketClosed({ status: marker.ticketMeta?.status }),
     },
   };
