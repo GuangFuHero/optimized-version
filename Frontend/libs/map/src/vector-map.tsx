@@ -60,6 +60,8 @@ const elevations = createElevationSampler(loadDemTile);
 const SATELLITE_CREDIT_URL = '/api/v1/map/attribution/satellite';
 /** The waits before asking for the satellite credit again when a request fails; the last one repeats until it answers. */
 const CREDIT_RETRY_MS = [1000, 2000, 4000, 30000];
+/** How long one request for the satellite credit may take to be answered before it is given up and asked again. */
+const CREDIT_DEADLINE_MS = 10000;
 
 export interface VectorMapProps {
   basemap: Basemap;
@@ -132,10 +134,17 @@ export function VectorMap({
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
     if (!drawsPhoto) return;
-    const request = new AbortController();
+    let request = new AbortController();
     let timer: number | undefined;
-    const load = (attempt: number) =>
-      fetch(SATELLITE_CREDIT_URL, { signal: request.signal })
+    let closed = false;
+    const load = (attempt: number) => {
+      request = new AbortController();
+      const current = request;
+      const deadline = window.setTimeout(
+        () => current.abort(),
+        CREDIT_DEADLINE_MS,
+      );
+      fetch(SATELLITE_CREDIT_URL, { signal: current.signal })
         .then((response) =>
           response.ok
             ? response.json()
@@ -147,14 +156,17 @@ export function VectorMap({
           setSatelliteSource(source?.source);
         })
         .catch(() => {
-          if (request.signal.aborted) return;
+          if (closed) return;
           timer = window.setTimeout(
             () => load(attempt + 1),
             CREDIT_RETRY_MS[Math.min(attempt, CREDIT_RETRY_MS.length - 1)],
           );
-        });
+        })
+        .finally(() => window.clearTimeout(deadline));
+    };
     load(0);
     return () => {
+      closed = true;
       request.abort();
       window.clearTimeout(timer);
     };

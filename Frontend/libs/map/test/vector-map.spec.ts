@@ -291,9 +291,22 @@ describe('VectorMap credits', () => {
 
   it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time and then every 30 s, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
     vi.useFakeTimers();
-    stubCredit(5);
+    stubCredit(4);
+    // The first request is never answered; it is aborted at the deadline and asked again.
+    let stalled: AbortSignal | undefined;
+    vi.mocked(fetch).mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          stalled = init?.signal ?? undefined;
+          stalled?.addEventListener('abort', () => reject(new Error('stall')));
+        }),
+    );
     await show({ basemap: 'satellite', creditsHref: '/sources' });
     await flush();
+    await act(async () => vi.advanceTimersByTimeAsync(9999));
+    expect(stalled?.aborted).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(stalled?.aborted).toBe(true);
     for (const wait of [1000, 2000, 4000, 30000, 30000]) {
       expect(container?.textContent).not.toContain('國土測繪中心');
       expect(drawnSources(basemapStyle())).not.toContain('photo');
