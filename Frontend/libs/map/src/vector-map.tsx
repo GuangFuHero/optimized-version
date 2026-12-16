@@ -409,11 +409,12 @@ export function VectorMap({
       spread,
     ],
   );
-  // The spread closes with any zoom change and once a member is gone.
+  // The spread closes with any zoom change and once its pile gains or loses a member.
   if (
     spread &&
     (viewState.zoom !== spread.zoom ||
-      (data?.spread?.pins.length ?? 0) < spread.ids.length)
+      (data?.spread?.pins.length ?? 0) < spread.ids.length ||
+      data?.clusters?.find((c) => c.faded)?.count !== spread.ids.length)
   )
     setSpread(null);
   const [popup, setPopup] = useState<{ id: string } | null>(null);
