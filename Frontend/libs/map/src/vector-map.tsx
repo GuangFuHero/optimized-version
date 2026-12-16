@@ -394,15 +394,6 @@ export function VectorMap({
     positions: [number, number][];
     zoom: number;
   } | null>(null);
-  // It closes with any zoom change and once a member is gone.
-  if (spread) {
-    const present = new Set(items?.map((i) => i.id));
-    if (
-      viewState.zoom !== spread.zoom ||
-      !spread.ids.every((id) => present.has(id))
-    )
-      setSpread(null);
-  }
   const clusterZoom = Math.floor(viewState.zoom);
   const data = useMemo(
     () =>
@@ -430,6 +421,13 @@ export function VectorMap({
       spread,
     ],
   );
+  // The spread closes with any zoom change and once a member is gone.
+  if (
+    spread &&
+    (viewState.zoom !== spread.zoom ||
+      (data?.spread?.pins.length ?? 0) < spread.ids.length)
+  )
+    setSpread(null);
   const [popup, setPopup] = useState<{ id: string } | null>(null);
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({
@@ -615,25 +613,26 @@ export function VectorMap({
               return;
             }
             // Members that would still be one cluster at the deepest zoom spread at once, since zooming would show nothing new.
-            const ids = new Set(cluster.ids);
-            const stays = clusterPoints(
-              (items ?? []).filter((i) => ids.has(i.id)),
-              maxZoom ?? 24,
-              clusterAppearance,
-              guestView,
-              clusterMaxZoom,
-            );
+            const members = guestView ? undefined : cluster.ids;
+            const stays =
+              members &&
+              clusterPoints(
+                (items ?? []).filter((i) => members.includes(i.id)),
+                maxZoom ?? 24,
+                clusterAppearance,
+                guestView,
+                clusterMaxZoom,
+              );
             if (
-              !guestView &&
-              cluster.ids &&
-              stays.clusters.length === 1 &&
+              members &&
+              stays?.clusters.length === 1 &&
               !stays.single.length
             ) {
               const [x, y] = viewport.project(cluster.position);
               setSpread({
-                ids: cluster.ids,
+                ids: members,
                 centre: cluster.position,
-                positions: fanOffsets(cluster.ids.length).map(
+                positions: fanOffsets(members.length).map(
                   ([dx, dy]) =>
                     viewport.unproject([x + dx, y + dy]) as [number, number],
                 ),

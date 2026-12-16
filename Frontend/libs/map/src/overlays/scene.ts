@@ -224,7 +224,6 @@ export function itemsToOverlayData(
         tip: clusterTip(1, [], 'ticket'),
         bounds: [...i.position, ...i.position],
         firstId: i.id,
-        ids: [i.id],
       }),
     ),
   ].map((c) =>
