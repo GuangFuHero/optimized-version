@@ -16,6 +16,8 @@ export interface ClusterItem {
   glow?: GlowLevel;
   /** What hovering or tapping the disc says: how many, and the titles of the first few. */
   tip?: Tip;
+  /** Which tooltip is this disc's, in place of its position: a guest's lone ticket's id, so a refresh that puts another ticket at the same point does not hand it the open tip. */
+  tipKey?: string;
 }
 
 /** A disc is small under 10 members, medium under 100 and large beyond. */

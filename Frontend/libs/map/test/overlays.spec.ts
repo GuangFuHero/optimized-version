@@ -21,7 +21,11 @@ import {
 import { BADGE_STROKE, BOX, teardropGeometry } from '../src/overlays/points.ts';
 import { mix, rgba, withBasemap } from '../src/overlays/style.ts';
 import { BUNDLED_STYLE, createOverlayLayers } from '../src/overlays/index.ts';
-import { PAD, textWidth } from '../src/overlays/sprite.ts';
+import {
+  PAD,
+  sprite as drawSprite,
+  textWidth,
+} from '../src/overlays/sprite.ts';
 import {
   SAMPLES,
   sampleProjector,
@@ -86,6 +90,14 @@ describe('the overlay style file', () => {
     expect(getIn(changed, 'tooltip.titleSize')).toBe(20);
     expect(getIn(BUNDLED_STYLE, 'tooltip.titleSize')).toBe(14);
     expect(changed.teardrop.anchorY).toBe(BUNDLED_STYLE.teardrop.anchorY);
+  });
+});
+describe('the sprite cache', () => {
+  it('reuses one image and anchor, and keeps another anchor of the same image apart', () => {
+    const first = drawSprite('<circle r="3"/>', 10, 10, 5, 5);
+    expect(drawSprite('<circle r="3"/>', 10, 10, 5, 5)).toBe(first);
+    const moved = drawSprite('<circle r="3"/>', 10, 10, 5, 9);
+    expect(moved.anchorY).not.toBe(first.anchorY);
   });
 });
 describe('every component builds layers from the style', () => {

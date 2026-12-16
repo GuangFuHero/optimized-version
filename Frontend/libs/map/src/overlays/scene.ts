@@ -32,6 +32,7 @@ export type ComponentKey =
   | 'area-mark-hidden';
 
 export interface SceneItem {
+  /** Unique across every item in a scene, whatever its kind. */
   id: string;
   component: ComponentKey;
   /** [longitude, latitude]; an area's is the middle of its box. */
@@ -101,8 +102,10 @@ export function clusterPoints(
       if ('cluster' in p) {
         const count = p.point_count;
         const titles = index
-          .getLeaves(p.cluster_id, TIP_MAX_TITLES)
-          .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
+          .getLeaves(p.cluster_id, Infinity)
+          .map((leaf) => byId.get(leaf.properties.id)?.label ?? '')
+          .filter(Boolean)
+          .slice(0, TIP_MAX_TITLES);
         clusters.push({
           position: feature.geometry.coordinates as LngLat,
           count,
@@ -175,6 +178,7 @@ export function itemsToOverlayData(
         solid: options.clusterAppearance === 'solid',
         glow: glowLevel(i),
         tip: clusterTip(1, [i.label ?? ''], 'ticket'),
+        tipKey: i.id,
       }),
     ),
   ];
@@ -207,7 +211,7 @@ export function itemsToOverlayData(
       }),
     ),
     areas: items
-      .filter((i) => i.component.startsWith('area-'))
+      .filter((i) => i.component.startsWith('area-') && i.polygon?.length)
       .map(
         (i): AreaItem => ({
           id: i.id,
