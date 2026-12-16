@@ -378,15 +378,71 @@ describe('VectorMap clicks', () => {
           []) as unknown[];
       expect(drawn('overlay-clusters')).toEqual([]);
       expect(drawn('overlay-teardrops')).toHaveLength(2);
+      // A zoom closes a spread.
+      await tap({ items: stacked, maxZoom: 18 });
+      const spread = () =>
+        deck.props?.layers.find((l) => l.id === 'overlay-spread')?.props
+          .data as unknown[];
+      expect(spread()).toHaveLength(2);
+      await act(async () =>
+        deck.props?.onViewStateChange({
+          viewState: { ...deck.props?.viewState, zoom: 4 },
+        }),
+      );
+      expect(spread()).toEqual([]);
     });
-    it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
+    it("opens a guest's stack on one point instead of zooming, and spreads a stack outside the guest view where it is, its pins selectable until the map is tapped", async () => {
       const onSelect = vi.fn();
       await tap({ items: stacked, guestView: true, onSelect });
       expect(['ticket', 'same']).toContain(onSelect.mock.calls[0][0]);
       expect(deck.props?.viewState.zoom).toBe(3);
       await tap({ items: stacked, onSelect, maxZoom: 18 });
       expect(onSelect).toHaveBeenCalledTimes(1);
-      expect(deck.props?.viewState.zoom).toBe(18);
+      expect(deck.props?.viewState.zoom).toBe(3);
+      const layer = (id: string) =>
+        deck.props?.layers.find((l) => l.id === id)?.props as {
+          data: { item: { id: string; position: number[] } }[];
+          transitions: Record<
+            string,
+            { duration: number; enter: () => number[] }
+          >;
+          getColor?: (d: object) => number[];
+        };
+      // The members stand around the stack's point, each with a leg to it, and the disc stays under them, faded.
+      const pins = () => layer('overlay-spread').data;
+      expect(pins().map((d) => d.item.id)).toEqual(['ticket', 'same']);
+      expect(pins()[0].item.position).not.toEqual(pins()[1].item.position);
+      expect(layer('overlay-spread-legs').data).toHaveLength(2);
+      expect(layer('overlay-clusters').data).toHaveLength(1);
+      expect(
+        layer('overlay-clusters').getColor?.(datum('overlay-clusters')),
+      ).toEqual([255, 255, 255, 77]);
+      // Both glide out from the stack's point over 200 ms.
+      for (const [id, attribute] of [
+        ['overlay-spread', 'getPosition'],
+        ['overlay-spread-legs', 'getTargetPosition'],
+      ]) {
+        const glide = layer(id).transitions[attribute];
+        expect(glide.duration).toBe(200);
+        expect(glide.enter()[0]).toBeCloseTo(lone.position[0]);
+        expect(glide.enter()[1]).toBeCloseTo(lone.position[1]);
+      }
+      // A tap on a pin selects it and leaves the spread open; a tap on the map closes it.
+      await act(async () =>
+        deck.props?.onClick({
+          object: pins()[1],
+          coordinate: [121.5, 23.7, 0],
+        }),
+      );
+      expect(onSelect).toHaveBeenLastCalledWith('same');
+      expect(pins()).toHaveLength(2);
+      await act(async () =>
+        deck.props?.onClick({ object: null, coordinate: [121.5, 23.7, 0] }),
+      );
+      expect(pins()).toEqual([]);
+      expect(
+        layer('overlay-clusters').getColor?.(datum('overlay-clusters')),
+      ).toEqual([255, 255, 255, 255]);
     });
   });
 });
