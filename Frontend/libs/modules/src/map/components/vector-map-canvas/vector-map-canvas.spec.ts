@@ -186,6 +186,15 @@ describe('the scene the canvas hands the vector map', () => {
     ]);
     expect(vectorMap.props?.selectedId).toBe('t1');
     expect(vectorMap.props?.guestView).toBe(false);
+    // With no selection in the controller, the pin marked selected is the open one; the controller's wins.
+    const markers = [
+      marker('t1'),
+      marker('t2', { pin: { color: '#000', selected: true } }),
+    ];
+    await show({ controller: controller({ markers }) });
+    expect(vectorMap.props?.selectedId).toBe('t2');
+    await show({ controller: controller({ markers, selectedMarkerId: 't1' }) });
+    expect(vectorMap.props?.selectedId).toBe('t1');
   });
 
   it("draws a guest's cell as one ticket for each of its tickets at its centre, in the guest view", async () => {
