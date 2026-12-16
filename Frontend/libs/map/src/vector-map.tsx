@@ -134,17 +134,16 @@ export function VectorMap({
   const [satelliteCredit, setSatelliteCredit] = useState<string>();
   useEffect(() => {
     if (!drawsPhoto) return;
-    let request = new AbortController();
+    let request: AbortController;
     let timer: number | undefined;
     let closed = false;
     const load = (attempt: number) => {
       request = new AbortController();
-      const current = request;
       const deadline = window.setTimeout(
-        () => current.abort(),
+        () => request.abort(),
         CREDIT_DEADLINE_MS,
       );
-      fetch(SATELLITE_CREDIT_URL, { signal: current.signal })
+      fetch(SATELLITE_CREDIT_URL, { signal: request.signal })
         .then((response) =>
           response.ok
             ? response.json()

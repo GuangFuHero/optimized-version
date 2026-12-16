@@ -289,7 +289,7 @@ describe('VectorMap credits', () => {
   const photoMaxZoom = () =>
     basemapStyle().sources.photo as { maxzoom?: number; tiles?: string[] };
 
-  it('ends the satellite basemap credits with the photo credit and the link the caller gave, asking again, waiting longer each time and then every 30 s, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
+  it('ends the satellite basemap credits with the photo credit and the link the caller gave, giving up on a request not answered by the deadline and asking again, waiting longer each time and then every 30 s, while replies fail, and draws the photo from the source and to the zoom the answer gives', async () => {
     vi.useFakeTimers();
     stubCredit(4);
     // The first request is never answered; it is aborted at the deadline and asked again.
