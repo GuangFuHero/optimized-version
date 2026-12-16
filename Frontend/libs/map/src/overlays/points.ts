@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { CollisionFilterExtension } from '@deck.gl/extensions';
-import { IconLayer, TextLayer } from '@deck.gl/layers';
+import { IconLayer, LineLayer, TextLayer } from '@deck.gl/layers';
 import { LABEL_COLLISION_GROUP } from './areas.ts';
 import { GLYPHS } from './glyphs.ts';
 import type { GlowLevel } from './h3.ts';
@@ -273,5 +273,39 @@ export function teardropLayers(
             } as object),
           }),
         ]),
+  ];
+}
+
+/** How long the spread pins and their legs take to move out from the cluster's point, in milliseconds. */
+const SPREAD_MS = 200;
+
+/** The pins of a spread cluster, each with a leg back to the cluster's point; both glide out from that point. Each spread has its own layers, so that every pin starts from its own cluster's point. */
+export function spreadLayers(
+  spread: { centre: LngLat; pins: TeardropItem[] } | undefined,
+  style: OverlayStyle,
+) {
+  if (!spread) return [];
+  const { centre, pins } = spread;
+  return [
+    new LineLayer<TeardropItem>({
+      id: `overlay-spread-legs-${centre}`,
+      data: pins,
+      getSourcePosition: centre,
+      getTargetPosition: (pin) => pin.position,
+      getColor: rgba(style.tokens.dimmedInk, 0.5),
+      getWidth: 1.5,
+      widthUnits: 'pixels',
+      pickable: false,
+      transitions: {
+        getTargetPosition: { duration: SPREAD_MS, enter: () => centre },
+      },
+    }),
+    icons(`overlay-spread-pins-${centre}`, pins, (item) =>
+      teardropSprite(item, style),
+    ).clone({
+      transitions: {
+        getPosition: { duration: SPREAD_MS, enter: () => centre },
+      },
+    }),
   ];
 }

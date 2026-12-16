@@ -22,7 +22,14 @@ export interface ClusterItem {
   bounds?: [number, number, number, number];
   /** One of the members: tapping a guest's stack, which cannot zoom apart, opens it. */
   firstId?: string;
+  /** All the members: a cluster that cannot split spreads them. */
+  ids?: string[];
+  /** Drawn faded: its members are spread out over it. */
+  faded?: boolean;
 }
+
+/** How much of a faded disc shows. */
+const FADED_ALPHA = 0.3;
 
 /** A disc is small under 10 members, medium under 100 and large beyond. */
 export const sizeOf = (count: number) =>
@@ -55,10 +62,13 @@ export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
       ? ''
       : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(base, '#FFFFFF', style.tokens.clusterTint)}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs>`;
     const r = diameter / 2;
-    const body =
+    const drawn =
       gradient +
       `<circle cx="${r}" cy="${r}" r="${r - c.ringWidth / 2}" fill="${fill}" stroke="${c.ringColor}" stroke-width="${c.ringWidth}"/>` +
       `<text x="${r}" y="${r + 0.5}" text-anchor="middle" dominant-baseline="central" font-family="${escapeXml(style.font.dataFamily)}" font-size="${textSize}" font-weight="${c.weight}" fill="${textColor}">${item.count}</text>`;
+    const body = item.faded
+      ? `<g opacity="${FADED_ALPHA}">${drawn}</g>`
+      : drawn;
     return sprite(body, diameter, diameter, r, r, {
       color: style.tokens.shadow[item.kind],
       alpha: (solid ? 0.28 : 0.2) * style.tokens.shadowStrength,

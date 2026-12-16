@@ -144,6 +144,9 @@ export function clusterPoints(
           tip: clusterTip(count, titles, kind),
           bounds: p.bounds,
           firstId: p.firstId,
+          ids: index
+            .getLeaves(p.cluster_id, Infinity)
+            .map((leaf) => leaf.properties.id),
         });
       } else {
         const item = byId.get(p.id);
@@ -187,13 +190,17 @@ export function itemsToOverlayData(
     guestView?: boolean;
     clusterMaxZoom?: number;
     style?: OverlayStyle;
+    /** A cluster spread out: its members, where they stand (in the same order) and the point they spread from. The members stay in their cluster, which draws faded under them. */
+    spread?: { ids: string[]; centre: LngLat; positions: LngLat[] };
   },
 ): OverlayData {
   const { selectedId, zoom } = options;
   const picked = (i: SceneItem) => i.id === selectedId;
   // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
   const apart = (i: SceneItem) =>
-    picked(i) && !(options.guestView && isTicket(i));
+    picked(i) &&
+    !(options.guestView && isTicket(i)) &&
+    !options.spread?.ids.includes(i.id);
   const grouped = clusterPoints(
     items.filter((i) => !apart(i)),
     zoom,
@@ -204,6 +211,7 @@ export function itemsToOverlayData(
   // In the guest view a ticket alone in its cell is a cluster of one, so it draws as the round bubble with no point.
   const alone = options.guestView ? grouped.single.filter(isTicket) : [];
   const single = grouped.single.filter((i) => !alone.includes(i));
+  // The cluster a spread comes from draws faded and without its glow, since its pins carry their own.
   const clusters = [
     ...grouped.clusters,
     ...alone.map(
@@ -219,12 +227,31 @@ export function itemsToOverlayData(
         firstId: i.id,
       }),
     ),
-  ];
+  ].map((c) =>
+    options.spread && c.ids?.includes(options.spread.ids[0])
+      ? { ...c, glow: undefined, faded: true }
+      : c,
+  );
   const points = [
     ...single,
     ...items.filter((i) => clusterKind(i) && apart(i)),
     ...items.filter((i) => i.component === 'teardrop-building'),
   ];
+  const toTeardrop = (
+    i: SceneItem,
+    position: LngLat = i.position,
+  ): TeardropItem => ({
+    id: i.id,
+    position,
+    tip: tipFor(i, options.guestView),
+    kind: i.component.slice(9) as TeardropItem['kind'],
+    stationType: i.stationType,
+    taskType: i.taskType,
+    glow: glowLevel(i),
+    count: i.tickets,
+    selected: picked(i),
+    dimmed: i.dimmed,
+  });
   return {
     // A ticket cluster and a station cluster that would overlap are moved apart on the screen.
     // (In the guest view the tickets stay at their cell's centre, so only a station cluster gives way.)
@@ -234,20 +261,14 @@ export function itemsToOverlayData(
       (c) => clusterDiameter(c, options.style ?? BUNDLED_STYLE),
       options.guestView ? 'ticket' : undefined,
     ),
-    teardrops: points.map(
-      (i): TeardropItem => ({
-        id: i.id,
-        position: i.position,
-        tip: tipFor(i, options.guestView),
-        kind: i.component.slice(9) as TeardropItem['kind'],
-        stationType: i.stationType,
-        taskType: i.taskType,
-        glow: glowLevel(i),
-        count: i.tickets,
-        selected: picked(i),
-        dimmed: i.dimmed,
+    teardrops: points.map((i) => toTeardrop(i)),
+    spread: options.spread && {
+      centre: options.spread.centre,
+      pins: options.spread.ids.flatMap((id, n) => {
+        const member = items.find((i) => i.id === id);
+        return member ? [toTeardrop(member, options.spread?.positions[n])] : [];
       }),
-    ),
+    },
     areas: items
       .filter((i) => i.component.startsWith('area-') && i.polygon?.length)
       .map(

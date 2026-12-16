@@ -37,6 +37,8 @@ import { VectorMap } from '@rescue-frontend/map';
 
 `fitBounds(size, [west, south, east, north], { padding, maxZoom })` is also exported: it returns the `{ longitude, latitude, zoom }` that fits a box on a map of that size.
 
+A tap on a cluster zooms to fit its members; one that would still be a single cluster at `maxZoom` spreads its members round its point instead (not in the guest view), and `onSelect` gets a tapped pin's id.
+
 The map fills its parent, so give the parent a size. It requests the tiles and the satellite credit (`/api/v1/map/...`) from the page's own origin and ships its sprites with the package.
 
 ## Storybook fixtures

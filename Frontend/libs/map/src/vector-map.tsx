@@ -24,6 +24,7 @@ import { AreaPopup } from './overlays/AreaPopup.tsx';
 import type { AreaItem } from './overlays/areas.ts';
 import type { ClusterItem } from './overlays/clusters.ts';
 import { ringCentre } from './overlays/geometry.ts';
+import { fanOffsets } from './overlays/spread.ts';
 import { DraftPoint } from './DraftPoint.tsx';
 import { createElevationSampler, loadDemTile } from './elevation.ts';
 import { AreaEditor } from './AreaEditor.tsx';
@@ -35,6 +36,7 @@ import {
 } from './overlays/index.ts';
 import { withGlowPhase } from './overlays/glow.ts';
 import {
+  clusterPoints,
   itemsToOverlayData,
   pickedId,
   type SceneItem,
@@ -373,6 +375,13 @@ export function VectorMap({
     () => withBasemap(BUNDLED_STYLE, basemap),
     [basemap],
   );
+  // The cluster spread open: its members and where they stand, and the zoom it was opened at.
+  const [spread, setSpread] = useState<{
+    ids: string[];
+    centre: [number, number];
+    positions: [number, number][];
+    zoom: number;
+  } | null>(null);
   const clusterZoom = Math.floor(viewState.zoom);
   const data = useMemo(
     () =>
@@ -384,6 +393,7 @@ export function VectorMap({
             guestView,
             clusterMaxZoom,
             style: overlayStyle,
+            spread: spread ?? undefined,
           })
         : null,
     // The clusters change only when the zoom crosses a whole number.
@@ -396,8 +406,17 @@ export function VectorMap({
       guestView,
       clusterMaxZoom,
       overlayStyle,
+      spread,
     ],
   );
+  // The spread closes with any zoom change and once its pile gains or loses a member.
+  if (
+    spread &&
+    (viewState.zoom !== spread.zoom ||
+      (data?.spread?.pins.length ?? 0) < spread.ids.length ||
+      data?.clusters?.find((c) => c.faded)?.count !== spread.ids.length)
+  )
+    setSpread(null);
   const [popup, setPopup] = useState<{ id: string } | null>(null);
   const glowPhase = useGlowPhase(data && overlayStyle);
   const tooltip = useTooltip({
@@ -552,6 +571,9 @@ export function VectorMap({
           }
           tooltip.onClick(info, event);
           setPopup(null);
+          // A click on the map or on an area closes the spread.
+          if (!info.object || 'polygon' in (info.object as object))
+            setSpread(null);
           const label =
             info.layer?.id === 'overlay-area-labels'
               ? (info.object as AreaItem)
@@ -574,6 +596,34 @@ export function VectorMap({
               south === north
             ) {
               onSelect?.(cluster.firstId ?? null);
+              return;
+            }
+            // Members that would still be one cluster at the deepest zoom spread at once, since zooming would show nothing new.
+            const members = guestView ? undefined : cluster.ids;
+            const stays =
+              members &&
+              clusterPoints(
+                (items ?? []).filter((i) => members.includes(i.id)),
+                maxZoom ?? 24,
+                clusterAppearance,
+                guestView,
+                clusterMaxZoom,
+              );
+            if (
+              members &&
+              stays?.clusters.length === 1 &&
+              !stays.single.length
+            ) {
+              const [x, y] = viewport.project(cluster.position);
+              setSpread({
+                ids: members,
+                centre: cluster.position,
+                positions: fanOffsets(members.length).map(
+                  ([dx, dy]) =>
+                    viewport.unproject([x + dx, y + dy]) as [number, number],
+                ),
+                zoom: viewState.zoom,
+              });
               return;
             }
             const fit = fitBounds(size, cluster.bounds, {
