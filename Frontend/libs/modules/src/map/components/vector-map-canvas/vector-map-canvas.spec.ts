@@ -153,6 +153,9 @@ describe('the scene the canvas hands the vector map', () => {
           marker('b1', {
             building: { uuid: 'u', ticketCount: 4, shortfall: null },
           }),
+          marker('b2', {
+            building: { uuid: 'u2', ticketCount: null, shortfall: null },
+          }),
           marker('coarse', { locationCell: 'abc' }),
         ],
         selectedMarkerId: 't1',
@@ -188,6 +191,12 @@ describe('the scene the canvas hands the vector map', () => {
         id: 'b1',
         component: 'teardrop-building',
         tickets: 4,
+      }),
+      // A guest is given no counts.
+      expect.objectContaining({
+        id: 'b2',
+        component: 'teardrop-building',
+        tickets: 0,
       }),
     ]);
     expect(vectorMap.props?.selectedId).toBe('t1');

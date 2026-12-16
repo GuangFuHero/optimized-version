@@ -19,7 +19,7 @@ export type RescueMapMarkerVariant =
   | 'resource-station'
   | 'pinned-location';
 
-/** The layers the Leaflet canvas draws, each with a tile source of its own. */
+/** The layers the picker fallback's Leaflet map draws, each with a tile source of its own. */
 export type RescueMapLeafletBaseLayer =
   | 'osm-direct'
   | 'osm'
