@@ -38,6 +38,7 @@ describe('toTicketMarker', () => {
     // The vector map glows a waiting ticket by this.
     expect(toTicketMarker(row({ priority: 'critical' }))?.ticketMeta).toEqual({
       priority: 'critical',
+      status: 'pending',
     });
   });
 

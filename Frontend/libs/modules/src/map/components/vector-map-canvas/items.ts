@@ -13,6 +13,7 @@ import type {
   RescueMapMarkerItem,
   RescueMapPublicZone,
 } from '../../types';
+import { formatTicketStatusLabel } from '../../../ticket/status';
 import { shownBuildingTickets } from '../map-marker/create-map-marker-icon';
 
 const lngLat = ([lat, lng]: [number, number]): [number, number] => [lng, lat];
@@ -49,6 +50,9 @@ function markerItem(marker: RescueMapMarkerItem): SceneItem {
         : 'teardrop-ticket-in-progress',
     taskType: marker.ticketMeta?.taskType ?? undefined,
     priority: marker.ticketMeta?.priority ?? undefined,
+    status: marker.ticketMeta?.status
+      ? formatTicketStatusLabel(marker.ticketMeta.status)
+      : undefined,
     dimmed: marker.pin?.dimmed,
   };
 }

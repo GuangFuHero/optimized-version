@@ -135,7 +135,11 @@ describe('the scene the canvas hands the vector map', () => {
       controller: controller({
         markers: [
           marker('t1', {
-            ticketMeta: { priority: 'high', taskType: 'rescue' },
+            ticketMeta: {
+              priority: 'high',
+              taskType: 'rescue',
+              status: 'in_progress',
+            },
           }),
           marker('t2', { variant: 'in-progress' }),
           marker('s1', {
@@ -162,10 +166,12 @@ describe('the scene the canvas hands the vector map', () => {
         label: '標題t1',
         priority: 'high',
         taskType: 'rescue',
+        status: '處理中',
       }),
       expect.objectContaining({
         id: 't2',
         component: 'teardrop-ticket-in-progress',
+        status: undefined,
       }),
       expect.objectContaining({
         id: 's1',
