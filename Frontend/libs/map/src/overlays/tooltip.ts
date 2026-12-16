@@ -112,7 +112,9 @@ export function findTip(
   style: OverlayStyle,
 ): { tip: Tip; position: [number, number]; lift: number; drop: number } | null {
   if (!key) return null;
-  const drop = (data.teardrops ?? []).find((i) => keyOf(i) === key);
+  const drop = [...(data.teardrops ?? []), ...(data.spread?.pins ?? [])].find(
+    (i) => keyOf(i) === key,
+  );
   if (drop?.tip) {
     const { centre, reach } = teardropGeometry(drop, style);
     return {

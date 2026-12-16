@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { CollisionFilterExtension } from '@deck.gl/extensions';
-import { IconLayer, TextLayer } from '@deck.gl/layers';
+import { IconLayer, LineLayer, TextLayer } from '@deck.gl/layers';
 import { LABEL_COLLISION_GROUP } from './areas.ts';
 import { GLYPHS } from './glyphs.ts';
 import type { GlowLevel } from './h3.ts';
@@ -55,6 +55,7 @@ export function icons<T extends { position: LngLat }>(
   spriteOf: (item: T) => Sprite,
   pickable = true,
   pixelOffset?: (item: T) => [number, number],
+  alpha?: (item: T) => number,
 ) {
   const drawn = items.map((item) => ({ item, sprite: spriteOf(item) }));
   return new IconLayer({
@@ -74,6 +75,14 @@ export function icons<T extends { position: LngLat }>(
     loadOptions: { image: { type: 'image' } },
     ...(pixelOffset && {
       getPixelOffset: (d: { item: T }) => pixelOffset(d.item),
+    }),
+    ...(alpha && {
+      getColor: (d: { item: T }): [number, number, number, number] => [
+        255,
+        255,
+        255,
+        Math.round(255 * alpha(d.item)),
+      ],
     }),
     pickable,
   });
@@ -273,5 +282,37 @@ export function teardropLayers(
             } as object),
           }),
         ]),
+  ];
+}
+
+/** How long the spread pins and their legs take to move out from the cluster's point, in milliseconds. */
+const SPREAD_MS = 200;
+
+/** The pins of a spread cluster, each with a leg back to the cluster's point; both glide out from that point. The layers are there with no data when nothing is spread, so that the data arriving has something to move. */
+export function spreadLayers(
+  spread: { centre: LngLat; pins: TeardropItem[] } | undefined,
+  style: OverlayStyle,
+) {
+  const centre = spread?.centre ?? [0, 0];
+  const pins = spread?.pins ?? [];
+  return [
+    new LineLayer<TeardropItem>({
+      id: 'overlay-spread-legs',
+      data: pins,
+      getSourcePosition: centre,
+      getTargetPosition: (pin) => pin.position,
+      getColor: rgba(style.tokens.dimmedInk, 0.5),
+      getWidth: 1,
+      widthUnits: 'pixels',
+      pickable: false,
+      transitions: {
+        getTargetPosition: { duration: SPREAD_MS, enter: () => centre },
+      },
+    }),
+    icons('overlay-spread', pins, (item) => teardropSprite(item, style)).clone({
+      transitions: {
+        getPosition: { duration: SPREAD_MS, enter: () => centre },
+      },
+    }),
   ];
 }

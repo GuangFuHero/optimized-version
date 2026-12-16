@@ -22,7 +22,14 @@ export interface ClusterItem {
   bounds?: [number, number, number, number];
   /** One of the members: tapping a guest's stack, which cannot zoom apart, opens it. */
   firstId?: string;
+  /** All the members: a cluster that cannot split spreads them. */
+  ids?: string[];
+  /** Drawn faded: its members are spread out over it. */
+  faded?: boolean;
 }
+
+/** How much of a faded disc shows. */
+const FADED_ALPHA = 0.3;
 
 /** A disc is small under 10 members, medium under 100 and large beyond. */
 export const sizeOf = (count: number) =>
@@ -66,5 +73,9 @@ export function clusterLayers(items: ClusterItem[], style: OverlayStyle) {
       dy: solid ? 3 : 8,
     });
   };
-  return [icons('overlay-clusters', items, spriteOf)];
+  return [
+    icons('overlay-clusters', items, spriteOf, true, undefined, (item) =>
+      item.faded ? FADED_ALPHA : 1,
+    ),
+  ];
 }

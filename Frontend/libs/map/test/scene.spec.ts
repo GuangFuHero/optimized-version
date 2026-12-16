@@ -79,6 +79,7 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
     const [cluster] = clusterPoints(tickets, 16).clusters;
     expect(cluster.bounds).toEqual([west, south, west + 0.0001, south]);
     expect(['a', 'b']).toContain(cluster.firstId);
+    expect(cluster.ids?.sort()).toEqual(['a', 'b']);
   });
   it('glows as its most urgent waiting ticket: critical over high, and not for medium, low or one in progress', () => {
     const t = (
@@ -166,6 +167,29 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
     expect(
       (data.teardrops ?? []).filter((p) => p.kind === 'building'),
     ).toHaveLength(1);
+    // A spread cluster's members stay in it, faded, even the picked one, and draw as pins at the given spots with the point they spread from.
+    const spread = {
+      ids: ['a', 'b'],
+      centre: items[0].position,
+      positions: [
+        [1, 2],
+        [3, 4],
+      ] as [number, number][],
+    };
+    const spreadOut = itemsToOverlayData(items, {
+      selectedId: 'b',
+      zoom: 16,
+      spread,
+    });
+    expect(spreadOut.clusters).toMatchObject([{ count: 2, faded: true }]);
+    expect(spreadOut.spread?.centre).toEqual(spread.centre);
+    expect(
+      spreadOut.spread?.pins.map((p) => [p.id, p.position, !!p.selected]),
+    ).toEqual([
+      ['a', [1, 2], false],
+      ['b', [3, 4], true],
+    ]);
+    expect((spreadOut.teardrops ?? []).map((p) => p.id)).toEqual(['c', 'far']);
   });
 });
 
