@@ -503,35 +503,28 @@ describe('VectorMap clicks', () => {
       await tap({ items: stacked, maxZoom: 18, clusterMaxZoom: 10 });
       expect(deck.props?.viewState.zoom).toBe(18);
       expect(ids()).toEqual([]);
+      // Re-showing the same map keeps its spread, unlike `show`, which mounts it again.
+      const rerender = (items: SceneItem[]) =>
+        act(async () =>
+          root?.render(
+            createElement(VectorMap, {
+              basemap: 'light',
+              creditsHref: '#',
+              initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+              items,
+              maxZoom: 18,
+            }),
+          ),
+        );
       // So does a member going away.
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
-      await act(async () =>
-        root?.render(
-          createElement(VectorMap, {
-            basemap: 'light',
-            creditsHref: '#',
-            initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
-            items: piles.slice(0, 1),
-            maxZoom: 18,
-          }),
-        ),
-      );
+      await rerender(piles.slice(0, 1));
       expect(ids()).toEqual([]);
       // Or the pile gaining one.
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
-      await act(async () =>
-        root?.render(
-          createElement(VectorMap, {
-            basemap: 'light',
-            creditsHref: '#',
-            initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
-            items: [...piles, ticket('third', [121.4, 23.6])],
-            maxZoom: 18,
-          }),
-        ),
-      );
+      await rerender([...piles, ticket('third', [121.4, 23.6])]);
       expect(ids()).toEqual([]);
     });
   });
