@@ -421,12 +421,17 @@ export function VectorMap({
       spread,
     ],
   );
-  // The spread closes with any zoom change and once its pile gains or loses a member.
+  // The spread closes with any zoom change, and once its faded cluster no longer holds exactly its
+  // members or stands elsewhere, since its pins keep the positions worked out on opening.
+  const fadedCluster = data?.clusters?.find((c) => c.faded);
   if (
     spread &&
     (viewState.zoom !== spread.zoom ||
-      (data?.spread?.pins.length ?? 0) < spread.ids.length ||
-      data?.clusters?.find((c) => c.faded)?.count !== spread.ids.length)
+      !fadedCluster ||
+      fadedCluster.position[0] !== spread.centre[0] ||
+      fadedCluster.position[1] !== spread.centre[1] ||
+      fadedCluster.ids?.length !== spread.ids.length ||
+      !spread.ids.every((id) => fadedCluster.ids?.includes(id)))
   )
     setSpread(null);
   const [popup, setPopup] = useState<{ id: string } | null>(null);

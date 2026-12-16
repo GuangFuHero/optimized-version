@@ -534,6 +534,22 @@ describe('VectorMap clicks', () => {
       expect(ids()).toHaveLength(2);
       await rerender([...piles, ticket('third', [121.4, 23.6])]);
       expect(ids()).toEqual([]);
+      // and so does a member swapped for another at the same point,
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([piles[0], { ...ticket('swapped', [121.4, 23.6]) }]);
+      expect(ids()).toEqual([]);
+      // and the whole pile moving with the same members.
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([
+        ...stacked.map((p) => ({
+          ...p,
+          position: [121.41, 23.61] as [number, number],
+        })),
+        ...piles.slice(stacked.length),
+      ]);
+      expect(ids()).toEqual([]);
     });
   });
 });
