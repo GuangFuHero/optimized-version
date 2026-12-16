@@ -422,14 +422,15 @@ export function VectorMap({
     ],
   );
   // The spread closes with any zoom change, and once its faded cluster no longer holds exactly its
-  // members or stands elsewhere, since its pins keep the positions worked out on opening.
+  // members or stands elsewhere (to about 11 cm, as the centre's last bits vary with their order).
+  // Its pins keep the positions worked out on opening.
   const fadedCluster = data?.clusters?.find((c) => c.faded);
   if (
     spread &&
     (viewState.zoom !== spread.zoom ||
       !fadedCluster ||
-      fadedCluster.position[0] !== spread.centre[0] ||
-      fadedCluster.position[1] !== spread.centre[1] ||
+      Math.abs(fadedCluster.position[0] - spread.centre[0]) > 1e-6 ||
+      Math.abs(fadedCluster.position[1] - spread.centre[1]) > 1e-6 ||
       fadedCluster.ids?.length !== spread.ids.length ||
       !spread.ids.every((id) => fadedCluster.ids?.includes(id)))
   )

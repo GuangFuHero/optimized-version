@@ -537,9 +537,23 @@ describe('VectorMap clicks', () => {
       // and so does a member swapped for another at the same point,
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
-      await rerender([piles[0], { ...ticket('swapped', [121.4, 23.6]) }]);
+      await rerender([
+        piles[0],
+        { ...piles[1], position: [100, 40] },
+        ticket('swapped', [121.4, 23.6]),
+      ]);
       expect(ids()).toEqual([]);
-      // and the whole pile moving with the same members.
+      // but a refresh that only re-orders the items leaves it open,
+      const nearby = [
+        ticket('n1', [121.40002377901713, 23.60004737247745]),
+        ticket('n2', [121.40005926379688, 23.600031077144244]),
+        ticket('n3', [121.40007742794839, 23.600012172934765]),
+      ];
+      await tap({ items: nearby, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([...nearby].reverse());
+      expect(ids()).toHaveLength(2);
+      // and the whole pile moving with the same members closes it.
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
       await rerender([
