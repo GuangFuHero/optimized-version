@@ -66,7 +66,7 @@ export function toTicketMarker(row: TicketPin): RescueMapMarkerItem | null {
     detailType: 'ticket',
     locationCell: row.locationCell,
     // The vector map glows a waiting ticket by its priority.
-    ticketMeta: { priority: row.priority },
+    ticketMeta: { priority: row.priority, status: row.status },
     pin: {
       color: TICKET_PRIORITY_PIN_COLORS[row.priority],
       dimmed: isTicketClosed(row),
