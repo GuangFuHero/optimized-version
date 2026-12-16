@@ -95,14 +95,7 @@ const keyOf = (item: {
 export const tipTargetOf = (object: unknown): string | null => {
   const item = (
     object as
-      | {
-          item?: {
-            id?: string;
-            tipKey?: string;
-            position: [number, number];
-            tip?: Tip;
-          };
-        }
+      | { item?: { id?: string; position: [number, number]; tip?: Tip } }
       | null
       | undefined
   )?.item;

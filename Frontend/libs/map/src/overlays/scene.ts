@@ -7,7 +7,6 @@ import {
   clusterTip,
   stationTypeWord,
   TICKET_STATUS_WORD,
-  TIP_MAX_TITLES,
   type Tip,
 } from './tooltip.ts';
 import Supercluster from 'supercluster';
@@ -103,9 +102,7 @@ export function clusterPoints(
         const count = p.point_count;
         const titles = index
           .getLeaves(p.cluster_id, Infinity)
-          .map((leaf) => byId.get(leaf.properties.id)?.label ?? '')
-          .filter(Boolean)
-          .slice(0, TIP_MAX_TITLES);
+          .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
         clusters.push({
           position: feature.geometry.coordinates as LngLat,
           count,
