@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import 'leaflet/dist/leaflet.css';
-import 'leaflet.markercluster/dist/MarkerCluster.css';
-import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { Box, Drawer, GlobalStyles, useMediaQuery } from '@mui/material';
@@ -102,6 +98,10 @@ const MAP_STATIC_GLOBAL_STYLES = {
   },
   '.leaflet-control-zoom': {
     display: 'none',
+  },
+  // The map page hides the small map's zoom buttons as it hides Leaflet's. `!important`: the picker's own `display` is added to the page later.
+  '.location-picker-zoom': {
+    display: 'none !important',
   },
   '.map-marker-cluster-wrapper': {
     background: 'transparent',
