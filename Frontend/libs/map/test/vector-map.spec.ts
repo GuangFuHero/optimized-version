@@ -433,6 +433,7 @@ describe('VectorMap clicks', () => {
             { duration: number; enter: () => number[] }
           >;
           getSourcePosition: number[];
+          getTargetPosition: (pin: object) => number[];
         };
       const ids = () =>
         (deck.props?.layers ?? [])
@@ -456,6 +457,13 @@ describe('VectorMap clicks', () => {
       expect(layer('overlay-spread-legs').getSourcePosition[1]).toBeCloseTo(
         lone.position[1],
       );
+      // Each leg ends at its pin (the legs' data are the pins themselves).
+      const legs = layer('overlay-spread-legs');
+      expect(
+        (legs.data as unknown as object[]).map((pin) =>
+          legs.getTargetPosition(pin),
+        ),
+      ).toEqual(pins().map((d) => d.item.position));
       expect(layer('overlay-clusters').data).toHaveLength(2);
       // Both glide out from the stack's point over 200 ms.
       for (const [id, attribute] of [
@@ -499,7 +507,7 @@ describe('VectorMap clicks', () => {
       await tap({ items: stacked, maxZoom: 18, clusterMaxZoom: 10 });
       expect(deck.props?.viewState.zoom).toBe(18);
       expect(ids()).toEqual([]);
-      // Re-showing the same map keeps its spread, unlike `show`, which mounts it again.
+      // Re-showing the same map keeps its spread open, where `show` would mount it again.
       const rerender = (items: SceneItem[]) =>
         act(async () =>
           root?.render(
@@ -512,12 +520,12 @@ describe('VectorMap clicks', () => {
             }),
           ),
         );
-      // So does a member going away.
+      // But a member going away closes it,
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
       await rerender(piles.slice(0, 1));
       expect(ids()).toEqual([]);
-      // Or the pile gaining one.
+      // and so does the pile gaining one.
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
       await rerender([...piles, ticket('third', [121.4, 23.6])]);
