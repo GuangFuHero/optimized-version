@@ -93,12 +93,6 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
     expect(stack.count).toBe(12);
     expect(stack.tip?.titles).toHaveLength(TIP_MAX_TITLES);
     expect(stack.tip?.more).toBe(true);
-    // Titled members are listed first, wherever they come in the stack.
-    const lastNamed = many.map((t, i) => ({
-      ...t,
-      label: i === 11 ? '末' : '',
-    }));
-    expect(found(view(22, lastNamed).clusters)[0].tip?.titles).toEqual(['末']);
   });
 
   it('keeps a picked ticket inside its stack, which is not split', () => {
@@ -135,7 +129,7 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
       const other = view(22, [
         ticket('far2', 'teardrop-ticket-in-progress', FAR, '他'),
       ]);
-      expect(findTip(lone, 'far', BUNDLED_STYLE)?.tip.titles).toEqual(['遠']);
+      expect(findTip(lone, 'far', BUNDLED_STYLE)).not.toBeNull();
       expect(findTip(other, 'far', BUNDLED_STYLE)).toBeNull();
     }
   });

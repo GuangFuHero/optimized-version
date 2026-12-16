@@ -62,6 +62,12 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       solid: false,
     });
     expect(clusterPoints(tickets, 16, 'solid').clusters[0].solid).toBe(true);
+    // The tip lists the titled members first, even when they come after more than it can list.
+    const nine = Array.from({ length: 9 }, (_, n) => ({
+      ...near(`n${n}`, 'teardrop-ticket-in-progress', 0),
+      label: n === 8 ? '末' : '',
+    }));
+    expect(clusterPoints(nine, 16).clusters[0].tip?.titles).toEqual(['末']);
   });
   it('glows as its most urgent waiting ticket: critical over high, and not for medium, low or one in progress', () => {
     const t = (

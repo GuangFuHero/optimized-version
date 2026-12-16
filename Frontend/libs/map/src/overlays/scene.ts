@@ -170,12 +170,12 @@ export function itemsToOverlayData(
     ...alone.map(
       (i): ClusterItem => ({
         position: i.position,
+        tipKey: i.id,
         count: 1,
         kind: 'ticket',
         solid: options.clusterAppearance === 'solid',
         glow: glowLevel(i),
         tip: clusterTip(1, [i.label ?? ''], 'ticket'),
-        tipKey: i.id,
       }),
     ),
   ];
