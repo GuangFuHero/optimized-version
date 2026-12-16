@@ -55,6 +55,37 @@ export interface RescueMapView {
   zoom: number;
 }
 
+/** A map's view as the pages read it: centre [lat, lng], Leaflet's zoom, the edges, and its size in px. */
+export interface RescueMapHandleView {
+  center: [number, number];
+  zoom: number;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  width: number;
+  height: number;
+}
+
+/** What a page steers a vector map with. Zooms are Leaflet's. */
+export interface RescueMapHandle {
+  /** Goes to a centre and zoom, or to the view that shows `bounds` ([west, south, east, north]); `duration` (ms) flies there, none jumps. */
+  move(
+    target:
+      | { center: [number, number]; zoom: number }
+      | {
+          bounds: [west: number, south: number, east: number, north: number];
+          padding?: number;
+          maxZoom?: number;
+        },
+    options?: { duration?: number },
+  ): void;
+  /** The view the map last reported. */
+  view(): RescueMapHandleView;
+  /** Calls `listener` with each settled view and at the end of every `move`; returns what stops it. */
+  subscribe(listener: (view: RescueMapHandleView) => void): () => void;
+}
+
 export interface RescueMapRouteState {
   baseLayer?: RescueMapBaseLayer;
   dataType?: RescueMapDataType;
@@ -222,6 +253,8 @@ export interface RescueMapPinAppearance {
    * and not just a different colour, so the two read apart at a glance (prototype `map-canvas.jsx`).
    */
   shape?: 'drop' | 'square' | 'dot' | 'station';
+  /** The tickets in a `square`, which the vector map draws as a building with this count. */
+  count?: number;
 }
 
 /** Opt-in hover tooltip for a marker. Plain text; it is escaped. */

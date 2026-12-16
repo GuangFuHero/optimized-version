@@ -7,7 +7,6 @@ import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
 import { useEffect, useRef } from 'react';
 
 import {
-  ADMIN_MAP_PRIORITIES,
   AREA_KIND_LABELS,
   AREA_KIND_ORDER,
   type RescueMapAreaKind,
@@ -331,11 +330,6 @@ export function AdminAreaListPanel({
   );
 }
 
-// A ticket's priority colour, as its pin on the map and the filter have it.
-const PRIORITY_COLORS: Record<string, string> = Object.fromEntries(
-  ADMIN_MAP_PRIORITIES.map((priority) => [priority.value, priority.color]),
-);
-
 const VISIBILITY_NOTES: Record<RescueMapAreaKind, string> = {
   hazardous_zone:
     '危險區一律公開。民眾與志工在前台地圖看得到這一區的名稱、範圍與備註。',
@@ -588,17 +582,6 @@ export function AdminAreaDetailPanel({
                           : 'transparent',
                     }}
                   >
-                    <Box
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        flexShrink: 0,
-                        bgcolor:
-                          PRIORITY_COLORS[ticket.ticketMeta?.priority ?? ''] ??
-                          color.fg.neutral.muted,
-                      }}
-                    />
                     <Typography
                       noWrap
                       sx={{ flex: 1, ...typography.body[300] }}

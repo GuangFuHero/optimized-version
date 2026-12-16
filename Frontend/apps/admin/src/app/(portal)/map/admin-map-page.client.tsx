@@ -3,7 +3,6 @@
 
 import { Box, Stack } from '@mui/material';
 import { useEffect, useState } from 'react';
-import type { Map as LeafletMap } from 'leaflet';
 import { useEventCallback, useEventListener } from 'usehooks-ts';
 import { useQueryStates } from 'nuqs';
 import { useQuery } from '@tanstack/react-query';
@@ -32,6 +31,7 @@ import {
   isInView,
   isLocationCellId,
   type AdminMapFilters,
+  type RescueMapHandle,
   type RescueMapMarkerItem,
   type RescueMapRouteState,
 } from '@rescue-frontend/modules';
@@ -92,7 +92,7 @@ export function AdminMapPageClient() {
   });
   const areaChanges = useAdminAreaChanges();
 
-  const [map, setMap] = useState<LeafletMap | null>(null);
+  const [map, setMap] = useState<RescueMapHandle | null>(null);
   const [viewportStore] = useState(() => createMapViewportStore({}));
   const [editorStore] = useState(createAdminAreaEditorStore);
   const [routeState, setRouteState] = useState<RescueMapRouteState>({});
@@ -231,12 +231,9 @@ export function AdminMapPageClient() {
     const bounds = boundsOfArea(area);
     if (bounds) {
       const [west, south, east, north] = bounds;
-      map.flyToBounds(
-        [
-          [south, west],
-          [north, east],
-        ],
-        { padding: [64, 64], maxZoom: 17, duration: 0.5 },
+      map.move(
+        { bounds: [west, south, east, north], padding: 64, maxZoom: 17 },
+        { duration: 500 },
       );
     }
   });
@@ -383,6 +380,7 @@ export function AdminMapPageClient() {
           routeState={routeState}
           onRouteStateChange={handleRouteStateChange}
           viewportStore={viewportStore}
+          vectorMap
           onMapReady={setMap}
           showScale
           viewMemoryKey="mutual-aid"

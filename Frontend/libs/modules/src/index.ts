@@ -71,6 +71,7 @@ export { BuildingDrawer } from './building';
 export { CreditsPage } from './credits/credits-page';
 
 export { Map, preloadVectorMapCanvas, readRescueMapMarkers } from './map';
+export { LegendSwatch } from './map/legend-swatch';
 export { hasRescueMapDetailItem, isLocationCellId } from './map/location-cells';
 export {
   AREA_KIND_LABELS,
@@ -91,6 +92,7 @@ export type {
   RescueMapDataType,
   RescueMapDraftPoint,
   RescueMapGoneTicket,
+  RescueMapHandle,
   RescueMapMarkerItem,
   RescueMapOverlayLayer,
   RescueMapRouteState,

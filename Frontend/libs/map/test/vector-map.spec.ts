@@ -842,6 +842,16 @@ describe('VectorMap credits', () => {
     expect(container?.textContent).toBe(
       '© OpenStreetMap contributors · Mapterhorn · Copernicus · 資料來源',
     );
+    // Compact, only the phone's credit stays in the markup, at every width.
+    await show({
+      basemap: 'light',
+      creditsHref: '/sources',
+      compactCredits: true,
+    });
+    await flush();
+    expect(container?.textContent).toBe(
+      '© OpenStreetMap contributors · 資料來源',
+    );
   });
 });
 

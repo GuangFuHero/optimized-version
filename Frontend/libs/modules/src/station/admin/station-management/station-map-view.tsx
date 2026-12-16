@@ -3,7 +3,6 @@
 
 import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
 import { Button, designTokens, Tag } from '@rescue-frontend/ui';
-import type { Map as LeafletMap } from 'leaflet';
 import {
   ChevronRight,
   Group,
@@ -15,23 +14,26 @@ import {
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Ref,
   type RefObject,
 } from 'react';
-import { useMapZoom } from '@rescue-frontend/leaflet';
 import { useEventCallback } from 'usehooks-ts';
 
 import { Map } from '../../../map';
+import { LegendSwatch } from '../../../map/legend-swatch';
+import { useMapView } from '../../../map/hooks/use-map-view';
 import type {
   RescueMapControllerValue,
+  RescueMapHandle,
   RescueMapMarkerItem,
 } from '../../../map/types';
+import { getStationTypeLucideIcon } from '../../station-type-icon';
 import { decideStationFit } from './model/station-map-fit';
 import {
   getPresentStationTypes,
-  getStationTypePinColor,
   toStationMarker,
 } from './model/station-marker';
 import type { StationRow } from './model/station-row';
@@ -89,7 +91,7 @@ export function StationMapView({
   onNew,
   onImport,
 }: StationMapViewProps) {
-  const [leafletMap, setLeafletMap] = useState<LeafletMap | null>(null);
+  const [handle, setHandle] = useState<RescueMapHandle | null>(null);
   // Whether the map opened where this browser last left it; set with the map, before it is used.
   const restoredRef = useRef(false);
   // A link or a reload bringing other filters than this map last showed frames them even where it
@@ -98,20 +100,24 @@ export function StationMapView({
     () =>
       filtersFromLink && readShownFilters('station-management') !== filtersKey,
   );
-  const zoom = useMapZoom(leafletMap);
-  const markers = rows
-    .map((row) => toStationMarker(row, row.uuid === selectedUuid))
-    .filter((m): m is RescueMapMarkerItem => m !== null);
+  const zoom = useMapView(handle)?.zoom ?? null;
+  const markers = useMemo(
+    () =>
+      rows
+        .map((row) => toStationMarker(row, row.uuid === selectedUuid))
+        .filter((m): m is RescueMapMarkerItem => m !== null),
+    [rows, selectedUuid],
+  );
   const legend = getPresentStationTypes(rows);
   const selectedRow = rows.find((row) => row.uuid === selectedUuid) ?? null;
 
-  useFitStations(leafletMap, markers, selectedUuid, {
+  useFitStations(handle, markers, selectedUuid, {
     filtersKey,
     loading,
     restoredRef,
     arrivedWithNewFilters,
   });
-  useFlyToSelected(leafletMap, markers, selectedUuid);
+  useFlyToSelected(handle, markers, selectedUuid);
 
   // The zoom buttons step down below the card while it is open (prototype station-map.jsx:193-199).
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -194,25 +200,23 @@ export function StationMapView({
           overflow: 'hidden',
           border: `1px solid ${color.border.default}`,
           borderRadius: `${radius.lg}px`,
-          '& .leaflet-top.leaflet-right .leaflet-control-zoom': {
-            mt: cardHeight
-              ? `${cardHeight + OVERLAY_INSET * 2}px`
-              : `${OVERLAY_INSET}px`,
-            mr: `${OVERLAY_INSET}px`,
-            transition: 'margin-top 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-          },
         }}
       >
         <Map
+          vectorMap
+          compactCredits
           markers={markers}
           hideDetailDrawer
           showZoomControl
+          zoomControlTop={
+            cardHeight ? cardHeight + OVERLAY_INSET * 2 : OVERLAY_INSET
+          }
           clusterAppearance="solid"
           clusterMaxZoom={CLUSTER_MAX_ZOOM}
           viewMemoryKey="station"
           onMapReady={(map, { restored }) => {
             restoredRef.current = restored;
-            setLeafletMap(map);
+            setHandle(map);
           }}
           onMapClick={onAddAt}
           renderControls={(controller) => (
@@ -223,7 +227,9 @@ export function StationMapView({
             />
           )}
         />
-        {markers.length > 0 && zoom !== null && zoom <= CLUSTER_MAX_ZOOM ? (
+        {markers.length > 0 &&
+        zoom !== null &&
+        Math.floor(zoom) <= CLUSTER_MAX_ZOOM ? (
           <ClusterHint />
         ) : null}
         {legend.length > 0 ? <TypeLegend types={legend} /> : null}
@@ -246,7 +252,7 @@ export function StationMapView({
  * (`decideStationFit`): not over the view the map was left at, nor over a selected station.
  */
 function useFitStations(
-  map: LeafletMap | null,
+  map: RescueMapHandle | null,
   markers: readonly RescueMapMarkerItem[],
   selectedUuid: string | null,
   {
@@ -284,9 +290,19 @@ function useFitStations(
     if (step === 'keep') return;
     const points = getMarkers().map((marker) => marker.position);
     if (points.length === 1) {
-      map.setView(points[0], 15);
+      map.move({ center: points[0], zoom: 15 });
     } else {
-      map.fitBounds(points, { padding: [48, 48] });
+      const lats = points.map(([lat]) => lat);
+      const lngs = points.map(([, lng]) => lng);
+      map.move({
+        bounds: [
+          Math.min(...lngs),
+          Math.min(...lats),
+          Math.max(...lngs),
+          Math.max(...lats),
+        ],
+        padding: 48,
+      });
     }
   }, [
     map,
@@ -302,7 +318,7 @@ function useFitStations(
 
 /** Brings a newly selected station into view, close enough to see it apart from its neighbours. */
 function useFlyToSelected(
-  map: LeafletMap | null,
+  map: RescueMapHandle | null,
   markers: readonly RescueMapMarkerItem[],
   selectedUuid: string | null,
 ) {
@@ -312,9 +328,13 @@ function useFlyToSelected(
     if (!map || !selectedUuid) return;
     const marker = getMarkers().find((m) => m.id === selectedUuid);
     if (!marker) return;
-    map.flyTo(marker.position, Math.max(map.getZoom(), FOCUS_ZOOM), {
-      duration: 0.6,
-    });
+    map.move(
+      {
+        center: marker.position,
+        zoom: Math.max(map.view().zoom, FOCUS_ZOOM),
+      },
+      { duration: 600 },
+    );
   }, [map, selectedUuid, getMarkers]);
 }
 
@@ -386,7 +406,7 @@ function SelectedStationCard({
           gap: '6px',
         }}
       >
-        <Tag dot={getStationTypePinColor(row.type)}>{row.typeLabel}</Tag>
+        <Tag>{row.typeLabel}</Tag>
         <StatusBadge status={row.operationalStatus} />
       </Box>
       <Typography
@@ -423,11 +443,7 @@ function SelectedStationCard({
 }
 
 /** Prototype station-map.jsx:210-216 — a pin per type on the map, bottom left. */
-function TypeLegend({
-  types,
-}: {
-  types: { type: string; label: string; color: string }[];
-}) {
+function TypeLegend({ types }: { types: { type: string; label: string }[] }) {
   return (
     <Box
       component="ul"
@@ -458,7 +474,7 @@ function TypeLegend({
       >
         站點類型
       </Typography>
-      {types.map(({ type, label, color: fill }) => (
+      {types.map(({ type, label }) => (
         <Box
           component="li"
           key={type}
@@ -473,15 +489,9 @@ function TypeLegend({
               flexShrink: 0,
             }}
           >
-            <Box
-              component="span"
-              sx={{
-                width: 13,
-                height: 13,
-                borderRadius: '50% 50% 50% 0',
-                transform: 'rotate(-45deg)',
-                bgcolor: fill,
-              }}
+            <LegendSwatch
+              kind="station"
+              icon={getStationTypeLucideIcon(type)}
             />
           </Box>
           <Typography

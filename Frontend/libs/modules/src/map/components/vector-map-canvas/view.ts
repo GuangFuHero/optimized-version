@@ -5,6 +5,8 @@ export interface VectorView {
   longitude: number;
   latitude: number;
   zoom: number;
+  /** Flies to this view over this many ms; unset, jumps. */
+  transitionMs?: number;
 }
 
 // The vector map's tiles are 512px and Leaflet's 256px, so the same scale is one zoom lower there.

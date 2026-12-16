@@ -41,6 +41,8 @@ export interface SceneItem {
   stationType?: string;
   /** A ticket's type: rescue, supply, medical or hr. */
   taskType?: string;
+  /** A ticket's status in words, which its tip shows in place of the component's word. */
+  status?: string;
   /** A ticket's priority: critical, high, medium or low. A waiting ticket glows when it is critical or high. */
   priority?: string;
   /** A finished ticket, an inactive station or a space whose tickets are all done: drawn dimmed. */
@@ -162,7 +164,7 @@ export function tipFor(i: SceneItem, guestView = false): Tip {
     i.component === 'teardrop-ticket-in-progress'
   )
     return {
-      head: `${title} · ${TICKET_STATUS_WORD[i.component.slice(9) as keyof typeof TICKET_STATUS_WORD]}`,
+      head: `${title} · ${i.status ?? TICKET_STATUS_WORD[i.component.slice(9) as keyof typeof TICKET_STATUS_WORD]}`,
     };
   if (i.component === 'teardrop-building')
     return { head: i.tickets ? `${title} · ${i.tickets} 件` : title };

@@ -11,6 +11,7 @@ import { VectorMap } from '@rescue-frontend/map';
   basemap="light" // 'light' | 'dark' | 'satellite'
   contours // on by default
   creditsHref="/credits"
+  compactCredits // the phone's short credits line at every width; off by default
   workerBaseUrl="/map-workers" // a folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl's default host
   initialViewState={{ longitude: 121.4099, latitude: 23.6446, zoom: 14, transitionMs: 500 }} // the map jumps to new values; with `transitionMs` it flies there over that many ms
   items={items} // SceneItem[]: tickets, stations, buildings and areas; an area's `popup` lines open from its label

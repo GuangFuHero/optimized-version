@@ -57,7 +57,7 @@ interface LocationPickerProps {
   height?: number;
   /** Ask the device where it is when opened with no point (default). Off for back-office forms. */
   autoLocate?: boolean;
-  /** Draws with the shared vector map instead of Leaflet: the public site's form passes it. */
+  /** Draws with the shared vector map instead of Leaflet. */
   vectorMap?: boolean;
 }
 
