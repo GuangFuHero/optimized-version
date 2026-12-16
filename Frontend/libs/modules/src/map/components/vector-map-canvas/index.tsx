@@ -162,6 +162,11 @@ export function VectorMapCanvas({
     ],
   );
 
+  // The ticket map marks its open ticket on the pin and clears the controller's selection.
+  const selectedId =
+    controller.selectedMarkerId ??
+    controller.markers.find((marker) => marker.pin?.selected)?.id;
+
   const viewport = useStore(viewportStore ?? EMPTY_VIEWPORT_STORE).position;
   const [centreLat, centreLng] =
     viewport?.center ?? controller.initialView.center;
@@ -326,7 +331,7 @@ export function VectorMapCanvas({
         minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
         maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
         items={items}
-        selectedId={controller.selectedMarkerId}
+        selectedId={selectedId}
         onSelect={select}
         onMapClick={([lng, lat]) => onMapClick?.([lat, lng])}
         onViewChange={({
