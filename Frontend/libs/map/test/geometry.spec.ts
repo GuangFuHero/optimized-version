@@ -33,7 +33,10 @@ describe('fanOffsets', () => {
     // Near the middle the turns are tight, so a chord is shorter than the 28 px along the curve.
     for (const gap of gaps(spiral)) expect(gap).toBeGreaterThan(20);
     for (const gap of gaps(spiral)) expect(gap).toBeLessThan(32);
-    expect(fanOffsets(8)).toHaveLength(8);
+    // Eight is still a circle, nine a spiral whose innermost pin is 11 px out.
+    for (const [x, y] of fanOffsets(8))
+      expect(Math.hypot(x, y)).toBeCloseTo((25 * 10) / (2 * Math.PI), 0);
+    expect(Math.hypot(...fanOffsets(9)[8])).toBeLessThan(35);
     // A small circle is no smaller than 35 px, to stand clear of the disc.
     for (const [x, y] of fanOffsets(2)) expect(Math.hypot(x, y)).toBe(35);
     // The first member is the outermost.

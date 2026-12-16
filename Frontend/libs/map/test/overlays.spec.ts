@@ -987,7 +987,7 @@ describe('pins and clusters read the same token', () => {
       ),
     );
     // A cluster with its members spread over it is drawn faded.
-    expect(clusterSprite('ticket', BUNDLED_STYLE)).toContain('opacity="1"');
+    expect(clusterSprite('ticket', BUNDLED_STYLE)).not.toContain('<g opacity');
     expect(
       decoded(
         spritesOf(

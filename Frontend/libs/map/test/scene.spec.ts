@@ -190,6 +190,21 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       ['b', [3, 4], true],
     ]);
     expect((spreadOut.teardrops ?? []).map((p) => p.id)).toEqual(['c', 'far']);
+    // The faded cluster has no glow of its own, and its pins keep theirs.
+    const urgent = ['u1', 'u2'].map((id, n) => ({
+      ...near(id, 'teardrop-ticket-urgent', n * 0.0001),
+      priority: 'critical',
+    }));
+    const glowing = itemsToOverlayData(urgent, {
+      zoom: 16,
+      spread: { ...spread, ids: ['u1', 'u2'] },
+    });
+    expect(glowing.clusters?.[0]).toMatchObject({ faded: true });
+    expect(glowing.clusters?.[0].glow).toBeUndefined();
+    expect(glowing.spread?.pins.map((p) => p.glow)).toEqual([
+      'critical',
+      'critical',
+    ]);
   });
 });
 

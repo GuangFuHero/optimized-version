@@ -211,6 +211,7 @@ export function itemsToOverlayData(
   // In the guest view a ticket alone in its cell is a cluster of one, so it draws as the round bubble with no point.
   const alone = options.guestView ? grouped.single.filter(isTicket) : [];
   const single = grouped.single.filter((i) => !alone.includes(i));
+  // The cluster a spread comes from draws faded and without its glow, since its pins carry their own.
   const clusters = [
     ...grouped.clusters,
     ...alone.map(
