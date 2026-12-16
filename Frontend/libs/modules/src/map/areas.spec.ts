@@ -6,7 +6,6 @@ import {
   areaLabelOpensPopup,
   areaLabelText,
   areaPopupLines,
-  areaSignature,
   areaTitle,
   isAreaKind,
   responsibleTeamsText,
@@ -147,31 +146,6 @@ describe('areaLabelOpensPopup', () => {
     expect(areaPopupLines(long)).toEqual([
       '標示區・光復國小操場北側臨時集合點',
     ]);
-  });
-});
-
-describe('areaSignature', () => {
-  it('changes when the shape moves, even by a point kept in number', () => {
-    const moved = {
-      ...ZONE,
-      polygons: [
-        [
-          [
-            [23.66, 121.42],
-            [23.67, 121.42],
-            [23.68, 121.43],
-          ],
-        ],
-      ] as RescueMapPublicZone['polygons'],
-    };
-
-    expect(areaSignature(moved)).not.toBe(areaSignature(ZONE));
-  });
-
-  it('changes with the kind, which decides the colour', () => {
-    expect(areaSignature({ ...ZONE, kind: 'mark_zone', teams: [] })).not.toBe(
-      areaSignature({ ...ZONE, teams: [] }),
-    );
   });
 });
 

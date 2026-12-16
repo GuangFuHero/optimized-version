@@ -100,18 +100,3 @@ export function areaLabelOpensPopup(
     areaPopupLines(area).length > 1 || areaLabelText(area) !== areaTitle(area)
   );
 }
-
-/** Changes whenever what an area draws or says does. */
-export function areaSignature(
-  area: RescueMapArea | RescueMapPublicZone,
-): string {
-  return [
-    area.id,
-    areaKind(area),
-    JSON.stringify(area.polygons),
-    'isPublic' in area ? String(area.isPublic) : '',
-    String(area.highlighted ?? false),
-    String(area.dimmed ?? false),
-    ...areaPopupLines(area),
-  ].join('|');
-}

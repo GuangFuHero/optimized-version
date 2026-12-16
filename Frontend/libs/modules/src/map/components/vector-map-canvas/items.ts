@@ -14,9 +14,16 @@ import type {
   RescueMapPublicZone,
 } from '../../types';
 import { formatTicketStatusLabel } from '../../../ticket/status';
-import { shownBuildingTickets } from '../map-marker/create-map-marker-icon';
 
 const lngLat = ([lat, lng]: [number, number]): [number, number] => [lng, lat];
+
+/**
+ * How many tickets a building's entry shows (ADR-450): 0 for a guest, who is given no counts
+ * (SPACE-FE-104), and for a building with none.
+ */
+function shownBuildingTickets(item: RescueMapMarkerItem): number {
+  return item.building?.ticketCount ?? 0;
+}
 
 function markerItem(marker: RescueMapMarkerItem): SceneItem {
   const base = {
