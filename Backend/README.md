@@ -69,6 +69,7 @@ docker compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scri
 docker compose stop backend          # 先停掉容器版後端，避免搶 port 8000
 docker compose up -d db redis tile-redis  # 確保資料庫和 Redis 在跑
 uv sync                              # 安裝 Python 套件與 dev 依賴至 .venv
+uv run python -c "import duckdb; duckdb.connect().execute('INSTALL httpfs')"  # 第一次設定或 DuckDB 版本變了才需要；伺服器不會自己下載，沒裝的話縣市界圖磚是空的
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
