@@ -52,7 +52,7 @@ PARAM_KEYS: dict[str, frozenset[str]] = {
             "canceled_tasks",
         ),
         "dedup_ticket_updated": ("primary_title",),
-        "ticket_deleted": ("ticket_title", "ticket_uuid"),  # the whole ticket: no one need to link
+        "ticket_deleted": ("ticket_title", "ticket_uuid"),  # the whole ticket, so there is no task_uuid
         "task_deleted": _TASK_LINK,
         "task_assignment_created": _TASK_LINK,
         "task_assignment_removed": _TASK_LINK,

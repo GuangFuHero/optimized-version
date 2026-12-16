@@ -111,6 +111,32 @@ async def test_resolve_team_skips_a_soft_deleted_team(db: AsyncSession):
 
 
 @pytest.mark.asyncio
+async def test_resolve_team_skips_a_suspended_team(db: AsyncSession):
+    """A suspended team cannot be assigned work or act on it, so its members are not notified.
+
+    Shared by every assignment path (zone assign/unassign in area.py, station assign/unassign and
+    station status in station.py), since all resolve recipients through resolve_team — neither the
+    admin nor a plain member of a `status != 'active'` team hears an assignment.
+    """
+    team = Team(name="停權隊", type="ngo", status="suspended")
+    admin_role = Role(name="admin", kind="team")
+    member_role = Role(name="member", kind="team")
+    admin_user, member_user = User(name="停權隊長"), User(name="停權隊員")
+    db.add_all([team, admin_role, member_role, admin_user, member_user])
+    await db.flush()
+    db.add_all(
+        [
+            UserRoleAssign(user_uuid=admin_user.uuid, role_uuid=admin_role.uuid, team_uuid=team.uuid),
+            UserRoleAssign(user_uuid=member_user.uuid, role_uuid=member_role.uuid, team_uuid=team.uuid),
+        ]
+    )
+    team_id = team.uuid
+    await db.commit()
+
+    assert await NotificationRecipientResolver.resolve_team(db, team_uuid=team_id) == []
+
+
+@pytest.mark.asyncio
 async def test_station_notices_go_to_gov_and_the_team_the_station_is_assigned_to(db: AsyncSession):
     """Gov staff plus the whole team running the station — not whoever's zone covers it.
 
@@ -206,6 +232,52 @@ async def test_a_station_of_a_soft_deleted_team_notifies_gov_only(db: AsyncSessi
         name="失聯站",
         geometry=WKTElement("SRID=4326;POINT(121.6 23.99)", srid=4326),
         team_uuid=gone_team.uuid,
+    )
+    db.add(station)
+    await db.flush()
+    station_id = station.uuid
+    await db.commit()
+
+    recipients = await NotificationRecipientResolver.resolve_gov_and_station_team(db, station_uuid=station_id)
+
+    assert recipients == [str(gov_uid)]
+
+
+@pytest.mark.asyncio
+async def test_a_station_of_a_suspended_team_notifies_gov_only(db: AsyncSession):
+    """A suspended team's members are not told of their station's status change; Gov still is.
+
+    The team is live (not soft-deleted) but `status != 'active'`, so resolve_team drops it — the
+    station-team segment contributes nobody while Gov keeps its notice.
+    """
+    gov_team = Team(name="花蓮縣應變中心", type="gov", status="active")
+    suspended_team = Team(name="停權隊", type="ngo", status="suspended")
+    db.add_all([gov_team, suspended_team])
+    await db.flush()
+
+    admin_role = Role(name="admin", kind="team")
+    member_role = Role(name="member", kind="team")
+    gov_user = User(name="Charlie 政府專員")
+    sus_admin = User(name="停權隊長")
+    sus_member = User(name="停權隊員")
+    db.add_all([admin_role, member_role, gov_user, sus_admin, sus_member])
+    await db.flush()
+    gov_uid = gov_user.uuid
+    db.add_all(
+        [
+            UserRoleAssign(user_uuid=gov_uid, role_uuid=member_role.uuid, team_uuid=gov_team.uuid),
+            UserRoleAssign(
+                user_uuid=sus_admin.uuid, role_uuid=admin_role.uuid, team_uuid=suspended_team.uuid
+            ),
+            UserRoleAssign(
+                user_uuid=sus_member.uuid, role_uuid=member_role.uuid, team_uuid=suspended_team.uuid
+            ),
+        ]
+    )
+    station = Station(
+        name="停權隊的站",
+        geometry=WKTElement("SRID=4326;POINT(121.6 23.99)", srid=4326),
+        team_uuid=suspended_team.uuid,
     )
     db.add(station)
     await db.flush()

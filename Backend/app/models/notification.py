@@ -3,7 +3,7 @@
 import uuid as _uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -82,6 +82,20 @@ class Notification(Base, UUIDPKMixin, TimestampMixin):
         comment="已讀時間",
     )
 
+    # 「已處理」：這筆申請已結案（通過、退回或撤回），審核者那則「等你處理」不用再處理，與「我自己
+    # 點開讀了」(read) 分開。只有申請類通知會被標。只存時間戳，布林 `resolved` 由它衍生（不另存一欄，
+    # 避免與時間戳重複，見正規化文件）。
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        comment="申請結案、這則被標為已處理的時間",
+    )
+
+    @property
+    def resolved(self) -> bool:
+        """Whether the application this notice is about has been closed; derived from resolved_at."""
+        return self.resolved_at is not None
+
     def __init__(self, **kwargs):
         """Initialize notification model with default uuid, priority, and read status."""
         kwargs.setdefault("uuid", _uuid.uuid4())
@@ -101,6 +115,13 @@ class Notification(Base, UUIDPKMixin, TimestampMixin):
             "ix_notifications_recipient_created",
             "recipient_uuid",
             "created_at",
+        ),
+        # Partial index for the close paths (approve/reject/withdraw/suspension and the backfill), which
+        # look up a request's still-open reviewer notices by ref_uuid; keeps that off a full table scan.
+        Index(
+            "ix_notifications_role_request_submitted_unresolved",
+            "ref_uuid",
+            postgresql_where=text("type = 'role_request_submitted' AND resolved_at IS NULL"),
         ),
         # `read` repeats `read_at`, kept for the unread index above; the database holds them together.
         CheckConstraint("read = (read_at IS NOT NULL)", name="ck_notifications_read_matches_read_at"),

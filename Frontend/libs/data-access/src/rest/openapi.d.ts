@@ -3639,6 +3639,16 @@ export interface components {
        */
       read_at?: string | null;
       /**
+       * Resolved
+       * @description Whether this reviewer's 「等你處理」 notice is for an application since closed (approved, rejected or withdrawn); show 「已處理」. Always false on other notice types
+       */
+      resolved: boolean;
+      /**
+       * Resolved At
+       * @description Timestamp when the application was closed
+       */
+      resolved_at?: string | null;
+      /**
        * Created At
        * @description Creation timestamp
        */

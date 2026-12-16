@@ -1637,32 +1637,6 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 
 ---
 
-## 附錄 A. Scope 語意表（ADR-049 定案：純地理，無 gov/ngo）
-| scope | 判定式 | 依賴 |
-|---|---|---|
-| none | `false()`（防禦性；CP1 應已先擋掉） | — |
-| own | `resource.created_by == actor.uuid` | — |
-| team | `resource.<team 邊界欄位> == actor 當前身分的 team`（預設欄位 `team_uuid`；`Team` 宣告 `uuid`）。用於團隊成員管理，以及**站點**（`stations.team_uuid`，ADR-285；gov team 身分視同 `all`）。不套用在其他 geo 資源 | active identity（010/ADR-074）、`__team_scope_attr__`（ADR-053） |
-| zone | `ST_Contains(actor 當前身分那個 team 被指派的 TeamZone, resource.geometry)` | `team_zones`+`team_zone_assign`（ADR-049/052/311） |
-| all | 全域 | — |
-
-最寬勝：`all > zone > team > own > none`（見 `app/core/rbac_scopes.py:WIDTH`）。gov/ngo scope 已於 ADR-049 退場——組織身分改由 team 的 `type` 表達，不進 scope。
-
-> **2026-08-19 更新（010/ADR-074）**：表中所有 `actor.team_uuid` 都已改讀 **active identity 的 team**
-> （`app/core/rbac_scopes.py:_active_team`）。差別不只是換一個欄位：一個人同時屬於多個 team 時，
-> team / zone scope **只涵蓋當前身分那一隊，不做跨隊聯集**；當前身分是 platform 身分時（無 team），
-> 兩者一律 `false()`。沒有解析出身分的 `User`（例如在請求之外從 DB 撈出來的）同樣是 `false()`——fail-closed。
-
-## 附錄 B. D 版 schema 修正（已納入 §2）
-1. scope 綁 `role_permission_assign`（非 permission）→ 同 perm 不同 role 可不同 scope。**最關鍵。**
-2. `teams.type`(gov/ngo)。
-3. role 定義全域、team 綁在 `user_role_assign`（非 roles.team_uuid 每 team 複製）。
-4. users 單 `team_uuid`（一人一 team 已定）。**已於 010/ADR-073 撤銷**：欄位移除，team 改存在授予列上。
-
-## 附錄 C. 對 RBAC_SPEC_OPEN_QUESTIONS 的解答
-- #10 兩軸組合 → ADR-019（union/OR、無 override、跨 team 404）。
-- #1~9,#11,#12（gov/ngo/auditor 權限細節）→ §3/§9 seed 對 C 版矩陣時逐條落定。
-
 #### ADR-465 指派類通知的收件人依 RBAC 擴大，通知 params 帶實體 uuid
 > **狀態：ACCEPTED**
 >
@@ -1674,7 +1648,7 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 params 一律帶上組深層連結需要的 uuid（隊、區、站、申請、建議），因為一筆通知只有一個 `ref_uuid`，
 深連結常要兩個 id（例如一個責任區要帶它的隊、一筆申請要帶它的 request、一筆建議結果要帶它的站）。
 
-**Context**：決定一的規則是「在當下的 RBAC 下，看得到處理這件事那一頁的人就收到」。但任務管理清單
+**Context**：通知收件人的原則是「在當下的 RBAC 下，看得到處理這件事那一頁的人就收到」。但任務管理清單
 （`graphql/tickets/queries.py` 檢查 `ticket.view`）與資源站點管理清單（`graphql/geo/queries.py` 檢查
 `station.view`）所檢查的 `ticket.view`／`station.view` 都在 `PUBLIC_PERMS`（`core/permissions.py`）——
 全世界持有，無法當收件人過濾條件。真正把後台「處理」動作關起來的是 `ticket.assign`（協調者派工）與
@@ -1694,6 +1668,9 @@ params 一律帶上組深層連結需要的 uuid（隊、區、站、申請、�
      `resolve_gov_and_station_team` 解析：政府團隊全體，加上站點所屬那一隊；該隊這一段也改走
      `resolve_team`，從「只有該隊 admin」擴成「該隊全體在籍後台成員」，與站點指派一致。站點未指派、或所屬
      團隊已刪除（讀取時當作未指派）時，只通知政府團隊。
+   - 停權團隊（status 非 active）不在收件之列：停權的團隊不能被指派工作、也無法處理，所以 `resolve_team`
+     連同排除軟刪團隊一併把它濾掉——責任區與站點的指派／解除、站點狀態通知都不再送給停權團隊的成員，站點
+     仍照常通知政府團隊。停權本身的 `team_suspended` 通知另走明確收件人，不經 `resolve_team`，不受影響。
 2. **params 帶 uuid**：既有通知補上組深連結用的 uuid（值為字串或 null，key 永遠存在）。前端路由 param
    名以管理平台路由的 param 解析設定為準。對照表：
 
@@ -1724,3 +1701,64 @@ params 一律帶上組深層連結需要的 uuid（隊、區、站、申請、�
      刪除站點、只在後台的公告（`announcement_uuid`）。（「被移出團隊」是團隊成員資格，與既有的
      `task_assignment_removed`＝移出單筆需求不同。）
    - 依通知種類篩選與未讀數由另一支 PR 處理（進行中）；本條不併入其改動。
+
+#### ADR-466 通知「已處理」狀態：申請審完或撤回自動標記其他審核者的同一則
+> **狀態：ACCEPTED。**
+
+**白話**：權限或加入團隊的申請，一旦被審完（通過、退回，或團隊被暫停而連帶退回）或被申請人自己撤回，同一筆
+申請那則「等你處理」通知會同時出現在每個有權審的人清單裡。本條讓這些情況都把其他人（含審的人自己）的那一則
+一次標成「已讀」＋「已處理」，前端看到 `resolved` 就顯示「已處理」，不必再回頭判斷申請本身的狀態。
+
+**Context**：通知原本只有 `read`／`read_at`，分不出「我自己點開讀過」與「別人審掉了、我不用再看」。要的是
+一個前端能直接顯示的狀態，而不是讓前端拿每則通知去反查申請現在是 pending 還是 closed。
+`role_request_submitted` 這則的 `ref_uuid` 就是該申請的 `request_uuid`，把申請關掉的每個進入點都握有它，可據此找出同一筆
+的所有通知。本條記錄後端落地，接在 ADR-465 之後。
+
+**Decision**：
+1. **欄位**：`notifications` 只加 `resolved_at`（timestamptz，nullable）。對外的布林 `resolved` 由 model 從
+   `resolved_at IS NOT NULL` 衍生，不另存一欄、不加 CHECK——同一事實不存兩份（見正規化文件），也因為沒有任何
+   索引建在它上面（`read` 獨立留著是因為未讀數索引建在它上面）。additive migration，並附一條回填：把部署前就
+   已結案（status 非 pending）的那些 `role_request_submitted` 通知，用該申請的 `closed_at` 補上 `resolved_at`
+   ＋`read`（已讀的保留原 `read_at`），否則前端開始顯示「已處理」後，它們會一直看起來像沒處理的待辦。對外欄位
+   名 `resolved` 由後端定，寫進產給前端的契約。
+2. **標記**：repository `mark_submitted_resolved(request_uuid)` 把該 `ref_uuid` 底下所有未刪除、`resolved_at`
+   還是 null 的 `role_request_submitted` 設上 `resolved_at`＋`read`；已讀過的保留自己的 `read_at`
+   （`coalesce`），故讀 CHECK 仍成立。只篩 `role_request_submitted` 這一種「等你處理」通知。此方法不自行
+   commit，跟著觸發它的審核在同一交易裡落地——審核 rollback，它也 rollback；已標過的不再動，第二次呼叫為零改動。
+3. **進入點**：`services/role_request.py` 的 `approve`／`reject`／`withdraw`，與 `services/admin.py` 的
+   `set_team_status` 暫停時逐筆退回的迴圈，各在既有 `db.commit()` 之前呼叫，確保與關掉申請的那個動作同時生效。
+   申請送出（`submit`）時申請列與通知也在同一交易裡一起寫入，並發的審核才不會在通知尚未寫入前就標不到它。撤回
+   不另發通知，只是把審核者那則過時的待辦清掉。
+4. **契約**：`NotificationItem` 回應帶 `resolved`（由 `resolved_at` 衍生）與 `resolved_at`，產給前端的契約同步
+   重產。前端以 `resolved` 顯示「已處理」。
+
+**不在本條範圍**：重複審核的「已處理」走重複單認領制的重寫（已暫停），不套在 dedup；本條只處理權限／加入團隊
+申請（`role_request_submitted`）。收件人 RBAC 與既有通知 params 帶 uuid 見 ADR-465。
+
+---
+
+## 附錄 A. Scope 語意表（ADR-049 定案：純地理，無 gov/ngo）
+| scope | 判定式 | 依賴 |
+|---|---|---|
+| none | `false()`（防禦性；CP1 應已先擋掉） | — |
+| own | `resource.created_by == actor.uuid` | — |
+| team | `resource.<team 邊界欄位> == actor 當前身分的 team`（預設欄位 `team_uuid`；`Team` 宣告 `uuid`）。用於團隊成員管理，以及**站點**（`stations.team_uuid`，ADR-285；gov team 身分視同 `all`）。不套用在其他 geo 資源 | active identity（010/ADR-074）、`__team_scope_attr__`（ADR-053） |
+| zone | `ST_Contains(actor 當前身分那個 team 被指派的 TeamZone, resource.geometry)` | `team_zones`+`team_zone_assign`（ADR-049/052/311） |
+| all | 全域 | — |
+
+最寬勝：`all > zone > team > own > none`（見 `app/core/rbac_scopes.py:WIDTH`）。gov/ngo scope 已於 ADR-049 退場——組織身分改由 team 的 `type` 表達，不進 scope。
+
+> **2026-08-19 更新（010/ADR-074）**：表中所有 `actor.team_uuid` 都已改讀 **active identity 的 team**
+> （`app/core/rbac_scopes.py:_active_team`）。差別不只是換一個欄位：一個人同時屬於多個 team 時，
+> team / zone scope **只涵蓋當前身分那一隊，不做跨隊聯集**；當前身分是 platform 身分時（無 team），
+> 兩者一律 `false()`。沒有解析出身分的 `User`（例如在請求之外從 DB 撈出來的）同樣是 `false()`——fail-closed。
+
+## 附錄 B. D 版 schema 修正（已納入 §2）
+1. scope 綁 `role_permission_assign`（非 permission）→ 同 perm 不同 role 可不同 scope。**最關鍵。**
+2. `teams.type`(gov/ngo)。
+3. role 定義全域、team 綁在 `user_role_assign`（非 roles.team_uuid 每 team 複製）。
+4. users 單 `team_uuid`（一人一 team 已定）。**已於 010/ADR-073 撤銷**：欄位移除，team 改存在授予列上。
+
+## 附錄 C. 對 RBAC_SPEC_OPEN_QUESTIONS 的解答
+- #10 兩軸組合 → ADR-019（union/OR、無 override、跨 team 404）。
+- #1~9,#11,#12（gov/ngo/auditor 權限細節）→ §3/§9 seed 對 C 版矩陣時逐條落定。

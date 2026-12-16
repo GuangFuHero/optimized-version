@@ -372,6 +372,7 @@ notifications {
     jsonb params "nullable; the values the type's sentence names, keys per type below; NULL on older rows"
     boolean read "default false; CHECK read = (read_at IS NOT NULL) (ADR-439)"
     timestamp read_at "nullable"
+    timestamp resolved_at "nullable; set when the role_request this notice is about is closed. The model derives a resolved bool from it; no stored column and no CHECK, so the fact is not duplicated (ADR-466)"
     timestamp created_at
     timestamp updated_at
     timestamp delete_at
@@ -401,7 +402,7 @@ notifications {
 %%   dedup_task_merged, dedup_ticket_contact_changed, dedup_ticket_updated: primary_title
 %%   dedup_task_canceled: primary_title, task_ticket ("secondary" | "primary")
 %%   dedup_ticket_merged: primary_title, secondary_title, absorbed_tasks, moved_tasks, canceled_tasks
-%%   ticket_deleted: ticket_title, ticket_uuid (the whole ticket: no one need to link)
+%%   ticket_deleted: ticket_title, ticket_uuid (the whole ticket, so there is no task_uuid)
 %%   ticket_audit_issue: ticket_title, recipient ("requester" | "volunteer")
 %%   task_deleted, task_assignment_created, task_assignment_removed, task_full,
 %%     task_recruiting_stopped: ticket_title, task_name, ticket_uuid, task_uuid
