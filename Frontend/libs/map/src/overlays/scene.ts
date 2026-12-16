@@ -45,6 +45,8 @@ export interface SceneItem {
   priority?: string;
   /** A finished ticket, an inactive station or a space whose tickets are all done: drawn dimmed. */
   dimmed?: boolean;
+  /** An area drawn as picked: heavier edge. */
+  highlighted?: boolean;
   polygon?: LngLat[];
   /** An area's holes: rings inside the polygon, left empty. */
   holes?: LngLat[][];
@@ -72,6 +74,7 @@ export function clusterPoints(
   zoom: number,
   appearance: 'gradient' | 'solid' = 'gradient',
   guestView = false,
+  clusterMaxZoom?: number,
 ) {
   const clusters: ClusterItem[] = [];
   const single: SceneItem[] = [];
@@ -113,10 +116,12 @@ export function clusterPoints(
       })),
     );
     const byId = new Map(members.map((i) => [i.id, i]));
-    // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack.
+    // Capped at maxZoom: supercluster groups nothing at its zoom maxZoom + 1, so deeper zooms would split a stack. Past clusterMaxZoom that zoom is used on purpose, so every point stands alone.
     for (const feature of index.getClusters(
       [-180, -85, 180, 85],
-      Math.min(Math.floor(zoom), 24),
+      Math.floor(zoom) > (clusterMaxZoom ?? Infinity)
+        ? 25
+        : Math.min(Math.floor(zoom), 24),
     )) {
       const p = feature.properties;
       if ('cluster' in p) {
@@ -178,6 +183,7 @@ export function itemsToOverlayData(
     clusterAppearance?: 'gradient' | 'solid';
     /** The tickets are a guest's: already at their cell's centre, so a stack of them is never split. */
     guestView?: boolean;
+    clusterMaxZoom?: number;
     style?: OverlayStyle;
   },
 ): OverlayData {
@@ -191,6 +197,7 @@ export function itemsToOverlayData(
     zoom,
     options.clusterAppearance,
     options.guestView,
+    options.clusterMaxZoom,
   );
   // In the guest view a ticket alone in its cell is a cluster of one, so it draws as the round bubble with no point.
   const alone = options.guestView ? grouped.single.filter(isTicket) : [];
@@ -255,7 +262,8 @@ export function itemsToOverlayData(
                 : 'mark',
           label: i.label ?? '',
           hidden: i.component === 'area-mark-hidden',
-          highlighted: picked(i),
+          highlighted: picked(i) || !!i.highlighted,
+          dimmed: i.dimmed,
         }),
       ),
   };
