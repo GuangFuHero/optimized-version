@@ -475,6 +475,10 @@ describe('VectorMap clicks', () => {
         deck.props?.onClick({ object: null, coordinate: [121.5, 23.7, 0] }),
       );
       expect(ids()).toEqual([]);
+      // A stack that would split before maxZoom is zoomed to, not spread.
+      await tap({ items: stacked, maxZoom: 18, clusterMaxZoom: 10 });
+      expect(deck.props?.viewState.zoom).toBe(18);
+      expect(ids()).toEqual([]);
       // So does the members going away.
       await tap({ items: piles, maxZoom: 18 });
       expect(ids()).toHaveLength(2);
