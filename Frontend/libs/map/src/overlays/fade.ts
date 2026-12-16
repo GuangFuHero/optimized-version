@@ -54,12 +54,14 @@ function inside(x: number, y: number, ring: LngLat[]) {
 
 /**
  * The fill of an area as a small picture: whole at the outline, fading between `start` and `end` of the way to the deepest point inside (`fadeValue`). Depth is measured on the ground from the outline, so a thin area fades across its width.
+ * A hole is outside the area: it has no fill, and the fill is whole along its edge too.
  */
 export function fadeField(
   polygon: LngLat[],
   start: number,
   end: number,
   size = FADE_SIZE,
+  holes: LngLat[][] = [],
 ): Fade | null {
   const ring =
     polygon.length > 1 &&
@@ -89,7 +91,9 @@ export function fadeField(
   );
   const width = Math.max(3, Math.ceil(((east - west) * k) / pixel) + 2);
   const height = Math.max(3, Math.ceil((north - south) / pixel) + 2);
-  const local = ring.map(([lng, lat]) => [lng * k, lat] as LngLat);
+  const local = [ring, ...holes].map((r) =>
+    r.map(([lng, lat]) => [lng * k, lat] as LngLat),
+  );
   const [x0, y1] = [west * k - pixel, north + pixel];
   const depth = new Float32Array(width * height);
   let deepest = 0;
@@ -97,9 +101,11 @@ export function fadeField(
     for (let col = 0; col < width; col++) {
       const [x, y] = [x0 + (col + 0.5) * pixel, y1 - (row + 0.5) * pixel];
       let near = Infinity;
-      for (let i = 0, j = local.length - 1; i < local.length; j = i++)
-        near = Math.min(near, distanceToSegment(x, y, local[j], local[i]));
-      const signed = inside(x, y, local) ? near : -near;
+      for (const r of local)
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+          near = Math.min(near, distanceToSegment(x, y, r[j], r[i]));
+      const signed =
+        local.filter((r) => inside(x, y, r)).length % 2 === 1 ? near : -near;
       depth[row * width + col] = signed;
       deepest = Math.max(deepest, signed);
     }

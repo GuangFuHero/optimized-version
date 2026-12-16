@@ -101,6 +101,34 @@ export function isCoarseTicket(marker: RescueMapMarkerItem): boolean {
   return marker.detailType === 'ticket' && Boolean(marker.locationCell);
 }
 
+/**
+ * 畫成圖釘的：站點與精確座標的任務單。概略座標的單（`locationCell`）改由格子層畫 ——
+ * 它們都落在格子中心，當圖釘會整疊壓在同一點，也會讓人以為那就是地點。
+ */
+export function getPinnedMarkers(
+  markers: readonly RescueMapMarkerItem[],
+): RescueMapMarkerItem[] {
+  return markers.filter(
+    (marker) =>
+      !isCoarseTicket(marker) && !marker.building && !marker.pin?.selected,
+  );
+}
+
+/**
+ * Open buildings' entries, kept out of the clusters: a building is never counted among the tickets
+ * around it, and its entry stays in sight at any zoom. So does the pin picked on 互助地圖: its panel
+ * is open beside the map, and a number must not stand in for what is being read about. A coarse
+ * ticket stays a cell even when picked: a pin at the cell's centre would read as its exact spot.
+ */
+export function getBuildingMarkers(
+  markers: readonly RescueMapMarkerItem[],
+): RescueMapMarkerItem[] {
+  return markers.filter(
+    (marker) =>
+      marker.building || (marker.pin?.selected && !isCoarseTicket(marker)),
+  );
+}
+
 /** 格子中央的字兩側至少要留的空間（px），跟原型 `measureCells` 的 PAD 一樣。 */
 const LOCATION_CELL_LABEL_SPARE_PX = 10;
 

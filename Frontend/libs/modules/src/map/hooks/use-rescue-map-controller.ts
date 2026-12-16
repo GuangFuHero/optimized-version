@@ -18,6 +18,8 @@ import {
   OVERLAY_LAYER_CONFIG,
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
   isSelectableBaseLayer,
+  isVectorBasemap,
+  resolveBaseLayer,
 } from '../constants';
 import { RESCUE_MAP_MARKERS } from '../mock-data';
 import type {
@@ -95,6 +97,8 @@ interface RescueMapControllerOptions {
   filterMarkersBySearch?: boolean;
   /** Where the map opens with no position of its own yet; all of Taiwan when not given. */
   defaultView?: RescueMapView;
+  /** The map is the shared vector map: its base layers are 淺色, 深色 and 衛星, and an old choice is read as the one it maps to. */
+  vectorMap?: boolean;
 }
 
 const EMPTY_ROUTE_STATE: RescueMapRouteState = {};
@@ -136,7 +140,9 @@ export function normalizeLayerPreferences(
 
   const candidate = value as Partial<RescueMapLayerPreferences>;
   const baseLayer =
-    candidate.baseLayer && isSelectableBaseLayer(candidate.baseLayer)
+    candidate.baseLayer &&
+    (isSelectableBaseLayer(candidate.baseLayer) ||
+      isVectorBasemap(candidate.baseLayer))
       ? candidate.baseLayer
       : undefined;
 
@@ -210,6 +216,7 @@ export function useRescueMapController({
   filterMarkersByBbox = true,
   filterMarkersBySearch = true,
   defaultView = MAP_VIEW_TAIWAN,
+  vectorMap = false,
 }: RescueMapControllerOptions = {}): RescueMapControllerValue {
   // 受控（提供 onRouteStateChange）由外部網址驅動；
   // 非受控（後台）則退回內部狀態，維持既有行為。
@@ -224,11 +231,17 @@ export function useRescueMapController({
   const state = isControlled
     ? (routeState ?? EMPTY_ROUTE_STATE)
     : internalState;
-  const baseLayer: RescueMapBaseLayer =
-    state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER;
+  const baseLayer: RescueMapBaseLayer = resolveBaseLayer(
+    state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER,
+    vectorMap,
+  );
+  // The vector map has no tile layer or attribution of its own to look up: it reads the default's.
+  const leafletLayer = isVectorBasemap(baseLayer)
+    ? DEFAULT_BASE_LAYER
+    : baseLayer;
 
   // Without an answer — the API unavailable — the layer keeps the attribution it is configured with.
-  const attributionSource = BASE_LAYER_CONFIG[baseLayer]?.attributionSource;
+  const attributionSource = BASE_LAYER_CONFIG[leafletLayer]?.attributionSource;
   const { data: attributionPayload } = useQuery({
     queryKey: ['map', 'attribution', attributionSource],
     queryFn: attributionSource
@@ -295,14 +308,16 @@ export function useRescueMapController({
 
   const setBaseLayer = useCallback(
     (layer: RescueMapBaseLayer) => {
-      if (!isSelectableBaseLayer(layer)) {
+      if (
+        !(vectorMap ? isVectorBasemap(layer) : isSelectableBaseLayer(layer))
+      ) {
         return;
       }
 
       commit({ ...readState(), baseLayer: layer });
       updateLayerPreferences((current) => ({ ...current, baseLayer: layer }));
     },
-    [commit, updateLayerPreferences, readState],
+    [commit, updateLayerPreferences, readState, vectorMap],
   );
 
   const toggleOverlayLayer = useCallback(
@@ -412,7 +427,7 @@ export function useRescueMapController({
   );
 
   const tileLayer = (() => {
-    const baseConfig = BASE_LAYER_CONFIG[baseLayer];
+    const baseConfig = BASE_LAYER_CONFIG[leafletLayer];
     const resolvedAttribution =
       attributionPayload &&
       buildAttributionMarkup(attributionPayload, baseConfig.attribution);

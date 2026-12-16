@@ -92,6 +92,17 @@ describe('createTerrainLayers', () => {
   });
   it('loads the elevation tiles through the tile memory', () => {
     expect(terrain.props.loadOptions?.fetch).toBe(fetchWithTiles);
+    expect(terrain.props.loadOptions).not.toHaveProperty('terrain');
+    const [withWorker] = createTerrainLayers(
+      { id: 'basemap' },
+      1,
+      true,
+      '/map-workers',
+    ) as unknown as [TerrainLayer];
+    expect(withWorker.props.loadOptions).toMatchObject({
+      fetch: fetchWithTiles,
+      terrain: { workerUrl: '/map-workers/terrain-worker.js' },
+    });
   });
   it('drapes the basemap on it under an id of its own, with the heights tile selection must expect', () => {
     expect(basemap).toBeInstanceOf(TerrainBasemapLayer);

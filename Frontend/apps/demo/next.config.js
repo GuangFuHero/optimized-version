@@ -2,6 +2,8 @@
 //@ts-check
 
 const { composePlugins, withNx } = require('@nx/next');
+const fs = require('fs');
+const { createRequire } = require('module');
 const path = require('path');
 const {
   contentSecurityPolicy,
@@ -26,6 +28,29 @@ const securityHeaders = [
   // Where scripts, styles, images and fetches may come from; libs/modules/src/http says why each.
   { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
 ];
+
+// The map's tile-reading workers are served from the site itself, so nothing is fetched from another
+// site and the security policy needs no change. They are copied from the installed packages, so they
+// always match the loaders the map runs.
+function copyMapWorkers() {
+  const mapRequire = createRequire(
+    path.join(__dirname, '../../libs/map/package.json'),
+  );
+  const folder = path.join(__dirname, 'public/map-workers');
+  fs.mkdirSync(folder, { recursive: true });
+  // Each loader is found the way the package that uses it finds it.
+  for (const [user, loader, file] of [
+    ['@deck.gl-community/geo-layers', '@loaders.gl/mvt', 'mvt-worker.js'],
+    ['@deck.gl/geo-layers', '@loaders.gl/terrain', 'terrain-worker.js'],
+  ]) {
+    const entry = createRequire(mapRequire.resolve(user)).resolve(loader);
+    fs.copyFileSync(
+      path.join(path.dirname(entry), file),
+      path.join(folder, file),
+    );
+  }
+}
+copyMapWorkers();
 
 /**
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
@@ -61,6 +86,7 @@ const nextConfig = {
     '@rescue-frontend/ui',
     '@rescue-frontend/modules',
     '@rescue-frontend/leaflet',
+    '@rescue-frontend/map',
     '@rescue-frontend/data-access',
   ],
   // Standalone output for a lean production Docker image: a self-contained server.js plus
