@@ -415,6 +415,16 @@ describe('VectorMap clicks', () => {
       await tap({ items: stacked, guestView: true, onSelect });
       expect(['ticket', 'same']).toContain(onSelect.mock.calls[0][0]);
       expect(deck.props?.viewState.zoom).toBe(3);
+      // A guest's cluster that is no single point but cannot split zooms, and never spreads.
+      await tap({
+        items: [lone, ticket('near', [121.4000001, 23.6])],
+        guestView: true,
+        maxZoom: 18,
+      });
+      expect(deck.props?.viewState.zoom).toBe(18);
+      expect(
+        deck.props?.layers.some((l) => l.id.startsWith('overlay-spread')),
+      ).toBe(false);
       await tap({ items: piles, onSelect, maxZoom: 18 });
       expect(onSelect).toHaveBeenCalledTimes(1);
       expect(deck.props?.viewState.zoom).toBe(3);
