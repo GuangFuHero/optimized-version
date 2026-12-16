@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { found } from './found.ts';
 import { itemsToOverlayData, type SceneItem } from '../src/overlays/scene.ts';
-import { TIP_MAX_TITLES, tipText } from '../src/overlays/tooltip.ts';
+import { BUNDLED_STYLE } from '../src/overlays/style.ts';
+import { findTip, TIP_MAX_TITLES, tipText } from '../src/overlays/tooltip.ts';
 
 // Where the backend puts a guest's tickets: the centre of their cell, so tickets of one cell share a point.
 const CENTRE: [number, number] = [121.41033872574867, 23.646991666980337];
@@ -92,6 +93,12 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
     expect(stack.count).toBe(12);
     expect(stack.tip?.titles).toHaveLength(TIP_MAX_TITLES);
     expect(stack.tip?.more).toBe(true);
+    // Titled members are listed first, wherever they come in the stack.
+    const lastNamed = many.map((t, i) => ({
+      ...t,
+      label: i === 11 ? '末' : '',
+    }));
+    expect(found(view(22, lastNamed).clusters)[0].tip?.titles).toEqual(['末']);
   });
 
   it('keeps a picked ticket inside its stack, which is not split', () => {
@@ -124,6 +131,12 @@ describe("the guest view: tickets at their cell's centre, clustered like any oth
         titles: ['遠'],
         more: false,
       });
+      // Its tooltip belongs to the ticket: a refresh that puts another one at the same point does not inherit it.
+      const other = view(22, [
+        ticket('far2', 'teardrop-ticket-in-progress', FAR, '他'),
+      ]);
+      expect(findTip(lone, 'far', BUNDLED_STYLE)?.tip.titles).toEqual(['遠']);
+      expect(findTip(other, 'far', BUNDLED_STYLE)).toBeNull();
     }
   });
 });

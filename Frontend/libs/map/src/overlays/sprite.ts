@@ -50,7 +50,8 @@ export function sprite(
     ? `<filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="${shadow.dy}" stdDeviation="${shadow.blur / 2}" flood-color="${shadow.color}" flood-opacity="${shadow.alpha}"/></filter>`
     : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * RASTER}" height="${h * RASTER}" viewBox="${-PAD} ${-PAD} ${w} ${h}">${filter}<g${shadow ? ' filter="url(#s)"' : ''}>${content}</g></svg>`;
-  const hit = cache.get(svg);
+  const key = `${svg}|${ax}|${ay}`;
+  const hit = cache.get(key);
   if (hit) return hit;
   const made: Sprite = {
     url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
@@ -60,7 +61,7 @@ export function sprite(
     anchorY: (ay + PAD) * RASTER,
     size: h,
   };
-  cache.set(svg, made);
+  cache.set(key, made);
   return made;
 }
 

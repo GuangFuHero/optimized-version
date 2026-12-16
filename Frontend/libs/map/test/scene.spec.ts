@@ -121,9 +121,16 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
   });
   it('keeps buildings and the picked teardrop out of the clusters', () => {
     const data = itemsToOverlayData(
-      [...items, item('bld', 'teardrop-building', 0.0001)],
+      [
+        ...items,
+        item('bld', 'teardrop-building', 0.0001),
+        item('no-polygon', 'area-team'),
+        { ...item('box', 'area-team'), polygon: [[121.4, 23.6]] },
+      ],
       { selectedId: 'b', zoom: 16 },
     );
+    // An area with no polygon has nothing to draw or label, so it is left out.
+    expect((data.areas ?? []).map((a) => a.id)).toEqual(['box']);
     expect(data.clusters).toHaveLength(0);
     expect((data.teardrops ?? []).find((p) => p.selected)).toBeTruthy();
     expect(

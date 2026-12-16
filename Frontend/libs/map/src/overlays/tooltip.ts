@@ -84,15 +84,25 @@ export function tipText(tip: Tip, max: number, size: number, weight = 400) {
   return cutText(`${tip.head} · ${titles[0]}${left(1)}`, max, size, weight);
 }
 
-/** Which item a tooltip is for: its id (or, for a cluster, its position). */
-const keyOf = (item: { id?: string; position: [number, number] }) =>
-  item.id ?? item.position.join(',');
+/** Which item a tooltip is for: its id (or, for a cluster, its `tipKey` or else its position). */
+const keyOf = (item: {
+  id?: string;
+  tipKey?: string;
+  position: [number, number];
+}) => item.id ?? item.tipKey ?? item.position.join(',');
 
 /** The key of a picked object (an icon's datum holds its item as `item`), or null when the item has no tip. */
 export const tipTargetOf = (object: unknown): string | null => {
   const item = (
     object as
-      | { item?: { id?: string; position: [number, number]; tip?: Tip } }
+      | {
+          item?: {
+            id?: string;
+            tipKey?: string;
+            position: [number, number];
+            tip?: Tip;
+          };
+        }
       | null
       | undefined
   )?.item;
