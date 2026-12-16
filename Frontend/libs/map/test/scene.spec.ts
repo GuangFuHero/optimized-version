@@ -125,8 +125,13 @@ describe('clustering (80 px radius, one index per kind, selected and standalone 
       [
         { ...near('a', 'teardrop-station', 0), dimmed: true },
         near('b', 'teardrop-station', 0.1),
-        { ...item('x', 'area-mark'), dimmed: true, highlighted: true },
-        item('y', 'area-mark'),
+        {
+          ...item('x', 'area-mark'),
+          polygon: [[121.4, 23.6]],
+          dimmed: true,
+          highlighted: true,
+        },
+        { ...item('y', 'area-mark'), polygon: [[121.4, 23.6]] },
       ],
       { zoom: 16 },
     );
