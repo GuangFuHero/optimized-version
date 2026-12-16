@@ -134,7 +134,7 @@ Frontend/
       src/providers/           # client-side context providers
   libs/
     ui/                        # @rescue-frontend/ui：designTokens、MUI theme、icons、通用 UI primitives
-    leaflet/                   # @rescue-frontend/leaflet：地圖圖層、繪製與編輯、可復原的儲存
+    leaflet/                   # @rescue-frontend/leaflet：地圖容器、tile layer、選點元件、可復原的儲存
     map/                       # @rescue-frontend/map：deck.gl 與 tangram.gl 向量地圖
     modules/                   # @rescue-frontend/modules：具備業務語意、可重用的功能模組
       src/auth/                #   登入與認證相關

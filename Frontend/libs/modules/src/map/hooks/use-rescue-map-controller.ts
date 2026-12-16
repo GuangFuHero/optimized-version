@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import { responseData } from '@rescue-frontend/data-access';
-import type { components } from '@rescue-frontend/data-access/openapi';
-import { skipToken, useQuery } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { useEventCallback, useIsClient } from 'usehooks-ts';
 import { create } from 'zustand';
 
-import { siteRestClient } from '../../session/site-clients';
-
 import {
-  BASE_LAYER_CONFIG,
   DEFAULT_BASE_LAYER,
   DEFAULT_RESCUE_MAP_OVERLAY_LAYERS,
   MAP_VIEW_TAIWAN,
@@ -34,47 +28,6 @@ import type {
   RescueMapView,
 } from '../types';
 import { filterRescueMapMarkers } from '../utils/filter-markers';
-
-type TileAttributionResponse = components['schemas']['AttributionResponse'];
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-export function buildAttributionMarkup(
-  payload: TileAttributionResponse,
-  fallback: string,
-) {
-  const text = payload.attribution_text?.trim();
-
-  if (!text) {
-    return fallback;
-  }
-
-  const escapedText = escapeHtml(text);
-  // The credit links to the provider's own page, as OpenStreetMap's attribution guidelines suggest.
-  const credit = /^https?:\/\//.test(payload.attribution_url)
-    ? `<a href="${escapeHtml(payload.attribution_url)}" target="_blank" rel="noopener noreferrer">${escapedText}</a>`
-    : escapedText;
-
-  if (!payload.requires_logo || !payload.logo_url) {
-    return credit;
-  }
-
-  const escapedLogoUrl = escapeHtml(payload.logo_url);
-
-  return [
-    '<span style="display:inline-flex;align-items:center;gap:6px;">',
-    `<img src="${escapedLogoUrl}" alt="" style="height:14px;width:auto;vertical-align:middle;" />`,
-    `<span>${credit}</span>`,
-    '</span>',
-  ].join('');
-}
 
 interface RescueMapControllerOptions {
   /** 受控的路由狀態（前台由網址驅動）。 */
@@ -231,30 +184,6 @@ export function useRescueMapController({
   const baseLayer: RescueMapBaseLayer = toBasemap(
     state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER,
   );
-  // The vector map has no tile layer or attribution of its own to look up: it reads the default's.
-  const leafletLayer = isVectorBasemap(baseLayer)
-    ? DEFAULT_BASE_LAYER
-    : baseLayer;
-
-  // Without an answer — the API unavailable — the layer keeps the attribution it is configured with.
-  const attributionSource = BASE_LAYER_CONFIG[leafletLayer]?.attributionSource;
-  const { data: attributionPayload } = useQuery({
-    queryKey: ['map', 'attribution', attributionSource],
-    queryFn: attributionSource
-      ? ({ signal }) =>
-          siteRestClient
-            .GET('/api/v1/map/attribution/{type_}/{source}', {
-              params: { path: attributionSource },
-              cache: 'force-cache',
-              signal,
-            })
-            .then(responseData)
-      : skipToken,
-    staleTime: Infinity,
-    retry: false,
-    meta: { quietErrors: true },
-  });
-
   const updateLayerPreferences = useCallback(
     (
       updater: (
@@ -420,24 +349,6 @@ export function useRescueMapController({
     [commit, readState],
   );
 
-  const tileLayer = (() => {
-    const baseConfig = BASE_LAYER_CONFIG[leafletLayer];
-    const resolvedAttribution =
-      attributionPayload &&
-      buildAttributionMarkup(attributionPayload, baseConfig.attribution);
-
-    if (
-      !resolvedAttribution ||
-      resolvedAttribution === baseConfig.attribution
-    ) {
-      return baseConfig;
-    }
-
-    return {
-      ...baseConfig,
-      attribution: resolvedAttribution,
-    };
-  })();
   // 只取用過濾真正需要的欄位；視角（position／bbox）提交不應重建 markers 陣列，
   // 否則地圖每次移動都會觸發下游 marker 圖層重新同步。
   const filterBbox = filterMarkersByBbox ? state.bbox : undefined;
@@ -501,7 +412,6 @@ export function useRescueMapController({
     closureAreas,
     publicZones,
     overlayLayerMeta,
-    tileLayer,
     initialView,
   };
 }

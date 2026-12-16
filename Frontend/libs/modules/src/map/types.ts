@@ -118,8 +118,6 @@ export interface RescueMapBaseLayerConfig {
   preview: string;
   attribution: string;
   url: string;
-  /** Where the backend says whose tiles they are (`/map/attribution/{type_}/{source}`). */
-  attributionSource?: { type_: string; source: string };
   tileSourceType: RescueMapTileSourceType;
   tileSource: RescueMapTileSource;
   icon: LucideIcon;
@@ -418,7 +416,6 @@ export interface RescueMapControllerValue {
   overlayLayerMeta: Partial<
     Record<RescueMapOverlayLayer, RescueMapOverlayLayerMeta>
   >;
-  tileLayer: RescueMapBaseLayerConfig;
   initialView: {
     center: [number, number];
     zoom: number;

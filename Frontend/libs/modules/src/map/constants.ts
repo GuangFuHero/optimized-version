@@ -70,7 +70,6 @@ export const BASE_LAYER_CONFIG: Record<
     description: '快取資源',
     preview: STREET_PREVIEW,
     attribution: '&copy; OpenStreetMap contributors',
-    attributionSource: { type_: 'road', source: 'osm' },
     url: '/api/v1/map/tile/road/osm/{z}/{x}/{y}',
     tileSourceType: 'road',
     tileSource: 'osm',
@@ -82,7 +81,6 @@ export const BASE_LAYER_CONFIG: Record<
     preview: TERRAIN_PREVIEW,
     attribution:
       'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
-    attributionSource: { type_: 'satellite', source: 'eox' },
     url: '/api/v1/map/tile/satellite/eox/{z}/{x}/{y}',
     tileSourceType: 'satellite',
     tileSource: 'eox',
@@ -95,7 +93,6 @@ export const BASE_LAYER_CONFIG: Record<
     preview: TERRAIN_PREVIEW,
     attribution:
       '&copy; NASA EOSDIS GIBS, contains modified Copernicus Sentinel data',
-    attributionSource: { type_: 'satellite', source: 'nasa_gibs' },
     url: '/api/v1/map/tile/satellite/nasa_gibs/{z}/{x}/{y}',
     tileSourceType: 'satellite',
     tileSource: 'nasa_gibs',
@@ -107,7 +104,6 @@ export const BASE_LAYER_CONFIG: Record<
     description: '內政部國土測繪中心混合正射影像',
     preview: TERRAIN_PREVIEW,
     attribution: '&copy; 內政部國土測繪中心',
-    attributionSource: { type_: 'satellite', source: 'nlsc' },
     url: '/api/v1/map/tile/satellite/nlsc/{z}/{x}/{y}',
     tileSourceType: 'satellite',
     tileSource: 'nlsc',

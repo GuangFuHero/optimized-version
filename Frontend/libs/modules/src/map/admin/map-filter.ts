@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { designTokens } from '@rescue-frontend/ui';
 
 import {
   normalizeStationType,
@@ -8,14 +7,12 @@ import {
 import { matchesTicketStatusSelection } from '../../ticket/status';
 import type { RescueMapMarkerItem } from '../types';
 
-const { color } = designTokens;
-
-/** The four priorities of a ticket, with the colour of its pin (prototype `map-filter.jsx`). */
+/** The four priorities of a ticket. */
 export const ADMIN_MAP_PRIORITIES = [
-  { value: 'critical', label: '生命危急', color: color.bg.danger.default },
-  { value: 'high', label: '緊急', color: color.bg.warning.default },
-  { value: 'medium', label: '一般', color: color.bg.info.default },
-  { value: 'low', label: '低', color: color.fg.neutral.muted },
+  { value: 'critical', label: '生命危急' },
+  { value: 'high', label: '緊急' },
+  { value: 'medium', label: '一般' },
+  { value: 'low', label: '低' },
 ] as const;
 
 /**
