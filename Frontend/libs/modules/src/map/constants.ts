@@ -42,7 +42,7 @@ export const MAP_VIEW_TAIWAN: {
 };
 
 /**
- * The zooms a map view is saved at: the main map's own range (`rescue-map-canvas`), which the backend
+ * The zooms a map view is saved at: the main map's own range, which the backend
  * holds a saved view to as well (ADR-395).
  */
 export const MAP_VIEW_MIN_ZOOM = 7;
@@ -153,22 +153,6 @@ export function toBasemap(layer: RescueMapBaseLayer): RescueMapVectorBaseLayer {
   }
 
   return layer === 'osm-direct' || layer === 'osm' ? 'light' : 'satellite';
-}
-
-/** The base layer a map shows for the one asked for (the address, the saved choice): the vector map's basemap, or on Leaflet a layer it can draw. */
-export function resolveBaseLayer(
-  requested: RescueMapBaseLayer,
-  vectorMap: boolean,
-): RescueMapBaseLayer {
-  if (vectorMap) {
-    return toBasemap(requested);
-  }
-
-  if (requested === 'satellite') {
-    return 'nlsc';
-  }
-
-  return isVectorBasemap(requested) ? DEFAULT_BASE_LAYER : requested;
 }
 
 /** The base layer a map opens on, until the viewer picks another. */

@@ -308,8 +308,14 @@ describe('what a click gives back', () => {
       invalid: true,
     };
     const onDraftPointChange = vi.fn();
-    await show({ draftPoint: { lat: 23.7, lng: 121.5 }, onDraftPointChange });
+    const draftPointAction = createElement('button', null, '清除');
+    await show({
+      draftPoint: { lat: 23.7, lng: 121.5 },
+      onDraftPointChange,
+      draftPointAction,
+    });
     expect(vectorMap.props?.draftPoint).toEqual([121.5, 23.7]);
+    expect(vectorMap.props?.draftPointAction).toBe(draftPointAction);
     vectorMap.props?.onDraftPointChange?.([121.6, 23.8]);
     vectorMap.props?.onDraftPointChange?.(null);
     expect(onDraftPointChange.mock.calls).toEqual([

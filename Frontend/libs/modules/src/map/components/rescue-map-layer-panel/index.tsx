@@ -15,7 +15,6 @@ import {
 } from '@mui/material';
 
 import {
-  BASE_LAYER_CONFIG,
   OVERLAY_LAYER_CONFIG,
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
   VECTOR_BASEMAP_CONFIG,
@@ -53,20 +52,15 @@ interface RescueMapLayerPanelProps {
   controller: RescueMapControllerValue;
   /** Use a layer's guest wording (`guestLabel`, `guestDescription`, `guestNote`). */
   guestLayerCopy?: boolean;
-  /** The map is the shared vector map: the panel offers its basemaps. */
-  vectorMap?: boolean;
 }
 
 function RescueMapLayerPanelContent({
   controller,
   guestLayerCopy = false,
-  vectorMap = false,
   mobile,
 }: RescueMapLayerPanelProps & { mobile: boolean }) {
   // SAFETY: each config is a complete Record keyed only by the base layers it holds.
-  const baseLayers = Object.entries(
-    vectorMap ? VECTOR_BASEMAP_CONFIG : BASE_LAYER_CONFIG,
-  ) as Array<
+  const baseLayers = Object.entries(VECTOR_BASEMAP_CONFIG) as Array<
     [
       RescueMapBaseLayer,
       Pick<
@@ -358,7 +352,6 @@ function RescueMapLayerPanelContent({
 export function RescueMapLayerPanel({
   controller,
   guestLayerCopy,
-  vectorMap,
 }: RescueMapLayerPanelProps) {
   // Each drawer opens at its own width only. One hidden by CSS is still an open modal, the top one,
   // so MUI hid the other from screen readers and only the hidden one heard Esc.
@@ -412,7 +405,6 @@ export function RescueMapLayerPanel({
         <RescueMapLayerPanelContent
           controller={controller}
           guestLayerCopy={guestLayerCopy}
-          vectorMap={vectorMap}
           mobile
         />
       </SwipeableDrawer>
@@ -448,7 +440,6 @@ export function RescueMapLayerPanel({
         <RescueMapLayerPanelContent
           controller={controller}
           guestLayerCopy={guestLayerCopy}
-          vectorMap={vectorMap}
           mobile={false}
         />
       </Drawer>

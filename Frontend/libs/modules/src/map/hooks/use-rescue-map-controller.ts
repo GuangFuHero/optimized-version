@@ -19,7 +19,7 @@ import {
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
   isSelectableBaseLayer,
   isVectorBasemap,
-  resolveBaseLayer,
+  toBasemap,
 } from '../constants';
 import { RESCUE_MAP_MARKERS } from '../mock-data';
 import type {
@@ -97,8 +97,6 @@ interface RescueMapControllerOptions {
   filterMarkersBySearch?: boolean;
   /** Where the map opens with no position of its own yet; all of Taiwan when not given. */
   defaultView?: RescueMapView;
-  /** The map is the shared vector map: its base layers are 淺色, 深色 and 衛星, and an old choice is read as the one it maps to. */
-  vectorMap?: boolean;
 }
 
 const EMPTY_ROUTE_STATE: RescueMapRouteState = {};
@@ -216,7 +214,6 @@ export function useRescueMapController({
   filterMarkersByBbox = true,
   filterMarkersBySearch = true,
   defaultView = MAP_VIEW_TAIWAN,
-  vectorMap = false,
 }: RescueMapControllerOptions = {}): RescueMapControllerValue {
   // 受控（提供 onRouteStateChange）由外部網址驅動；
   // 非受控（後台）則退回內部狀態，維持既有行為。
@@ -231,9 +228,8 @@ export function useRescueMapController({
   const state = isControlled
     ? (routeState ?? EMPTY_ROUTE_STATE)
     : internalState;
-  const baseLayer: RescueMapBaseLayer = resolveBaseLayer(
+  const baseLayer: RescueMapBaseLayer = toBasemap(
     state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER,
-    vectorMap,
   );
   // The vector map has no tile layer or attribution of its own to look up: it reads the default's.
   const leafletLayer = isVectorBasemap(baseLayer)
@@ -308,16 +304,14 @@ export function useRescueMapController({
 
   const setBaseLayer = useCallback(
     (layer: RescueMapBaseLayer) => {
-      if (
-        !(vectorMap ? isVectorBasemap(layer) : isSelectableBaseLayer(layer))
-      ) {
+      if (!isVectorBasemap(layer)) {
         return;
       }
 
       commit({ ...readState(), baseLayer: layer });
       updateLayerPreferences((current) => ({ ...current, baseLayer: layer }));
     },
-    [commit, updateLayerPreferences, readState, vectorMap],
+    [commit, updateLayerPreferences, readState],
   );
 
   const toggleOverlayLayer = useCallback(

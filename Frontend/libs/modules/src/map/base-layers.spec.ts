@@ -3,12 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SITE_BASE_LAYERS } from '../route/constants';
 import { parseSiteRouteState } from '../route/parse';
-import {
-  isSelectableBaseLayer,
-  isVectorBasemap,
-  resolveBaseLayer,
-  toBasemap,
-} from './constants';
+import { isSelectableBaseLayer, isVectorBasemap, toBasemap } from './constants';
 
 describe('isSelectableBaseLayer', () => {
   it('turns away an unavailable layer, a hidden one and an unknown name', () => {
@@ -39,14 +34,6 @@ describe('the vector map basemaps', () => {
       'dark',
       'satellite',
     ]);
-  });
-
-  it('are what the vector map shows for any asked layer, and what Leaflet shows for a Leaflet layer only', () => {
-    expect(resolveBaseLayer('nlsc', true)).toBe('satellite');
-    expect(resolveBaseLayer('dark', true)).toBe('dark');
-    expect(resolveBaseLayer('nlsc', false)).toBe('nlsc');
-    expect(resolveBaseLayer('dark', false)).toBe('osm-direct');
-    expect(resolveBaseLayer('satellite', false)).toBe('nlsc');
   });
 });
 

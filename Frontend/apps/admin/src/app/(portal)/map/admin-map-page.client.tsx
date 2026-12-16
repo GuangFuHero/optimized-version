@@ -380,7 +380,6 @@ export function AdminMapPageClient() {
           routeState={routeState}
           onRouteStateChange={handleRouteStateChange}
           viewportStore={viewportStore}
-          vectorMap
           onMapReady={setMap}
           showScale
           viewMemoryKey="mutual-aid"
@@ -395,7 +394,6 @@ export function AdminMapPageClient() {
           cursor={draw?.step === 'drawing' ? 'crosshair' : undefined}
           disableDoubleClickZoom={isBusy}
           editingArea={isBusy}
-          adminAreaStyle
           renderControls={() => (
             <AdminMapControls
               isDrawing={draw?.step === 'drawing'}
