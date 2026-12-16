@@ -426,6 +426,7 @@ describe('VectorMap clicks', () => {
             string,
             { duration: number; enter: () => number[] }
           >;
+          getSourcePosition: number[];
         };
       const ids = () =>
         (deck.props?.layers ?? [])
@@ -434,8 +435,21 @@ describe('VectorMap clicks', () => {
       // The members stand around the stack's point, each with a leg to it, and the disc stays under them, faded.
       const pins = () => layer('overlay-spread-pins').data;
       expect(pins().map((d) => d.item.id)).toEqual(['ticket', 'same']);
-      expect(pins()[0].item.position).not.toEqual(pins()[1].item.position);
+      // The two stand 35 px either side of the stack's point, in the same row, and each leg starts at that point.
+      const degrees =
+        (35 * 360) / (512 * 2 ** (deck.props?.viewState.zoom ?? 0));
+      const [east, west] = pins().map((d) => d.item.position);
+      expect(east[0] - lone.position[0]).toBeCloseTo(degrees, 4);
+      expect(west[0] - lone.position[0]).toBeCloseTo(-degrees, 4);
+      expect(east[1]).toBeCloseTo(lone.position[1], 4);
+      expect(west[1]).toBeCloseTo(lone.position[1], 4);
       expect(layer('overlay-spread-legs').data).toHaveLength(2);
+      expect(layer('overlay-spread-legs').getSourcePosition[0]).toBeCloseTo(
+        lone.position[0],
+      );
+      expect(layer('overlay-spread-legs').getSourcePosition[1]).toBeCloseTo(
+        lone.position[1],
+      );
       expect(layer('overlay-clusters').data).toHaveLength(2);
       // Both glide out from the stack's point over 200 ms.
       for (const [id, attribute] of [
