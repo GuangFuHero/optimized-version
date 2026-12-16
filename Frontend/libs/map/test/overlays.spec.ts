@@ -710,11 +710,16 @@ describe('the glow by priority', () => {
           { position: [0, 0], kind: 'ticket-in-progress' },
           { position: [0, 0], kind: 'station' },
         ],
+        // A spread cluster's pins glow too, and are drawn above the clusters.
+        spread: { centre: [0, 0], pins: [drop('critical')] },
       },
       BUNDLED_STYLE,
     );
-    expect(glowData(layers, 'critical')).toHaveLength(1);
+    expect(glowData(layers, 'critical')).toHaveLength(2);
     expect(glowData(layers, 'high')).toHaveLength(2);
+    expect(layers.findIndex((l) => l.id === 'overlay-clusters')).toBeLessThan(
+      layers.findIndex((l) => l.id.startsWith('overlay-spread')),
+    );
     expect(
       layers.findIndex((l) => l.id === 'overlay-glow-critical'),
     ).toBeLessThan(layers.findIndex((l) => l.id === 'overlay-teardrops'));
