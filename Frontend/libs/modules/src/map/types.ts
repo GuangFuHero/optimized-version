@@ -173,7 +173,7 @@ export interface RescueMapArea {
   polygons: [number, number][][][];
   /** The area the admin 互助地圖 list has picked: drawn heavier so it stands out. */
   highlighted?: boolean;
-  /** Another area is picked: this one is drawn fainter (admin 互助地圖, `adminAreaStyle`). */
+  /** Another area is picked: this one is drawn fainter (admin 互助地圖). */
   dimmed?: boolean;
 }
 
@@ -236,12 +236,10 @@ export interface RescueMapLayerPreferences {
 }
 
 /**
- * Opt-in look for a marker: a small teardrop pin in a colour of the caller's choosing, with no
- * label. Markers without it keep the default round pin and label pill.
+ * Opt-in look for a marker: a small teardrop pin with no label. Markers without it keep the default
+ * pin.
  */
 export interface RescueMapPinAppearance {
-  /** Any CSS colour. */
-  color: string;
   /** Faded, e.g. for a closed station. */
   dimmed?: boolean;
   /** Outlined, enlarged and lifted above the other pins. */
@@ -255,12 +253,6 @@ export interface RescueMapPinAppearance {
   shape?: 'drop' | 'square' | 'dot' | 'station';
   /** The tickets in a `square`, which the vector map draws as a building with this count. */
   count?: number;
-}
-
-/** Opt-in hover tooltip for a marker. Plain text; it is escaped. */
-export interface RescueMapMarkerTooltip {
-  title: string;
-  subtitle?: string;
 }
 
 /** Opt-in cluster look: `solid` is a flat primary disc in a white ring (admin station map). */
@@ -333,8 +325,6 @@ export interface RescueMapMarkerItem {
   matchedVolunteers?: number;
   /** Draws a teardrop pin instead of the default marker. Absent: the default marker. */
   pin?: RescueMapPinAppearance;
-  /** Shown on hover. Absent: no tooltip. */
-  tooltip?: RescueMapMarkerTooltip;
   /**
    * An open building (開啟空間) drawn as its entry: a tap opens its floors (`Map`'s `onOpenBuilding`)
    * and selects nothing, with its counts for the entry to show (null to a guest). Absent on every

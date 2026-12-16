@@ -56,7 +56,7 @@ const { color, spacing } = designTokens;
 export const CREDITS_HREF = '/credits';
 /** The folder of the site's public files that holds the tile-reading workers. */
 export const WORKER_BASE_URL = '/map-workers';
-/** The same wait as the Leaflet canvas before a view is written to the controller. */
+/** How long the view must hold still before it is written to the controller. */
 const VIEWPORT_SYNC_DEBOUNCE_MS = 250;
 /** The scale line's longest, in px. */
 const SCALE_MAX_WIDTH = 120;
@@ -344,7 +344,7 @@ export function VectorMapCanvas({
         }) => {
           const next = { longitude, latitude, zoom };
           setView(next);
-          // The opening view goes to the controller at once, as the Leaflet canvas does; later ones wait.
+          // The opening view goes to the controller at once; later ones wait.
           const opening = !latest.current;
           latest.current = { view: next, bbox: bounds, width, height };
           window.clearTimeout(timer.current);

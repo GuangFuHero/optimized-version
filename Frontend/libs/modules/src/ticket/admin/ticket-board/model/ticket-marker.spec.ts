@@ -28,13 +28,7 @@ const row = (over: Partial<TicketRow> = {}): TicketRow =>
   }) as TicketRow;
 
 describe('toTicketMarker', () => {
-  it('colours the pin by priority', () => {
-    expect(toTicketMarker(row({ priority: 'critical' }))?.pin?.color).toBe(
-      TICKET_PRIORITY_PIN_COLORS.critical,
-    );
-    expect(toTicketMarker(row({ priority: 'low' }))?.pin?.color).toBe(
-      TICKET_PRIORITY_PIN_COLORS.low,
-    );
+  it('carries the priority and status the vector map reads', () => {
     // The vector map glows a waiting ticket by this.
     expect(toTicketMarker(row({ priority: 'critical' }))?.ticketMeta).toEqual({
       priority: 'critical',
@@ -60,7 +54,6 @@ describe('toTicketMarker', () => {
       id: 't1',
       detailType: 'ticket',
       position: [23.6, 121.4],
-      tooltip: { title: '淹水' },
     });
     expect(marker?.pin?.selected).toBe(false);
   });
@@ -182,7 +175,6 @@ describe('withMarkerSelected', () => {
     const marker = markerOf(row());
     const selected = withMarkerSelected(marker, true);
     expect(selected.pin?.selected).toBe(true);
-    expect(selected.pin?.color).toBe(marker.pin?.color);
     expect(marker.pin?.selected).toBe(false);
   });
 

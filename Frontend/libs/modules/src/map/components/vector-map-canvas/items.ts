@@ -75,7 +75,7 @@ const cellItems = (cell: RescueMapLocationCell): SceneItem[] =>
     position: lngLat(cell.position),
   }));
 
-/** One item for each polygon of an area (its outer ring); the first carries the label and the popup, as the Leaflet map labels an area once. */
+/** One item for each polygon of an area (its outer ring); the first carries the label and the popup, so an area is labelled once. */
 function areaItems(
   area: RescueMapArea | RescueMapPublicZone,
   component: SceneItem['component'],

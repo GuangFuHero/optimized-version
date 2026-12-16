@@ -18,7 +18,7 @@ import {
 const c = designTokens.primitives.color;
 
 /**
- * Pin colour per priority on the Leaflet admin ticket map, as the design prototype has it (tk-map.jsx's
+ * Colour per priority on the admin ticket map's legend, as the design prototype has it (tk-map.jsx's
  * `PRI_HEX`): three colours, medium and low sharing the blue. Each is the token with that exact
  * hex (#D32F2F, #F57C00, #2592B9). `ticketPriorityLegend` reads the same record.
  */
@@ -68,11 +68,9 @@ export function toTicketMarker(row: TicketPin): RescueMapMarkerItem | null {
     // The vector map glows a waiting ticket by its priority and names its status in the hover.
     ticketMeta: { priority: row.priority, status: row.status },
     pin: {
-      color: TICKET_PRIORITY_PIN_COLORS[row.priority],
       dimmed: isTicketClosed(row),
       selected: false,
     },
-    tooltip: { title: row.title, subtitle: row.area },
   };
 }
 

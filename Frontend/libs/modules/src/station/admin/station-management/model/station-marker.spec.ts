@@ -42,9 +42,8 @@ describe('toStationMarker', () => {
     expect(toStationMarker({ ...row, position: null })).toBeNull();
   });
 
-  it('draws a pin in the type colour, faded when closed, outlined when selected', () => {
+  it('draws a pin faded when closed and outlined when selected', () => {
     expect(toStationMarker(row)?.pin).toEqual({
-      color: STATION_TYPE_PIN_COLORS.water,
       dimmed: false,
       selected: false,
     });
@@ -52,10 +51,6 @@ describe('toStationMarker', () => {
       toStationMarker({ ...row, operationalStatus: 'temporarily_closed' }, true)
         ?.pin,
     ).toMatchObject({ dimmed: true, selected: true });
-    expect(toStationMarker(row)?.tooltip).toEqual({
-      title: '光復加水站',
-      subtitle: '加水 · 光復鄉',
-    });
   });
 });
 

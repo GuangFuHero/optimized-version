@@ -11,7 +11,7 @@
 - `apps/demo/src/app/(site)/map/[[...segments]]/site-map-view.client.tsx`
 - `apps/demo/src/app/(site)/list/[[...segments]]/page.tsx`
 
-目前 `/map` 的 client 入口會先延遲 `120ms` 再 mount Leaflet 畫面，避免 initial hydration / mount 時序問題。
+目前 `/map` 的 client 入口會先延遲 `120ms` 再 mount 地圖畫面，避免 initial hydration / mount 時序問題。
 
 ## 狀態分層
 
@@ -60,15 +60,14 @@ Map 與 list 共用 `useLinkedSelection`，處理未載入的 ticket link、合�
 - 透過 TanStack Query 取得 loading / error
 - 保存本地 dismiss 狀態
 
-### 4. Leaflet render state
+### 4. 地圖 render state
 
-由 `libs/modules/src/map/components/rescue-map-canvas/*` 與 `Map` 組件處理。
+由 `libs/modules/src/map/components/vector-map-canvas/*`（建在 `libs/map` 上）與 `Map` 組件處理。
 
 這一層保存：
 
-- `L.Map`
-- tile layer
-- marker / overlay layer handles
+- 地圖的視角（`useMapView`）與 `RescueMapHandle`
+- 傳給 `libs/map` 的 scene items
 
 這不是 business state，而是 render engine state。
 
@@ -112,11 +111,11 @@ app route 保留：
 
 ## 為什麼不用單一 React State 包全部
 
-目前實作刻意把 route、viewport、live data、Leaflet layer 拆開，原因很直接：
+目前實作刻意把 route、viewport、live data、地圖 render 拆開，原因很直接：
 
 1. viewport 是高頻狀態，不適合放在頁面根層普通 state
 2. live data 應由 viewport 驅動，但不應讓整個 scene 每次都重跑
-3. Leaflet layer 比較適合 imperative 增量同步，而不是每次由 React 重建
+3. 地圖的 scene 由 `libs/map` 增量繪製，不需要每次由 React 重建整張圖
 4. URL state 需要可分享、可重建，和 render engine state 責任不同
 
 ## 目前相關功能

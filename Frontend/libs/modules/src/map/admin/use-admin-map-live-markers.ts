@@ -10,8 +10,6 @@ import { useStore } from 'zustand';
 
 import { isTicketClosed } from '../../ticket/admin/ticket-board/model/ticket-marker';
 import type { RescueMapMarkerItem } from '../types';
-import { designTokens } from '@rescue-frontend/ui';
-import { ADMIN_MAP_PRIORITIES } from './map-filter';
 import {
   dedupeMarkersById,
   mapStationToMarker,
@@ -20,14 +18,11 @@ import {
 } from '../markers';
 import type { MapViewportStore } from '../viewport-store';
 
-const { color } = designTokens;
-
 export { ADMIN_MAP_LIVE_QUERY_LIMIT } from '@rescue-frontend/data-access/admin';
 
 /**
- * How a marker is drawn on the Leaflet 互助地圖 (prototype `map-canvas.jsx`): a ticket is a dot in its
- * priority's colour, a station a dark square with its type's icon, and hovering either names it.
- * The vector map reads only `dimmed` from it.
+ * How a marker is drawn on the 互助地圖 (prototype `map-canvas.jsx`): a ticket is a dot, a station a
+ * dark square with its type's icon. The vector map reads the shape and `dimmed` from it.
  */
 export function toAdminMapPin(
   marker: RescueMapMarkerItem,
@@ -35,26 +30,16 @@ export function toAdminMapPin(
   if (marker.detailType === 'station') {
     return {
       ...marker,
-      pin: { shape: 'station', color: color.fg.neutral.default },
-      tooltip: { title: marker.title, subtitle: marker.subtitle || undefined },
+      pin: { shape: 'station' },
     };
   }
-
-  const priority = marker.ticketMeta?.priority?.trim().toLowerCase();
-  const teams = marker.ticketMeta?.responsibleTeams
-    ?.map((team) => team.name)
-    .join('、');
 
   return {
     ...marker,
     pin: {
       shape: 'dot',
       dimmed: isTicketClosed({ status: marker.ticketMeta?.status }),
-      color:
-        ADMIN_MAP_PRIORITIES.find((entry) => entry.value === priority)?.color ??
-        color.bg.info.default,
     },
-    tooltip: { title: marker.title, subtitle: teams || undefined },
   };
 }
 
