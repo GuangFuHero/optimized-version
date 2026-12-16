@@ -37,6 +37,7 @@ import { OverlayTooltip } from '../src/overlays/Tooltip.tsx';
 import {
   clusterTip,
   cutText,
+  findTip,
   stationTypeWord,
   tipText,
   type Tip,
@@ -505,6 +506,17 @@ describe('no text on the icons', () => {
     expect(finished.teardrops?.[0].tip?.head).toBe('標題 · 已完成');
     expect(heads(SAMPLES.building)[0]).toBe('大馬路 12 號 · 3 件');
     expect(heads(SAMPLES.building)[2]).toBe('社區活動中心');
+    // A spread cluster's pin has its tip too.
+    const pin = {
+      id: 'p',
+      position: [1, 2] as [number, number],
+      kind: 'station' as const,
+      tip: { head: '站 · 避難' },
+    };
+    expect(
+      findTip({ spread: { centre: [0, 0], pins: [pin] } }, 'p', BUNDLED_STYLE)
+        ?.tip.head,
+    ).toBe('站 · 避難');
   });
 });
 
@@ -974,6 +986,23 @@ describe('pins and clusters read the same token', () => {
         BUNDLED_STYLE.tokens.clusterTint,
       ),
     );
+    // A cluster with its members spread over it is drawn faded.
+    expect(clusterSprite('ticket', BUNDLED_STYLE)).toContain('opacity="1"');
+    expect(
+      decoded(
+        spritesOf(
+          createOverlayLayers(
+            {
+              clusters: [
+                { position: [0, 0], count: 5, kind: 'ticket', faded: true },
+              ],
+            },
+            BUNDLED_STYLE,
+          ),
+          'overlay-clusters',
+        )[0].url,
+      ),
+    ).toContain('opacity="0.3"');
     expect(
       clusterSprite('ticket', setIn(BUNDLED_STYLE, 'tokens.clusterTint', 0)),
     ).toContain(`stop-color="${BUNDLED_STYLE.tokens.kind.ticket}"`);

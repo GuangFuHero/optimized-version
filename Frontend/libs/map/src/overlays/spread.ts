@@ -7,7 +7,8 @@ const MAX_IN_CIRCLE = 8;
 /** The pixel offsets, from the cluster's point, at which `count` members stand when it spreads: a circle whose circumference is 25 px per member (and two more), or an outward spiral 28 px between neighbours. */
 export function fanOffsets(count: number): Offset[] {
   if (count <= MAX_IN_CIRCLE) {
-    const radius = (25 * (count + 2)) / (2 * Math.PI);
+    // Never less than 35 px, so the pins stand clear of the disc.
+    const radius = Math.max((25 * (count + 2)) / (2 * Math.PI), 35);
     return Array.from({ length: count }, (_, i) => {
       const angle = (i * 2 * Math.PI) / count;
       return [

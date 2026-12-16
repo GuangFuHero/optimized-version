@@ -34,6 +34,8 @@ describe('fanOffsets', () => {
     for (const gap of gaps(spiral)) expect(gap).toBeGreaterThan(20);
     for (const gap of gaps(spiral)) expect(gap).toBeLessThan(32);
     expect(fanOffsets(8)).toHaveLength(8);
+    // A small circle is no smaller than 35 px, to stand clear of the disc.
+    for (const [x, y] of fanOffsets(2)) expect(Math.hypot(x, y)).toBe(35);
     // The first member is the outermost.
     expect(Math.hypot(...spiral[0])).toBeGreaterThan(Math.hypot(...spiral[11]));
   });
