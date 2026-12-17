@@ -314,6 +314,8 @@
 
 > **部分被 ADR-462 取代**：Dashboard 現在有自己的權限 `analytics.view`。
 
+> **部分被 ADR-464 取代**：民眾（平台 `user`）不再能建立站點，站點只在後台建立。
+
 > **狀態:ACCEPTED 並已落地驗證（2026-07-09,`pytest` 367 passed、`ruff` 乾淨)。** 本條整合 2026-07-08/09 對照 `Docs/rbac-permissions-design.md`(v1.1)+ `Dashboard.md` §3~§7 後的修正,並取代 ADR-048 的 scope 部分。
 >
 > **落地內容**:`permissions.py` 移除 `DASHBOARD_*`;`rbac_scopes.py` 移除 `Scope.GOV`/`NGO`(留 none/own/team/zone/all,team 僅團隊管理用);`models/geo.py` + migration `2f9a1c7b6e04` drop `base_geometries.team_uuid`;`services/{station,ticket,closure_area}.py` 建立時不再寫 team_uuid;`seed_rbac.py` 角色重寫成 super_admin/data_auditor/user(平台)+ admin/member(團隊),廢除 gov_manager/ngo_manager;新增 `graphql/masking.py`(移植 PR #23 遮罩)+ `tickets/types.py` PII resolver 從 null 改遮罩(zone 判定改吃 geometry);測試:移除 `test_team_scope.py`(team-geo 已退場)、`test_rbac_scopes.py`/`test_authz.py` 的 team/gov/ngo 案例改 zone、`test_query_rbac.py` PII 斷言改遮罩、新增 `test_masking.py`。
@@ -1634,6 +1636,24 @@ ADR-048 當初拒絕資源上的 team 歸屬，理由是「gov 把東西交給 N
 1. 新權限 `analytics.view`，`/api/v1/analytics` 底下每支 API 都在 router 層檢查它。來源模組的 view 權限與 scope 照舊另外檢查。
 2. seed 以 `all` 授予 `data_auditor`、`super_admin`、`admin`、`member`；gov 與 NGO team 的 `admin`、`member` 都有。`user` 沒有。
 3. migration 只補缺少的授予，執行期已設定的 scope 不動。
+
+#### ADR-464 民眾不能建立站點，`user` 角色收回 `station.add`
+
+> **狀態：ACCEPTED**
+
+**Context**：
+
+- ADR-049 讓任何人（含民眾）都能登錄站點，seed 給平台 `user` 角色 `station.add: all`。
+- 產品端後來決定站點只在後台建立，前台地圖的「新增站點」入口已經拿掉。
+- 後端沒有跟著收：任何註冊帳號直接呼叫 `createStation` 仍能建立站點，畫面拿掉入口擋不住 API。災時湧入大量新註冊帳號，未經審核的站點會直接出現在公開地圖上。
+
+**Decision**：
+
+1. seed 的 `user` 角色拿掉 `station.add`。`station.contribute`（對任何站點提出修改建議）維持 `all`，民眾回報站點現況的管道不變。
+2. seed 只補缺少的授予、從不刪除（ADR-055、ADR-064），所以另外用一支 migration 從既有資料庫收回 `user` 的 `station.add`，不論執行期被改成什麼 scope。直接授予個別帳號的（ADR-073）是超級管理員自己的決定，不動；後台角色的授予也不動。
+3. 後台角色（`super_admin`、team 的 `admin`、`member`）的 `station.add` 不變，站點建立與批次匯入照舊。
+
+**影響**：前台本來就沒有建立站點的入口，畫面不受影響。`/me` 回傳的 capability 少了 `station.add`，前端依它決定是否顯示新增按鈕，民眾本來就看不到。
 
 ---
 
