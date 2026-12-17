@@ -159,18 +159,22 @@ class AnnouncementRepository(GenericRepository[Announcement]):
         placement: str | None,
         actor_uuid: Any,
         check_live: Callable[[], Awaitable[object]],
+        check_published: Callable[[], Awaitable[object]] | None = None,
     ) -> Announcement | None:
         """Change an announcement's content and, unless None, its placement.
 
         A live one's change is public once saved, so ``check_live`` runs first for it, under the locks,
         which also catches a draft another call publishes meanwhile. A live one moved onto a page
-        replaces what is live there, as publishing it would.
+        replaces what is live there, as publishing it would. ``check_published`` runs, under the same
+        locks, for one ever published, live or taken down (ADR-471): `published_at` is never cleared.
 
         Returns the updated announcement, or None if not found / already soft-deleted.
         """
         target, live = await self._lock_target(db, uuid)
         if target is None:
             return None
+        if target.published_at is not None and check_published is not None:
+            await check_published()
         if target.active:
             await check_live()
             if placement is not None:
