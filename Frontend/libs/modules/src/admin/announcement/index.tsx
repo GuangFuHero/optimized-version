@@ -157,6 +157,7 @@ function AnnouncementLookup({
   const { refetch: refreshHistory } = history;
   const [recheckedHistory, setRecheckedHistory] = useState(false);
   const conflict = checkHistory && recheckedHistory && historyMatch?.active;
+  const failed = started && (isError || conflict) && fetchStatus === 'idle';
 
   useEffect(() => {
     if (!ready || conflict) return;
@@ -198,15 +199,17 @@ function AnnouncementLookup({
 
   return (
     <>
-      {(isError || conflict) && fetchStatus === 'idle' ? (
-        <Callout tone="danger">
-          {checkHistory
-            ? '無法載入歷史紀錄，請重新整理頁面。'
-            : '無法載入公告，請重新整理頁面。'}
-        </Callout>
-      ) : (
-        <Box>載入公告中…</Box>
-      )}
+      <Box role="status">
+        {failed ? (
+          <Callout tone="danger">
+            {checkHistory
+              ? '無法載入歷史紀錄，請重新整理頁面。'
+              : '無法載入公告，請重新整理頁面。'}
+          </Callout>
+        ) : (
+          started && '載入公告中…'
+        )}
+      </Box>
       {checkHistory ? (
         <LiveAnnouncements live={live} canEdit={canEdit} />
       ) : null}
@@ -225,17 +228,11 @@ export function AnnouncementPage() {
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
   const activeTab = canEdit && linkedId === null ? view.tab : 'live';
-  const current = useQuery({
-    ...currentAnnouncements,
-    subscribed:
-      canPublish || (!userPending && activeTab === 'live' && linkedId === null),
+  const { data, isPending, isError } = useQuery({
+    ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
+    subscribed: canPublish || (!userPending && linkedId === null),
   });
-  const history = useQuery({
-    ...announcementHistory,
-    subscribed: activeTab === 'history',
-  });
-  const { isPending, isError } = activeTab === 'history' ? history : current;
-  const live = current.data?.announcements;
+  const live = data?.announcements.filter(({ active }) => active) ?? [];
 
   const openAnnouncement = useEventCallback((next: AnnouncementView | null) => {
     void setParams({ announcement: null });
@@ -272,7 +269,7 @@ export function AnnouncementPage() {
         {canPublish ? (
           <Button
             startIcon={<Megaphone size={16} />}
-            disabled={!live}
+            disabled={!data}
             onClick={() => setPublishing(true)}
           >
             發布公告
@@ -317,7 +314,7 @@ export function AnnouncementPage() {
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
       ) : activeTab === 'live' ? (
         <LiveAnnouncements
-          live={live ?? []}
+          live={live}
           canEdit={canEdit}
           canPublish={canPublish}
           highlightedId={view.highlightedId}
@@ -333,7 +330,7 @@ export function AnnouncementPage() {
             依最近發布時間排序，顯示公告目前的文字與狀態。不含草稿、關閉與取代事件，也不保留先前的文字及發布紀錄。
           </Box>
           <AnnouncementHistory
-            announcements={history.data?.announcements ?? []}
+            announcements={data?.announcements ?? []}
             highlightedId={view.highlightedId}
           />
         </Stack>
@@ -342,7 +339,7 @@ export function AnnouncementPage() {
       {canPublish ? (
         <PublishAnnouncementDialog
           open={publishing}
-          live={live ?? []}
+          live={live}
           onClose={() => setPublishing(false)}
         />
       ) : null}
