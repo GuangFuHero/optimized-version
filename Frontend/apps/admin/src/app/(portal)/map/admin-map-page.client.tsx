@@ -243,14 +243,19 @@ export function AdminMapPageClient() {
     ADMIN_ROUTE_PARSERS['/map'],
   );
   const linkedAreaExists = visibleAreas.some((area) => area.id === zoneParam);
+  const canResolveZone = areas.isReady && (linkedAreaExists || !areas.hasError);
+  const areaError = !areas.hasError
+    ? null
+    : zoneParam && !canResolveZone
+      ? '無法定位責任區，請重新整理再試。'
+      : '區域載入失敗，請重新整理。';
   useEffect(() => {
     if (
       !map ||
       editorKind !== undefined ||
       !zonesAccessReady ||
       !zoneParam ||
-      !areas.isReady ||
-      (areas.hasError && !linkedAreaExists)
+      !canResolveZone
     )
       return;
 
@@ -261,8 +266,7 @@ export function AdminMapPageClient() {
     editorKind,
     zonesAccessReady,
     zoneParam,
-    areas.isReady,
-    areas.hasError,
+    canResolveZone,
     linkedAreaExists,
     handleSelectArea,
     setMapParams,
@@ -407,6 +411,7 @@ export function AdminMapPageClient() {
                 shownStations={shownStations}
                 ticketReadFailed={ticketReadFailed}
                 stationReadFailed={stationReadFailed}
+                areaError={areaError}
                 ticketsMayBeMore={ticketsMayBeMore}
                 canFilterByAssignment={canViewTicketDetail}
                 unassignedTickets={unassignedTickets}
@@ -486,6 +491,7 @@ export function AdminMapPageClient() {
                 <AdminAreaDetailPanel
                   key={selectedAreaItem.id}
                   item={selectedAreaItem}
+                  areasReady={areas.isReady}
                   tickets={ticketReadFailed ? null : selectedAreaTickets}
                   selectedTicketId={routeState.selectedMarkerId}
                   actions={areaActions}

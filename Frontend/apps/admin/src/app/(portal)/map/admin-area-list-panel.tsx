@@ -275,11 +275,6 @@ export function AdminAreaListPanel({
         >
           數量只算目前地圖畫面內已載入的任務單與站點。
         </Typography>
-        {hasError ? (
-          <Typography sx={{ ...typography.body[300], color: color.fg.danger }}>
-            區域載入失敗，請重新整理。
-          </Typography>
-        ) : null}
         {truncated ? (
           <Typography
             sx={{ ...typography.body[300], color: color.fg.neutral.muted }}
@@ -390,6 +385,7 @@ function DetailSection({
 
 export function AdminAreaDetailPanel({
   item,
+  areasReady,
   tickets,
   selectedTicketId,
   actions,
@@ -399,6 +395,7 @@ export function AdminAreaDetailPanel({
   onSelectTicket,
 }: {
   item: AdminAreaListItem;
+  areasReady: boolean;
   tickets: readonly RescueMapMarkerItem[] | null;
   selectedTicketId: string | undefined;
   /** What this viewer may do to the area; none for one who may only look. */
@@ -423,6 +420,10 @@ export function AdminAreaDetailPanel({
       : item.teams.find(
           ({ uuid }) => uuid === user?.active_identity?.team_uuid,
         );
+  const zoneTicketsHref =
+    canViewZoneTickets && areasReady && !actions?.isPending
+      ? adminHref('/tickets', { team: zoneTeam?.uuid, zone: item.id })
+      : undefined;
 
   return (
     <Stack sx={{ flex: 1, minHeight: 0 }}>
@@ -643,15 +644,8 @@ export function AdminAreaDetailPanel({
             <Button
               variant="outline"
               size="sm"
-              disabled={actions?.isPending}
-              href={
-                actions?.isPending
-                  ? undefined
-                  : adminHref('/tickets', {
-                      team: zoneTeam?.uuid,
-                      zone: item.id,
-                    })
-              }
+              disabled={!zoneTicketsHref}
+              href={zoneTicketsHref}
               LinkComponent={NewTabLink}
               endIcon={<ExternalLink size={iconSize.sm} />}
               sx={{ alignSelf: 'flex-start' }}
