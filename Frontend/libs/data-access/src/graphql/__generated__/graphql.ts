@@ -3008,6 +3008,20 @@ export type AdminStationReviewQuery = {
   }>;
 };
 
+export type AdminAnnouncementQueryVariables = Exact<{
+  uuid: Scalars['UUID']['input'];
+}>;
+
+export type AdminAnnouncementQuery = {
+  __typename?: 'Query';
+  announcement?: {
+    __typename?: 'AnnouncementType';
+    content: string;
+    placement: string;
+    status: AnnouncementStatus;
+  } | null;
+};
+
 export type AdminAnnouncementsQueryVariables = Exact<{
   filter?: InputMaybe<AnnouncementFilter>;
   placement?: InputMaybe<AnnouncementPlacement>;
@@ -6333,6 +6347,18 @@ export const AdminStationReviewDocument = new TypedDocumentString(`
 }`) as unknown as TypedDocumentString<
   AdminStationReviewQuery,
   AdminStationReviewQueryVariables
+>;
+export const AdminAnnouncementDocument = new TypedDocumentString(`
+    query AdminAnnouncement($uuid: UUID!) {
+  announcement(uuid: $uuid) {
+    content
+    placement
+    status
+  }
+}
+    `) as unknown as TypedDocumentString<
+  AdminAnnouncementQuery,
+  AdminAnnouncementQueryVariables
 >;
 export const AdminAnnouncementsDocument = new TypedDocumentString(`
     query AdminAnnouncements($filter: AnnouncementFilter = ALL, $placement: AnnouncementPlacement = admin_page) {

@@ -19,7 +19,10 @@ import { useEventCallback, useIsMounted } from 'usehooks-ts';
 import {
   AnnouncementFilter,
   AnnouncementPlacement,
+  AnnouncementStatus,
+  announcementQuery,
   announcementsQuery,
+  SILENT_ERROR_META,
   useCreateAnnouncement,
   useCurrentUser,
   useSetAnnouncementActive,
@@ -153,10 +156,13 @@ function AnnouncementLookup({
   const historyMatch = history.data?.announcements.find(
     ({ uuid, publishedAt }) => uuid === id && publishedAt,
   );
-  const { refetch } = current;
+  const { refetch: refreshLive } = current;
+  const { refetch: refreshHistory } = history;
+  const [recheckedHistory, setRecheckedHistory] = useState(false);
+  const conflict = checkHistory && recheckedHistory && historyMatch?.active;
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || conflict) return;
     if (activeMatch) {
       onResolve({ tab: 'live', highlightedId: id });
       return;
@@ -171,20 +177,31 @@ function AnnouncementLookup({
     }
 
     let cancelled = false;
-    void refetch({ cancelRefetch: false }).then((result) => {
+    void refreshLive({ cancelRefetch: false }).then((result) => {
       if (cancelled || !result.isSuccess || result.fetchStatus !== 'idle')
         return;
-      const isLive = result.data.announcements.some(({ uuid }) => uuid === id);
-      onResolve({ tab: isLive ? 'live' : 'history', highlightedId: id });
+      if (result.data.announcements.some(({ uuid }) => uuid === id)) return;
+      void refreshHistory();
+      setRecheckedHistory(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [ready, activeMatch, checkHistory, historyMatch, id, refetch, onResolve]);
+  }, [
+    ready,
+    conflict,
+    activeMatch,
+    checkHistory,
+    historyMatch,
+    id,
+    refreshLive,
+    refreshHistory,
+    onResolve,
+  ]);
 
   return (
     <>
-      {isError && fetchStatus === 'idle' ? (
+      {(isError || conflict) && fetchStatus === 'idle' ? (
         <Callout tone="danger">
           {checkHistory
             ? '無法載入歷史紀錄，請重新整理頁面。'
@@ -563,13 +580,18 @@ function PublishAnnouncementDialog({
   });
   const { placement, content } = useStore(form.store, (state) => state.values);
   const checking = useStore(form.store, (state) => state.isSubmitting);
+  const cancelled = useRef(false);
   const isMounted = useIsMounted();
   const queryClient = useQueryClient();
+  const [error, setError] = useState<string>();
   const [reviewedLive, setReviewedLive] = useState<Announcement[]>();
   const confirming = live !== undefined && live === reviewedLive;
   const create = useCreateAnnouncement();
   const activate = useSetAnnouncementActive();
-  const submitting = checking || create.isPending || activate.isPending;
+  const draftId = create.data?.createAnnouncement.uuid;
+  const writing = create.isPending || activate.isPending;
+  const locked = checking || writing || create.isSuccess;
+  const { queryKey } = currentAnnouncements;
   const target = TARGETS[placement];
   const text = content.trim();
   const length = [...text].length;
@@ -583,95 +605,163 @@ function PublishAnnouncementDialog({
     );
   });
 
-  function activateDraft(uuid: Announcement['uuid']) {
-    activate.mutate(
-      { uuid, active: true },
-      {
-        onSuccess: () => {
-          toast.success(`已發布到${target.label}`);
-          create.reset();
-          form.reset();
-          setReviewedLive(undefined);
-          onClose();
-        },
-      },
-    );
+  function close() {
+    cancelled.current = true;
+    if (checking && draftId) {
+      void queryClient.cancelQueries({
+        queryKey: announcementQuery({ uuid: draftId }).queryKey,
+        exact: true,
+      });
+    }
+    setReviewedLive(undefined);
+    onClose();
+  }
+
+  function published(message: string) {
+    toast.success(message);
+    create.reset();
+    form.reset();
+    setError(undefined);
+    setReviewedLive(undefined);
+    onClose();
+  }
+
+  function replacementsConfirmed(
+    previousCount: number | undefined,
+    action: 'create' | 'activate',
+  ) {
+    const current = queryClient.getQueryState(queryKey);
+    if (
+      current?.status !== 'success' ||
+      !current.data ||
+      current.fetchStatus !== 'idle' ||
+      current.dataUpdateCount === previousCount
+    ) {
+      setError(
+        action === 'activate'
+          ? '無法核對目前公告。草稿已儲存，請重新載入公告後再確認。'
+          : '無法核對目前公告，尚未建立草稿或發布。請重新載入公告後再確認。',
+      );
+    } else if (current.data.announcements !== reviewedLive) {
+      setError(
+        action === 'activate'
+          ? '草稿已儲存，目前公告已變更。請重新確認要取代的公告。'
+          : '目前公告已變更，請重新確認要取代的公告。',
+      );
+    } else {
+      return true;
+    }
+    setReviewedLive(undefined);
+    return false;
+  }
+
+  async function verifyDraft(uuid: Announcement['uuid']) {
+    try {
+      const { announcement } = await queryClient.query({
+        ...announcementQuery({ uuid }),
+        staleTime: 0,
+        gcTime: 0,
+        retry: false,
+        networkMode: 'always',
+        meta: { [SILENT_ERROR_META]: true },
+      });
+      if (!isMounted() || cancelled.current) return false;
+      if (
+        !announcement ||
+        announcement.content !== text ||
+        announcement.placement !== placement
+      ) {
+        create.reset();
+        setReviewedLive(undefined);
+        setError(
+          '原公告已變更或移除。如要另行發布，請重新確認內容和發布目標。',
+        );
+        return false;
+      }
+      if (announcement.status !== AnnouncementStatus.Draft) {
+        void queryClient.invalidateQueries({
+          queryKey: announcementsQuery().queryKey,
+        });
+        published(
+          announcement.status === AnnouncementStatus.Active
+            ? `已發布到${target.label}`
+            : '這則公告已發布過，目前已下架。',
+        );
+        return false;
+      }
+      return true;
+    } catch {
+      if (isMounted() && !cancelled.current) {
+        setError('無法確認原公告的狀態。請檢查網路連線後重試。');
+      }
+      return false;
+    }
   }
 
   async function publish() {
-    if (!live || !text || over || create.isPending || activate.isPending)
-      return;
-    if (!confirming) {
+    if (!open || !text || over || writing) return;
+    cancelled.current = false;
+    if (live && !confirming) {
+      setError(undefined);
       setReviewedLive(live);
       return;
     }
 
-    const draftId = create.data?.createAnnouncement.uuid;
-    const { queryKey } = currentAnnouncements;
-    const before = queryClient.getQueryState(queryKey);
-    try {
-      await queryClient.refetchQueries(
-        { queryKey, exact: true },
-        { throwOnError: true },
-      );
-      if (!isMounted()) return;
-      if (draftId) {
-        const { announcements } = await queryClient.query({
-          ...announcementsQuery({
-            filter: AnnouncementFilter.Draft,
-            placement,
-          }),
-          staleTime: 0,
-        });
-        if (!isMounted()) return;
-        const draft = announcements.find(({ uuid }) => uuid === draftId);
-        if (!draft || draft.content !== text || draft.placement !== placement) {
-          create.reset();
-          setReviewedLive(undefined);
-          toast.error('找不到原本的草稿，或草稿已變更。請重新確認公告內容。');
-          return;
-        }
-      }
-    } catch {
-      setReviewedLive(undefined);
-      return;
-    }
-    const current = queryClient.getQueryState(queryKey);
-    if (
-      current?.status !== 'success' ||
-      current.fetchStatus !== 'idle' ||
-      current.dataUpdateCount === before?.dataUpdateCount ||
-      current.data?.announcements !== reviewedLive
-    ) {
-      setReviewedLive(undefined);
+    let previousCount = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+    await queryClient.refetchQueries({ queryKey, exact: true });
+    if (!isMounted() || cancelled.current) return;
+    if (!live) {
+      if (queryClient.getQueryState(queryKey)?.status === 'success')
+        setError(undefined);
       return;
     }
 
-    if (draftId) {
-      activateDraft(draftId);
-    } else {
-      create.mutate(
-        { input: { content: text, placement } },
-        {
-          onSuccess: ({ createAnnouncement }) =>
-            activateDraft(createAnnouncement.uuid),
-        },
-      );
+    setError(undefined);
+    let uuid = draftId;
+    if (!uuid) {
+      if (!replacementsConfirmed(previousCount, 'create')) return;
+      previousCount = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+      try {
+        const result = await create.mutateAsync({
+          input: { content: text, placement },
+        });
+        uuid = result.createAnnouncement.uuid;
+      } catch {
+        return;
+      }
+      if (!isMounted() || cancelled.current) return;
     }
+    if (!(await verifyDraft(uuid))) return;
+    if (!replacementsConfirmed(previousCount, 'activate')) return;
+    activate.mutate(
+      { uuid, active: true },
+      {
+        onSuccess: () => published(`已發布到${target.label}`),
+        onError: () =>
+          setError('無法確認是否發布成功。重試時會先檢查原公告的狀態。'),
+      },
+    );
   }
 
   return (
     <Dialog
       open={open}
       title="發布公告"
-      onClose={onClose}
+      onClose={close}
       onConfirm={() => void form.handleSubmit()}
-      confirmLabel={confirming ? '確認發布' : '預覽無誤，發布'}
-      confirmDisabled={!live || !text || over}
-      submitting={submitting}
+      confirmLabel={
+        !live && !checking
+          ? '重新載入公告'
+          : confirming
+            ? '確認發布'
+            : '預覽無誤，發布'
+      }
+      confirmDisabled={checking || !text || over}
+      submitting={writing}
+      error={error}
     >
       <ToggleButtonGroup
-        disabled={submitting || create.isSuccess}
+        disabled={locked}
         exclusive
         fullWidth
         aria-label="發布目標"
@@ -679,6 +769,7 @@ function PublishAnnouncementDialog({
         onChange={(_, value: AnnouncementPlacement | null) => {
           if (value) {
             form.setFieldValue('placement', value);
+            setError(undefined);
             setReviewedLive(undefined);
           }
         }}
@@ -766,7 +857,7 @@ function PublishAnnouncementDialog({
       ) : null}
 
       <TextInput
-        disabled={submitting || create.isSuccess}
+        disabled={locked}
         autoFocus
         required
         multiline
@@ -779,6 +870,7 @@ function PublishAnnouncementDialog({
             'content',
             event.target.value.replace(/[\r\n]+/g, ' '),
           );
+          setError(undefined);
           setReviewedLive(undefined);
         }}
         error={

@@ -120,12 +120,14 @@ export function noticeHrefFrom(
   }
 
   const merged = new URLSearchParams(search);
+  const original = merged.toString();
 
   for (const [key, value] of new URLSearchParams(query)) {
     merged.set(key, value);
   }
 
-  return `${path}?${merged.toString()}`;
+  const next = merged.toString();
+  return next === original ? pathname + search : `${path}?${next}`;
 }
 
 export function readAdminNotices(

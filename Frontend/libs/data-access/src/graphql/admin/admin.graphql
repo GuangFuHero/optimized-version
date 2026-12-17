@@ -443,6 +443,13 @@ query AdminStationReview($uuid: UUID!) {
     enumOptions
   }
 }
+query AdminAnnouncement($uuid: UUID!) {
+  announcement(uuid: $uuid) {
+    content
+    placement
+    status
+  }
+}
 query AdminAnnouncements(
   $filter: AnnouncementFilter = ALL
   $placement: AnnouncementPlacement = admin_page
