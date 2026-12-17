@@ -141,13 +141,12 @@ export function AnnouncementPage() {
     }
 
     void refreshUntilSettled().then((result) => {
-      if (cancelled || !result) return;
-      void setParams({ announcement: null });
-      if (!result.isSuccess) return;
+      if (cancelled || !result?.isSuccess) return;
 
       const match = result.data.announcements.find(
         (announcement) => announcement.uuid === linkedId,
       );
+      void setParams({ announcement: null });
       if (match?.active || (canEdit && match?.publishedAt)) {
         setView({
           tab: match.active ? 'live' : 'history',

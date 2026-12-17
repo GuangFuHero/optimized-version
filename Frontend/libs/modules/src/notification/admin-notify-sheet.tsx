@@ -269,7 +269,7 @@ function AdminNotifyEmpty() {
                     color: color.fg.neutral.subtle,
                   }}
                 >
-                  <Icon size={16} aria-hidden color={TONE_FG[tone]} />
+                  <Icon size={iconSize[16]} aria-hidden color={TONE_FG[tone]} />
                   {text}
                 </Stack>
               );

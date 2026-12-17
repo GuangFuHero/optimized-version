@@ -191,8 +191,7 @@ export function AdminMapPageClient() {
   const editedAreaMissing =
     (editorKind === 'bounds' || editorKind === 'metadata') &&
     selectedArea === undefined &&
-    areas.hasFetchedOnce &&
-    !areas.isFetching &&
+    areas.isReady &&
     !areas.hasError &&
     !areas.truncated;
   useEffect(() => {
@@ -250,8 +249,7 @@ export function AdminMapPageClient() {
       editorKind !== undefined ||
       !zonesAccessReady ||
       !zoneParam ||
-      !areas.hasFetchedOnce ||
-      areas.isFetching ||
+      !areas.isReady ||
       (areas.hasError && !linkedAreaExists)
     )
       return;
@@ -263,8 +261,7 @@ export function AdminMapPageClient() {
     editorKind,
     zonesAccessReady,
     zoneParam,
-    areas.hasFetchedOnce,
-    areas.isFetching,
+    areas.isReady,
     areas.hasError,
     linkedAreaExists,
     handleSelectArea,
@@ -511,7 +508,7 @@ export function AdminMapPageClient() {
             <AdminAreaListPanel
               items={areaListItems}
               selectedId={highlightId}
-              isLoading={areas.isFetching && !areas.hasFetchedOnce}
+              isLoading={areas.isLoading}
               hasError={areas.hasError}
               truncated={areas.truncated}
               canDraw={canDraw}

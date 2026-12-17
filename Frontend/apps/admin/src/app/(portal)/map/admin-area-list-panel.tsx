@@ -643,10 +643,15 @@ export function AdminAreaDetailPanel({
             <Button
               variant="outline"
               size="sm"
-              href={adminHref('/tickets', {
-                team: zoneTeam?.uuid,
-                zone: item.id,
-              })}
+              disabled={actions?.isPending}
+              href={
+                actions?.isPending
+                  ? undefined
+                  : adminHref('/tickets', {
+                      team: zoneTeam?.uuid,
+                      zone: item.id,
+                    })
+              }
               LinkComponent={NewTabLink}
               endIcon={<ExternalLink size={iconSize.sm} />}
               sx={{ alignSelf: 'flex-start' }}
