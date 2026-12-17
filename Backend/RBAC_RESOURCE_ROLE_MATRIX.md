@@ -4,7 +4,7 @@
 > 事實來源：`scripts/seed_rbac.py`（授權）+ `app/core/permissions.py`（capability 目錄）+ `app/core/rbac_scopes.py`（scope 引擎）。
 > 此檔為快照，seed 一改就會過時——以程式碼為準。
 >
-> **⚠️ Live 事實來源（feature 009）**：runtime 的權威視圖是 `GET /admin/rbac/matrix`（角色×capability×scope 即時網格）+ `GET /admin/rbac/capabilities`（capability 目錄，含 `public` / `team_gov_only` / `team_gov_widened` / `team_gov_zone_widened` / `team_gov_member_only` 旗標）。此 `.md` 只是 2026-07-12 的靜態快照、且早於 PR #24 review 的收斂，個別 cell（例如下方 Work Zone 的 gov/ngo 註記）可能已落後——需要當下真值時查 API，不要以本檔為準。站點（Station）一節與 scope 語意表已於 2026-09-23 依 ADR-285 更新。
+> **⚠️ Live 事實來源（feature 009）**：runtime 的權威視圖是 `GET /admin/rbac/matrix`（角色×capability×scope 即時網格）+ `GET /admin/rbac/capabilities`（capability 目錄，含 `public` / `team_gov_only` / `team_gov_widened` / `team_gov_zone_widened` / `team_gov_member_only` / `team_gov_role_only` 旗標）。此 `.md` 只是 2026-07-12 的靜態快照、且早於 PR #24 review 的收斂，個別 cell（例如下方 Work Zone 的 gov/ngo 註記）可能已落後——需要當下真值時查 API，不要以本檔為準。站點（Station）一節與 scope 語意表已於 2026-09-23 依 ADR-285 更新。
 
 ## 模型速記（ADR-019 / ADR-049，**身分部分已由 `Spec/010` 取代**）
 
@@ -209,22 +209,32 @@
 |---|---|---|---|---|---|---|
 | announcement.view | all（公開） | all（公開） | all（公開） | all | all（公開） | all（公開） |
 | announcement.view_admin | — | — | all | all | all | all |
-| announcement.publish | — | — | — | all | — | — |
-| announcement.edit | — | — | — | all | — | — |
+| announcement.publish | — | — | — | all | all（僅 gov） | all（僅 gov） |
+| announcement.edit | — | — | — | all | all（僅 gov） | all（僅 gov） |
 | announcement.delete | — | — | — | all | — | — |
 
 > 新公告是草稿：建立要 `announcement.edit`，上線（`setAnnouncementActive(true)`）或修改已上線的公告要 `announcement.publish`。
+>
+> **政府隊可以發布、關閉（BE-043，Carol 2026-12-10、12-17；Spec 007 ADR-467～470）。** 團隊 `admin` 與 `member` 都有 `.publish`、`.edit`，
+> 但只有 active gov team 身分才算數；ngo team 身分（管理員、成員都一樣）與停用的 gov team 解析為 `none`
+> （`GOV_TEAM_ROLE_ONLY_PERMS`，在 `resolve_scope` 判斷，capability 目錄以 `team_gov_role_only` 旗標標示）。
+> 超管在 `/admin/rbac` 直接給 ngo 帳號的授權照樣算數（ADR-073、ADR-468）。`all`：公告沒有擁有者也不屬於哪一隊，
+> 政府隊可以關掉或用新的一則取代任何一則，包括超管發的。`.delete` 只給超管。團隊身分只改得了從沒發布過的草稿，
+> 發布過的（上線中或已下架）只有平台身分能改字（ADR-471）。
 
 ### 行前通知 Pre-Departure（功能 007）
 
 | capability | Guest | user | data_auditor | super_admin | admin(team) | member(team) |
 |---|---|---|---|---|---|---|
 | pre_departure.view | all（公開） | all（公開） | all（公開） | all | all（公開） | all（公開） |
-| pre_departure.publish | — | — | — | all | — | — |
-| pre_departure.edit | — | — | — | all | — | — |
+| pre_departure.publish | — | — | — | all | all（僅 gov） | all（僅 gov） |
+| pre_departure.edit | — | — | — | all | all（僅 gov） | all（僅 gov） |
 | pre_departure.delete | — | — | — | all | — | — |
 
 > 公開的是**已發布的 briefing**；草稿的讀寫要 `pre_departure.edit`，發布或從 template 產生草稿要 `pre_departure.publish`。template 是編輯者的作業面，讀取要 `pre_departure.publish`，修改要 `pre_departure.edit` 加 `pre_departure.publish`。
+>
+> **政府隊可以編輯、發布、下架（BE-043）**，規則同上面的緊急公告：只有 active gov team 身分算數，刪草稿與刪 template 的 `.delete` 只給超管。
+> template 只有平台身分能新增、修改；團隊身分讀得到、能從它產生草稿（ADR-472）。
 
 ### 稽核 / RBAC 自管
 

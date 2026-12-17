@@ -10,8 +10,17 @@ from app.graphql.announcements.types import (
     CreateAnnouncementInput,
     UpdateAnnouncementInput,
 )
-from app.graphql.context import check_permission
+from app.graphql.context import check_permission, require_platform_identity
 from app.repositories.announcements_repository import announcement_repository
+
+_PUBLISHED_IS_PLATFORMS = (
+    "A team cannot edit an announcement once published; close it or publish a new announcement to replace it."
+)
+
+
+async def _refuse_team_rewrite(info: strawberry.types.Info) -> None:
+    """A published announcement's words are only rewritten by a platform identity (ADR-471)."""
+    require_platform_identity(info, _PUBLISHED_IS_PLATFORMS)
 
 
 @strawberry.type
@@ -43,7 +52,8 @@ class AnnouncementMutation:
         """Edit an announcement's content and, optionally, its placement. Requires announcement.edit.
 
         A live announcement's edits are public as soon as they're saved, so editing one also requires
-        announcement.publish, and moving one onto a page replaces what is live there.
+        announcement.publish, and moving one onto a page replaces what is live there. A team edits drafts
+        only: once published, live or not, it closes the announcement or replaces it (ADR-471).
         """
         await check_permission(info, Perm.ANN_EDIT)
         a = await announcement_repository.edit(
@@ -53,6 +63,7 @@ class AnnouncementMutation:
             placement=input.placement.value if input.placement is not None else None,
             actor_uuid=str(info.context["user"].uuid),
             check_live=lambda: check_permission(info, Perm.ANN_PUBLISH),
+            check_published=lambda: _refuse_team_rewrite(info),
         )
         if not a:
             raise ValueError("Announcement not found")

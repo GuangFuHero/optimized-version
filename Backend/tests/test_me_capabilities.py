@@ -10,7 +10,13 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import event, select
 
-from app.core.permissions import GOV_MEMBER_ONLY_PERMS, GOV_TEAM_ONLY_PERMS, PUBLIC_PERMS, Perm
+from app.core.permissions import (
+    GOV_MEMBER_ONLY_PERMS,
+    GOV_TEAM_ONLY_PERMS,
+    GOV_TEAM_ROLE_ONLY_PERMS,
+    PUBLIC_PERMS,
+    Perm,
+)
 from app.models.auth import User
 from app.models.rbac import (
     Permission,
@@ -165,6 +171,67 @@ async def test_gov_member_only_capabilities_follow_role_and_team_type(
         for perm in GOV_MEMBER_ONLY_PERMS - expected:
             with pytest.raises(HTTPException):
                 await authz.require_scope(actor, perm, db)
+
+
+GOV_PUBLISHING = {Perm.ANN_PUBLISH, Perm.ANN_EDIT, Perm.PREDEP_PUBLISH, Perm.PREDEP_EDIT}
+
+
+@pytest.mark.parametrize("role_name", ["admin", "member"])
+async def test_the_seed_lets_every_team_role_publish_announcements_and_briefings_but_not_delete(role_name):
+    """BE-043 (Carol, 2026-12-10/17): team admins and members publish and close; deleting is super_admin's."""
+    grants = GRANTS[role_name]
+
+    assert {perm: grants.get(perm) for perm in GOV_PUBLISHING} == dict.fromkeys(GOV_PUBLISHING, "all")
+    assert Perm.ANN_DELETE not in grants
+    assert Perm.PREDEP_DELETE not in grants
+    assert GOV_TEAM_ROLE_ONLY_PERMS == GOV_PUBLISHING
+
+
+@pytest.mark.parametrize("role_name", ["admin", "member"])
+@pytest.mark.parametrize(
+    ("team_type", "team_status", "fenced"),
+    [("gov", "active", False), ("ngo", "active", True), ("gov", "suspended", True)],
+    ids=["active-gov", "ngo", "suspended-gov"],
+)
+async def test_publishing_capabilities_hold_for_gov_teams_only(db, role_name, team_type, team_status, fenced):
+    """A gov team's admin and member publish announcements and briefings; an NGO team's do not (BE-043)."""
+    team = Team(name="隊", type=team_type, status=team_status)
+    db.add(team)
+    await db.flush()
+    actor = await _acting(db, await _seed_role(db, role_name), team)
+
+    capabilities = set(await authz.capabilities(actor, db))
+
+    assert capabilities & GOV_TEAM_ROLE_ONLY_PERMS == (set() if fenced else GOV_TEAM_ROLE_ONLY_PERMS)
+    assert Perm.ANN_VIEW_ADMIN in capabilities  # reading the admin page's announcements is not fenced
+    # The fence sits in resolve_scope, so every check refuses as the list does.
+    for perm in GOV_TEAM_ROLE_ONLY_PERMS:
+        if fenced:
+            with pytest.raises(HTTPException):
+                await authz.require_scope(actor, perm, db)
+        else:
+            await authz.require_scope(actor, perm, db)
+
+
+@pytest.mark.parametrize("role_name", ["admin", "member"])
+async def test_a_direct_grant_lets_an_ngo_identity_publish(db, role_name):
+    """Only the role's grant is fenced: a direct grant to an NGO account at /admin/rbac holds (ADR-073)."""
+    team = Team(name="NGO", type="ngo")
+    db.add(team)
+    await db.flush()
+    actor = await _acting(db, await _seed_role(db, role_name), team)
+    publish = await _permission(db, Perm.ANN_PUBLISH)
+    db.add(
+        UserPermissionAssign(
+            user_uuid=actor.uuid, permission_uuid=publish.uuid, scope="all", team_uuid=team.uuid
+        )
+    )
+    await db.flush()
+
+    capabilities = set(await authz.capabilities(actor, db))
+
+    assert capabilities & GOV_TEAM_ROLE_ONLY_PERMS == {Perm.ANN_PUBLISH}
+    await authz.require_scope(actor, Perm.ANN_PUBLISH, db)
 
 
 async def test_public_capabilities_are_listed_with_no_grant_and_with_a_none_grant(db):

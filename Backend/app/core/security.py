@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.context import request_identity
 from app.core.permissions import (
     GOV_MEMBER_ONLY_PERMS,
+    GOV_TEAM_ROLE_ONLY_PERMS,
     GOV_TEAM_WIDENED_PERMS,
     GOV_TEAM_ZONE_WIDENED_PERMS,
     TEAM_MEMBER_ROLE_NAME,
@@ -479,13 +480,13 @@ async def resolve_scope(actor: User, perm: Perm, db: AsyncSession, cache: dict |
     scope = grants.get(perm.value, Scope.NONE)
     if scope == Scope.NONE:
         return scope
-    if (
-        perm in GOV_MEMBER_ONLY_PERMS
-        and _acts_as_team_member(actor)
-        and not await _acts_for_gov_team(actor, db, cache)
-    ):
-        # The fence is on the `member` role's grant only: an NGO member keeps what someone granted
-        # them directly at /admin/rbac (ADR-073), as the notification resolver does.
+    fenced_role = (perm in GOV_MEMBER_ONLY_PERMS and _acts_as_team_member(actor)) or (
+        perm in GOV_TEAM_ROLE_ONLY_PERMS and _acts_as_team(actor)
+    )
+    if fenced_role and not await _acts_for_gov_team(actor, db, cache):
+        # The fence is on the team role's grant only (the `member` role's for GOV_MEMBER_ONLY_PERMS, any
+        # team role's for GOV_TEAM_ROLE_ONLY_PERMS): an NGO identity keeps what someone granted it directly
+        # at /admin/rbac (ADR-073, ADR-468), as the notification resolver does.
         scope = await _direct_grant_scope(actor, perm, db, cache)
         if scope == Scope.NONE:
             return scope
@@ -500,7 +501,7 @@ async def resolve_scope(actor: User, perm: Perm, db: AsyncSession, cache: dict |
 async def _direct_grant_scope(actor: User, perm: Perm, db: AsyncSession, cache: dict | None = None) -> Scope:
     """The widest direct (per-user) grant of `perm` bound to the active identity's team (ADR-073).
 
-    Read only when the member fence applies; the user's direct grants are cached per request.
+    Read only when a team-role fence applies; the user's direct grants are cached per request.
     """
     key = ("direct_grants", str(actor.uuid))
     if cache is not None and key in cache:
@@ -520,6 +521,12 @@ async def _direct_grant_scope(actor: User, perm: Perm, db: AsyncSession, cache: 
         except ValueError:
             continue
     return widest(scopes)
+
+
+def _acts_as_team(actor: User) -> bool:
+    """Whether `actor`'s active identity is a team role, any of them (GOV_TEAM_ROLE_ONLY_PERMS)."""
+    identity = getattr(actor, "active_identity", None)
+    return identity is not None and not identity.is_platform
 
 
 def _acts_as_team_member(actor: User) -> bool:
