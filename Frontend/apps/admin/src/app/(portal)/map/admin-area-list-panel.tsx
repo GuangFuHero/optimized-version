@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
+import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
 import {
   ArrowLeft,
   ChevronRight,
@@ -9,10 +10,12 @@ import {
   EyeOff,
   MapPinned,
 } from 'lucide-react';
-
-import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
 import { useEffect, useRef } from 'react';
 
+import {
+  useCurrentUser,
+  useHazardousZoneSource,
+} from '@rescue-frontend/data-access/admin';
 import {
   ADMIN_MAP_PRIORITIES,
   AREA_KIND_LABELS,
@@ -22,6 +25,7 @@ import {
   type RescueMapAreaKind,
   type RescueMapMarkerItem,
 } from '@rescue-frontend/modules';
+import { Button, designTokens } from '@rescue-frontend/ui';
 
 import {
   AreaDetailFooter,
@@ -31,23 +35,8 @@ import {
 } from './admin-area-detail-actions';
 import { AreaSwatch } from './area-swatch';
 import type { AdminAreaListItem } from './admin-map-area-projection';
-import {
-  useCurrentUser,
-  useHazardousZoneSource,
-} from '@rescue-frontend/data-access/admin';
-import { Button, designTokens } from '@rescue-frontend/ui';
 
 const { color, iconSize, radius, typography } = designTokens;
-
-function zoneTicketsTeamUuid(
-  teams: AdminAreaListItem['teams'],
-  activeTeamUuid: string | null | undefined,
-): string | undefined {
-  if (activeTeamUuid && teams.some((team) => team.uuid === activeTeamUuid)) {
-    return activeTeamUuid;
-  }
-  return teams.length === 1 ? teams[0].uuid : undefined;
-}
 
 function summaryOf(item: AdminAreaListItem) {
   const { tickets, stations } = item.contents;
@@ -425,18 +414,23 @@ export function AdminAreaDetailPanel({
     { enabled: isHazard },
   );
   const informationSource = source.data?.hazardousZone?.informationSource;
-  const { data: user } = useCurrentUser();
-  const canViewTickets = user?.capabilities.includes('ticket.view') ?? false;
-  const zoneTicketsHref =
-    item.kind === 'team_zone' && canViewTickets
-      ? adminHref('/tickets', {
-          team: zoneTicketsTeamUuid(
-            item.teams,
-            user?.active_identity?.team_uuid,
-          ),
-          zone: item.id,
-        })
-      : null;
+  const { data: zoneTicketsHref } = useCurrentUser({
+    select: (user) => {
+      if (
+        item.kind !== 'team_zone' ||
+        !user?.capabilities.includes('ticket.view')
+      ) {
+        return null;
+      }
+      const team =
+        item.teams.length === 1
+          ? item.teams[0]
+          : item.teams.find(
+              ({ uuid }) => uuid === user.active_identity?.team_uuid,
+            );
+      return adminHref('/tickets', { team: team?.uuid, zone: item.id });
+    },
+  });
 
   return (
     <Stack sx={{ flex: 1, minHeight: 0 }}>

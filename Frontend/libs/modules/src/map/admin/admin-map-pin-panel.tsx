@@ -9,9 +9,9 @@ import { Button, Tag, designTokens } from '@rescue-frontend/ui';
 import { ArrowLeft, ExternalLink, ShieldCheck } from 'lucide-react';
 
 import { DetailRow } from '../../admin/shared/detail-rows';
-import { NewTabLink } from '../../route/new-tab-link';
 import { Muted } from '../../admin/shared/muted';
 import { adminHref } from '../../route/admin-routes';
+import { NewTabLink } from '../../route/new-tab-link';
 import {
   toStationDetailView,
   type DetailStation,

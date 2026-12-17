@@ -76,24 +76,27 @@ export function Timeline({
           <Box
             component="li"
             key={item.id}
-            data-timeline-id={item.id}
+            aria-current={item.highlighted || undefined}
             tabIndex={item.highlighted ? -1 : undefined}
             sx={{
               display: 'grid',
               gridTemplateColumns: '26px minmax(0, 1fr)',
               columnGap: `${spacing[3]}px`,
-              // The tint reaches past the text without moving it: each padding is cancelled by a
-              // margin, and the connector stretches through the row's bottom padding and margin.
+              // Paint behind the row without changing the spacing or the connector.
               ...(item.highlighted && {
-                bgcolor: color.bg.primary.subtle,
-                borderRadius: `${radius.md}px`,
-                px: `${spacing[3]}px`,
-                mx: `-${spacing[3]}px`,
-                py: `${spacing[2]}px`,
-                mt: `-${spacing[2]}px`,
-                mb: `${last ? -spacing[2] : spacing[2]}px`,
-                '&:focus:not(:focus-visible)': { outline: 'none' },
-                '&:focus-visible': {
+                position: 'relative',
+                isolation: 'isolate',
+                outline: 'none',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  zIndex: -1,
+                  inset: `-${spacing[2]}px -${spacing[3]}px`,
+                  bottom: `${last ? -spacing[2] : spacing[2]}px`,
+                  bgcolor: color.bg.primary.subtle,
+                  borderRadius: `${radius.md}px`,
+                },
+                '&:focus-visible::before': {
                   outline: `${focusRing.width}px solid ${focusRing.color}`,
                   outlineOffset: `${focusRing.offset}px`,
                 },
@@ -140,7 +143,6 @@ export function Timeline({
                     width: '1px',
                     minHeight: 14,
                     mt: '3px',
-                    mb: item.highlighted ? `${-spacing[4]}px` : 0,
                     bgcolor: color.border.default,
                   }}
                 />
@@ -150,7 +152,7 @@ export function Timeline({
               sx={{
                 minWidth: 0,
                 gap: '4px',
-                pb: last || item.highlighted ? 0 : `${spacing[4]}px`,
+                pb: last ? 0 : `${spacing[4]}px`,
               }}
             >
               <Stack

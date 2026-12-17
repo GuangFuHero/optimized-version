@@ -6,6 +6,8 @@
  * same `GET /notifications`, and each shows only the types it knows.
  */
 
+import { z } from 'zod';
+
 import { AnnouncementPlacement } from '@rescue-frontend/data-access/admin';
 
 import { adminHref, type AdminRoute } from '../route/admin-routes';
@@ -61,8 +63,6 @@ type AdminNoticeDestination =
 type AdminNoticeEntry = AdminNoticeDestination & {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
-  /** When set, only rows whose `params.placement` equals this value appear in the bell. */
-  placement?: AnnouncementPlacement;
   /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
   countsOnBell?: false;
 };
@@ -113,56 +113,57 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
     opens: 'station',
     countsOnBell: false,
   },
-  // Announcements that reach the public site use the banner; only admin-only ones appear in the bell.
   announcement_published: {
     kind: 'announcement',
     group: 'team',
     opens: 'announcement',
-    placement: AnnouncementPlacement.AdminPage,
   },
 };
 
-function entryOf(row: AdminNoticeRow): AdminNoticeEntry | null {
-  const entry = ADMIN_NOTICE_TYPES[row.type];
-  if (!entry) return null;
-  if (entry.placement && row.params?.['placement'] !== entry.placement) {
+function entryOf({ type, params }: AdminNoticeRow) {
+  const entry = ADMIN_NOTICE_TYPES[type];
+  // Public and cross-site announcements use the banner only.
+  if (
+    entry?.kind === 'announcement' &&
+    params?.['placement'] !== AnnouncementPlacement.AdminPage
+  ) {
     return null;
   }
   return entry;
 }
 
-/**
- * The page a notice opens, or null for a type that is not the back office's. A notice that names
- * a station, zone, or announcement opens it; anything else opens the page.
- */
+/** The destination of a notice, or null if it doesn't belong in the admin bell. */
 export function adminNoticeHref(row: AdminNoticeRow): string | null {
   const entry = entryOf(row);
 
   return entry ? hrefOf(entry, row) : null;
 }
 
+const noticeId = z.string().trim().min(1).nullish();
+
 function hrefOf(
   entry: AdminNoticeEntry,
-  {
-    ref_type,
-    ref_uuid,
-    params,
-  }: Pick<NotificationRow, 'ref_type' | 'ref_uuid' | 'params'>,
+  { ref_type, ref_uuid, params }: AdminNoticeRow,
 ): string {
-  if (entry.opens) {
-    if (entry.opens === 'announcement') {
-      return ref_type === 'announcement' && ref_uuid
-        ? adminHref('/announcements', { announcement: ref_uuid })
-        : adminHref('/announcements');
-    }
-    if (entry.opens === 'station') {
-      return ref_type === 'station' && ref_uuid
-        ? adminHref('/stations', { station: ref_uuid })
-        : adminHref('/stations');
-    }
-    return ref_type === 'work_zone' && ref_uuid
-      ? adminHref('/map', { zone: ref_uuid })
-      : adminHref('/map');
+  // Older notices identify the target only through the polymorphic reference.
+  const ref = ref_uuid || null;
+  switch (entry.opens) {
+    case 'announcement':
+      return adminHref('/announcements', {
+        announcement:
+          noticeId.safeParse(params?.['announcement_uuid']).data ??
+          (ref_type === 'announcement' ? ref : null),
+      });
+    case 'zone':
+      return adminHref('/map', {
+        zone:
+          noticeId.safeParse(params?.['zone_uuid']).data ??
+          (ref_type === 'work_zone' ? ref : null),
+      });
+    case 'station':
+      return adminHref('/stations', {
+        station: ref_type === 'station' ? ref : null,
+      });
   }
 
   const teamName = params?.['team_name'];

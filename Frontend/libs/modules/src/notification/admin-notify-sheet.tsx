@@ -2,6 +2,7 @@
 'use client';
 
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   CheckCheck,
@@ -16,7 +17,10 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import { useCurrentUser } from '@rescue-frontend/data-access/admin';
+import {
+  adminMapKeys,
+  useCurrentUser,
+} from '@rescue-frontend/data-access/admin';
 import {
   Button,
   designTokens,
@@ -37,6 +41,7 @@ import {
   type AdminNoticeKind,
 } from './admin-notices';
 import { StatTilesRetry } from '../admin/shared/stat-tiles';
+import { ADMIN_PATHS } from '../route/paths';
 import { canOpenAdminHref } from '../shell/admin/nav';
 import { adminNotificationKeys } from './api';
 import { useMarkNotificationsRead } from './use-mark-notifications-read';
@@ -302,6 +307,7 @@ export function AdminNotifySheet({ open, onClose }: AdminNotifySheetProps) {
 
 function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
   // A staff member's newest page can be all site notices: the hook reads on without a tap.
   const { list, notices, searching } = useNotificationPages({
@@ -317,7 +323,7 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const groups = notices ? groupAdminNotices(notices) : [];
   const unread = notices ? notices.filter((notice) => !notice.read) : [];
 
-  const openNotice = (notice: AdminNotice) => {
+  const openNotice = async (notice: AdminNotice) => {
     if (!notice.read) {
       markRead.mutate([notice.uuid]);
     }
@@ -328,6 +334,12 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
     const href = canOpenAdminHref(notice.href, user?.capabilities ?? [])
       ? notice.href
       : '/';
+    // Both the cached list and an in-flight first load can predate the assignment.
+    if (href.startsWith(`${ADMIN_PATHS.map}?`)) {
+      const areas = { queryKey: adminMapKeys.areas };
+      await queryClient.cancelQueries(areas);
+      void queryClient.invalidateQueries(areas);
+    }
     router.push(
       noticeHrefFrom(href, window.location.pathname, window.location.search),
     );
