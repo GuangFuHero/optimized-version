@@ -626,23 +626,27 @@ function PublishAnnouncementDialog({
     onClose();
   }
 
+  function refreshedLive(previousCount: number | undefined) {
+    const current = queryClient.getQueryState(queryKey);
+    return current?.status === 'success' &&
+      current.fetchStatus === 'idle' &&
+      current.dataUpdateCount !== previousCount
+      ? current.data?.announcements
+      : undefined;
+  }
+
   function replacementsConfirmed(
     previousCount: number | undefined,
     action: 'create' | 'activate',
   ) {
-    const current = queryClient.getQueryState(queryKey);
-    if (
-      current?.status !== 'success' ||
-      !current.data ||
-      current.fetchStatus !== 'idle' ||
-      current.dataUpdateCount === previousCount
-    ) {
+    const latest = refreshedLive(previousCount);
+    if (!latest) {
       setError(
         action === 'activate'
           ? '無法核對目前公告。草稿已儲存，請重新載入公告後再確認。'
           : '無法核對目前公告，尚未建立草稿或發布。請重新載入公告後再確認。',
       );
-    } else if (current.data.announcements !== reviewedLive) {
+    } else if (latest !== reviewedLive) {
       setError(
         action === 'activate'
           ? '草稿已儲存，目前公告已變更。請重新確認要取代的公告。'
@@ -711,8 +715,12 @@ function PublishAnnouncementDialog({
     await queryClient.refetchQueries({ queryKey, exact: true });
     if (!isMounted() || cancelled.current) return;
     if (!live) {
-      if (queryClient.getQueryState(queryKey)?.status === 'success')
-        setError(undefined);
+      setReviewedLive(undefined);
+      setError(
+        refreshedLive(previousCount)
+          ? undefined
+          : '無法載入目前公告。這次沒有送出發布請求，請重新載入後再確認。',
+      );
       return;
     }
 
