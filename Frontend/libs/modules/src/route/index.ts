@@ -5,6 +5,7 @@ export {
   type AdminRoute,
   type AdminRouteParams,
 } from './admin-routes';
+export { NewTabLink } from './new-tab-link';
 export {
   SITE_BASE_LAYERS,
   SITE_DATA_TYPE_LABELS,

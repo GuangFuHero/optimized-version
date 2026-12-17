@@ -126,6 +126,7 @@ export function AdminMapFilterBar({
   shownStations,
   ticketReadFailed,
   stationReadFailed,
+  areaError,
   ticketsMayBeMore,
   canFilterByAssignment,
   unassignedTickets,
@@ -138,6 +139,7 @@ export function AdminMapFilterBar({
   shownStations: number;
   ticketReadFailed: boolean;
   stationReadFailed: boolean;
+  areaError: string | null;
   /** The query stops at a limit, and the tickets reached it: the count may be a part of them. */
   ticketsMayBeMore: boolean;
   /** Whether the viewer is told which teams a ticket is answered by (ticket.view_detail). */
@@ -279,6 +281,19 @@ export function AdminMapFilterBar({
             清除
           </Button>
         </Stack>
+      ) : null}
+      {areaError ? (
+        <Typography
+          role="alert"
+          sx={{
+            ...typography.body[300],
+            color: color.fg.danger,
+            px: 1.5,
+            pb: 1,
+          }}
+        >
+          {areaError}
+        </Typography>
       ) : null}
       {isFiltered ? (
         <Box

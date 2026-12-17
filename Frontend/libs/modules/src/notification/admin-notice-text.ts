@@ -220,6 +220,11 @@ function write(type: string, params: Params): Text | null {
         detail: typeLabel === undefined ? null : `類型：${typeLabel}`,
       };
     }
+    case 'announcement_published':
+      return {
+        summary: '管理平台有一則新公告',
+        detail: '點這裡查看內容',
+      };
     default:
       return null;
   }

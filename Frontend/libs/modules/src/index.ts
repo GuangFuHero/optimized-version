@@ -35,6 +35,7 @@ export {
   ADMIN_ROUTE_PARSERS,
   adminHref,
   createSiteHref,
+  NewTabLink,
   parseSiteRouteState,
   SITE_BASE_LAYERS,
   SITE_DATA_TYPE_LABELS,

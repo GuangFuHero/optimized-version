@@ -2,6 +2,7 @@
 'use client';
 
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   CheckCheck,
@@ -9,13 +10,19 @@ import {
   Copy,
   Flag,
   Inbox,
+  Megaphone,
   UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
-import { useCurrentUser } from '@rescue-frontend/data-access/admin';
+import {
+  adminMapKeys,
+  AnnouncementPlacement,
+  announcementsQuery,
+  useCurrentUser,
+} from '@rescue-frontend/data-access/admin';
 import {
   Button,
   designTokens,
@@ -36,6 +43,7 @@ import {
   type AdminNoticeKind,
 } from './admin-notices';
 import { StatTilesRetry } from '../admin/shared/stat-tiles';
+import { ADMIN_PATHS } from '../route/paths';
 import { canOpenAdminHref } from '../shell/admin/nav';
 import { adminNotificationKeys } from './api';
 import { useMarkNotificationsRead } from './use-mark-notifications-read';
@@ -66,6 +74,7 @@ const KIND_LOOKS: Record<
   assign: { label: '指派', Icon: Flag, tone: 'info' },
   team: { label: '團隊', Icon: Users, tone: 'info' },
   station: { label: '站點動態', Icon: Building2, tone: 'neutral' },
+  announcement: { label: '管理平台公告', Icon: Megaphone, tone: 'info' },
 };
 
 const GROUP_COLORS: Record<AdminNoticeGroup, string> = {
@@ -79,6 +88,7 @@ const EMPTY_REASONS: { kind: AdminNoticeKind; text: string }[] = [
   { kind: 'role', text: '有人申請管理權限' },
   { kind: 'assign', text: '站點、責任區指派給你的團隊' },
   { kind: 'team', text: '加入團隊、團隊暫停' },
+  { kind: 'announcement', text: '管理平台有新公告' },
 ];
 
 function Line({ children }: { children: string }) {
@@ -261,7 +271,7 @@ function AdminNotifyEmpty() {
                     color: color.fg.neutral.subtle,
                   }}
                 >
-                  <Icon size={16} aria-hidden color={TONE_FG[tone]} />
+                  <Icon size={iconSize[16]} aria-hidden color={TONE_FG[tone]} />
                   {text}
                 </Stack>
               );
@@ -299,13 +309,12 @@ export function AdminNotifySheet({ open, onClose }: AdminNotifySheetProps) {
 
 function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
-  // A staff member's newest page can be all site notices: the hook reads on without a tap.
   const { list, notices, searching } = useNotificationPages({
     listKey: adminNotificationKeys.list,
     read: readAdminNotices,
   });
-  // The admin app shows no site bell, so only its own notices are read again.
   const markRead = useMarkNotificationsRead({
     listKey: adminNotificationKeys.list,
     invalidateKeys: [adminNotificationKeys.all],
@@ -314,20 +323,29 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const groups = notices ? groupAdminNotices(notices) : [];
   const unread = notices ? notices.filter((notice) => !notice.read) : [];
 
-  const openNotice = (notice: AdminNotice) => {
+  const openNotice = async (notice: AdminNotice) => {
     if (!notice.read) {
       markRead.mutate([notice.uuid]);
     }
 
     onClose();
-    // 你已加入團隊 and 團隊已暫停 go to members too, who may not open 團隊; and whoever opens a
-    // notice may be acting as another identity by then. Rather than 沒有權限, they land on 總覽.
     const href = canOpenAdminHref(notice.href, user?.capabilities ?? [])
       ? notice.href
       : '/';
-    router.push(
-      noticeHrefFrom(href, window.location.pathname, window.location.search),
-    );
+
+    const { pathname, search } = window.location;
+    const destination = noticeHrefFrom(href, pathname, search);
+    const queryKey = href.startsWith(`${ADMIN_PATHS.map}?`)
+      ? adminMapKeys.areas
+      : notice.kind === 'announcement' && destination === pathname + search
+        ? announcementsQuery({ placement: AnnouncementPlacement.All }).queryKey
+        : null;
+    if (queryKey) {
+      await queryClient.cancelQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey });
+    }
+
+    router.push(destination);
   };
 
   return (

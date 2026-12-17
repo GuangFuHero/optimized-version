@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import { useForm, useStore } from '@tanstack/react-form';
-
 import {
   Box,
   Stack,
@@ -10,14 +8,18 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material';
+import { useForm, useStore } from '@tanstack/react-form';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
-import { useState } from 'react';
+import { useQueryStates } from 'nuqs';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useEventCallback } from 'usehooks-ts';
 
 import {
   AnnouncementFilter,
   AnnouncementPlacement,
-  useAnnouncements,
+  announcementsQuery,
   useCreateAnnouncement,
   useCurrentUser,
   useSetAnnouncementActive,
@@ -40,7 +42,9 @@ import {
   type TimelineItem,
 } from '@rescue-frontend/ui';
 
-const { color, radius, typography } = designTokens;
+import { ADMIN_ROUTE_PARSERS } from '../../route/admin-routes';
+
+const { color, focusRing, radius, typography } = designTokens;
 
 const MAX_LENGTH = 50;
 
@@ -80,6 +84,10 @@ const TARGETS: Record<
 };
 
 type Announcement = AdminAnnouncementsQuery['announcements'][number];
+type AnnouncementView = {
+  tab: 'live' | 'history';
+  highlightedId?: string;
+};
 
 function announcementPlacement(placement: Announcement['placement']) {
   switch (placement) {
@@ -91,60 +99,174 @@ function announcementPlacement(placement: Announcement['placement']) {
   }
 }
 
+const currentAnnouncements = announcementsQuery({
+  filter: AnnouncementFilter.Active,
+  placement: AnnouncementPlacement.All,
+});
+const announcementHistory = announcementsQuery({
+  filter: AnnouncementFilter.All,
+  placement: AnnouncementPlacement.All,
+});
+
+function AnnouncementLookup({
+  id,
+  canEdit,
+  onResolve,
+}: {
+  id: string;
+  canEdit: boolean;
+  onResolve: (view: AnnouncementView | null) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    void Promise.all(
+      [currentAnnouncements, announcementHistory].map(({ queryKey }) =>
+        queryClient.cancelQueries({ queryKey, exact: true }),
+      ),
+    ).then(() => setStarted(true));
+  }, [queryClient]);
+
+  const current = useQuery({
+    ...currentAnnouncements,
+    enabled: started,
+    staleTime: 0,
+  });
+  const live = current.data?.announcements ?? [];
+  const activeMatch = live.some(({ uuid }) => uuid === id);
+  const checkHistory =
+    canEdit &&
+    started &&
+    current.isFetchedAfterMount &&
+    current.isSuccess &&
+    !activeMatch;
+  const history = useQuery({
+    ...announcementHistory,
+    enabled: checkHistory,
+    staleTime: 0,
+  });
+  const { isFetchedAfterMount, isSuccess, isError, fetchStatus } = checkHistory
+    ? history
+    : current;
+  const ready =
+    started && isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
+  const historyMatch = history.data?.announcements.find(
+    ({ uuid, publishedAt }) => uuid === id && publishedAt,
+  );
+  const { refetch: refreshLive } = current;
+  const { refetch: refreshHistory } = history;
+  const [recheckedHistory, setRecheckedHistory] = useState(false);
+  const conflict = checkHistory && recheckedHistory && historyMatch?.active;
+  const failed = started && (isError || conflict) && fetchStatus === 'idle';
+
+  useEffect(() => {
+    if (!ready || conflict) return;
+    if (activeMatch) {
+      onResolve({ tab: 'live', highlightedId: id });
+      return;
+    }
+    if (!checkHistory || !historyMatch) {
+      onResolve(null);
+      return;
+    }
+    if (!historyMatch.active) {
+      onResolve({ tab: 'history', highlightedId: id });
+      return;
+    }
+
+    let cancelled = false;
+    void refreshLive({ cancelRefetch: false }).then((result) => {
+      if (cancelled || !result.isSuccess || result.fetchStatus !== 'idle')
+        return;
+      if (result.data.announcements.some(({ uuid }) => uuid === id)) return;
+      void refreshHistory();
+      setRecheckedHistory(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    ready,
+    conflict,
+    activeMatch,
+    checkHistory,
+    historyMatch,
+    id,
+    refreshLive,
+    refreshHistory,
+    onResolve,
+  ]);
+
+  return (
+    <>
+      <Box role="status">
+        {failed ? (
+          <Callout tone="danger">
+            {checkHistory
+              ? '無法載入歷史紀錄，請重新整理頁面。'
+              : '無法載入公告，請重新整理頁面。'}
+          </Callout>
+        ) : (
+          started && '載入公告中…'
+        )}
+      </Box>
+      {checkHistory ? (
+        <LiveAnnouncements live={live} canEdit={canEdit} />
+      ) : null}
+    </>
+  );
+}
+
 export function AnnouncementPage() {
-  const [publishing, setPublishing] = useState(false);
-  const [tab, setTab] = useState<'live' | 'history'>('live');
-  const { data: user } = useCurrentUser();
+  const [publishTab, setPublishTab] = useState<AnnouncementView['tab'] | null>(
+    null,
+  );
+  const [view, setView] = useState<AnnouncementView>({ tab: 'live' });
+  const [{ announcement }, setParams] = useQueryStates(
+    ADMIN_ROUTE_PARSERS['/announcements'],
+  );
+  const { data: user, isPending: userPending } = useCurrentUser();
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const activeTab = canEdit ? tab : 'live';
-  const { data, isPending, isError } = useAnnouncements({
-    filter:
-      activeTab === 'history'
-        ? AnnouncementFilter.All
-        : AnnouncementFilter.Active,
-    placement: AnnouncementPlacement.All,
+  const publishing = canPublish && publishTab !== null;
+  const linkedId = publishing ? null : announcement;
+  const selectedTab = canEdit && linkedId === null ? view.tab : 'live';
+  const activeTab = publishing ? publishTab : selectedTab;
+  const { data, isPending, isError } = useQuery({
+    ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
+    subscribed: canPublish || (!userPending && linkedId === null),
   });
-  const live =
-    data?.announcements.filter((announcement) => announcement.active) ?? [];
-  const history =
-    data?.announcements
-      .flatMap((announcement) => {
-        if (!announcement.publishedAt) return [];
-        const target = TARGETS[announcementPlacement(announcement.placement)];
+  const live = data?.announcements.filter(({ active }) => active) ?? [];
 
-        return [
-          {
-            id: announcement.uuid,
-            at: announcement.publishedAt,
-            actor: announcement.publisher?.name,
-            tone: 'danger',
-            icon: <Megaphone />,
-            title: (
-              <>
-                <span>發布</span>
-                <Badge tone={target.tone} icon={<target.Icon size={12} />}>
-                  {target.label}
-                </Badge>
-                <Badge tone={announcement.active ? 'success' : 'neutral'}>
-                  {announcement.active ? '顯示中' : '已下架'}
-                </Badge>
-              </>
-            ),
-            content: (
-              <Box sx={{ ...typography.body[400], lineHeight: 1.65 }}>
-                {announcement.content}
-              </Box>
-            ),
-          } satisfies TimelineItem,
-        ];
-      })
-      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()) ??
-    [];
+  const openAnnouncement = useEventCallback((next: AnnouncementView | null) => {
+    void setParams({ announcement: null });
+    if (next) {
+      setView(next);
+      return;
+    }
+    setView({ tab: activeTab });
+    toast.info(
+      canEdit
+        ? '找不到這則公告，可能已移除。'
+        : '這則公告已下架或已取代，目前無法查看。',
+      { id: 'announcement-unavailable' },
+    );
+  });
+
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (linkedId !== null || !view.highlightedId) return;
+    const target = pageRef.current?.querySelector<HTMLElement>(
+      '[aria-current="true"]',
+    );
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    target.focus({ preventScroll: true });
+  }, [linkedId, view]);
 
   return (
-    <Stack sx={{ maxWidth: 780, p: 3, gap: 2 }}>
+    <Stack ref={pageRef} sx={{ maxWidth: 780, p: 3, gap: 2 }}>
       <Stack
         direction="row"
         sx={{ alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}
@@ -153,14 +275,17 @@ export function AnnouncementPage() {
           <Button
             startIcon={<Megaphone size={16} />}
             disabled={!data}
-            onClick={() => setPublishing(true)}
+            onClick={() => setPublishTab(activeTab)}
           >
             發布公告
           </Button>
         ) : null}
         <SegmentedTabs
           value={activeTab}
-          onChange={(_, value: 'live' | 'history') => setTab(value)}
+          onChange={(_, tab: AnnouncementView['tab']) => {
+            setView({ tab });
+            void setParams({ announcement: null });
+          }}
           aria-label="公告列表"
           sx={{ ml: 'auto', alignSelf: 'auto' }}
         >
@@ -181,39 +306,24 @@ export function AnnouncementPage() {
         </SegmentedTabs>
       </Stack>
 
-      {isPending ? (
+      {linkedId !== null && !userPending ? (
+        <AnnouncementLookup
+          key={linkedId}
+          id={linkedId}
+          canEdit={canEdit}
+          onResolve={openAnnouncement}
+        />
+      ) : isPending ? (
         <Box>載入公告中…</Box>
       ) : isError ? (
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
       ) : activeTab === 'live' ? (
-        <Stack
-          role="tabpanel"
-          id="announcements-live-panel"
-          aria-labelledby="announcements-live-tab"
-          sx={{ gap: 2 }}
-        >
-          {live.length === 0 ? (
-            <Box sx={cardSx}>
-              <EmptyState
-                icon={<Megaphone />}
-                title="目前沒有任何公告"
-                description={
-                  canPublish
-                    ? '要對外或對內廣播一句話時，按「發布公告」。'
-                    : undefined
-                }
-              />
-            </Box>
-          ) : (
-            live.map((announcement) => (
-              <LiveAnnouncement
-                key={announcement.uuid}
-                announcement={announcement}
-                canEdit={canEdit}
-              />
-            ))
-          )}
-        </Stack>
+        <LiveAnnouncements
+          live={live}
+          canEdit={canEdit}
+          canPublish={canPublish}
+          highlightedId={view.highlightedId}
+        />
       ) : (
         <Stack
           role="tabpanel"
@@ -224,7 +334,10 @@ export function AnnouncementPage() {
           <Box sx={{ ...typography.body[300], color: color.fg.neutral.muted }}>
             依最近發布時間排序，顯示公告目前的文字與狀態。不含草稿、關閉與取代事件，也不保留先前的文字及發布紀錄。
           </Box>
-          <Timeline items={history} showIcons emptyText="尚無發布紀錄。" />
+          <AnnouncementHistory
+            announcements={data?.announcements ?? []}
+            highlightedId={view.highlightedId}
+          />
         </Stack>
       )}
 
@@ -232,11 +345,97 @@ export function AnnouncementPage() {
         <PublishAnnouncementDialog
           open={publishing}
           live={live}
-          onClose={() => setPublishing(false)}
+          onClose={() => setPublishTab(null)}
         />
       ) : null}
     </Stack>
   );
+}
+
+function LiveAnnouncements({
+  live,
+  canEdit,
+  canPublish,
+  highlightedId,
+}: {
+  live: readonly Announcement[];
+  canEdit: boolean;
+  canPublish?: boolean;
+  highlightedId?: string;
+}) {
+  return (
+    <Stack
+      role="tabpanel"
+      id="announcements-live-panel"
+      aria-labelledby="announcements-live-tab"
+      sx={{ gap: 2 }}
+    >
+      {live.length === 0 ? (
+        <Box sx={cardSx}>
+          <EmptyState
+            icon={<Megaphone />}
+            title="目前沒有任何公告"
+            description={
+              canPublish
+                ? '要對外或對內廣播一句話時，按「發布公告」。'
+                : undefined
+            }
+          />
+        </Box>
+      ) : (
+        live.map((announcement) => (
+          <LiveAnnouncement
+            key={announcement.uuid}
+            announcement={announcement}
+            canEdit={canEdit}
+            highlighted={announcement.uuid === highlightedId}
+          />
+        ))
+      )}
+    </Stack>
+  );
+}
+
+function AnnouncementHistory({
+  announcements,
+  highlightedId,
+}: {
+  announcements: readonly Announcement[];
+  highlightedId?: string;
+}) {
+  const items = announcements.flatMap((announcement) => {
+    if (!announcement.publishedAt) return [];
+    const target = TARGETS[announcementPlacement(announcement.placement)];
+
+    return [
+      {
+        id: announcement.uuid,
+        at: announcement.publishedAt,
+        actor: announcement.publisher?.name,
+        tone: 'danger',
+        icon: <Megaphone />,
+        highlighted: announcement.uuid === highlightedId,
+        title: (
+          <>
+            <span>發布</span>
+            <Badge tone={target.tone} icon={<target.Icon size={12} />}>
+              {target.label}
+            </Badge>
+            <Badge tone={announcement.active ? 'success' : 'neutral'}>
+              {announcement.active ? '顯示中' : '已下架'}
+            </Badge>
+          </>
+        ),
+        content: (
+          <Box sx={{ ...typography.body[400], lineHeight: 1.65 }}>
+            {announcement.content}
+          </Box>
+        ),
+      } satisfies TimelineItem,
+    ];
+  });
+  items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return <Timeline items={items} showIcons emptyText="尚無發布紀錄。" />;
 }
 
 const cardSx = {
@@ -249,9 +448,11 @@ const cardSx = {
 function LiveAnnouncement({
   announcement,
   canEdit,
+  highlighted,
 }: {
   announcement: Announcement;
   canEdit: boolean;
+  highlighted: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const deactivate = useSetAnnouncementActive();
@@ -265,7 +466,23 @@ function LiveAnnouncement({
   }
 
   return (
-    <Stack sx={{ ...cardSx, gap: 1.5 }}>
+    <Stack
+      aria-current={highlighted || undefined}
+      tabIndex={highlighted ? -1 : undefined}
+      sx={{
+        ...cardSx,
+        gap: 1.5,
+        ...(highlighted && {
+          borderColor: color.brand.primary.default,
+          bgcolor: color.bg.primary.subtle,
+          '&:focus:not(:focus-visible)': { outline: 'none' },
+          '&:focus-visible': {
+            outline: `${focusRing.width}px solid ${focusRing.color}`,
+            outlineOffset: `${focusRing.offset}px`,
+          },
+        }),
+      }}
+    >
       <Stack direction="row" sx={{ alignItems: 'center' }}>
         <Badge tone={target.tone} icon={<target.Icon size={12} />}>
           {target.label}

@@ -306,6 +306,17 @@ describe('adminNoticeText', () => {
     ).toEqual(FALLBACK);
   });
 
+  it('writes the admin announcement sentence', () => {
+    expect(
+      adminNoticeText(
+        notice('announcement_published', { placement: 'admin_page' }),
+      ),
+    ).toEqual({
+      summary: '管理平台有一則新公告',
+      detail: '點這裡查看內容',
+    });
+  });
+
   it('falls back for a type it does not write', () => {
     expect(
       adminNoticeText(notice('ticket_deleted', { ticket_name: 'x' })),

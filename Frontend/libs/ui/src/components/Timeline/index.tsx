@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { designTokens } from '../../theme';
 
-const { color, radius, typography } = designTokens;
+const { color, focusRing, radius, spacing, typography } = designTokens;
 
 export type TimelineTone =
   | 'neutral'
@@ -33,6 +33,7 @@ export interface TimelineItem {
   content?: ReactNode;
   icon?: ReactNode;
   tone?: TimelineTone;
+  highlighted?: boolean;
 }
 
 export const timelineTimeFormatter = new Intl.DateTimeFormat('zh-TW', {
@@ -70,15 +71,37 @@ export function Timeline({
       {items.map((item, index) => {
         const t = TONES[item.tone ?? 'neutral'];
         const last = index === items.length - 1;
+        const rowGap = last ? 0 : spacing[4];
 
         return (
           <Box
             component="li"
             key={item.id}
+            aria-current={item.highlighted || undefined}
+            tabIndex={item.highlighted ? -1 : undefined}
             sx={{
               display: 'grid',
               gridTemplateColumns: '26px minmax(0, 1fr)',
-              columnGap: '12px',
+              columnGap: `${spacing[3]}px`,
+              ...(item.highlighted && {
+                position: 'relative',
+                isolation: 'isolate',
+                outline: 'none',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  zIndex: -1,
+                  insetInline: `-${spacing[3]}px`,
+                  top: `-${spacing[2]}px`,
+                  bottom: `${rowGap - spacing[2]}px`,
+                  bgcolor: color.bg.primary.subtle,
+                  borderRadius: `${radius.md}px`,
+                },
+                '&:focus-visible::before': {
+                  outline: `${focusRing.width}px solid ${focusRing.color}`,
+                  outlineOffset: `${focusRing.offset}px`,
+                },
+              }),
             }}
           >
             <Stack sx={{ alignItems: 'center' }}>
@@ -126,7 +149,13 @@ export function Timeline({
                 />
               )}
             </Stack>
-            <Stack sx={{ minWidth: 0, gap: '4px', pb: last ? 0 : '16px' }}>
+            <Stack
+              sx={{
+                minWidth: 0,
+                gap: `${spacing[1]}px`,
+                pb: `${rowGap}px`,
+              }}
+            >
               <Stack
                 direction="row"
                 sx={{

@@ -1,18 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import { ArrowLeft, ChevronRight, Eye, EyeOff, MapPinned } from 'lucide-react';
-
 import { Box, ButtonBase, Stack, Switch, Typography } from '@mui/material';
+import {
+  ArrowLeft,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  MapPinned,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
+import {
+  useCurrentUser,
+  useHazardousZoneSource,
+} from '@rescue-frontend/data-access/admin';
 import {
   ADMIN_MAP_PRIORITIES,
   AREA_KIND_LABELS,
   AREA_KIND_ORDER,
+  adminHref,
+  NewTabLink,
   type RescueMapAreaKind,
   type RescueMapMarkerItem,
 } from '@rescue-frontend/modules';
+import { Button, designTokens } from '@rescue-frontend/ui';
 
 import {
   AreaDetailFooter,
@@ -22,10 +35,8 @@ import {
 } from './admin-area-detail-actions';
 import { AreaSwatch } from './area-swatch';
 import type { AdminAreaListItem } from './admin-map-area-projection';
-import { useHazardousZoneSource } from '@rescue-frontend/data-access/admin';
-import { Button, designTokens } from '@rescue-frontend/ui';
 
-const { color, radius, typography } = designTokens;
+const { color, iconSize, radius, typography } = designTokens;
 
 function summaryOf(item: AdminAreaListItem) {
   const { tickets, stations } = item.contents;
@@ -264,11 +275,6 @@ export function AdminAreaListPanel({
         >
           數量只算目前地圖畫面內已載入的任務單與站點。
         </Typography>
-        {hasError ? (
-          <Typography sx={{ ...typography.body[300], color: color.fg.danger }}>
-            區域載入失敗，請重新整理。
-          </Typography>
-        ) : null}
         {truncated ? (
           <Typography
             sx={{ ...typography.body[300], color: color.fg.neutral.muted }}
@@ -379,6 +385,7 @@ function DetailSection({
 
 export function AdminAreaDetailPanel({
   item,
+  areasReady,
   tickets,
   selectedTicketId,
   actions,
@@ -388,6 +395,7 @@ export function AdminAreaDetailPanel({
   onSelectTicket,
 }: {
   item: AdminAreaListItem;
+  areasReady: boolean;
   tickets: readonly RescueMapMarkerItem[] | null;
   selectedTicketId: string | undefined;
   /** What this viewer may do to the area; none for one who may only look. */
@@ -403,6 +411,19 @@ export function AdminAreaDetailPanel({
     { enabled: isHazard },
   );
   const informationSource = source.data?.hazardousZone?.informationSource;
+  const { data: user } = useCurrentUser();
+  const canViewZoneTickets =
+    item.kind === 'team_zone' && user?.capabilities.includes('ticket.view');
+  const zoneTeam =
+    item.teams.length === 1
+      ? item.teams[0]
+      : item.teams.find(
+          ({ uuid }) => uuid === user?.active_identity?.team_uuid,
+        );
+  const zoneTicketsHref =
+    canViewZoneTickets && areasReady && !actions?.isPending
+      ? adminHref('/tickets', { team: zoneTeam?.uuid, zone: item.id })
+      : undefined;
 
   return (
     <Stack sx={{ flex: 1, minHeight: 0 }}>
@@ -619,6 +640,19 @@ export function AdminAreaDetailPanel({
               ))}
             </Stack>
           )}
+          {canViewZoneTickets ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!zoneTicketsHref}
+              href={zoneTicketsHref}
+              LinkComponent={NewTabLink}
+              endIcon={<ExternalLink size={iconSize.sm} />}
+              sx={{ alignSelf: 'flex-start' }}
+            >
+              在任務管理看這一區的單
+            </Button>
+          ) : null}
         </DetailSection>
       </Stack>
       {actions ? (

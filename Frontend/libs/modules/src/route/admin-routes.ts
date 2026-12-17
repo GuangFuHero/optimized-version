@@ -20,7 +20,9 @@ export const ADMIN_ROUTE_PARSERS = {
   '/map': {
     zone: parseAsString,
   },
-  '/announcements': {},
+  '/announcements': {
+    announcement: parseAsString,
+  },
   '/tickets': {
     view: parseAsString,
     page: parseAsString,
@@ -31,6 +33,7 @@ export const ADMIN_ROUTE_PARSERS = {
     county: parseAsString,
     town: parseAsString,
     team: parseAsString,
+    zone: parseAsString,
     time: parseAsString,
     ticket: parseAsString,
     space: parseAsString,
