@@ -431,15 +431,6 @@ export function useStationReview(
   });
 }
 
-export const announcementQuery = (
-  variables: documents.AdminAnnouncementQueryVariables,
-) =>
-  queryOptions({
-    queryKey: ['admin', 'announcements', 'announcement', variables],
-    queryFn: ({ signal }) =>
-      adminGraphql(documents.AdminAnnouncementDocument, variables, signal),
-  });
-
 export const announcementsQuery = (
   variables: documents.AdminAnnouncementsQueryVariables = {},
 ) =>
