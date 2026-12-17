@@ -218,16 +218,21 @@ function AnnouncementLookup({
 }
 
 export function AnnouncementPage() {
-  const [publishing, setPublishing] = useState(false);
+  const [publishTab, setPublishTab] = useState<AnnouncementView['tab'] | null>(
+    null,
+  );
   const [view, setView] = useState<AnnouncementView>({ tab: 'live' });
-  const [{ announcement: linkedId }, setParams] = useQueryStates(
+  const [{ announcement }, setParams] = useQueryStates(
     ADMIN_ROUTE_PARSERS['/announcements'],
   );
   const { data: user, isPending: userPending } = useCurrentUser();
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const activeTab = canEdit && linkedId === null ? view.tab : 'live';
+  const publishing = canPublish && publishTab !== null;
+  const linkedId = publishing ? null : announcement;
+  const selectedTab = canEdit && linkedId === null ? view.tab : 'live';
+  const activeTab = publishing ? publishTab : selectedTab;
   const { data, isPending, isError } = useQuery({
     ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
     subscribed: canPublish || (!userPending && linkedId === null),
@@ -270,7 +275,7 @@ export function AnnouncementPage() {
           <Button
             startIcon={<Megaphone size={16} />}
             disabled={!data}
-            onClick={() => setPublishing(true)}
+            onClick={() => setPublishTab(activeTab)}
           >
             發布公告
           </Button>
@@ -340,7 +345,7 @@ export function AnnouncementPage() {
         <PublishAnnouncementDialog
           open={publishing}
           live={live}
-          onClose={() => setPublishing(false)}
+          onClose={() => setPublishTab(null)}
         />
       ) : null}
     </Stack>
