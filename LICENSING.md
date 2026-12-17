@@ -66,13 +66,13 @@ GPL 授權的是程式碼，不包含名稱與 Logo 的使用權。部署自己�
 |---|---|---|
 | Lucide（`lucide-react`） | ISC | 前台與管理平台的介面圖示 |
 | Google、LINE、Facebook、X 的標誌（`Frontend/libs/ui/src/components/Icon/`） | 各公司的商標，不在本 repo 的授權範圍內 | 只用在登入按鈕和分享按鈕，要照各品牌的使用規範 |
-| 搜尋、頭像標記（同一個資料夾的 `search.svg`、`user-avatar-mark.svg`） | CC BY-SA 4.0 | 設計素材 |
+| 搜尋、頭像標記（同一個資料夾的 `search.svg`、`user-avatar-mark.svg`） | CC BY-SA 4.0 | 設計素材，已融入團隊的圖示設計。來源：搜尋圖示的放大鏡圖形取自 Google Material Symbols 的「search」，這部分保留 Google 的著作權與 Apache-2.0 授權（全文見 [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)）；頭像標記目前是沒有圖形的空白圖示 |
 
 ### 圖片
 
 | 圖片 | 授權 | 說明 |
 |---|---|---|
-| 登入頁的地球圖 `Frontend/libs/modules/src/auth/login/assets/login-hero-from-figma.png` | AI 產生 | 用 Google 的生成式 AI 產生 |
+| 登入頁的地球圖 `Frontend/libs/modules/src/auth/login/assets/login-hero-from-figma.png` | CC BY-SA 4.0，作者標示「島嶼守望團隊」 | 設計素材，已融入團隊的畫面設計。來源：用 Google 的生成式 AI 產生，由團隊構思提示詞、修改並套用到登入頁 |
 
 ### 地圖與地址服務
 
