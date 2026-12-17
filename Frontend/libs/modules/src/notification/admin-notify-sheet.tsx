@@ -337,12 +337,14 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
     const destination = noticeHrefFrom(href, pathname, search);
     const queryKey = href.startsWith(`${ADMIN_PATHS.map}?`)
       ? adminMapKeys.areas
-      : notice.kind === 'announcement' && destination === pathname + search
+      : href.startsWith(`${ADMIN_PATHS.announcements}?`)
         ? announcementsQuery({ placement: AnnouncementPlacement.All }).queryKey
         : null;
     if (queryKey) {
       await queryClient.cancelQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey });
+      if (notice.kind !== 'announcement' || destination === pathname + search) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     }
 
     router.push(destination);

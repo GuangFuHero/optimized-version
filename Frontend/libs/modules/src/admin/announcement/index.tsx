@@ -9,7 +9,7 @@ import {
   ToggleButtonGroup,
 } from '@mui/material';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
@@ -117,6 +117,7 @@ function AnnouncementLookup({
   canEdit: boolean;
   onResolve: (match: Announcement | undefined) => void;
 }) {
+  const queryClient = useQueryClient();
   const current = useQuery({
     ...currentAnnouncements,
     refetchOnMount: 'always',
@@ -138,15 +139,32 @@ function AnnouncementLookup({
     ? history
     : current;
   const ready = isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
-  const match = checkHistory
-    ? history.data?.announcements.find(
-        ({ uuid, publishedAt }) => uuid === id && publishedAt,
-      )
-    : activeMatch;
 
   useEffect(() => {
-    if (ready) onResolve(match);
-  }, [ready, match, onResolve]);
+    if (!ready) return;
+    if (!checkHistory) {
+      onResolve(activeMatch);
+      return;
+    }
+
+    const announcements = history.data?.announcements ?? [];
+    const match = announcements.find(({ uuid }) => uuid === id);
+    if (match?.active) {
+      queryClient.setQueryData(currentAnnouncements.queryKey, {
+        announcements: announcements.filter(({ active }) => active),
+      });
+      return;
+    }
+    onResolve(match?.publishedAt ? match : undefined);
+  }, [
+    ready,
+    checkHistory,
+    activeMatch,
+    history.data,
+    id,
+    queryClient,
+    onResolve,
+  ]);
 
   return (
     <>
@@ -177,10 +195,20 @@ export function AnnouncementPage() {
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
   const activeTab = canEdit && linkedId === null ? view.tab : 'live';
-  const { data, isPending, isError } = useQuery({
-    ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
-    subscribed: !userPending && linkedId === null,
+  const current = useQuery({
+    ...currentAnnouncements,
+    subscribed:
+      canPublish || (!userPending && activeTab === 'live' && linkedId === null),
   });
+  const history = useQuery({
+    ...announcementHistory,
+    subscribed: activeTab === 'history',
+  });
+  const { isPending, isError } = activeTab === 'history' ? history : current;
+  const preview =
+    current.isSuccess && current.fetchStatus === 'idle'
+      ? current.data.announcements
+      : undefined;
 
   const openAnnouncement = useEventCallback(
     (match: Announcement | undefined) => {
@@ -213,9 +241,6 @@ export function AnnouncementPage() {
     target.focus({ preventScroll: true });
   }, [linkedId, view]);
 
-  const announcements = data?.announcements ?? [];
-  const live = announcements.filter((announcement) => announcement.active);
-
   return (
     <Stack ref={pageRef} sx={{ maxWidth: 780, p: 3, gap: 2 }}>
       <Stack
@@ -225,7 +250,7 @@ export function AnnouncementPage() {
         {canPublish ? (
           <Button
             startIcon={<Megaphone size={16} />}
-            disabled={!data || linkedId !== null}
+            disabled={!preview}
             onClick={() => setPublishing(true)}
           >
             發布公告
@@ -270,7 +295,7 @@ export function AnnouncementPage() {
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
       ) : activeTab === 'live' ? (
         <LiveAnnouncements
-          live={live}
+          live={current.data?.announcements ?? []}
           canEdit={canEdit}
           canPublish={canPublish}
           highlightedId={view.highlightedId}
@@ -286,7 +311,7 @@ export function AnnouncementPage() {
             依最近發布時間排序，顯示公告目前的文字與狀態。不含草稿、關閉與取代事件，也不保留先前的文字及發布紀錄。
           </Box>
           <AnnouncementHistory
-            announcements={announcements}
+            announcements={history.data?.announcements ?? []}
             highlightedId={view.highlightedId}
           />
         </Stack>
@@ -295,7 +320,7 @@ export function AnnouncementPage() {
       {canPublish ? (
         <PublishAnnouncementDialog
           open={publishing}
-          live={live}
+          live={preview}
           onClose={() => setPublishing(false)}
         />
       ) : null}
@@ -515,7 +540,7 @@ function PublishAnnouncementDialog({
   onClose,
 }: {
   open: boolean;
-  live: Announcement[];
+  live: Announcement[] | undefined;
   onClose: () => void;
 }) {
   const initialValues: Required<
@@ -526,7 +551,9 @@ function PublishAnnouncementDialog({
     onSubmit: (): void => publish(),
   });
   const { placement, content } = useStore(form.store, (state) => state.values);
-  const [confirming, setConfirming] = useState(false);
+  const queryClient = useQueryClient();
+  const [reviewedLive, setReviewedLive] = useState<Announcement[]>();
+  const confirming = live !== undefined && live === reviewedLive;
   const create = useCreateAnnouncement();
   const activate = useSetAnnouncementActive();
   const submitting = create.isPending || activate.isPending;
@@ -534,7 +561,7 @@ function PublishAnnouncementDialog({
   const text = content.trim();
   const length = [...text].length;
   const over = length > MAX_LENGTH;
-  const replaced = live.filter((announcement) => {
+  const replaced = (live ?? []).filter((announcement) => {
     const currentPlacement = announcementPlacement(announcement.placement);
     return (
       placement === AnnouncementPlacement.All ||
@@ -544,6 +571,15 @@ function PublishAnnouncementDialog({
   });
 
   function activateDraft(uuid: Announcement['uuid']) {
+    const current = queryClient.getQueryState(currentAnnouncements.queryKey);
+    if (
+      current?.status !== 'success' ||
+      current.fetchStatus !== 'idle' ||
+      current.data?.announcements !== reviewedLive
+    ) {
+      setReviewedLive(undefined);
+      return;
+    }
     activate.mutate(
       { uuid, active: true },
       {
@@ -551,7 +587,7 @@ function PublishAnnouncementDialog({
           toast.success(`已發布到${target.label}`);
           create.reset();
           form.reset();
-          setConfirming(false);
+          setReviewedLive(undefined);
           onClose();
         },
       },
@@ -559,9 +595,9 @@ function PublishAnnouncementDialog({
   }
 
   function publish() {
-    if (!text || over || submitting) return;
+    if (!live || !text || over || submitting) return;
     if (!confirming) {
-      setConfirming(true);
+      setReviewedLive(live);
       return;
     }
     if (create.data) {
@@ -584,7 +620,7 @@ function PublishAnnouncementDialog({
       onClose={onClose}
       onConfirm={() => void form.handleSubmit()}
       confirmLabel={confirming ? '確認發布' : '預覽無誤，發布'}
-      confirmDisabled={!text || over}
+      confirmDisabled={!live || !text || over}
       submitting={submitting}
     >
       <ToggleButtonGroup
@@ -596,7 +632,7 @@ function PublishAnnouncementDialog({
         onChange={(_, value: AnnouncementPlacement | null) => {
           if (value) {
             form.setFieldValue('placement', value);
-            setConfirming(false);
+            setReviewedLive(undefined);
           }
         }}
         sx={{ gap: 1 }}
@@ -696,7 +732,7 @@ function PublishAnnouncementDialog({
             'content',
             event.target.value.replace(/[\r\n]+/g, ' '),
           );
-          setConfirming(false);
+          setReviewedLive(undefined);
         }}
         error={
           over ? `超過 ${length - MAX_LENGTH} 字，請縮短公告。` : undefined
