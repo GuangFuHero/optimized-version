@@ -376,3 +376,24 @@ async def test_ten_photo_links_are_allowed(db):
     ticket = await _file(db, actor=citizen, **_request(photo_urls=_links(10)))
 
     assert len(await _photos_of(db, ticket.uuid)) == 10
+
+
+@pytest.mark.asyncio
+async def test_a_description_up_to_three_hundred_characters_is_filed(db):
+    """The product's limit, counted in characters: three hundred CJK characters fit."""
+    citizen = await _citizen(db)
+
+    ticket = await _file(db, actor=citizen, **_request(description="泥" * 300))
+
+    assert ticket.description == "泥" * 300
+
+
+@pytest.mark.asyncio
+async def test_a_description_over_three_hundred_characters_is_refused_and_nothing_is_filed(db):
+    """Calling the API directly does not get past the limit: the column itself has none."""
+    citizen = await _citizen(db)
+
+    with pytest.raises(ValueError, match="^description must be at most 300 characters$"):
+        await _file(db, actor=citizen, **_request(description="泥" * 301))
+
+    assert await _tickets_filed(db) == 0

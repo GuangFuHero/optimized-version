@@ -127,8 +127,16 @@ async def test_validate_ticket_writes_nothing(db):
         ((Perm.TICKET_ADD,), {"disaster_types": ["meteor"]}, ValueError),
         ((Perm.TICKET_ADD,), {"contact_phone": "9" * 51}, ValueError),
         ((Perm.TICKET_ADD,), {"contact_name": "   "}, ValueError),
+        ((Perm.TICKET_ADD,), {"description": "水" * 301}, ValueError),
     ],
-    ids=["no-permission", "not-a-point", "unknown-disaster", "phone-too-long", "blank-name"],
+    ids=[
+        "no-permission",
+        "not-a-point",
+        "unknown-disaster",
+        "phone-too-long",
+        "blank-name",
+        "description-too-long",
+    ],
 )
 async def test_validate_ticket_rejects_before_any_write(db, perms, overrides, error):
     """Every validation failure happens before anything is written."""

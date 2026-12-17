@@ -189,6 +189,25 @@ async def test_an_auditor_cannot_rewrite_what_was_filed(db):
 
 
 @pytest.mark.asyncio
+async def test_an_edit_cannot_lengthen_the_description_past_three_hundred_characters(db):
+    """Editing is held to the limit filing is; three hundred characters still fit."""
+    ticket = await _ticket(db)
+    ticket_uuid = str(ticket.uuid)
+    operator = await _operator(db)
+
+    with pytest.raises(ValueError, match="^description must be at most 300 characters$"):
+        await ticket_service.update_ticket(
+            db, actor=operator, uuid=ticket_uuid, changes={"description": "改" * 301}
+        )
+    assert (await _state(db, ticket_uuid)).description is None
+
+    await ticket_service.update_ticket(
+        db, actor=operator, uuid=ticket_uuid, changes={"description": "改" * 300}
+    )
+    assert (await _state(db, ticket_uuid)).description == "改" * 300
+
+
+@pytest.mark.asyncio
 async def test_staff_may_audit_a_ticket_they_edited_themselves(db):
     """Editing and auditing the same ticket is allowed."""
     ticket = await _ticket(db)

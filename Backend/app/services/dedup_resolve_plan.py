@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 
 from app.services.dedup_review_tickets import TicketForReview
 from app.services.ticket import (
+    TICKET_DESCRIPTION_MAX_LENGTH,
     TICKET_TITLE_MAX_LENGTH,
     _check_disaster_detail_size,
     _validate_need_name,
@@ -359,6 +360,9 @@ def _ticket_changes(values) -> dict:
             raise ResolveRefused("title is required")
         if len(title) > TICKET_TITLE_MAX_LENGTH:
             raise ResolveRefused(f"title must be at most {TICKET_TITLE_MAX_LENGTH} characters")
+    description = changes.get("description")
+    if description is not None and len(description) > TICKET_DESCRIPTION_MAX_LENGTH:
+        raise ResolveRefused(f"description must be at most {TICKET_DESCRIPTION_MAX_LENGTH} characters")
     for required in ("priority", "contact_name"):
         if required in changes and not (changes[required] or "").strip():
             raise ResolveRefused(f"{required} is required")
