@@ -1,4 +1,4 @@
-# 資訊發布（公告、行前通知）— ADR 全集（ADR-259~262、ADR-273~275、ADR-309、ADR-335、ADR-363~364、ADR-393、ADR-468~469、ADR-471~473）
+# 資訊發布（公告、行前通知）— ADR 全集（ADR-259~262、ADR-273~275、ADR-309、ADR-335、ADR-363~364、ADR-393、ADR-467~473）
 
 **慣例**：沿用 `Spec/008-rbac-authorization/decisions.md` 的「每個決策一條編號 ADR」。
 編號從 259 起跳，避開 `Spec/018-ticket-disaster-fields/decisions.md` 已佔用但尚未合併的 ADR-244~258。
@@ -12,8 +12,8 @@ ADR-363 是公告改成每頁一則、發布就取代；361、362 已分給 PR #
 ADR-364 是行前通知的下架：每個 state 一版上線、發布就取代，接在 ADR-363 之後編號。
 ADR-393 是 mock seed 重跑時保留真人的公告、行前通知（以及站點合併紀錄），源自 PR #125 的 review。它也改到站點
 建議的合併紀錄，但三個欄位裡有兩個在這裡的表上，所以記在這裡。386、387、392 已分給 PR #120、#121、#123。
-ADR-468~469、ADR-471~473 是 BE-043（政府隊可發布公告與行前資訊，issue #373）的第一階段，接在 main 最大的 ADR-466 之後
-編號。467、470 留給第二階段（授權本身，ADR-473）。
+ADR-467~473 是 BE-043（政府隊可發布公告與行前資訊，issue #373），接在 main 最大的 ADR-466 之後編號。468、469、
+471~473 是第一階段（擋人的規則），467、470 是第二階段（授權本身，ADR-473）。
 
 ---
 
@@ -313,6 +313,7 @@ P4 從來沒有被寫出來。`739eea8` 把 `password: Mapped[str] = mapped_colu
 ➖ 從較舊版本開的草稿一樣能發布並成為目前版本；要不要警告由前端決定。
 ➖ 已上線公告的修改沒有草稿，存下去就公開，所以只有 `.edit` 的人改不動已上線的公告。
 ➖ 目前只有 `super_admin` 持有 `.edit` 與 `.publish`，所以權限調整實際上沒有人因此得到或失去權限。
+  **已被 ADR-467 改變**：政府隊的管理員與成員也持有這兩個。
 ➖ 已上線公告原地編輯：**ADR-471 限縮**為只有平台身分（超管）可以；團隊身分只改得了從沒發布過的草稿。
 
 ---
@@ -499,6 +500,46 @@ operation 選的 `order`，在同一個 repo、同一個 PR 就改得完。
 
 ---
 
+### ADR-467 政府隊的管理員與成員可以發布、關閉公告，編輯、發布行前資訊；刪除只給超管
+
+**白話**：公告和行前資訊多半來自現場的公所，之前只有超管能發，公所每次都要找超管代發。現在政府隊的管理員和成員
+都可以自己發、自己關。NGO 隊不行。刪除還是只有超管能做。
+
+**規則來源**：Carol 2026-12-10（政府隊的管理員與成員都可以發，NGO 不行，寫在 PRD-010 緊急公告、PRD-011 志工行前
+資訊）；Carol 2026-12-17（政府隊只給發布、關閉，不給刪除；政府隊可以處理任何一則，包括超管發的，但只能關掉或發新的
+一則取代）。Notion BE-043 https://app.notion.com/p/432bc24b8353815fb9bbe1c91796d7a6 ，issue #373。
+
+**Decision**：
+
+1. seed 的團隊角色 `admin` 與 `member` 加上四個授權，scope 都是 `all`：
+
+   | capability | admin(team) | member(team) |
+   |---|---|---|
+   | announcement.publish | all（僅 gov） | all（僅 gov） |
+   | announcement.edit | all（僅 gov） | all（僅 gov） |
+   | pre_departure.publish | all（僅 gov） | all（僅 gov） |
+   | pre_departure.edit | all（僅 gov） | all（僅 gov） |
+
+   「僅 gov」由 ADR-468 在 `resolve_scope` 判斷，第一階段已經部署（ADR-473）。
+2. **不給 `announcement.delete`、`pre_departure.delete`**。公告的刪除是軟刪，後台公告列表
+   （`list_announcements`）會把它濾掉，跟 PRD「關掉不是刪除，歷史紀錄保留全文」衝突；行前資訊比照公告。
+3. **scope 用 `all`，不分「誰發的」**：公告與行前資訊沒有擁有者欄位可以比對 team，也不屬於哪一隊（PRD-010
+   「團隊層級的公告：不做」）。政府隊可以關掉或取代任何一則，包括超管發的（Carol 2026-12-17）。
+
+**為什麼不分階級（超管的不能動）**：PRD-010「每頁只掛一則、發布就是取代」，政府隊發一則新的就會把超管那則換下來。
+擋住「關掉」也擋不住「取代」；要全部擋就得改 PRD，超管不在線上時現場改點的公告會卡住。Carol 選維持。
+
+**Consequences**：
+➕ 公所不用再找超管代發；災時改點、撤離的公告由現場直接發。
+➕ 後台側欄「志工行前資訊」看 `pre_departure.edit`、公告頁的按鈕看各自的 capability，`/users/me` 一列出來前端就
+  跟著出現，前端不用另寫角色判斷（`Frontend/libs/modules/src/shell/admin/nav.ts`）。
+➖ 政府隊可以關掉超管發的公告。這是決策本身，不是漏洞。
+➖ 有 `.edit` 的人看得到作者暱稱（`staff_user_ref`，ADR-335），政府隊的人也看得到了。
+◾ 測試：`tests/test_me_capabilities.py`（seed 矩陣、6 種身分的權限清單）、
+  `tests/test_graphql/test_gov_team_publishing.py`（政府隊發布、關掉超管的公告、刪除被擋；行前資訊同理）。
+
+---
+
 ### ADR-468 NGO 擋在 `resolve_scope`，只擋角色給的授權；超管的個別授權照樣算數
 
 **白話**：政府隊和 NGO 共用同一組 `admin`、`member` 角色，所以給角色授權，NGO 也會拿到。擋 NGO 的地方放在
@@ -554,13 +595,38 @@ operation 選的 `order`，在同一個 repo、同一個 PR 就改得完。
 
 ---
 
+### ADR-470 migration `a3d9c61f7b24` 把授權補進既有資料庫，降級只刪自己新增的列
+
+**白話**：seed 只在新資料庫寫，已部署的資料庫要 migration 補。降級時只拿掉這次補上的，原本就有的授權不動。
+
+**Decision**：
+- upgrade：`admin`、`member`（`kind = 'team'`）缺哪個就補哪個，scope `all`，`ON CONFLICT ... DO NOTHING`。
+  在 `/admin/rbac` 已經設過的授權保留原本的 scope；還沒有這兩個角色的資料庫留給 seed。
+- 新增的列 uuid 不用隨機值，用 `md5('a3d9c61f7b24/<role>/<key>')::uuid`：每個資料庫都算得出同一個值，執行期
+  的授權（`gen_random_uuid`）不會產生這種值。
+- downgrade：只刪 uuid 等於上述值的列。升級前就有的授權 uuid 不同，不論 scope 都留著。
+- 值用綁定參數（`:role`、`:key`、`:scope`），跟 #366 一致。接在 main 的 head `b7f0c2a914de` 之後。
+
+**為什麼不照 `c4e7a2b91d05` 刪 scope 為 `all` 的列**：那會連升級前在 `/admin/rbac` 設成 `all` 的同一筆一起刪掉，
+違反「只拿掉這次加的」。CodeRabbit 2026-12-17 在 #385 指出，使用者選修掉。
+
+**Consequences**：
+➕ 降級只回到升級前的狀態，不會多刪。
+➖ 升級後有人把這次補上的那列刪掉、再在 `/admin/rbac` 重新授予，新的列 uuid 是隨機的，降級不會刪它。這是
+  執行期的決定，留著是對的。
+◾ 測試：`tests/test_migration_gov_team_publish_grants.py`（補上缺的；runtime 設成 `own` 與 `all` 的都保留；
+  沒有任何團隊角色拿到 delete；downgrade 回到升級前，包括 runtime 的 `all`）。用舊的「刪 scope 為 all」寫法跑，
+  降級那個測試失敗。
+
+---
+
 ### ADR-471 發布過的公告，只有平台身分可以改字；團隊身分只改草稿
 
 **白話**：公告一旦發布過，改字會蓋掉頁面上（或歷史紀錄裡）原本的內容，原本的字不會留下。政府隊要改，就關掉或發新的
 一則把它換掉；還沒發布過的草稿照樣可以改。超管照舊可以改。
 
-**Context**：ADR-335 讓已上線公告可以原地編輯（要 `.edit` 加 `.publish`），下架的公告只要 `.edit` 就能改。BE-043
-要給政府隊這兩個權限（第二階段，ADR-473）。2026-12-17 實測政府隊可以用 `updateAnnouncement` 改掉超管那則上線公告的字，這不在 Carol 說的
+**Context**：ADR-335 讓已上線公告可以原地編輯（要 `.edit` 加 `.publish`），下架的公告只要 `.edit` 就能改。ADR-467
+之後政府隊兩個都有。2026-12-17 實測政府隊可以用 `updateAnnouncement` 改掉超管那則上線公告的字，這不在 Carol 說的
 「關掉或發新的取代」裡。前端沒有任何畫面呼叫 `updateAnnouncement`（`useUpdateAnnouncement` 只有定義），只能直接打
 API。使用者 2026-12-17 選「只擋政府隊」。
 
@@ -590,7 +656,7 @@ API。使用者 2026-12-17 選「只擋政府隊」。
 
 **白話**：水災、地震、風災那幾份範本是起點，政府隊可以挑來產生草稿，但不能新增或改範本。
 
-**Context**：BE-043 要給政府隊 `pre_departure.edit` 與 `.publish`（第二階段，ADR-473）。新增範本要 `.publish`，修改要 `.edit` 加
+**Context**：ADR-467 給政府隊 `pre_departure.edit` 與 `.publish`。新增範本要 `.publish`，修改要 `.edit` 加
 `.publish`，而且是原地覆寫、沒有版本。所以政府隊可以把超管的範本改成空白，效果跟刪除一樣，但刪除（`.delete`）
 是刻意不給的。2026-12-17 code review 指出。前端只用到「讀範本清單」與「從範本產生草稿」
 （`briefings-page.tsx`、`template-picker.tsx`）；新增、修改、刪除範本的 hook 只有定義、沒有頁面呼叫。使用者
