@@ -71,6 +71,7 @@ export function Timeline({
       {items.map((item, index) => {
         const t = TONES[item.tone ?? 'neutral'];
         const last = index === items.length - 1;
+        const rowGap = last ? 0 : spacing[4];
 
         return (
           <Box
@@ -82,7 +83,6 @@ export function Timeline({
               display: 'grid',
               gridTemplateColumns: '26px minmax(0, 1fr)',
               columnGap: `${spacing[3]}px`,
-              // Paint behind the row without changing the spacing or the connector.
               ...(item.highlighted && {
                 position: 'relative',
                 isolation: 'isolate',
@@ -91,8 +91,9 @@ export function Timeline({
                   content: '""',
                   position: 'absolute',
                   zIndex: -1,
-                  inset: `-${spacing[2]}px -${spacing[3]}px`,
-                  bottom: `${last ? -spacing[2] : spacing[2]}px`,
+                  insetInline: `-${spacing[3]}px`,
+                  top: `-${spacing[2]}px`,
+                  bottom: `${rowGap - spacing[2]}px`,
                   bgcolor: color.bg.primary.subtle,
                   borderRadius: `${radius.md}px`,
                 },
@@ -151,8 +152,8 @@ export function Timeline({
             <Stack
               sx={{
                 minWidth: 0,
-                gap: '4px',
-                pb: last ? 0 : `${spacing[4]}px`,
+                gap: `${spacing[1]}px`,
+                pb: `${rowGap}px`,
               }}
             >
               <Stack

@@ -414,23 +414,15 @@ export function AdminAreaDetailPanel({
     { enabled: isHazard },
   );
   const informationSource = source.data?.hazardousZone?.informationSource;
-  const { data: zoneTicketsHref } = useCurrentUser({
-    select: (user) => {
-      if (
-        item.kind !== 'team_zone' ||
-        !user?.capabilities.includes('ticket.view')
-      ) {
-        return null;
-      }
-      const team =
-        item.teams.length === 1
-          ? item.teams[0]
-          : item.teams.find(
-              ({ uuid }) => uuid === user.active_identity?.team_uuid,
-            );
-      return adminHref('/tickets', { team: team?.uuid, zone: item.id });
-    },
-  });
+  const { data: user } = useCurrentUser();
+  const canViewZoneTickets =
+    item.kind === 'team_zone' && user?.capabilities.includes('ticket.view');
+  const zoneTeam =
+    item.teams.length === 1
+      ? item.teams[0]
+      : item.teams.find(
+          ({ uuid }) => uuid === user?.active_identity?.team_uuid,
+        );
 
   return (
     <Stack sx={{ flex: 1, minHeight: 0 }}>
@@ -647,11 +639,14 @@ export function AdminAreaDetailPanel({
               ))}
             </Stack>
           )}
-          {zoneTicketsHref ? (
+          {canViewZoneTickets ? (
             <Button
               variant="outline"
               size="sm"
-              href={zoneTicketsHref}
+              href={adminHref('/tickets', {
+                team: zoneTeam?.uuid,
+                zone: item.id,
+              })}
               LinkComponent={NewTabLink}
               endIcon={<ExternalLink size={iconSize.sm} />}
               sx={{ alignSelf: 'flex-start' }}

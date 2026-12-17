@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use client';
 
-import { useForm, useStore } from '@tanstack/react-form';
-import { useQueryClient } from '@tanstack/react-query';
-
 import {
   Box,
   Stack,
@@ -11,6 +8,8 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material';
+import { useForm, useStore } from '@tanstack/react-form';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +19,6 @@ import {
   AnnouncementFilter,
   AnnouncementPlacement,
   announcementsQuery,
-  useAnnouncements,
   useCreateAnnouncement,
   useCurrentUser,
   useSetAnnouncementActive,
@@ -100,12 +98,14 @@ function announcementPlacement(placement: Announcement['placement']) {
   }
 }
 
-function announcementsVariables(canEdit: boolean) {
-  return {
-    filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
-    placement: AnnouncementPlacement.All,
-  };
-}
+const activeAnnouncements = announcementsQuery({
+  filter: AnnouncementFilter.Active,
+  placement: AnnouncementPlacement.All,
+});
+const allAnnouncements = announcementsQuery({
+  filter: AnnouncementFilter.All,
+  placement: AnnouncementPlacement.All,
+});
 
 export function AnnouncementPage() {
   const [publishing, setPublishing] = useState(false);
@@ -118,33 +118,30 @@ export function AnnouncementPage() {
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
   const activeTab = canEdit ? view.tab : 'live';
-  const { data, isPending, isError, refetch } = useAnnouncements(
-    announcementsVariables(canEdit),
-    {
-      enabled: !userPending,
-    },
-  );
   const queryClient = useQueryClient();
+  const query = canEdit ? allAnnouncements : activeAnnouncements;
+  const { data, isPending, isError, refetch } = useQuery({
+    ...query,
+    enabled: !userPending,
+  });
 
   useEffect(() => {
     if (linkedId === null || userPending) return;
     let cancelled = false;
 
-    async function openAnnouncement() {
-      // A fetch in flight may predate the link, and `refetch` joins it when the cache is empty.
+    async function refreshUntilSettled() {
       await queryClient.cancelQueries({
-        queryKey: announcementsQuery(announcementsVariables(canEdit)).queryKey,
+        queryKey: query.queryKey,
         exact: true,
       });
-      if (cancelled) return;
-      let result = await refetch();
-      // A mutation's invalidation can replace this fetch; wait for the replacement to settle.
-      while (result.isFetching && !cancelled) {
-        result = await refetch({ cancelRefetch: false });
+      while (!cancelled) {
+        const result = await refetch({ cancelRefetch: false });
+        if (result.fetchStatus === 'idle') return result;
       }
-      if (cancelled) return;
+    }
 
-      // Consume the link even on error. Only a new click should change the tab again.
+    void refreshUntilSettled().then((result) => {
+      if (cancelled || !result) return;
       void setParams({ announcement: null });
       if (!result.isSuccess) return;
 
@@ -166,13 +163,12 @@ export function AnnouncementPage() {
           : '這則公告已下架或已取代，目前無法查看。',
         { id: 'announcement-unavailable' },
       );
-    }
+    });
 
-    void openAnnouncement();
     return () => {
       cancelled = true;
     };
-  }, [linkedId, userPending, canEdit, queryClient, refetch, setParams]);
+  }, [linkedId, userPending, canEdit, queryClient, query, refetch, setParams]);
 
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -367,17 +363,15 @@ function LiveAnnouncement({
       sx={{
         ...cardSx,
         gap: 1.5,
-        borderColor: highlighted
-          ? color.brand.primary.default
-          : color.border.default,
-        bgcolor: highlighted
-          ? color.bg.primary.subtle
-          : color.bg.neutral.default,
-        '&:focus:not(:focus-visible)': { outline: 'none' },
-        '&:focus-visible': {
-          outline: `${focusRing.width}px solid ${focusRing.color}`,
-          outlineOffset: `${focusRing.offset}px`,
-        },
+        ...(highlighted && {
+          borderColor: color.brand.primary.default,
+          bgcolor: color.bg.primary.subtle,
+          '&:focus:not(:focus-visible)': { outline: 'none' },
+          '&:focus-visible': {
+            outline: `${focusRing.width}px solid ${focusRing.color}`,
+            outlineOffset: `${focusRing.offset}px`,
+          },
+        }),
       }}
     >
       <Stack direction="row" sx={{ alignItems: 'center' }}>

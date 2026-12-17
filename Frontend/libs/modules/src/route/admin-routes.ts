@@ -33,7 +33,6 @@ export const ADMIN_ROUTE_PARSERS = {
     county: parseAsString,
     town: parseAsString,
     team: parseAsString,
-    // Written by 互助地圖's zone detail link; the tickets board does not read it yet.
     zone: parseAsString,
     time: parseAsString,
     ticket: parseAsString,

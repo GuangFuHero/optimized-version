@@ -309,12 +309,10 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: user } = useCurrentUser();
-  // A staff member's newest page can be all site notices: the hook reads on without a tap.
   const { list, notices, searching } = useNotificationPages({
     listKey: adminNotificationKeys.list,
     read: readAdminNotices,
   });
-  // The admin app shows no site bell, so only its own notices are read again.
   const markRead = useMarkNotificationsRead({
     listKey: adminNotificationKeys.list,
     invalidateKeys: [adminNotificationKeys.all],
@@ -329,17 +327,16 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
     }
 
     onClose();
-    // 你已加入團隊 and 團隊已暫停 go to members too, who may not open 團隊; and whoever opens a
-    // notice may be acting as another identity by then. Rather than 沒有權限, they land on 總覽.
     const href = canOpenAdminHref(notice.href, user?.capabilities ?? [])
       ? notice.href
       : '/';
-    // Both the cached list and an in-flight first load can predate the assignment.
+
     if (href.startsWith(`${ADMIN_PATHS.map}?`)) {
-      const areas = { queryKey: adminMapKeys.areas };
-      await queryClient.cancelQueries(areas);
-      void queryClient.invalidateQueries(areas);
+      const mapAreas = { queryKey: adminMapKeys.areas };
+      await queryClient.cancelQueries(mapAreas);
+      void queryClient.invalidateQueries(mapAreas);
     }
+
     router.push(
       noticeHrefFrom(href, window.location.pathname, window.location.search),
     );

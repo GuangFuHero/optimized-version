@@ -29,6 +29,26 @@ function row(overrides: Partial<NotificationRow> = {}): NotificationRow {
   };
 }
 
+const adminAnnouncement = row({
+  uuid: 'admin-ann',
+  type: 'announcement_published',
+  ref_type: 'announcement',
+  ref_uuid: 'a1',
+  params: { placement: 'admin_page' },
+});
+const publicAnnouncement = {
+  ...adminAnnouncement,
+  uuid: 'public-ann',
+  ref_uuid: 'a2',
+  params: { placement: 'public_page' },
+};
+const crossSiteAnnouncement = {
+  ...adminAnnouncement,
+  uuid: 'all-ann',
+  ref_uuid: 'a3',
+  params: { placement: 'all' },
+};
+
 describe('readAdminNotices', () => {
   it('readAdminNotices uses the frontend sentence', () => {
     const [notice] = readAdminNotices([
@@ -54,31 +74,10 @@ describe('readAdminNotices', () => {
 
   it('keeps admin-only announcements and drops public or unplaced ones', () => {
     const notices = readAdminNotices([
-      row({
-        uuid: 'admin-ann',
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a1',
-        params: { placement: 'admin_page' },
-      }),
-      row({
-        uuid: 'public-ann',
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a2',
-        params: { placement: 'public_page' },
-      }),
-      row({
-        uuid: 'all-ann',
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a3',
-        params: { placement: 'all' },
-      }),
-      row({
-        uuid: 'no-params-ann',
-        type: 'announcement_published',
-      }),
+      adminAnnouncement,
+      publicAnnouncement,
+      crossSiteAnnouncement,
+      row({ uuid: 'no-params-ann', type: 'announcement_published' }),
     ]);
 
     expect(notices).toMatchObject([
@@ -228,46 +227,17 @@ describe('adminNoticeHref', () => {
   });
 
   it('opens an admin-only announcement and rejects non-admin placements', () => {
-    expect(
-      adminNoticeHref({
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a1',
-        params: { placement: 'admin_page' },
-      }),
-    ).toBe('/announcements?announcement=a1');
-    expect(
-      adminNoticeHref({
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: null,
-        params: { placement: 'admin_page' },
-      }),
-    ).toBe('/announcements');
-    expect(
-      adminNoticeHref({
-        type: 'announcement_published',
-        ref_type: 'station',
-        ref_uuid: 'a1',
-        params: { placement: 'admin_page' },
-      }),
-    ).toBe('/announcements');
-    expect(
-      adminNoticeHref({
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a2',
-        params: { placement: 'public_page' },
-      }),
-    ).toBeNull();
-    expect(
-      adminNoticeHref({
-        type: 'announcement_published',
-        ref_type: 'announcement',
-        ref_uuid: 'a3',
-        params: { placement: 'all' },
-      }),
-    ).toBeNull();
+    expect(adminNoticeHref(adminAnnouncement)).toBe(
+      '/announcements?announcement=a1',
+    );
+    expect(adminNoticeHref({ ...adminAnnouncement, ref_uuid: null })).toBe(
+      '/announcements',
+    );
+    expect(adminNoticeHref({ ...adminAnnouncement, ref_type: 'station' })).toBe(
+      '/announcements',
+    );
+    expect(adminNoticeHref(publicAnnouncement)).toBeNull();
+    expect(adminNoticeHref(crossSiteAnnouncement)).toBeNull();
   });
 
   it('is null for a type that is not the back office’s', () => {

@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-/**
- * The back office's inbox: what the top bar's bell lists for a coordinator, gov or team account.
- * The site's bell (`site-notices.ts`) keeps what is about the viewer's own needs; this one keeps
- * what asks for the back office's attention, or tells it what changed on its team. Both read the
- * same `GET /notifications`, and each shows only the types it knows.
- */
-
 import { z } from 'zod';
 
 import { AnnouncementPlacement } from '@rescue-frontend/data-access/admin';
 
-import { adminHref, type AdminRoute } from '../route/admin-routes';
+import { adminHref } from '../route/admin-routes';
+import type { PageHref } from '../route/paths';
 import { timeAgo } from '../time';
 import { adminNoticeText } from './admin-notice-text';
 import type { NotificationRow } from './site-notices';
 
-/** The kinds of notice the back office shows, each with its own icon. */
 export type AdminNoticeKind =
   | 'suggestion'
   | 'dedup'
@@ -25,161 +18,96 @@ export type AdminNoticeKind =
   | 'station'
   | 'announcement';
 
-/** 等你處理: something to do. 你的團隊: something that happened. */
-export type AdminNoticeGroup = 'act' | 'team';
-
-export const ADMIN_NOTICE_GROUPS: Record<
-  AdminNoticeGroup,
-  { title: string; hint: string }
-> = {
+export const ADMIN_NOTICE_GROUPS = {
   act: { title: '等你處理', hint: '點一下直接去處理' },
   team: { title: '你的團隊', hint: '跟你的團隊有關的動態' },
 };
+
+export type AdminNoticeGroup = keyof typeof ADMIN_NOTICE_GROUPS;
 
 type AdminNoticeRow = Pick<
   NotificationRow,
   'type' | 'ref_type' | 'ref_uuid' | 'params'
 >;
 
-type AdminNoticeTarget = 'station' | 'zone' | 'announcement';
-
-type AdminNoticeDestination =
-  | {
-      page: AdminRoute;
-      opens?: never;
-      /**
-       * Where it opens instead when `params.team_name` names a team to join: that team's own admins
-       * review it there, and they may not open `page` (成員與權限 is for super admins alone).
-       */
-      joinTeamPage?: AdminRoute;
-    }
-  | {
-      /** Opens the object the notice names, or its route when none is named. */
-      opens: AdminNoticeTarget;
-      page?: never;
-      joinTeamPage?: never;
-    };
-
-type AdminNoticeEntry = AdminNoticeDestination & {
+export interface AdminNotice
+  extends Pick<NotificationRow, 'uuid' | 'read'>,
+    ReturnType<typeof adminNoticeText> {
   kind: AdminNoticeKind;
   group: AdminNoticeGroup;
-  /** Whether it adds to the bell's number. A station's data changing is news, not a task. */
-  countsOnBell?: false;
-};
-
-/**
- * The backend's event types the back office shows, how each reads, and what it opens. A list of
- * what to show rather than of what to hide, so an event added later stays out until someone
- * decides it is for the back office.
- */
-const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
-  // Opens the station to review it. A notice sent before the backend reffed the station (it reffed
-  // the suggestion, which no route reads) opens the list.
-  station_suggestion_created: {
-    kind: 'suggestion',
-    group: 'act',
-    opens: 'station',
-  },
-  dedup_review_pending: { kind: 'dedup', group: 'act', page: '/audit' },
-  // A platform role, or a new team, is the super admin's to decide (成員與權限); joining a team is
-  // that team's admins' (團隊), who get the notice too (ADMIN-027).
-  role_request_submitted: {
-    kind: 'role',
-    group: 'act',
-    page: '/users',
-    joinTeamPage: '/teams',
-  },
-  station_assigned: {
-    kind: 'assign',
-    group: 'team',
-    opens: 'station',
-  },
-  station_unassigned: {
-    kind: 'assign',
-    group: 'team',
-    opens: 'station',
-  },
-  zone_assigned: { kind: 'assign', group: 'team', opens: 'zone' },
-  zone_unassigned: {
-    kind: 'assign',
-    group: 'team',
-    opens: 'zone',
-  },
-  team_member_added: { kind: 'team', group: 'team', page: '/teams' },
-  team_suspended: { kind: 'team', group: 'team', page: '/teams' },
-  resource_station_updated: {
-    kind: 'station',
-    group: 'team',
-    opens: 'station',
-    countsOnBell: false,
-  },
-  announcement_published: {
-    kind: 'announcement',
-    group: 'team',
-    opens: 'announcement',
-  },
-};
-
-function entryOf({ type, params }: AdminNoticeRow) {
-  const entry = ADMIN_NOTICE_TYPES[type];
-  // Public and cross-site announcements use the banner only.
-  if (
-    entry?.kind === 'announcement' &&
-    params?.['placement'] !== AnnouncementPlacement.AdminPage
-  ) {
-    return null;
-  }
-  return entry;
-}
-
-/** The destination of a notice, or null if it doesn't belong in the admin bell. */
-export function adminNoticeHref(row: AdminNoticeRow): string | null {
-  const entry = entryOf(row);
-
-  return entry ? hrefOf(entry, row) : null;
+  createdAt: string | null;
+  ago: string | null;
+  href: PageHref;
+  countsOnBell: boolean;
 }
 
 const noticeId = z.string().trim().min(1).nullish();
+const teamName = z.string().min(1);
 
-function hrefOf(
-  entry: AdminNoticeEntry,
-  { ref_type, ref_uuid, params }: AdminNoticeRow,
-): string {
-  // Older notices identify the target only through the polymorphic reference.
-  const ref = ref_uuid || null;
-  switch (entry.opens) {
-    case 'announcement':
-      return adminHref('/announcements', {
-        announcement:
-          noticeId.safeParse(params?.['announcement_uuid']).data ??
-          (ref_type === 'announcement' ? ref : null),
-      });
-    case 'zone':
-      return adminHref('/map', {
-        zone:
-          noticeId.safeParse(params?.['zone_uuid']).data ??
-          (ref_type === 'work_zone' ? ref : null),
-      });
-    case 'station':
-      return adminHref('/stations', {
-        station: ref_type === 'station' ? ref : null,
-      });
+function adminNoticeTarget({
+  type,
+  params,
+  ref_type,
+  ref_uuid,
+}: AdminNoticeRow): Pick<AdminNotice, 'kind' | 'group' | 'href'> | null {
+  const referenceId = (entity: string) =>
+    ref_type === entity ? ref_uuid || null : null;
+  const stationHref = () =>
+    adminHref('/stations', { station: referenceId('station') });
+
+  switch (type) {
+    case 'station_suggestion_created':
+      return { kind: 'suggestion', group: 'act', href: stationHref() };
+    case 'dedup_review_pending':
+      return { kind: 'dedup', group: 'act', href: adminHref('/audit') };
+    case 'role_request_submitted': {
+      const joiningTeam = teamName.safeParse(params?.['team_name']).success;
+      return {
+        kind: 'role',
+        group: 'act',
+        href: adminHref(joiningTeam ? '/teams' : '/users'),
+      };
+    }
+    case 'station_assigned':
+    case 'station_unassigned':
+      return { kind: 'assign', group: 'team', href: stationHref() };
+    case 'zone_assigned':
+    case 'zone_unassigned': {
+      const zone =
+        noticeId.safeParse(params?.['zone_uuid']).data ??
+        referenceId('work_zone');
+      return {
+        kind: 'assign',
+        group: 'team',
+        href: adminHref('/map', { zone }),
+      };
+    }
+    case 'team_member_added':
+    case 'team_suspended':
+      return { kind: 'team', group: 'team', href: adminHref('/teams') };
+    case 'resource_station_updated':
+      return { kind: 'station', group: 'team', href: stationHref() };
+    case 'announcement_published': {
+      if (params?.['placement'] !== AnnouncementPlacement.AdminPage)
+        return null;
+      const announcement =
+        noticeId.safeParse(params['announcement_uuid']).data ??
+        referenceId('announcement');
+      return {
+        kind: 'announcement',
+        group: 'team',
+        href: adminHref('/announcements', { announcement }),
+      };
+    }
+    default:
+      return null;
   }
-
-  const teamName = params?.['team_name'];
-  const page =
-    entry.joinTeamPage && typeof teamName === 'string' && teamName !== ''
-      ? entry.joinTeamPage
-      : entry.page;
-
-  return adminHref(page);
 }
 
-/**
- * Where a notice's link goes from the page the viewer is on. Already on the page it links to, its
- * query is laid over the one there, so a station opens on 資源站點管理 without resetting the
- * filters or the view, as the prototype opens it in place. A link without a query opens as it is.
- */
+export function adminNoticeHref(row: AdminNoticeRow) {
+  return adminNoticeTarget(row)?.href ?? null;
+}
+
 export function noticeHrefFrom(
   href: string,
   pathname: string,
@@ -200,53 +128,28 @@ export function noticeHrefFrom(
   return `${path}?${merged.toString()}`;
 }
 
-/** A notice as the bell shows it. */
-export interface AdminNotice {
-  uuid: string;
-  kind: AdminNoticeKind;
-  group: AdminNoticeGroup;
-  summary: string;
-  detail: string | null;
-  read: boolean;
-  createdAt: string | null;
-  /** 「25 分鐘前」, or null for a notice with no time on it. */
-  ago: string | null;
-  href: string;
-  countsOnBell: boolean;
-}
-
-/** The notices the back office shows, in the order the server sends them. */
 export function readAdminNotices(
   rows: readonly NotificationRow[],
   now: Date = new Date(),
 ): AdminNotice[] {
   return rows.flatMap((row) => {
-    const entry = entryOf(row);
-
-    if (!entry) {
-      return [];
-    }
-
-    const text = adminNoticeText(row);
+    const target = adminNoticeTarget(row);
+    if (!target) return [];
 
     return [
       {
+        ...target,
+        ...adminNoticeText(row),
         uuid: row.uuid,
-        kind: entry.kind,
-        group: entry.group,
-        summary: text.summary,
-        detail: text.detail,
         read: row.read,
         createdAt: row.created_at ?? null,
         ago: timeAgo(row.created_at, now),
-        href: hrefOf(entry, row),
-        countsOnBell: entry.countsOnBell !== false,
+        countsOnBell: row.type !== 'resource_station_updated',
       },
     ];
   });
 }
 
-/** The notices under their headings, 等你處理 first, each with its unread count; an empty one is left out. */
 export function groupAdminNotices(
   notices: readonly AdminNotice[],
 ): { group: AdminNoticeGroup; notices: AdminNotice[]; unread: number }[] {
