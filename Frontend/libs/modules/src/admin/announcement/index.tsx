@@ -14,6 +14,7 @@ import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useEventCallback } from 'usehooks-ts';
 
 import {
   AnnouncementFilter,
@@ -98,6 +99,61 @@ function announcementPlacement(placement: Announcement['placement']) {
   }
 }
 
+const currentAnnouncements = announcementsQuery({
+  filter: AnnouncementFilter.Active,
+  placement: AnnouncementPlacement.All,
+});
+const announcementHistory = announcementsQuery({
+  filter: AnnouncementFilter.All,
+  placement: AnnouncementPlacement.All,
+});
+
+function AnnouncementLookup({
+  id,
+  canEdit,
+  onResolve,
+}: {
+  id: string;
+  canEdit: boolean;
+  onResolve: (match: Announcement | undefined) => void;
+}) {
+  const select = ({ announcements }: AdminAnnouncementsQuery) =>
+    announcements.find(
+      ({ uuid, active, publishedAt }) =>
+        uuid === id && (active || (canEdit && publishedAt)),
+    );
+  const current = useQuery({
+    ...currentAnnouncements,
+    select,
+    refetchOnMount: 'always',
+  });
+  const checkHistory =
+    canEdit &&
+    current.isFetchedAfterMount &&
+    current.isSuccess &&
+    current.fetchStatus === 'idle' &&
+    !current.data;
+  const history = useQuery({
+    ...announcementHistory,
+    select,
+    enabled: checkHistory,
+    staleTime: 0,
+  });
+  const { data, isFetchedAfterMount, isSuccess, isError, fetchStatus } =
+    checkHistory ? history : current;
+  const ready = isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
+
+  useEffect(() => {
+    if (ready) onResolve(data);
+  }, [ready, data, onResolve]);
+
+  return isError && fetchStatus === 'idle' ? (
+    <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
+  ) : (
+    <Box>載入公告中…</Box>
+  );
+}
+
 export function AnnouncementPage() {
   const [publishing, setPublishing] = useState(false);
   const [view, setView] = useState<AnnouncementView>({ tab: 'live' });
@@ -108,56 +164,44 @@ export function AnnouncementPage() {
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const { data, isPending, isError, isSuccess, fetchStatus } = useQuery({
-    ...announcementsQuery({
-      filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
-      placement: AnnouncementPlacement.All,
-    }),
-    enabled: !userPending,
-    refetchOnMount: linkedId === null ? true : 'always',
+  const activeTab = canEdit ? view.tab : 'live';
+  const { data, isPending, isError } = useQuery({
+    ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
+    subscribed: !userPending && linkedId === null,
   });
 
-  const announcements = data?.announcements ?? [];
-  const waitingForLink =
-    linkedId !== null && (userPending || fetchStatus !== 'idle');
-  const resolvedId = isSuccess && !waitingForLink ? linkedId : null;
-  const match =
-    resolvedId === null
-      ? undefined
-      : announcements.find(
-          ({ uuid, active, publishedAt }) =>
-            uuid === resolvedId && (active || (canEdit && publishedAt)),
-        );
-  if (resolvedId !== null) {
-    const tab = !match ? view.tab : match.active ? 'live' : 'history';
-    if (view.tab !== tab || view.highlightedId !== match?.uuid) {
-      setView({ tab, highlightedId: match?.uuid });
-    }
-  }
-
-  const pageRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (resolvedId === null) return;
-    void setParams({ announcement: null });
-    if (!match) {
+  const openAnnouncement = useEventCallback(
+    (match: Announcement | undefined) => {
+      void setParams({ announcement: null });
+      if (match) {
+        setView({
+          tab: match.active ? 'live' : 'history',
+          highlightedId: match.uuid,
+        });
+        return;
+      }
+      setView({ tab: activeTab });
       toast.info(
         canEdit
           ? '找不到這則公告，可能已移除。'
           : '這則公告已下架或已取代，目前無法查看。',
         { id: 'announcement-unavailable' },
       );
-      return;
-    }
+    },
+  );
 
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (linkedId !== null || !view.highlightedId) return;
     const target = pageRef.current?.querySelector<HTMLElement>(
       '[aria-current="true"]',
     );
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     target.focus({ preventScroll: true });
-  }, [resolvedId, match, canEdit, setParams]);
+  }, [linkedId, view]);
 
-  const activeTab = canEdit ? view.tab : 'live';
+  const announcements = data?.announcements ?? [];
   const live = announcements.filter((announcement) => announcement.active);
 
   return (
@@ -169,7 +213,7 @@ export function AnnouncementPage() {
         {canPublish ? (
           <Button
             startIcon={<Megaphone size={16} />}
-            disabled={!data}
+            disabled={!data || linkedId !== null}
             onClick={() => setPublishing(true)}
           >
             發布公告
@@ -201,7 +245,14 @@ export function AnnouncementPage() {
         </SegmentedTabs>
       </Stack>
 
-      {isPending || waitingForLink ? (
+      {linkedId !== null && !userPending ? (
+        <AnnouncementLookup
+          key={linkedId}
+          id={linkedId}
+          canEdit={canEdit}
+          onResolve={openAnnouncement}
+        />
+      ) : isPending ? (
         <Box>載入公告中…</Box>
       ) : isError ? (
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>

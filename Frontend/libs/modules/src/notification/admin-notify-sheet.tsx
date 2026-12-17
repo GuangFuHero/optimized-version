@@ -333,9 +333,11 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
       ? notice.href
       : '/';
 
+    const { pathname, search } = window.location;
+    const destination = noticeHrefFrom(href, pathname, search);
     const queryKey = href.startsWith(`${ADMIN_PATHS.map}?`)
       ? adminMapKeys.areas
-      : href.startsWith(`${ADMIN_PATHS.announcements}?`)
+      : notice.kind === 'announcement' && destination === pathname + search
         ? announcementsQuery({ placement: AnnouncementPlacement.All }).queryKey
         : null;
     if (queryKey) {
@@ -343,9 +345,7 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
       void queryClient.invalidateQueries({ queryKey });
     }
 
-    router.push(
-      noticeHrefFrom(href, window.location.pathname, window.location.search),
-    );
+    router.push(destination);
   };
 
   return (
