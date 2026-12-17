@@ -14,7 +14,7 @@ import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useEventCallback } from 'usehooks-ts';
+import { useEventCallback, useIsMounted } from 'usehooks-ts';
 
 import {
   AnnouncementFilter,
@@ -115,20 +115,30 @@ function AnnouncementLookup({
 }: {
   id: string;
   canEdit: boolean;
-  onResolve: (match: Announcement | undefined) => void;
+  onResolve: (view: AnnouncementView | null) => void;
 }) {
   const queryClient = useQueryClient();
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    void Promise.all(
+      [currentAnnouncements, announcementHistory].map(({ queryKey }) =>
+        queryClient.cancelQueries({ queryKey, exact: true }),
+      ),
+    ).then(() => setStarted(true));
+  }, [queryClient]);
+
   const current = useQuery({
     ...currentAnnouncements,
-    refetchOnMount: 'always',
+    enabled: started,
+    staleTime: 0,
   });
   const live = current.data?.announcements ?? [];
-  const activeMatch = live.find(({ uuid }) => uuid === id);
+  const activeMatch = live.some(({ uuid }) => uuid === id);
   const checkHistory =
     canEdit &&
+    started &&
     current.isFetchedAfterMount &&
     current.isSuccess &&
-    current.fetchStatus === 'idle' &&
     !activeMatch;
   const history = useQuery({
     ...announcementHistory,
@@ -138,33 +148,39 @@ function AnnouncementLookup({
   const { isFetchedAfterMount, isSuccess, isError, fetchStatus } = checkHistory
     ? history
     : current;
-  const ready = isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
+  const ready =
+    started && isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
+  const historyMatch = history.data?.announcements.find(
+    ({ uuid, publishedAt }) => uuid === id && publishedAt,
+  );
+  const { refetch } = current;
 
   useEffect(() => {
     if (!ready) return;
-    if (!checkHistory) {
-      onResolve(activeMatch);
+    if (activeMatch) {
+      onResolve({ tab: 'live', highlightedId: id });
+      return;
+    }
+    if (!checkHistory || !historyMatch) {
+      onResolve(null);
+      return;
+    }
+    if (!historyMatch.active) {
+      onResolve({ tab: 'history', highlightedId: id });
       return;
     }
 
-    const announcements = history.data?.announcements ?? [];
-    const match = announcements.find(({ uuid }) => uuid === id);
-    if (match?.active) {
-      queryClient.setQueryData(currentAnnouncements.queryKey, {
-        announcements: announcements.filter(({ active }) => active),
-      });
-      return;
-    }
-    onResolve(match?.publishedAt ? match : undefined);
-  }, [
-    ready,
-    checkHistory,
-    activeMatch,
-    history.data,
-    id,
-    queryClient,
-    onResolve,
-  ]);
+    let cancelled = false;
+    void refetch({ cancelRefetch: false }).then((result) => {
+      if (cancelled || !result.isSuccess || result.fetchStatus !== 'idle')
+        return;
+      const isLive = result.data.announcements.some(({ uuid }) => uuid === id);
+      onResolve({ tab: isLive ? 'live' : 'history', highlightedId: id });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, activeMatch, checkHistory, historyMatch, id, refetch, onResolve]);
 
   return (
     <>
@@ -210,25 +226,20 @@ export function AnnouncementPage() {
       ? current.data.announcements
       : undefined;
 
-  const openAnnouncement = useEventCallback(
-    (match: Announcement | undefined) => {
-      void setParams({ announcement: null });
-      if (match) {
-        setView({
-          tab: match.active ? 'live' : 'history',
-          highlightedId: match.uuid,
-        });
-        return;
-      }
-      setView({ tab: activeTab });
-      toast.info(
-        canEdit
-          ? '找不到這則公告，可能已移除。'
-          : '這則公告已下架或已取代，目前無法查看。',
-        { id: 'announcement-unavailable' },
-      );
-    },
-  );
+  const openAnnouncement = useEventCallback((next: AnnouncementView | null) => {
+    void setParams({ announcement: null });
+    if (next) {
+      setView(next);
+      return;
+    }
+    setView({ tab: activeTab });
+    toast.info(
+      canEdit
+        ? '找不到這則公告，可能已移除。'
+        : '這則公告已下架或已取代，目前無法查看。',
+      { id: 'announcement-unavailable' },
+    );
+  });
 
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -548,15 +559,17 @@ function PublishAnnouncementDialog({
   > = { placement: AnnouncementPlacement.PublicPage, content: '' };
   const form = useForm({
     defaultValues: initialValues,
-    onSubmit: (): void => publish(),
+    onSubmit: (): Promise<void> => publish(),
   });
   const { placement, content } = useStore(form.store, (state) => state.values);
+  const checking = useStore(form.store, (state) => state.isSubmitting);
+  const isMounted = useIsMounted();
   const queryClient = useQueryClient();
   const [reviewedLive, setReviewedLive] = useState<Announcement[]>();
   const confirming = live !== undefined && live === reviewedLive;
   const create = useCreateAnnouncement();
   const activate = useSetAnnouncementActive();
-  const submitting = create.isPending || activate.isPending;
+  const submitting = checking || create.isPending || activate.isPending;
   const target = TARGETS[placement];
   const text = content.trim();
   const length = [...text].length;
@@ -571,15 +584,6 @@ function PublishAnnouncementDialog({
   });
 
   function activateDraft(uuid: Announcement['uuid']) {
-    const current = queryClient.getQueryState(currentAnnouncements.queryKey);
-    if (
-      current?.status !== 'success' ||
-      current.fetchStatus !== 'idle' ||
-      current.data?.announcements !== reviewedLive
-    ) {
-      setReviewedLive(undefined);
-      return;
-    }
     activate.mutate(
       { uuid, active: true },
       {
@@ -594,14 +598,57 @@ function PublishAnnouncementDialog({
     );
   }
 
-  function publish() {
-    if (!live || !text || over || submitting) return;
+  async function publish() {
+    if (!live || !text || over || create.isPending || activate.isPending)
+      return;
     if (!confirming) {
       setReviewedLive(live);
       return;
     }
-    if (create.data) {
-      activateDraft(create.data.createAnnouncement.uuid);
+
+    const draftId = create.data?.createAnnouncement.uuid;
+    const { queryKey } = currentAnnouncements;
+    const before = queryClient.getQueryState(queryKey);
+    try {
+      await queryClient.refetchQueries(
+        { queryKey, exact: true },
+        { throwOnError: true },
+      );
+      if (!isMounted()) return;
+      if (draftId) {
+        const { announcements } = await queryClient.query({
+          ...announcementsQuery({
+            filter: AnnouncementFilter.Draft,
+            placement,
+          }),
+          staleTime: 0,
+        });
+        if (!isMounted()) return;
+        const draft = announcements.find(({ uuid }) => uuid === draftId);
+        if (!draft || draft.content !== text || draft.placement !== placement) {
+          create.reset();
+          setReviewedLive(undefined);
+          toast.error('找不到原本的草稿，或草稿已變更。請重新確認公告內容。');
+          return;
+        }
+      }
+    } catch {
+      setReviewedLive(undefined);
+      return;
+    }
+    const current = queryClient.getQueryState(queryKey);
+    if (
+      current?.status !== 'success' ||
+      current.fetchStatus !== 'idle' ||
+      current.dataUpdateCount === before?.dataUpdateCount ||
+      current.data?.announcements !== reviewedLive
+    ) {
+      setReviewedLive(undefined);
+      return;
+    }
+
+    if (draftId) {
+      activateDraft(draftId);
     } else {
       create.mutate(
         { input: { content: text, placement } },
