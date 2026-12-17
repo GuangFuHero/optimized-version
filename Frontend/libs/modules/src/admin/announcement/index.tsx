@@ -117,40 +117,52 @@ function AnnouncementLookup({
   canEdit: boolean;
   onResolve: (match: Announcement | undefined) => void;
 }) {
-  const select = ({ announcements }: AdminAnnouncementsQuery) =>
-    announcements.find(
-      ({ uuid, active, publishedAt }) =>
-        uuid === id && (active || (canEdit && publishedAt)),
-    );
   const current = useQuery({
     ...currentAnnouncements,
-    select,
     refetchOnMount: 'always',
   });
+  const live = current.data?.announcements ?? [];
+  const activeMatch = live.find(({ uuid }) => uuid === id);
   const checkHistory =
     canEdit &&
     current.isFetchedAfterMount &&
     current.isSuccess &&
     current.fetchStatus === 'idle' &&
-    !current.data;
+    !activeMatch;
   const history = useQuery({
     ...announcementHistory,
-    select,
     enabled: checkHistory,
     staleTime: 0,
   });
-  const { data, isFetchedAfterMount, isSuccess, isError, fetchStatus } =
-    checkHistory ? history : current;
+  const { isFetchedAfterMount, isSuccess, isError, fetchStatus } = checkHistory
+    ? history
+    : current;
   const ready = isFetchedAfterMount && isSuccess && fetchStatus === 'idle';
+  const match = checkHistory
+    ? history.data?.announcements.find(
+        ({ uuid, publishedAt }) => uuid === id && publishedAt,
+      )
+    : activeMatch;
 
   useEffect(() => {
-    if (ready) onResolve(data);
-  }, [ready, data, onResolve]);
+    if (ready) onResolve(match);
+  }, [ready, match, onResolve]);
 
-  return isError && fetchStatus === 'idle' ? (
-    <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
-  ) : (
-    <Box>載入公告中…</Box>
+  return (
+    <>
+      {isError && fetchStatus === 'idle' ? (
+        <Callout tone="danger">
+          {checkHistory
+            ? '無法載入歷史紀錄，請重新整理頁面。'
+            : '無法載入公告，請重新整理頁面。'}
+        </Callout>
+      ) : (
+        <Box>載入公告中…</Box>
+      )}
+      {checkHistory ? (
+        <LiveAnnouncements live={live} canEdit={canEdit} />
+      ) : null}
+    </>
   );
 }
 
@@ -164,7 +176,7 @@ export function AnnouncementPage() {
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const activeTab = canEdit ? view.tab : 'live';
+  const activeTab = canEdit && linkedId === null ? view.tab : 'live';
   const { data, isPending, isError } = useQuery({
     ...(activeTab === 'history' ? announcementHistory : currentAnnouncements),
     subscribed: !userPending && linkedId === null,
@@ -257,35 +269,12 @@ export function AnnouncementPage() {
       ) : isError ? (
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>
       ) : activeTab === 'live' ? (
-        <Stack
-          role="tabpanel"
-          id="announcements-live-panel"
-          aria-labelledby="announcements-live-tab"
-          sx={{ gap: 2 }}
-        >
-          {live.length === 0 ? (
-            <Box sx={cardSx}>
-              <EmptyState
-                icon={<Megaphone />}
-                title="目前沒有任何公告"
-                description={
-                  canPublish
-                    ? '要對外或對內廣播一句話時，按「發布公告」。'
-                    : undefined
-                }
-              />
-            </Box>
-          ) : (
-            live.map((announcement) => (
-              <LiveAnnouncement
-                key={announcement.uuid}
-                announcement={announcement}
-                canEdit={canEdit}
-                highlighted={announcement.uuid === view.highlightedId}
-              />
-            ))
-          )}
-        </Stack>
+        <LiveAnnouncements
+          live={live}
+          canEdit={canEdit}
+          canPublish={canPublish}
+          highlightedId={view.highlightedId}
+        />
       ) : (
         <Stack
           role="tabpanel"
@@ -310,6 +299,50 @@ export function AnnouncementPage() {
           onClose={() => setPublishing(false)}
         />
       ) : null}
+    </Stack>
+  );
+}
+
+function LiveAnnouncements({
+  live,
+  canEdit,
+  canPublish,
+  highlightedId,
+}: {
+  live: readonly Announcement[];
+  canEdit: boolean;
+  canPublish?: boolean;
+  highlightedId?: string;
+}) {
+  return (
+    <Stack
+      role="tabpanel"
+      id="announcements-live-panel"
+      aria-labelledby="announcements-live-tab"
+      sx={{ gap: 2 }}
+    >
+      {live.length === 0 ? (
+        <Box sx={cardSx}>
+          <EmptyState
+            icon={<Megaphone />}
+            title="目前沒有任何公告"
+            description={
+              canPublish
+                ? '要對外或對內廣播一句話時，按「發布公告」。'
+                : undefined
+            }
+          />
+        </Box>
+      ) : (
+        live.map((announcement) => (
+          <LiveAnnouncement
+            key={announcement.uuid}
+            announcement={announcement}
+            canEdit={canEdit}
+            highlighted={announcement.uuid === highlightedId}
+          />
+        ))
+      )}
     </Stack>
   );
 }
