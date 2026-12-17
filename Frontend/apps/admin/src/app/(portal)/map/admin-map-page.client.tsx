@@ -244,11 +244,16 @@ export function AdminMapPageClient() {
   );
   const linkedAreaExists = visibleAreas.some((area) => area.id === zoneParam);
   const canResolveZone = areas.isReady && (linkedAreaExists || !areas.hasError);
-  const areaError = !areas.hasError
-    ? null
-    : zoneParam && !canResolveZone
-      ? '無法定位責任區，請重新整理再試。'
-      : '區域載入失敗，請重新整理。';
+  let areaError = null;
+  if (zoneParam && areas.isPaused) {
+    areaError = '目前無法定位責任區，稍後會自動重試。';
+  } else if (areas.hasError) {
+    areaError =
+      zoneParam && !canResolveZone
+        ? '無法定位責任區，請重新整理再試。'
+        : '區域載入失敗，請重新整理。';
+  }
+
   useEffect(() => {
     if (
       !map ||

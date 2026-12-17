@@ -9,7 +9,7 @@ import {
   ToggleButtonGroup,
 } from '@mui/material';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Globe, Globe2, Lock, Megaphone } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
@@ -98,15 +98,6 @@ function announcementPlacement(placement: Announcement['placement']) {
   }
 }
 
-const activeAnnouncements = announcementsQuery({
-  filter: AnnouncementFilter.Active,
-  placement: AnnouncementPlacement.All,
-});
-const allAnnouncements = announcementsQuery({
-  filter: AnnouncementFilter.All,
-  placement: AnnouncementPlacement.All,
-});
-
 export function AnnouncementPage() {
   const [publishing, setPublishing] = useState(false);
   const [view, setView] = useState<AnnouncementView>({ tab: 'live' });
@@ -117,70 +108,56 @@ export function AnnouncementPage() {
   const canEdit = user?.capabilities.includes('announcement.edit') ?? false;
   const canPublish =
     canEdit && (user?.capabilities.includes('announcement.publish') ?? false);
-  const activeTab = canEdit ? view.tab : 'live';
-  const queryClient = useQueryClient();
-  const query = canEdit ? allAnnouncements : activeAnnouncements;
-  const { data, isPending, isError, refetch } = useQuery({
-    ...query,
+  const { data, isPending, isError, isSuccess, fetchStatus } = useQuery({
+    ...announcementsQuery({
+      filter: canEdit ? AnnouncementFilter.All : AnnouncementFilter.Active,
+      placement: AnnouncementPlacement.All,
+    }),
     enabled: !userPending,
+    refetchOnMount: linkedId === null ? true : 'always',
   });
 
-  useEffect(() => {
-    if (linkedId === null || userPending) return;
-    let cancelled = false;
-
-    async function refreshUntilSettled() {
-      await queryClient.cancelQueries({
-        queryKey: query.queryKey,
-        exact: true,
-      });
-      while (!cancelled) {
-        const result = await refetch({ cancelRefetch: false });
-        if (result.fetchStatus === 'idle') return result;
-      }
+  const announcements = data?.announcements ?? [];
+  const waitingForLink =
+    linkedId !== null && (userPending || fetchStatus !== 'idle');
+  const resolvedId = isSuccess && !waitingForLink ? linkedId : null;
+  const match =
+    resolvedId === null
+      ? undefined
+      : announcements.find(
+          ({ uuid, active, publishedAt }) =>
+            uuid === resolvedId && (active || (canEdit && publishedAt)),
+        );
+  if (resolvedId !== null) {
+    const tab = !match ? view.tab : match.active ? 'live' : 'history';
+    if (view.tab !== tab || view.highlightedId !== match?.uuid) {
+      setView({ tab, highlightedId: match?.uuid });
     }
+  }
 
-    void refreshUntilSettled().then((result) => {
-      if (cancelled || !result?.isSuccess) return;
-
-      const match = result.data.announcements.find(
-        (announcement) => announcement.uuid === linkedId,
-      );
-      void setParams({ announcement: null });
-      if (match?.active || (canEdit && match?.publishedAt)) {
-        setView({
-          tab: match.active ? 'live' : 'history',
-          highlightedId: match.uuid,
-        });
-        return;
-      }
-
-      setView(({ tab }) => ({ tab }));
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resolvedId === null) return;
+    void setParams({ announcement: null });
+    if (!match) {
       toast.info(
         canEdit
           ? '找不到這則公告，可能已移除。'
           : '這則公告已下架或已取代，目前無法查看。',
         { id: 'announcement-unavailable' },
       );
-    });
+      return;
+    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [linkedId, userPending, canEdit, queryClient, query, refetch, setParams]);
-
-  const pageRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!view.highlightedId) return;
     const target = pageRef.current?.querySelector<HTMLElement>(
       '[aria-current="true"]',
     );
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     target.focus({ preventScroll: true });
-  }, [view]);
+  }, [resolvedId, match, canEdit, setParams]);
 
-  const announcements = data?.announcements ?? [];
+  const activeTab = canEdit ? view.tab : 'live';
   const live = announcements.filter((announcement) => announcement.active);
 
   return (
@@ -224,7 +201,7 @@ export function AnnouncementPage() {
         </SegmentedTabs>
       </Stack>
 
-      {isPending ? (
+      {isPending || waitingForLink ? (
         <Box>載入公告中…</Box>
       ) : isError ? (
         <Callout tone="danger">無法載入公告，請重新整理頁面。</Callout>

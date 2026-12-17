@@ -19,6 +19,8 @@ import { useRouter } from 'next/navigation';
 
 import {
   adminMapKeys,
+  AnnouncementPlacement,
+  announcementsQuery,
   useCurrentUser,
 } from '@rescue-frontend/data-access/admin';
 import {
@@ -331,10 +333,14 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
       ? notice.href
       : '/';
 
-    if (href.startsWith(`${ADMIN_PATHS.map}?`)) {
-      const mapAreas = { queryKey: adminMapKeys.areas };
-      await queryClient.cancelQueries(mapAreas);
-      void queryClient.invalidateQueries(mapAreas);
+    const queryKey = href.startsWith(`${ADMIN_PATHS.map}?`)
+      ? adminMapKeys.areas
+      : href.startsWith(`${ADMIN_PATHS.announcements}?`)
+        ? announcementsQuery({ placement: AnnouncementPlacement.All }).queryKey
+        : null;
+    if (queryKey) {
+      await queryClient.cancelQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey });
     }
 
     router.push(
