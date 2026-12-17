@@ -27,8 +27,9 @@ import {
 } from '@rescue-frontend/ui';
 
 import {
-  groupAdminNotices,
   ADMIN_NOTICE_GROUPS,
+  ADMIN_NOTICE_TYPE_LIST,
+  groupAdminNotices,
   noticeHrefFrom,
   readAdminNotices,
   type AdminNotice,
@@ -303,6 +304,7 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   // A staff member's newest page can be all site notices: the hook reads on without a tap.
   const { list, notices, searching } = useNotificationPages({
     listKey: adminNotificationKeys.list,
+    types: ADMIN_NOTICE_TYPE_LIST,
     read: readAdminNotices,
   });
   // The admin app shows no site bell, so only its own notices are read again.

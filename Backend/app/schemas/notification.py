@@ -1,10 +1,42 @@
 """Pydantic schemas for notifications API requests and responses."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+NotificationType = Literal[
+    "station_suggestion_created",
+    "station_suggestion_adopted",
+    "station_suggestion_adopted_edited",
+    "station_suggestion_not_adopted",
+    "resource_station_updated",
+    "station_assigned",
+    "station_unassigned",
+    "zone_assigned",
+    "zone_unassigned",
+    "team_member_added",
+    "team_suspended",
+    "role_request_submitted",
+    "role_request_approved",
+    "role_request_rejected",
+    "announcement_published",
+    "dedup_review_pending",
+    "dedup_task_merged",
+    "dedup_task_canceled",
+    "dedup_ticket_contact_changed",
+    "dedup_ticket_merged",
+    "dedup_ticket_updated",
+    "ticket_deleted",
+    "task_deleted",
+    "task_assignment_created",
+    "task_assignment_removed",
+    "task_full",
+    "task_recruiting_stopped",
+    "task_claimed",
+    "ticket_audit_issue",
+]
 
 
 class NotificationItem(BaseModel):
