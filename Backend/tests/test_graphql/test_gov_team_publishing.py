@@ -1,7 +1,8 @@
-"""BE-043: gov teams publish and close announcements and publish the briefing; NGO teams do not (ADR-467/468).
+"""BE-043: gov teams publish and close announcements and publish the briefing; NGO teams do not (ADR-468).
 
-Each team identity holds the seed's publishing grants through a team role of its own, so the shared
-GraphQL database's `admin` and `member` roles stay as other tests expect them. The fence keys on the
+Each team identity holds the publishing grants at `all` (BE-043's second phase gives them, ADR-473)
+through a team role of its own, so the shared GraphQL database's `admin` and `member` roles stay as
+other tests expect them. The fence keys on the
 identity being a team role and on the team's type, not on the role's name, so this is the same check.
 The GraphQL test DB is not reset between tests: every assertion is about the rows a test creates.
 """
@@ -18,13 +19,11 @@ from app.models.auth import User
 from app.models.rbac import Permission, Role, RolePermissionAssign, UserPermissionAssign, UserRoleAssign
 from app.models.team import Team
 from app.repositories.session_repository import SessionRepository
-from scripts.seed_rbac import ROLES_DATA
 from tests.test_graphql.conftest import _create_user_with_grants, auth_header
 from tests.test_graphql.conftest import test_db as graphql_db  # renamed so pytest does not collect it
 
 pytestmark = pytest.mark.asyncio
 
-_MEMBER_GRANTS = next(spec["permissions"] for spec in ROLES_DATA if spec["name"] == "member")
 _PUBLISHING = (Perm.ANN_VIEW_ADMIN, Perm.ANN_PUBLISH, Perm.ANN_EDIT, Perm.PREDEP_PUBLISH, Perm.PREDEP_EDIT)
 
 CREATE = "mutation($c: String!) { createAnnouncement(input: {content: $c}) { uuid active } }"
@@ -51,7 +50,7 @@ async def _permission(db, perm: Perm) -> Permission:
 async def _team_token(redis, team_type: str, *, role_grants=True, direct: tuple[Perm, ...] = ()) -> str:
     """A token acting as a team identity of a new `team_type` team.
 
-    With `role_grants` the team role holds the publishing grants as the seed gives `member`; `direct`
+    With `role_grants` the team role holds the publishing grants at `all`; `direct`
     are per-user grants bound to the team, as a super admin gives them at /admin/rbac (ADR-073).
     """
     async with graphql_db() as db:
@@ -64,9 +63,7 @@ async def _team_token(redis, team_type: str, *, role_grants=True, direct: tuple[
             for perm in _PUBLISHING:
                 permission = await _permission(db, perm)
                 db.add(
-                    RolePermissionAssign(
-                        role_uuid=role.uuid, permission_uuid=permission.uuid, scope=_MEMBER_GRANTS[perm]
-                    )
+                    RolePermissionAssign(role_uuid=role.uuid, permission_uuid=permission.uuid, scope="all")
                 )
         for perm in direct:
             permission = await _permission(db, perm)

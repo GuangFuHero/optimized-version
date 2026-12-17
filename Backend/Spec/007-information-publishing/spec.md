@@ -260,11 +260,10 @@ briefing_templates                    briefings
   first), then the rest newest published first.
 - **BR-008**: `creator` / `updater` / `publisher` give `{ uuid, name }` (nickname only) to callers
   holding `pre_departure.edit`, and null to everyone else.
-- **BR-009** (BE-043, ADR-467/468): besides `super_admin`, an active gov team's `admin` and `member`
-  hold `announcement.publish`, `announcement.edit`, `pre_departure.publish` and `pre_departure.edit`
-  at `all`: they write, publish, close and take down announcements and the briefing, a super admin's
-  included. An NGO team identity's role grant of them resolves to `none` (`GOV_TEAM_ROLE_ONLY_PERMS`);
-  a direct grant a super admin gave it at `/admin/rbac` still counts. `.delete` stays `super_admin`'s.
+- **BR-009** (BE-043, ADR-468): `announcement.publish`, `announcement.edit`, `pre_departure.publish` and
+  `pre_departure.edit` granted to a team role count only for an active gov team. An NGO team identity's
+  role grant of them resolves to `none` (`GOV_TEAM_ROLE_ONLY_PERMS`); a direct grant a super admin gave
+  it at `/admin/rbac` still counts. The team roles get the grants in a second phase (ADR-473).
 - **BR-010** (ADR-471): only a platform identity edits an announcement once published (live or taken
   down). A team identity edits drafts only; a published one it closes or replaces with a new one.
 - **BR-011** (ADR-472): only a platform identity creates or edits a briefing template. A team identity
