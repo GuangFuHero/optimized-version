@@ -245,22 +245,15 @@ export const theme = extendTheme({
       },
     },
     MuiPaper: {
+      // Every surface MUI draws on a Paper — dialogs, popovers, menus, select lists, drawers, cards —
+      // is solid white in the design. A surface that should let the map show through sets its own
+      // translucent background and backdrop-filter where it is drawn.
       styleOverrides: {
-        root: { backgroundImage: 'none' },
-      },
-      variants: [
-        {
-          props: { variant: 'elevation' },
-          style: {
-            background: 'rgba(255, 255, 255, 0.2)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            backdropFilter: 'blur(20px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-            boxShadow:
-              '0 4px 30px rgba(0, 0, 0, 0.1), inset 0 0 12px rgba(255, 255, 255, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6)',
-          },
+        root: {
+          backgroundImage: 'none',
+          backgroundColor: color.bg.neutral.default,
         },
-      ],
+      },
     },
     MuiTooltip: {
       styleOverrides: {
