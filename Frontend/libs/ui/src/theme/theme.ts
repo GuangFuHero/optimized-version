@@ -277,6 +277,13 @@ export const theme = extendTheme({
       },
     },
 
+    // A dialog then takes `shadow.lg` (DLG-101), not MUI's grey elevation shadow.
+    MuiDialog: {
+      styleOverrides: {
+        paper: { boxShadow: designExtensions.overlay.shadow },
+      },
+    },
+
     // Overlays with NO scrim draw their own hairline instead.
     MuiPopover: {
       styleOverrides: {
