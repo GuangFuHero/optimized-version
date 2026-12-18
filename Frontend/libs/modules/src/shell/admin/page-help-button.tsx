@@ -22,10 +22,9 @@ import { ADMIN_PAGE_HELP, adminPageHelpKey } from './page-help';
 
 const { color, iconSize, radius } = designTokens;
 
-/** Solid, as the site's: paragraphs over the theme's frosted popover do not read. */
+/** The help panel's surface: solid white with a hairline, as the site's. */
 const panelSurface = {
   bgcolor: color.bg.neutral.default,
-  backdropFilter: 'none',
   border: `1px solid ${color.border.default}`,
   borderRadius: `${radius.md}px`,
   px: 2.25,

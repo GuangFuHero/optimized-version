@@ -74,8 +74,6 @@ export function Modal({
             borderRadius: `${radius.lg}px`,
             background: color.bg.neutral.default,
             color: color.fg.neutral.default,
-            border: 'none',
-            backdropFilter: 'none',
             boxShadow: shadow.lg,
           },
         },
