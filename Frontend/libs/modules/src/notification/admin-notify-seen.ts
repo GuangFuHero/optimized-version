@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { DeviceStorage } from '../storage';
-import type { AdminNotice } from './admin-notices';
+import { isUnreadNotice, type AdminNotice } from './admin-notices';
 
 /*
  * The bell's number (`Design/後台/docs/通知鈴鐺.md`「鈴鐺上的數字」): the notices that came in since
@@ -25,7 +25,7 @@ export function countNewAdminNotices(
   const seen = timeOf(seenAt);
 
   return notices.filter((notice) => {
-    if (notice.read || !notice.countsOnBell) {
+    if (!isUnreadNotice(notice) || !notice.countsOnBell) {
       return false;
     }
     if (seen === null) {

@@ -5,7 +5,7 @@ import { Check, Inbox, X } from 'lucide-react';
 
 import { Chip, Stack, Typography } from '@mui/material';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { ApiError } from '@rescue-frontend/data-access';
@@ -30,6 +30,11 @@ import {
 } from '../../constants/roles';
 import { adminHref } from '../../route/admin-routes';
 import { ReasonDialog } from './dialogs';
+import {
+  needsRecheck,
+  showsNotInQueue,
+  widensFilterOnFirstSight,
+} from './queue-focus';
 import { captionSx, formatDateTime, Panel } from './parts';
 import {
   applicantContact,
@@ -43,6 +48,8 @@ const { color, radius, typography } = designTokens;
 
 /** One application waiting for a decision (the prototype's queue card). */
 function QueueCard({
+  id,
+  highlighted,
   applicant,
   kind,
   at,
@@ -53,6 +60,9 @@ function QueueCard({
   onApprove,
   onReject,
 }: {
+  id: string;
+  /** The application a notice opened this queue for. */
+  highlighted: boolean;
   applicant: string;
   kind: { label: string; tone: BadgeTone };
   at: string;
@@ -65,11 +75,15 @@ function QueueCard({
 }) {
   return (
     <Panel
+      id={id}
+      aria-current={highlighted ? 'true' : undefined}
       sx={{
         display: 'flex',
         gap: 2,
         alignItems: 'flex-start',
         flexWrap: 'wrap',
+        bgcolor: highlighted ? color.bg.primary.subtle : undefined,
+        scrollMarginTop: 80,
       }}
     >
       <Avatar name={applicant} size={42} tone="neutral" />
@@ -226,6 +240,12 @@ export function usePendingRoleRequests(
 
 type KindFilter = Exclude<RequestKind, 'legacy'> | 'all';
 
+/** The element id of a queue card, so a notice's `request` can be scrolled to. */
+const cardId = (requestUuid: string) => `role-request-${requestUuid}`;
+
+/** Shown when a notice names an application that is no longer waiting (a design question, kept in one place). */
+const NOT_IN_QUEUE_TEXT = '這筆申請已經處理，不在佇列裡了。';
+
 const KIND_FILTERS: { id: KindFilter; label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'member', label: '加入團隊' },
@@ -237,14 +257,88 @@ const KIND_FILTERS: { id: KindFilter; label: string }[] = [
  * 審核佇列 (Spec/026). A super admin sees every pending request, of all three kinds; a team
  * admin (`teamUuid` set) sees the member requests for their own team, which is all the backend
  * gives them. First decision wins across both queues: a request decided elsewhere answers 409.
+ * `focusRequest` is the application a notice opened this for: it is scrolled to once and marked.
  */
-export function RoleRequestQueue({ teamUuid }: { teamUuid?: string }) {
-  const { data, isPending, isError } = usePendingRoleRequests(teamUuid);
+export function RoleRequestQueue({
+  teamUuid,
+  focusRequest = null,
+}: {
+  teamUuid?: string;
+  focusRequest?: string | null;
+}) {
+  const { data, isPending, isError, refetch } =
+    usePendingRoleRequests(teamUuid);
   const router = useRouter();
   const approve = useApproveRoleRequest();
   const reject = useRejectRoleRequest();
   const [rejecting, setRejecting] = useState<RoleRequest | null>(null);
   const [filter, setFilter] = useState<KindFilter>('all');
+
+  const focused = focusRequest
+    ? data?.find((request) => request.uuid === focusRequest)
+    : undefined;
+  const hiddenByFilter =
+    focused !== undefined &&
+    filter !== 'all' &&
+    requestKind(focused) !== filter;
+  // Each application is scrolled to once: a list that refreshes must not pull the page back.
+  const scrolledTo = useRef<string | null>(null);
+
+  // Seen in the list at some point: when it leaves (the reviewer decided it), say nothing.
+  const [seenFor, setSeenFor] = useState<string | null>(null);
+  if (focused && seenFor !== focusRequest) {
+    // Only the first sight may reset the filter; chip clicks after that stick.
+    if (
+      widensFilterOnFirstSight({
+        focusRequest,
+        seenFor,
+        kindOfFocused: requestKind(focused),
+        filter,
+      })
+    ) {
+      setFilter('all');
+    }
+    setSeenFor(focusRequest);
+  }
+  const seenListed = focusRequest !== null && seenFor === focusRequest;
+  const listed = focused !== undefined;
+  // The cached list can predate the application: read it once more before saying it is gone.
+  const recheckStarted = useRef<string | null>(null);
+  const [absentFor, setAbsentFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isPending || isError) return;
+    if (
+      !needsRecheck({
+        focusRequest,
+        listed,
+        seenListed,
+        recheckStarted: recheckStarted.current === focusRequest,
+      })
+    ) {
+      return;
+    }
+    recheckStarted.current = focusRequest;
+    void refetch().then((result) => {
+      // A failed read says nothing about the application.
+      if (
+        !result.isError &&
+        result.data &&
+        !result.data.some((request) => request.uuid === focusRequest)
+      ) {
+        setAbsentFor(focusRequest);
+      }
+    });
+  }, [focusRequest, listed, seenListed, isPending, isError, refetch]);
+
+  useEffect(() => {
+    if (!focusRequest || !focused || hiddenByFilter) return;
+    if (scrolledTo.current === focusRequest) return;
+    scrolledTo.current = focusRequest;
+    document
+      .getElementById(cardId(focusRequest))
+      ?.scrollIntoView({ block: 'center' });
+  }, [focusRequest, focused, hiddenByFilter]);
 
   if (isPending) return <Typography sx={captionSx}>載入中…</Typography>;
   if (isError)
@@ -258,6 +352,14 @@ export function RoleRequestQueue({ teamUuid }: { teamUuid?: string }) {
 
   return (
     <Stack sx={{ gap: 1.5 }}>
+      {showsNotInQueue({
+        focusRequest,
+        listed,
+        seenListed,
+        confirmedAbsent: absentFor === focusRequest,
+      }) ? (
+        <Callout tone="info">{NOT_IN_QUEUE_TEXT}</Callout>
+      ) : null}
       {teamUuid ? null : (
         <Stack direction="row" sx={{ gap: 0.75, flexWrap: 'wrap' }}>
           {KIND_FILTERS.map((item) => (
@@ -279,6 +381,8 @@ export function RoleRequestQueue({ teamUuid }: { teamUuid?: string }) {
         return (
           <QueueCard
             key={request.uuid}
+            id={cardId(request.uuid)}
+            highlighted={request.uuid === focusRequest}
             applicant={request.applicant_name}
             kind={KIND_BADGE[kind]}
             at={request.created_at}

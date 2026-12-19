@@ -2,6 +2,7 @@
 'use client';
 
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
+import { useCallback } from 'react';
 import {
   Building2,
   CheckCheck,
@@ -28,6 +29,7 @@ import {
 
 import {
   groupAdminNotices,
+  isUnreadNotice,
   ADMIN_NOTICE_GROUPS,
   noticeHrefFrom,
   readAdminNotices,
@@ -116,7 +118,13 @@ function ReadFailed({
   );
 }
 
-/** One notice (prototype `NotifyRow`): bold and shaded until read. */
+/** The tag beside a request's kind once someone has decided it (a design question, kept in one place). */
+const RESOLVED_TAG = '已處理';
+
+/**
+ * One notice (prototype `NotifyRow`): bold and shaded until read. One with nowhere to go is a
+ * button only while unread, since its click only marks it read.
+ */
 function NoticeRow({
   notice,
   onOpen,
@@ -125,23 +133,23 @@ function NoticeRow({
   onOpen: (notice: AdminNotice) => void;
 }) {
   const look = KIND_LOOKS[notice.kind];
-  const unread = !notice.read;
+  const unread = isUnreadNotice(notice);
+  // Read and with no link, a click would do nothing: it is not a button any more.
+  const inert = notice.href === null && !unread;
+  const rowSx = {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: '12px',
+    width: '100%',
+    p: '14px 16px',
+    textAlign: 'left',
+    borderBottom: `1px solid ${color.bg.neutral.sunken}`,
+    bgcolor: unread ? color.bg.info.subtle : 'transparent',
+  } as const;
 
-  return (
-    <ButtonBase
-      onClick={() => onOpen(notice)}
-      sx={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-start',
-        gap: '12px',
-        width: '100%',
-        p: '14px 16px',
-        textAlign: 'left',
-        borderBottom: `1px solid ${color.bg.neutral.sunken}`,
-        bgcolor: unread ? color.bg.info.subtle : 'transparent',
-      }}
-    >
+  const content = (
+    <>
       <Box
         sx={{
           display: 'inline-flex',
@@ -162,6 +170,11 @@ function NoticeRow({
           <Tag tone={look.tone} size="sm">
             {look.label}
           </Tag>
+          {notice.resolved ? (
+            <Tag tone="neutral" size="sm">
+              {RESOLVED_TAG}
+            </Tag>
+          ) : null}
           {notice.ago ? (
             <Typography
               sx={{
@@ -213,6 +226,14 @@ function NoticeRow({
           }}
         />
       ) : null}
+    </>
+  );
+
+  return inert ? (
+    <Box sx={rowSx}>{content}</Box>
+  ) : (
+    <ButtonBase onClick={() => onOpen(notice)} sx={rowSx}>
+      {content}
     </ButtonBase>
   );
 }
@@ -300,10 +321,17 @@ export function AdminNotifySheet({ open, onClose }: AdminNotifySheetProps) {
 function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { data: user } = useCurrentUser();
+  const capabilities = user?.capabilities;
+  // Where a request lands depends on who reads it, so the viewer's capabilities go in with the rows.
+  const readNotices = useCallback(
+    (rows: Parameters<typeof readAdminNotices>[0]) =>
+      readAdminNotices(rows, new Date(), capabilities ?? []),
+    [capabilities],
+  );
   // A staff member's newest page can be all site notices: the hook reads on without a tap.
   const { list, notices, searching } = useNotificationPages({
     listKey: adminNotificationKeys.list,
-    read: readAdminNotices,
+    read: readNotices,
   });
   // The admin app shows no site bell, so only its own notices are read again.
   const markRead = useMarkNotificationsRead({
@@ -312,11 +340,16 @@ function AdminNotifyContent({ onClose }: { onClose: () => void }) {
   });
 
   const groups = notices ? groupAdminNotices(notices) : [];
-  const unread = notices ? notices.filter((notice) => !notice.read) : [];
+  const unread = notices ? notices.filter(isUnreadNotice) : [];
 
   const openNotice = (notice: AdminNotice) => {
     if (!notice.read) {
       markRead.mutate([notice.uuid]);
+    }
+
+    // Nowhere to go: it is marked read and the list stays open.
+    if (notice.href === null) {
+      return;
     }
 
     onClose();

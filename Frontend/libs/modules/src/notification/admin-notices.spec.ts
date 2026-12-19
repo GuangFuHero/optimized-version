@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adminNoticeHref,
   groupAdminNotices,
+  isUnreadNotice,
   noticeHrefFrom,
   readAdminNotices,
 } from './admin-notices';
@@ -57,12 +58,12 @@ describe('readAdminNotices', () => {
   it.each([
     ['station_suggestion_created', 'suggestion', 'act', '/stations'],
     ['dedup_review_pending', 'dedup', 'act', '/audit'],
-    ['role_request_submitted', 'role', 'act', '/users'],
+    ['role_request_submitted', 'role', 'act', '/users?tab=queue'],
     ['station_assigned', 'assign', 'team', '/stations'],
     ['station_unassigned', 'assign', 'team', '/stations'],
     ['zone_assigned', 'assign', 'team', '/map'],
     ['zone_unassigned', 'assign', 'team', '/map'],
-    ['team_member_added', 'team', 'team', '/teams'],
+    ['team_member_added', 'team', 'team', null],
     ['team_suspended', 'team', 'team', '/teams'],
     ['resource_station_updated', 'station', 'team', '/stations'],
   ])('maps %s to its kind, group and page', (type, kind, group, href) => {
@@ -117,7 +118,7 @@ describe('adminNoticeHref', () => {
     ).toBe('/stations?station=s1');
   });
 
-  it('sends a request to join a team to 團隊, and any other request to 成員與權限', () => {
+  it('sends a request to join a team to 團隊 for a team admin, and any other request to 成員與權限', () => {
     const request = {
       type: 'role_request_submitted',
       ref_type: 'role_request',
@@ -129,17 +130,19 @@ describe('adminNoticeHref', () => {
         ...request,
         params: { team_name: '慈濟基金會-花蓮聯絡處' },
       }),
-    ).toBe('/teams');
+    ).toBe('/teams?tab=queue&request=r1');
     expect(
       adminNoticeHref({
         ...request,
         params: { team_name: null, new_team_name: '新團隊' },
       }),
-    ).toBe('/users');
+    ).toBe('/users?tab=queue&request=r1');
     expect(adminNoticeHref({ ...request, params: { team_name: '' } })).toBe(
-      '/users',
+      '/users?tab=queue&request=r1',
     );
-    expect(adminNoticeHref({ ...request, params: null })).toBe('/users');
+    expect(adminNoticeHref({ ...request, params: null })).toBe(
+      '/users?tab=queue&request=r1',
+    );
   });
 
   it('opens the zone on the map', () => {
@@ -194,6 +197,61 @@ describe('adminNoticeHref', () => {
   });
 });
 
+describe('readAdminNotices resolved and links', () => {
+  it('carries resolved out, and keeps a resolved notice out of the unread count', () => {
+    const [done, open] = readAdminNotices([
+      row({
+        uuid: 'a',
+        type: 'role_request_submitted',
+        resolved: true,
+        read: true,
+      }),
+      row({ uuid: 'b', type: 'role_request_submitted' }),
+    ]);
+
+    expect(done.resolved).toBe(true);
+    expect(open.resolved).toBe(false);
+    // Even when the backend has not marked it read, a resolved notice is not waiting.
+    expect(isUnreadNotice({ read: false, resolved: true })).toBe(false);
+    expect(
+      groupAdminNotices(
+        readAdminNotices([
+          row({ type: 'role_request_submitted', resolved: true, read: false }),
+        ]),
+      )[0].unread,
+    ).toBe(0);
+  });
+
+  it('has a null href for a notice with nowhere to go', () => {
+    const [member, admin] = readAdminNotices([
+      row({ uuid: 'm', type: 'team_member_added', params: { role: 'member' } }),
+      row({
+        uuid: 'a',
+        type: 'team_member_added',
+        params: { role: 'admin', team_uuid: 't1' },
+      }),
+    ]);
+
+    expect(member.href).toBeNull();
+    expect(admin.href).toBe('/teams?team=t1');
+  });
+
+  it('lands a super admin’s join request on 成員與權限', () => {
+    const [notice] = readAdminNotices(
+      [
+        row({
+          type: 'role_request_submitted',
+          params: { team_name: 'A', team_uuid: 't1', request_uuid: 'r1' },
+        }),
+      ],
+      new Date(),
+      ['rbac.assign'],
+    );
+
+    expect(notice.href).toBe('/users?tab=queue&request=r1');
+  });
+});
+
 describe('groupAdminNotices', () => {
   const notices = readAdminNotices([
     row({ uuid: 't', type: 'team_member_added' }),
@@ -233,6 +291,26 @@ describe('noticeHrefFrom', () => {
     expect(noticeHrefFrom('/stations?station=s-2', '/map', '?zone=z-1')).toBe(
       '/stations?station=s-2',
     );
+  });
+
+  it('replaces the query of 團隊, 成員與權限 and 重複審核 instead of laying over it', () => {
+    expect(
+      noticeHrefFrom(
+        '/teams?team=t2&tab=queue&request=r2',
+        '/teams',
+        '?team=t1&member=u1&tab=audit&request=r1',
+      ),
+    ).toBe('/teams?team=t2&tab=queue&request=r2');
+    expect(
+      noticeHrefFrom(
+        '/users?tab=queue&request=r2',
+        '/users',
+        '?tab=audit&request=r1',
+      ),
+    ).toBe('/users?tab=queue&request=r2');
+    expect(
+      noticeHrefFrom('/audit?tab=station', '/audit', '?pair=p1&tab=ticket'),
+    ).toBe('/audit?tab=station');
   });
 
   it('opens a link without a query as it is', () => {

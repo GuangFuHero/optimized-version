@@ -8,6 +8,7 @@
 
 import { adminHref, type AdminRoute } from '../route/admin-routes';
 import { timeAgo } from '../time';
+import { noticeLanding } from './admin-notice-landing';
 import { adminNoticeText } from './admin-notice-text';
 import type { NotificationRow } from './site-notices';
 
@@ -37,17 +38,11 @@ type AdminNoticeDestination =
   | {
       page: AdminRoute;
       opens?: never;
-      /**
-       * Where it opens instead when `params.team_name` names a team to join: that team's own admins
-       * review it there, and they may not open `page` (成員與權限 is for super admins alone).
-       */
-      joinTeamPage?: AdminRoute;
     }
   | {
       /** Opens the station or zone the notice names, or its route when none is named. */
       opens: AdminNoticeTarget;
       page?: never;
-      joinTeamPage?: never;
     };
 
 type AdminNoticeEntry = AdminNoticeDestination & {
@@ -72,13 +67,8 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
   },
   dedup_review_pending: { kind: 'dedup', group: 'act', page: '/audit' },
   // A platform role, or a new team, is the super admin's to decide (成員與權限); joining a team is
-  // that team's admins' (團隊), who get the notice too (ADMIN-027).
-  role_request_submitted: {
-    kind: 'role',
-    group: 'act',
-    page: '/users',
-    joinTeamPage: '/teams',
-  },
+  // that team's admins' (團隊), who get the notice too. `noticeLanding` picks the page and the row.
+  role_request_submitted: { kind: 'role', group: 'act', page: '/users' },
   station_assigned: {
     kind: 'assign',
     group: 'team',
@@ -106,25 +96,26 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
 };
 
 /**
- * The page a notice opens, or null for a type that is not the back office's. A notice that names
- * a station or zone opens it; one that names anything else, a suggestion included, opens the page.
+ * The page a notice opens, or null for a type that is not the back office's, or for a notice
+ * with nowhere to go. A notice that names a station or zone opens it; a team or role request
+ * opens the tab and row `noticeLanding` names for the viewer's `capabilities`; one that names
+ * anything else, a suggestion included, opens the page.
  */
 export function adminNoticeHref(
   row: Pick<NotificationRow, 'type' | 'ref_type' | 'ref_uuid' | 'params'>,
+  capabilities: readonly string[] = [],
 ): string | null {
   const entry = ADMIN_NOTICE_TYPES[row.type];
 
-  return entry ? hrefOf(entry, row) : null;
+  return entry ? hrefOf(entry, row, capabilities) : null;
 }
 
 function hrefOf(
   entry: AdminNoticeEntry,
-  {
-    ref_type,
-    ref_uuid,
-    params,
-  }: Pick<NotificationRow, 'ref_type' | 'ref_uuid' | 'params'>,
-): string {
+  row: Pick<NotificationRow, 'type' | 'ref_type' | 'ref_uuid' | 'params'>,
+  capabilities: readonly string[],
+): string | null {
+  const { ref_type, ref_uuid } = row;
   if (entry.opens) {
     if (entry.opens === 'station') {
       return ref_type === 'station' && ref_uuid
@@ -136,19 +127,19 @@ function hrefOf(
       : adminHref('/map');
   }
 
-  const teamName = params?.['team_name'];
-  const page =
-    entry.joinTeamPage && typeof teamName === 'string' && teamName !== ''
-      ? entry.joinTeamPage
-      : entry.page;
+  const landing = noticeLanding(row, capabilities);
 
-  return adminHref(page);
+  return landing === undefined ? adminHref(entry.page) : landing;
 }
+
+/** Pages whose link replaces the query there: a leftover `request`, `member` or `tab` would mislead. */
+const REPLACES_QUERY = new Set<string>(['/teams', '/users', '/audit']);
 
 /**
  * Where a notice's link goes from the page the viewer is on. Already on the page it links to, its
  * query is laid over the one there, so a station opens on 資源站點管理 without resetting the
- * filters or the view, as the prototype opens it in place. A link without a query opens as it is.
+ * filters or the view, as the prototype opens it in place. 團隊, 成員與權限 and 重複審核 are not
+ * laid over: their link replaces the query. A link without a query opens as it is.
  */
 export function noticeHrefFrom(
   href: string,
@@ -157,7 +148,7 @@ export function noticeHrefFrom(
 ): string {
   const [path, query] = href.split('?', 2);
 
-  if (path !== pathname || !query) {
+  if (path !== pathname || !query || REPLACES_QUERY.has(path)) {
     return href;
   }
 
@@ -181,14 +172,26 @@ export interface AdminNotice {
   createdAt: string | null;
   /** 「25 分鐘前」, or null for a notice with no time on it. */
   ago: string | null;
-  href: string;
+  /** Where it opens, or null for a notice with nowhere to go: clicking it only marks it read. */
+  href: string | null;
   countsOnBell: boolean;
+  /** The application it is about has been decided; the backend has marked it read too. */
+  resolved: boolean;
 }
 
-/** The notices the back office shows, in the order the server sends them. */
+/** Still waiting on the viewer: not read, and not about an application someone has decided. */
+export function isUnreadNotice(notice: Pick<AdminNotice, 'read' | 'resolved'>) {
+  return !notice.read && !notice.resolved;
+}
+
+/**
+ * The notices the back office shows, in the order the server sends them. The viewer's
+ * `capabilities` decide where a request notice lands (a super admin reviews on 成員與權限).
+ */
 export function readAdminNotices(
   rows: readonly NotificationRow[],
   now: Date = new Date(),
+  capabilities: readonly string[] = [],
 ): AdminNotice[] {
   return rows.flatMap((row) => {
     const entry = ADMIN_NOTICE_TYPES[row.type];
@@ -209,8 +212,9 @@ export function readAdminNotices(
         read: row.read,
         createdAt: row.created_at ?? null,
         ago: timeAgo(row.created_at, now),
-        href: hrefOf(entry, row),
+        href: hrefOf(entry, row, capabilities),
         countsOnBell: entry.countsOnBell !== false,
+        resolved: row.resolved,
       },
     ];
   });
@@ -227,7 +231,7 @@ export function groupAdminNotices(
       return {
         group,
         notices: inGroup,
-        unread: inGroup.filter((notice) => !notice.read).length,
+        unread: inGroup.filter(isUnreadNotice).length,
       };
     })
     .filter(({ notices: inGroup }) => inGroup.length > 0);

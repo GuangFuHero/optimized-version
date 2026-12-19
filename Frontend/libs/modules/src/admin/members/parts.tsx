@@ -45,13 +45,19 @@ export function Panel({
   children,
   padding = '20px',
   sx,
+  id,
+  'aria-current': ariaCurrent,
 }: {
   children: ReactNode;
   padding?: string;
   sx?: SxProps<Theme>;
+  id?: string;
+  'aria-current'?: 'true';
 }) {
   return (
     <Box
+      id={id}
+      aria-current={ariaCurrent}
       sx={[
         {
           p: padding,

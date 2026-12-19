@@ -64,7 +64,7 @@ export function decidedListQuery(
 
 /** The page reads the open pair from `?pair=`, so it renders inside the route's Suspense. */
 export function DedupReviewPage() {
-  const [{ pair: openUuid }, setAuditParams] = useQueryStates(
+  const [{ pair: openUuid, tab: tabParam }, setAuditParams] = useQueryStates(
     ADMIN_ROUTE_PARSERS['/audit'],
     {
       history: 'push',
@@ -72,7 +72,8 @@ export function DedupReviewPage() {
       scroll: true,
     },
   );
-  const [tab, setTab] = useState<PairTab>('ticket');
+  // In the URL so a link can open the 站點 tab, and 上一頁 from a pair returns to the tab it was on.
+  const tab: PairTab = tabParam ?? 'ticket';
   const [view, setView] = useState<PairView>('pending');
   const [sort, setSort] = useState<Sort>('similarity');
   const [page, setPage] = useState(0);
@@ -186,7 +187,7 @@ export function DedupReviewPage() {
         <Tabs
           value={tab}
           onChange={(_, value: PairTab) => {
-            setTab(value);
+            void setAuditParams({ tab: value });
             setPage(0);
           }}
           aria-label="任務單或站點"
