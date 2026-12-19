@@ -18,6 +18,7 @@ import {
   Icons,
 } from '@rescue-frontend/ui';
 
+import { BACK_OFFICE_HREF } from '../role-request/portal-entry';
 import { useSiteRouteState } from '../route';
 import { siteGraphqlQuery } from '../session/site-clients';
 import { SiteActionDrawer } from '../shell/site/site-action-drawer';
@@ -82,6 +83,8 @@ const KIND_LOOKS: Record<SiteNoticeKind, { icon: ReactNode; tone: string }> = {
 interface SiteNotifyDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Opens the 申請管理權限 drawer, which the shell holds, for an application turned down. */
+  onOpenApplication?: () => void;
 }
 
 function Notice({ children }: { children: ReactNode }) {
@@ -173,9 +176,9 @@ function SiteNotifyEmpty() {
 }
 
 /**
- * One notice (prototype `site-notify.jsx:204-226`): bold and shaded until read. A notice whose need
- * is still on the viewer's lists links to its ticket; the rest only mark it read, and once read do
- * nothing. No ticket number, which is a uuid here.
+ * One notice (prototype `site-notify.jsx:204-226`): bold and shaded until read. A notice with a
+ * ticket to open links to it, and an approval to 管理平台; one that opens a drawer is a button; the
+ * rest only mark it read, and once read do nothing. No ticket number, which is a uuid here.
  */
 function SiteNoticeRow({
   notice,
@@ -262,9 +265,11 @@ function SiteNoticeRow({
       {content}
     </ButtonBase>
   ) : (
-    // A notice that opens 我回報的站點 stays a button once read; the rest have nothing more to do.
+    // A notice that opens a drawer stays a button once read; the rest have nothing more to do.
     <ButtonBase
-      disabled={notice.read && !notice.opensStationReports}
+      disabled={
+        notice.read && !notice.opensStationReports && !notice.opensApplication
+      }
       onClick={onClick}
       sx={sx}
     >
@@ -280,8 +285,9 @@ function SiteNoticeRow({
  */
 function SiteNotifyContent({
   onClose,
+  onOpenApplication,
   onEmpty,
-}: Pick<SiteNotifyDrawerProps, 'onClose'> & {
+}: Pick<SiteNotifyDrawerProps, 'onClose' | 'onOpenApplication'> & {
   onEmpty: (empty: boolean) => void;
 }) {
   const route = useSiteRouteState();
@@ -342,7 +348,18 @@ function SiteNotifyContent({
 
     if (notice.opensStationReports) {
       onClose();
-      openMyStationReports();
+      openMyStationReports(notice.suggestionUuid);
+      return;
+    }
+
+    if (notice.opensApplication) {
+      onClose();
+      onOpenApplication?.();
+      return;
+    }
+
+    if (notice.opensBackOffice) {
+      onClose();
       return;
     }
 
@@ -400,7 +417,13 @@ function SiteNotifyContent({
             <SiteNoticeRow
               key={notice.uuid}
               notice={notice}
-              href={ticketUuid ? myClaimTicketHref(ticketUuid) : null}
+              href={
+                notice.opensBackOffice
+                  ? BACK_OFFICE_HREF
+                  : ticketUuid
+                    ? myClaimTicketHref(ticketUuid)
+                    : null
+              }
               onClick={(event) => openNotice(event, notice, ticketUuid)}
             />
           );
@@ -431,7 +454,11 @@ function SiteNotifyContent({
  * 通知 (prototype `SiteNotifyDrawer`, `site-notify.jsx:150-230`): what is about the viewer, newest
  * first. The site's action drawer, as 我的任務 is: a sheet from the bottom on a phone.
  */
-export function SiteNotifyDrawer({ open, onClose }: SiteNotifyDrawerProps) {
+export function SiteNotifyDrawer({
+  open,
+  onClose,
+  onOpenApplication,
+}: SiteNotifyDrawerProps) {
   // While the empty state is shown, it says what the subtitle would, so the subtitle goes.
   const [empty, setEmpty] = useState(false);
 
@@ -446,7 +473,11 @@ export function SiteNotifyDrawer({ open, onClose }: SiteNotifyDrawerProps) {
       }
       onClose={onClose}
     >
-      <SiteNotifyContent onClose={onClose} onEmpty={setEmpty} />
+      <SiteNotifyContent
+        onClose={onClose}
+        onOpenApplication={onOpenApplication}
+        onEmpty={setEmpty}
+      />
     </SiteActionDrawer>
   );
 }

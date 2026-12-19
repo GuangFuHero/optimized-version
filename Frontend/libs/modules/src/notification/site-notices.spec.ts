@@ -101,28 +101,58 @@ describe('readSiteNotices', () => {
         needUuid: 'need-1',
         ticketUuid: null,
         opensStationReports: false,
+        suggestionUuid: null,
+        opensBackOffice: false,
+        opensApplication: false,
       },
     ]);
   });
 
-  it('points to the need only where its ticket is still the viewer’s to open', () => {
-    const open = ['task_claimed', 'task_assignment_created', 'task_full'];
-    const shut = [
-      // Off the list, or the need or the whole ticket is gone.
+  it('points to the need of every notice about one, and to none for a ticket deleted whole', () => {
+    const open = [
+      'task_claimed',
+      'task_assignment_created',
+      'task_full',
+      'task_recruiting_stopped',
+      // Off the list, or the need is gone: the ticket is still there to read.
       'task_assignment_removed',
       'task_deleted',
-      // About the ticket itself, and it is gone.
-      'ticket_deleted',
     ];
     const needOf = (type: string) =>
       readSiteNotices([row({ type })])[0].needUuid;
 
-    expect(open.map(needOf)).toEqual(['need-1', 'need-1', 'need-1']);
-    expect(shut.map(needOf)).toEqual([null, null, null]);
+    expect(open.map(needOf)).toEqual(Array(6).fill('need-1'));
+    expect(needOf('ticket_deleted'), 'the ticket is gone').toBeNull();
     expect(
       needOf('role_request_approved'),
       'an application is not a need',
     ).toBeNull();
+  });
+
+  it('opens the ticket a notice about a need names, without looking the need up', () => {
+    const params = { ticket_uuid: 'ticket-1', task_uuid: 'need-1' };
+    const ticketOf = (type: string) =>
+      readSiteNotices([row({ type, params })])[0].ticketUuid;
+
+    expect(
+      [
+        'task_claimed',
+        'task_assignment_created',
+        'task_full',
+        'task_recruiting_stopped',
+        'task_assignment_removed',
+        'task_deleted',
+      ].map(ticketOf),
+    ).toEqual(Array(6).fill('ticket-1'));
+  });
+
+  it('names no ticket for a notice sent before the backend named it', () => {
+    const ticketOf = (params: NotificationRow['params']) =>
+      readSiteNotices([row({ params })])[0].ticketUuid;
+
+    expect(ticketOf(null)).toBeNull();
+    expect(ticketOf({ task_name: '分送志工' })).toBeNull();
+    expect(ticketOf({ ticket_uuid: null })).toBeNull();
   });
 
   it('opens the ticket a duplicate review kept, which each of its notices names (Spec 028 §6)', () => {
@@ -150,6 +180,40 @@ describe('readSiteNotices', () => {
     ]);
 
     expect(deleted.ticketUuid).toBeNull();
+  });
+
+  it('does not open a ticket deleted whole, though the notice names it', () => {
+    const [deleted] = readSiteNotices([
+      row({
+        type: 'ticket_deleted',
+        ref_type: 'ticket',
+        ref_uuid: 'gone',
+        params: { ticket_title: '大進村物資配送', ticket_uuid: 'gone' },
+      }),
+    ]);
+
+    expect(deleted).toMatchObject({ ticketUuid: null, needUuid: null });
+  });
+
+  it('sends an approval to the back office and a rejection to the application drawer', () => {
+    const [approved, rejected, claimed] = readSiteNotices([
+      row({ type: 'role_request_approved', ref_type: 'role_request' }),
+      row({ type: 'role_request_rejected', ref_type: 'role_request' }),
+      row(),
+    ]);
+
+    expect(approved).toMatchObject({
+      opensBackOffice: true,
+      opensApplication: false,
+    });
+    expect(rejected).toMatchObject({
+      opensBackOffice: false,
+      opensApplication: true,
+    });
+    expect(claimed).toMatchObject({
+      opensBackOffice: false,
+      opensApplication: false,
+    });
   });
 
   it('opens the ticket a data check found something wrong with, for the requester to put right', () => {
@@ -344,9 +408,30 @@ describe('station suggestion notices', () => {
     });
   });
 
+  it('names the suggestion 我回報的站點 opens at', () => {
+    const [named, older, elsewhere] = readSiteNotices([
+      row({
+        type: 'station_suggestion_adopted',
+        ref_type: 'station_suggestion',
+        ref_uuid: 'suggestion-1',
+        params: { suggestion_uuid: 'suggestion-2', station_uuid: 'station-1' },
+      }),
+      // Sent before the backend put the uuid in `params`: the one it reffed.
+      suggestion('station_suggestion_not_adopted', '', ''),
+      row({ type: 'station_suggestion_adopted', ref_type: 'station' }),
+    ]);
+
+    expect(named.suggestionUuid).toBe('suggestion-2');
+    expect(older.suggestionUuid).toBe('suggestion-1');
+    expect(elsewhere.suggestionUuid).toBeNull();
+  });
+
   it('leaves other notices opening nothing new', () => {
-    const [notice] = readSiteNotices([row()]);
+    const [notice] = readSiteNotices([
+      row({ params: { suggestion_uuid: 'suggestion-1' } }),
+    ]);
 
     expect(notice.opensStationReports).toBe(false);
+    expect(notice.suggestionUuid).toBeNull();
   });
 });

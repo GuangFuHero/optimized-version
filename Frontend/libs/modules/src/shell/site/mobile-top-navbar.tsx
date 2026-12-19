@@ -25,6 +25,8 @@ interface SiteMobileTopNavBarProps {
   isAuthenticated?: boolean;
   onMenuClick: () => void;
   userName?: string;
+  /** Opens the application drawer, which the shell holds, from the bell's notice of an answer. */
+  onOpenRoleRequestAnswer?: () => void;
   onSignIn?: () => void;
   onSignOut?: () => void;
 }
@@ -36,6 +38,7 @@ export function SiteMobileTopNavBar({
   isAuthenticated = false,
   onMenuClick,
   userName,
+  onOpenRoleRequestAnswer,
   onSignIn,
   onSignOut,
 }: SiteMobileTopNavBarProps) {
@@ -95,7 +98,11 @@ export function SiteMobileTopNavBar({
         }}
       >
         {isAuthenticated ? (
-          <SiteNotifyBell size={40} ringColor={palette.frame} />
+          <SiteNotifyBell
+            size={40}
+            ringColor={palette.frame}
+            onOpenApplication={onOpenRoleRequestAnswer}
+          />
         ) : null}
         {isAuthenticated ? (
           <SiteUserMenu userName={userName} onSignOut={onSignOut} />

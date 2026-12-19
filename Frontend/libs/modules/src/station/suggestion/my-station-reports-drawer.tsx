@@ -5,7 +5,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import Link from 'next/link';
 import type { MouseEvent, ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { MyStationSuggestionsDocument } from '@rescue-frontend/data-access';
 import {
@@ -26,7 +26,10 @@ import {
   STATION_REPORT_OUTCOME_LOOKS,
   type StationReport,
 } from './my-station-reports';
-import { useMyStationReportsOpen } from './open-my-station-reports';
+import {
+  closeMyStationReports,
+  useMyStationReports,
+} from './open-my-station-reports';
 
 const { color, iconSize, radius, typography } = designTokens;
 
@@ -34,20 +37,31 @@ const { color, iconSize, radius, typography } = designTokens;
  * One report (prototype `StationReportsDrawer`): when it was sent, the station, how it came out,
  * and the field as 「現值 → 建議值」 — the suggested value alone would not tell, a while later, what
  * was changed from what was there. 已參考修改 adds the value the station took, which is not the one
- * suggested. No 優先送審 tag: the backend keeps no such thing.
+ * suggested. No 優先送審 tag: the backend keeps no such thing. The one a notice opened the drawer
+ * for is scrolled into view, as it may be far down the list.
  */
 function StationReportRow({
   report,
+  scrolledTo,
   onOpen,
 }: {
   report: StationReport;
+  scrolledTo: boolean;
   onOpen: (event: MouseEvent<HTMLElement>, stationUuid: string) => void;
 }) {
   const look = STATION_REPORT_OUTCOME_LOOKS[report.outcome];
   const { stationUuid } = report;
+  const card = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrolledTo) {
+      card.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [scrolledTo]);
 
   return (
     <Box
+      ref={card}
       sx={{
         p: 2,
         borderRadius: `${radius.md}px`,
@@ -235,6 +249,7 @@ function Notice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
  */
 function MyStationReportsContent({ onClose }: { onClose: () => void }) {
   const route = useSiteRouteState();
+  const suggestionUuid = useMyStationReports((state) => state.suggestionUuid);
   const {
     data,
     isFetching: fetching,
@@ -285,6 +300,7 @@ function MyStationReportsContent({ onClose }: { onClose: () => void }) {
         <StationReportRow
           key={report.uuid}
           report={report}
+          scrolledTo={report.uuid === suggestionUuid}
           onOpen={openStation}
         />
       ))}
@@ -292,25 +308,23 @@ function MyStationReportsContent({ onClose }: { onClose: () => void }) {
   );
 }
 
-const closeReports = () => useMyStationReportsOpen.setState(false, true);
-
 /**
  * 我回報的站點 (prototype `StationReportsDrawer`), its own entry in the account menu beside
  * 我的任務: a task is someone coming or going to help, a report is public data that was wrong.
  * Kept once in the site shell and opened through `openMyStationReports`.
  */
 export function MyStationReportsHost() {
-  const open = useMyStationReportsOpen();
-  useEffect(() => closeReports, []);
+  const open = useMyStationReports((state) => state.open);
+  useEffect(() => closeMyStationReports, []);
 
   return (
     <SiteActionDrawer
       open={open}
       title="我回報的站點"
       subtitle="你對資源站點提出的修改建議，以及審核結果"
-      onClose={closeReports}
+      onClose={closeMyStationReports}
     >
-      <MyStationReportsContent onClose={closeReports} />
+      <MyStationReportsContent onClose={closeMyStationReports} />
     </SiteActionDrawer>
   );
 }

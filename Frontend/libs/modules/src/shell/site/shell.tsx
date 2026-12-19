@@ -61,6 +61,12 @@ export function SiteShell({
     setMobileDrawerOpen(false);
     setRoleRequestOpen(true);
   };
+  // From the bell's notice of an application turned down: the answer came after the applications
+  // were read, so they are read again for the drawer to show it.
+  const openRoleRequestAnswer = () => {
+    void refetchRoleRequests();
+    setRoleRequestOpen(true);
+  };
   // Back from proving the person at LINE before adding a phone: the form opens again as it was.
   const [applyReturn, setApplyReturn] = useState<ApplyReturn | null>(null);
   const reopenRoleRequest = useCallback((back: ApplyReturn) => {
@@ -113,6 +119,7 @@ export function SiteShell({
           userName={userName}
           portalEntry={portalEntry}
           onApplyRoleRequest={openRoleRequest}
+          onOpenRoleRequestAnswer={openRoleRequestAnswer}
           onSignIn={onSignIn}
           onSignOut={onSignOut}
         />
@@ -130,6 +137,7 @@ export function SiteShell({
           isAuthenticated={isAuthenticated}
           onMenuClick={() => setMobileDrawerOpen(true)}
           userName={userName}
+          onOpenRoleRequestAnswer={openRoleRequestAnswer}
           onSignIn={onSignIn}
           onSignOut={onSignOut}
         />

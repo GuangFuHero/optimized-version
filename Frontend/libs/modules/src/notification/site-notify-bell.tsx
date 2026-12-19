@@ -19,6 +19,8 @@ interface SiteNotifyBellProps {
   size: 36 | 40;
   /** The bar behind it, ringing the badge so it stands off the bell. */
   ringColor: string;
+  /** Opens the 申請管理權限 drawer, which the shell holds, from a notice of an application's answer. */
+  onOpenApplication?: () => void;
 }
 
 /**
@@ -26,7 +28,11 @@ interface SiteNotifyBellProps {
  * for a signed-in viewer only: a guest has nothing addressed to them, and a bell they could not open
  * would say otherwise. The drawer rides with the bell, as 我的任務 does with the account menu.
  */
-export function SiteNotifyBell({ size, ringColor }: SiteNotifyBellProps) {
+export function SiteNotifyBell({
+  size,
+  ringColor,
+  onOpenApplication,
+}: SiteNotifyBellProps) {
   const unread = useUnreadSiteNotices();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -84,7 +90,11 @@ export function SiteNotifyBell({ size, ringColor }: SiteNotifyBellProps) {
         ) : null}
       </ButtonBase>
 
-      <SiteNotifyDrawer open={open} onClose={() => setOpen(false)} />
+      <SiteNotifyDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        onOpenApplication={onOpenApplication}
+      />
     </>
   );
 }
