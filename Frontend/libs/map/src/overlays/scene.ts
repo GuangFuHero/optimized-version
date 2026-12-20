@@ -128,13 +128,12 @@ export function clusterPoints(
       const p = feature.properties;
       if ('cluster' in p) {
         const count = p.point_count;
+        const leaves = index.getLeaves(p.cluster_id, Infinity);
         // A guest's ticket tip says only how many.
         const titles =
           guestView && kind === 'ticket'
             ? []
-            : index
-                .getLeaves(p.cluster_id, Infinity)
-                .map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
+            : leaves.map((leaf) => byId.get(leaf.properties.id)?.label ?? '');
         clusters.push({
           position: feature.geometry.coordinates as LngLat,
           count,
@@ -144,9 +143,7 @@ export function clusterPoints(
           tip: clusterTip(count, titles, kind),
           bounds: p.bounds,
           firstId: p.firstId,
-          ids: index
-            .getLeaves(p.cluster_id, Infinity)
-            .map((leaf) => leaf.properties.id),
+          ids: leaves.map((leaf) => leaf.properties.id),
         });
       } else {
         const item = byId.get(p.id);
