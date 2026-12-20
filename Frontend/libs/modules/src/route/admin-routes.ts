@@ -7,6 +7,7 @@
 import {
   createSerializer,
   parseAsString,
+  parseAsStringLiteral,
   type ParserMap,
   type inferParserType,
 } from 'nuqs/server';
@@ -14,6 +15,13 @@ import {
 import { ADMIN_PATHS, sameSiteHref, type PageHref } from './paths';
 
 type AdminPath = (typeof ADMIN_PATHS)[keyof typeof ADMIN_PATHS];
+
+/** 團隊's tabs; the first is the default. */
+export const TEAMS_TABS = ['members', 'queue', 'audit', 'all'] as const;
+/** 成員與權限's tabs; the first is the default. */
+export const USERS_TABS = ['platform', 'queue', 'directory', 'audit'] as const;
+/** 重複審核's tabs; the first is the default. */
+export const AUDIT_TABS = ['ticket', 'station'] as const;
 
 export const ADMIN_ROUTE_PARSERS = {
   '/dashboard': {},
@@ -50,10 +58,16 @@ export const ADMIN_ROUTE_PARSERS = {
   '/teams': {
     team: parseAsString,
     member: parseAsString,
+    tab: parseAsStringLiteral(TEAMS_TABS),
+    request: parseAsString,
   },
-  '/users': {},
+  '/users': {
+    tab: parseAsStringLiteral(USERS_TABS),
+    request: parseAsString,
+  },
   '/audit': {
     pair: parseAsString,
+    tab: parseAsStringLiteral(AUDIT_TABS),
   },
   '/briefings': {},
   '/settings': {},

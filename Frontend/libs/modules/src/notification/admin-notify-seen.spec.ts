@@ -22,6 +22,7 @@ function notice(overrides: Partial<AdminNotice> = {}): AdminNotice {
     ago: null,
     href: '/stations',
     countsOnBell: true,
+    resolved: false,
     ...overrides,
   };
 }
@@ -35,6 +36,12 @@ function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
 }
 
 describe('countNewAdminNotices', () => {
+  it('does not count a resolved notice, read or not', () => {
+    expect(
+      countNewAdminNotices([notice({ resolved: true, read: false })], null),
+    ).toBe(0);
+  });
+
   it('counts every unread notice before the list was ever opened', () => {
     expect(
       countNewAdminNotices(

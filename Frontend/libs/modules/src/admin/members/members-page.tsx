@@ -5,7 +5,8 @@ import { SearchX, ShieldAlert, UserPlus } from 'lucide-react';
 
 import { Box, Chip, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useState, type ReactElement } from 'react';
+import { useQueryStates } from 'nuqs';
+import { Suspense, useState, type ReactElement } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -28,6 +29,7 @@ import {
   type DataTableFeatures,
 } from '@rescue-frontend/ui';
 
+import { ADMIN_ROUTE_PARSERS, USERS_TABS } from '../../route/admin-routes';
 import { AdminErrorPage } from '../../shell/admin/error-page';
 import { NeedActionsMenu } from '../../ticket/needs/need-actions-menu';
 import type { NeedAction } from '../../ticket/needs/need-actions';
@@ -622,7 +624,11 @@ function MembersPermissionsView() {
   const matrixQuery = usePermissionMatrix({
     enabled: allowed && can('rbac.view'),
   });
-  const [tab, setTab] = useState('platform');
+  // The tab and the application a notice opened live in the URL, so back and reload keep them.
+  const [{ tab: tabParam, request: requestParam }, setParams] = useQueryStates(
+    ADMIN_ROUTE_PARSERS['/users'],
+    { history: 'push' },
+  );
   const users = usersQuery.data ?? [];
   const teamTypes = teamTypesOf(teamsQuery.data ?? []);
   const roles = matrixQuery.data?.roles ?? [];
@@ -649,6 +655,10 @@ function MembersPermissionsView() {
     { value: 'directory', label: '全平台人員' },
     ...(can('audit.view') ? [{ value: 'audit', label: '操作紀錄' }] : []),
   ];
+  // A tab this account may not open (操作紀錄 without audit.view) reads as the first.
+  const tab = tabs.some((item) => item.value === tabParam)
+    ? (tabParam ?? 'platform')
+    : 'platform';
 
   const peopleTab = tab === 'platform' || tab === 'directory';
   const body = !peopleTab ? null : usersQuery.isPending ||
@@ -674,7 +684,12 @@ function MembersPermissionsView() {
     <Stack sx={{ gap: 2.25 }}>
       <Tabs
         value={tab}
-        onChange={(_, value: string) => setTab(value)}
+        onChange={(_, value: string) =>
+          void setParams({
+            tab: USERS_TABS.find((item) => item === value) ?? null,
+            request: null,
+          })
+        }
         variant="scrollable"
       >
         {tabs.map((item) => (
@@ -688,7 +703,7 @@ function MembersPermissionsView() {
             {platformLabel('data_auditor')}
             （只有超級管理員能審）。誰先決定就算數，另一邊會看到已處理。
           </Typography>
-          <RoleRequestQueue />
+          <RoleRequestQueue focusRequest={requestParam} />
         </Stack>
       ) : null}
       {tab === 'audit' ? (
@@ -702,7 +717,10 @@ function MembersPermissionsView() {
 export function MembersPermissionsPage() {
   return (
     <PageFrame>
-      <MembersPermissionsView />
+      {/* `useQueryStates` needs a boundary, or the route cannot prerender. */}
+      <Suspense fallback={<Typography sx={captionSx}>載入中…</Typography>}>
+        <MembersPermissionsView />
+      </Suspense>
     </PageFrame>
   );
 }

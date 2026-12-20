@@ -51,7 +51,7 @@ import {
   type DataTableFeatures,
 } from '@rescue-frontend/ui';
 
-import { ADMIN_ROUTE_PARSERS } from '../../route/admin-routes';
+import { ADMIN_ROUTE_PARSERS, TEAMS_TABS } from '../../route/admin-routes';
 import { AdminErrorPage } from '../../shell/admin/error-page';
 import { NeedActionsMenu } from '../../ticket/needs/need-actions-menu';
 import type { NeedAction } from '../../ticket/needs/need-actions';
@@ -565,10 +565,10 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
   const teamsQuery = useTeams();
   const usersQuery = useAllUsers();
   // `?team=…&member=…`: where approving a new-team application leads.
-  const [{ team: teamParam, member: focusMemberUuid }] = useQueryStates(
-    ADMIN_ROUTE_PARSERS['/teams'],
-  );
-  const [selected, setSelected] = useState<string | null>(() => teamParam);
+  // The chosen team follows `?team=`, so a notice opened while this page is up changes the team.
+  const [{ team: teamParam, member: focusMemberUuid }, setParams] =
+    useQueryStates(ADMIN_ROUTE_PARSERS['/teams']);
+  const selected = teamParam;
   // Below desktop the list and the detail take turns: stacked, the detail sits a long scroll
   // below whichever team was tapped, and the list would need a scroll area of its own.
   const isWide = useMediaQuery((theme: Theme) =>
@@ -577,9 +577,16 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
   const [detailOpen, setDetailOpen] = useState(() => Boolean(teamParam));
   const pageTop = useRef<HTMLDivElement>(null);
   const openTeam = (uuid: string) => {
-    setSelected(uuid);
+    // A member focused on the previous team means nothing on this one.
+    void setParams({ team: uuid, member: null });
     setDetailOpen(true);
   };
+  // A new `?team=` (a notice, or approving a new team) opens that team's detail on a phone too.
+  const [openedFor, setOpenedFor] = useState(teamParam);
+  if (teamParam !== openedFor) {
+    setOpenedFor(teamParam);
+    if (teamParam) setDetailOpen(true);
+  }
   useEffect(() => {
     if (!isWide) pageTop.current?.scrollIntoView({ block: 'start' });
   }, [isWide, detailOpen]);
@@ -683,7 +690,12 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
         <Stack sx={{ gap: 1, minWidth: 0 }}>
           {isWide ? null : (
             <ButtonBase
-              onClick={() => setDetailOpen(false)}
+              onClick={() => {
+                setDetailOpen(false);
+                // Leaving `?team=` set would make tapping the same team's notice a no-op: the
+                // address would not change, so the detail would never open again.
+                void setParams({ team: null, member: null });
+              }}
               sx={{
                 ...typography.label[400],
                 alignSelf: 'flex-start',
@@ -696,7 +708,10 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
               所有團隊
             </ButtonBase>
           )}
+          {/* The chosen team follows the address, so a different team (browser back, a notice) must
+              rebuild the detail: an open edit, suspend or remove dialog would otherwise act on it. */}
           <TeamDetail
+            key={team.uuid}
             siteUrl={siteUrl}
             team={team}
             teams={teams}
@@ -1014,7 +1029,9 @@ function MyTeamView({
     enabled: can('team.member.view'),
   });
   const pendingRequests = usePendingRoleRequests(teamUuid);
-  const [tab, setTab] = useState('members');
+  // The tab and the application a notice opened live in the URL, so back and reload keep them.
+  const [{ team: teamParam, tab: tabParam, request: requestParam }, setParams] =
+    useQueryStates(ADMIN_ROUTE_PARSERS['/teams'], { history: 'push' });
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState(false);
   const teams = teamsQuery.data ?? [];
@@ -1046,9 +1063,16 @@ function MyTeamView({
     ...(can('team.audit.view') ? [{ value: 'audit', label: '團隊紀錄' }] : []),
     { value: 'all', label: '所有團隊' },
   ];
+  // A tab this role may not open (團隊紀錄 without team.audit.view) reads as the first.
+  const tab = tabs.some((item) => item.value === tabParam)
+    ? (tabParam ?? 'members')
+    : 'members';
+  // A notice for another team, which a person in several teams may hold while acting as this one.
+  const otherTeam = teamParam !== null && teamParam !== teamUuid;
 
   return (
     <Stack sx={{ gap: 2 }}>
+      {otherTeam ? <Callout tone="info">{OTHER_TEAM_TEXT}</Callout> : null}
       <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
         <Stack
           direction="row"
@@ -1098,7 +1122,12 @@ function MyTeamView({
 
       <Tabs
         value={tab}
-        onChange={(_, value: string) => setTab(value)}
+        onChange={(_, value: string) =>
+          void setParams({
+            tab: TEAMS_TABS.find((item) => item === value) ?? null,
+            request: null,
+          })
+        }
         variant="scrollable"
       >
         {tabs.map((item) => (
@@ -1135,7 +1164,10 @@ function MyTeamView({
             加入「{team.name}」的申請與成員邀請 QR
             掃碼皆在此把關；核准後以成員身份加入。
           </Typography>
-          <RoleRequestQueue teamUuid={team.uuid} />
+          <RoleRequestQueue
+            teamUuid={team.uuid}
+            focusRequest={otherTeam ? null : requestParam}
+          />
         </Stack>
       ) : null}
       {tab === 'audit' ? (
@@ -1161,6 +1193,10 @@ function MyTeamView({
     </Stack>
   );
 }
+
+/** Shown when a notice is about a team other than the one the viewer acts as (a design question, kept in one place). */
+const OTHER_TEAM_TEXT =
+  '這則通知是另一隊的。從右上角的名字切換到那一隊再處理。';
 
 function TeamsView({ siteUrl }: { siteUrl?: string }) {
   const { data: user, isPending } = useCurrentUser();

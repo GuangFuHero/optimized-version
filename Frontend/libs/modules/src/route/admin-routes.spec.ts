@@ -27,6 +27,23 @@ describe('adminHref', () => {
     expect(adminHref('/stations', { station: undefined })).toBe('/stations');
   });
 
+  it('serializes the tab and request params of the review pages', () => {
+    expect(
+      adminHref('/teams', { team: 't-1', tab: 'queue', request: 'r-1' }),
+    ).toBe('/teams?team=t-1&tab=queue&request=r-1');
+    expect(adminHref('/users', { tab: 'queue', request: 'r-1' })).toBe(
+      '/users?tab=queue&request=r-1',
+    );
+    expect(adminHref('/audit', { tab: 'station' })).toBe('/audit?tab=station');
+  });
+
+  it('reads an unknown tab as null', () => {
+    expect(ADMIN_ROUTE_PARSERS['/teams'].tab.parse('nope')).toBeNull();
+    expect(ADMIN_ROUTE_PARSERS['/users'].tab.parse('nope')).toBeNull();
+    expect(ADMIN_ROUTE_PARSERS['/audit'].tab.parse('nope')).toBeNull();
+    expect(ADMIN_ROUTE_PARSERS['/audit'].tab.parse('station')).toBe('station');
+  });
+
   it('encodes values with nuqs serializer semantics and round-trips via URLSearchParams', () => {
     expect(adminHref('/tickets', { ticket: 'a b' })).toBe(
       '/tickets?ticket=a+b',
@@ -75,7 +92,7 @@ describe('adminHref', () => {
       mapOrAudit: '/map' | '/audit',
     ) => {
       // @ts-expect-error param-less route does not accept a params object
-      adminHref('/users', {});
+      adminHref('/dashboard', {});
       // @ts-expect-error union route rejects params not shared by every member
       adminHref(boardRoute, { ticket: '1' });
       const mixed = { zone: 'z', pair: 'p' };
