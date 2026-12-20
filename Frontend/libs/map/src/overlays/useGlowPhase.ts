@@ -8,7 +8,7 @@ import type { OverlayStyle } from './style.ts';
 const PULSE_TICK_MS = 125;
 
 /**
- * Where the glow's pulse is, 0 to 1 around one period. With no pulse on there is no timer; with one on, the page re-renders every `PULSE_TICK_MS` while its tab is visible.
+ * Where the glow's pulse is, 0 to 1 around one period. With no pulse on, or with reduced motion asked for, there is no timer and the glow stays still; with a pulse on, the page re-renders every `PULSE_TICK_MS` while its tab is visible.
  */
 export function useGlowPhase(style: OverlayStyle | null): number {
   const [phase, setPhase] = useState(0);
@@ -17,7 +17,10 @@ export function useGlowPhase(style: OverlayStyle | null): number {
     GLOW_LEVELS.some((level) => style.glow[level].pulse || pings(style, level));
   const period = style?.glow.pulsePeriod ?? 2.5;
   useEffect(() => {
-    if (!pulse) {
+    if (
+      !pulse ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPhase(0);
       return;

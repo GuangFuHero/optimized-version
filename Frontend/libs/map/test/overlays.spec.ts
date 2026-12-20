@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { CollisionFilterExtension } from '@deck.gl/extensions';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { found } from './found.ts';
@@ -33,6 +34,7 @@ import {
   type SampleData,
 } from '../src/overlays/samples.ts';
 import { itemsToOverlayData } from '../src/overlays/scene.ts';
+import { useGlowPhase } from '../src/overlays/useGlowPhase.ts';
 import { OverlayTooltip } from '../src/overlays/Tooltip.tsx';
 import {
   clusterTip,
@@ -724,6 +726,43 @@ describe('the glow by priority', () => {
       false,
     );
     expect(withGlowPhase(layers, none, 0.5)).toBe(layers);
+  });
+  it('keeps the pulse still when reduced motion is asked for, and runs it otherwise', async () => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    // The file stands in for the document; the hook needs the real one, put back afterwards.
+    const stubbedDocument = document;
+    const stubbedImageData = ImageData;
+    vi.unstubAllGlobals();
+    const phaseAfterTicks = async (reduce: boolean) => {
+      try {
+        vi.stubGlobal('matchMedia', () => ({ matches: reduce }));
+        vi.useFakeTimers();
+        let phase = -1;
+        const Probe = () => {
+          phase = useGlowPhase(BUNDLED_STYLE);
+          return null;
+        };
+        const root = createRoot(document.createElement('div'));
+        await act(async () => root.render(createElement(Probe)));
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+        });
+        await act(async () => root.unmount());
+        return phase;
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    };
+    try {
+      expect(await phaseAfterTicks(true)).toBe(0);
+      expect(await phaseAfterTicks(false)).toBeGreaterThan(0);
+    } finally {
+      vi.stubGlobal('document', stubbedDocument);
+      vi.stubGlobal('ImageData', stubbedImageData);
+    }
   });
 });
 
