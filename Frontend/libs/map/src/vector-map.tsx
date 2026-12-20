@@ -196,20 +196,26 @@ export function VectorMap({
       window.clearTimeout(timer);
     };
   }, [threeD, latitude, longitude, zoom]);
-  // Turning 3D off levels the view out, keeping the bearing; the tilt limit stays until it has.
+  // Turning 3D off levels the view out and turns it back to north; the tilt limit stays until it has.
   const [levelling, setLevelling] = useState(false);
   const wasThreeD = useRef(threeD);
   useEffect(() => {
     if (wasThreeD.current && !threeD) {
-      // A flat view has no transition, so none would end; a drag ends it by interrupting.
+      // A view that is neither tilted nor turned has no transition, so none would end; a drag ends it by interrupting.
       setLevelling(!!viewState.pitch);
       setViewState((view) => ({
         ...view,
         pitch: 0,
+        bearing: 0,
         transitionDuration: TRANSITION_MS,
         transitionInterpolator: new LinearInterpolator(['pitch', 'bearing']),
         onTransitionEnd: () => setLevelling(false),
-        onTransitionInterrupt: () => setLevelling(false),
+        onTransitionInterrupt: () => {
+          setLevelling(false);
+          // The interrupting event still counts as in the transition, so the turn to north is finished here.
+          if (!wasThreeD.current)
+            setViewState((view) => ({ ...view, bearing: 0 }));
+        },
       }));
     }
     wasThreeD.current = threeD;
@@ -311,10 +317,12 @@ export function VectorMap({
           maxPitch: threeD || levelling ? MAX_PITCH : 0,
           ...(threeD && { position: [0, 0, groundHeight * EXAGGERATION] }),
         }}
-        onViewStateChange={({ viewState: next }) => {
+        onViewStateChange={({ viewState: next, interactionState }) => {
           // The camera height comes from the ground under the centre, not from the controller.
           const flat = { ...(next as View & { position?: number[] }) };
           delete flat.position;
+          // This is what keeps the flat map facing north: a turn by hand is undone before it is drawn, except while the level-out runs.
+          if (!threeD && !interactionState?.inTransition) flat.bearing = 0;
           setViewState(flat);
         }}
         onResize={setSize}

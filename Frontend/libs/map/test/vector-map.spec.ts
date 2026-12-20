@@ -16,11 +16,15 @@ type DeckProps = {
   viewState: {
     maxPitch?: number;
     pitch?: number;
+    bearing?: number;
     position?: number[];
     onTransitionEnd?: () => void;
     onTransitionInterrupt?: () => void;
   };
-  onViewStateChange: (change: { viewState: object }) => void;
+  onViewStateChange: (change: {
+    viewState: object;
+    interactionState?: { inTransition?: boolean };
+  }) => void;
   effects?: unknown[];
   _pickable?: boolean;
 };
@@ -160,12 +164,14 @@ describe('VectorMap tilt limit after 3D', () => {
   const tiltedThenOff = async () => {
     await show({ threeD: true });
     await act(async () =>
-      deck.props?.onViewStateChange({ viewState: { ...view, pitch: 30 } }),
+      deck.props?.onViewStateChange({
+        viewState: { ...view, pitch: 30, bearing: 40 },
+      }),
     );
     await rerender(false);
   };
 
-  it('allows no tilt once 3D is off from a flat view, and levels it out from a start deck.gl accepts', async () => {
+  it('allows no tilt once 3D is off from a flat view, and levels it out from a start deck.gl accepts, a turned one back to north', async () => {
     await show({ threeD: true });
     const before = deck.props?.viewState;
     expect(before?.maxPitch).toBe(60);
@@ -177,18 +183,58 @@ describe('VectorMap tilt limit after 3D', () => {
         deck.props?.viewState ?? {},
       ),
     ).not.toThrow();
+    // A turned view that is not tilted also turns back to north.
+    await show({ threeD: true });
+    await act(async () =>
+      deck.props?.onViewStateChange({ viewState: { ...view, bearing: 40 } }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(40);
+    await rerender(false);
+    expect(deck.props?.viewState.bearing).toBe(0);
+    // With 3D off, a view turned by hand is stored facing north.
+    await act(async () =>
+      deck.props?.onViewStateChange({ viewState: { ...view, bearing: 30 } }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(0);
   });
-  it('keeps the limit until the level-out ends', async () => {
+  it('keeps the limit until the level-out ends, as it turns to north', async () => {
     await tiltedThenOff();
     expect(deck.props?.viewState.maxPitch).toBe(60);
+    expect(deck.props?.viewState.bearing).toBe(0);
+    // A frame of the level-out itself is kept as it is.
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: 20 },
+        interactionState: { inTransition: true },
+      }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(20);
     await act(async () => deck.props?.viewState.onTransitionEnd?.());
     expect(deck.props?.viewState.maxPitch).toBe(0);
   });
   it('drops the limit when a drag interrupts the level-out', async () => {
     await tiltedThenOff();
     expect(deck.props?.viewState.maxPitch).toBe(60);
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: 20 },
+        interactionState: { inTransition: true },
+      }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(20);
+    // The event that interrupts still reports the transition, so the interrupt finishes the turn.
     await act(async () => deck.props?.viewState.onTransitionInterrupt?.());
     expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(deck.props?.viewState.bearing).toBe(0);
+    // With 3D back on, an interrupt leaves the bearing alone.
+    await rerender(true);
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: 20 },
+      }),
+    );
+    await act(async () => deck.props?.viewState.onTransitionInterrupt?.());
+    expect(deck.props?.viewState.bearing).toBe(20);
   });
 });
 
