@@ -1,7 +1,7 @@
 """project_settings map bounds: the box the backend serves map tiles for
 
 Revision ID: 7c3e91d2a5b8
-Revises: 162b65c8ff5f
+Revises: b7f0c2a914de
 Create Date: 2026-12-06
 
 Four nullable columns with no backfill: a deployment without bounds keeps serving the box its
@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "7c3e91d2a5b8"
-down_revision: str | Sequence[str] | None = "162b65c8ff5f"
+down_revision: str | Sequence[str] | None = "b7f0c2a914de"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
