@@ -88,7 +88,7 @@ const latLng = ([lat, lng]: MapPoint): [number, number] => [lat, lng];
 /** A pan or zoom settles this long before the map asks for the tickets in view. */
 const VIEWPORT_DEBOUNCE_MS = 300;
 
-/** What the vector map draws for a ticket: the glow of a waiting one by its priority, outlined once taken, faded once finished. */
+/** What the vector map draws for a ticket, by its priority: filled with its glow when 生命危急 or 緊急, outlined when 一般 or 低, faded once finished or cancelled. */
 const LEGEND: { label: string; swatch: ComponentProps<typeof LegendSwatch> }[] =
   [
     {
