@@ -1424,7 +1424,7 @@ async def test_an_overture_latest_that_is_not_a_release_is_a_discovery_failure(t
 @pytest.mark.asyncio
 async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
     """At most eight upstream requests run at once per source, and a cached date and tile need no slot."""
-    ac, upstream, _ = tile_env
+    ac, upstream, redis = tile_env
     tiles = {(3, x, y): gzip.compress(b"%d/%d" % (x, y)) for x in range(8) for y in range(8)}
     upstream.publish("basemap", "20261129", tiles)
     await ac.get(path("basemap", 3, 0, 0))
@@ -1469,6 +1469,19 @@ async def test_at_most_eight_upstream_requests_run_at_once_per_source(tile_env):
     finally:
         go.set()
     assert {r.status_code for r in await asyncio.wait_for(downloads, timeout=5)} == {200}
+
+    # Requests that waited for a slot use the date stored meanwhile instead of asking GIBS again.
+    await redis.delete("tile:nasa_gibs:date")
+    asked = len([r for r in upstream.requests if str(r.url) == GIBS_DATES_URL])
+    go.clear()
+    full.clear()
+    downloads = asyncio.gather(*(ac.get(satellite_path(z, x + 20 + i, y), params=gibs) for i in range(9)))
+    try:
+        await asyncio.wait_for(full.wait(), timeout=5)
+    finally:
+        go.set()
+    assert {r.status_code for r in await asyncio.wait_for(downloads, timeout=5)} == {200}
+    assert len([r for r in upstream.requests if str(r.url) == GIBS_DATES_URL]) - asked == 8
 
 
 def test_county_connection_sends_the_platform_user_agent():
