@@ -507,9 +507,16 @@ describe('VectorMap clicks', () => {
         deck.props?.onClick({ object: null, coordinate: [121.5, 23.7, 0] }),
       );
       expect(ids()).toEqual([]);
-      // A stack that would split before maxZoom is zoomed to, not spread.
+      // A pile on one point spreads even where the map stops clustering early,
       await tap({ items: stacked, maxZoom: 18, clusterMaxZoom: 10 });
-      expect(deck.props?.viewState.zoom).toBe(18);
+      expect(ids()).toHaveLength(2);
+      // but a pile that splits before clusterMaxZoom is zoomed to, not spread.
+      await tap({
+        items: [lone, ticket('wide', [121.5, 23.7])],
+        maxZoom: 18,
+        clusterMaxZoom: 10,
+      });
+      expect(deck.props?.viewState.zoom).toBeGreaterThan(3);
       expect(ids()).toEqual([]);
       // Re-showing the same map keeps its spread open, where `show` would mount it again.
       const rerender = (items: SceneItem[]) =>

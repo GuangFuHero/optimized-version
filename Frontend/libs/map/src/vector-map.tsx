@@ -619,13 +619,13 @@ export function VectorMap({
               onSelect?.(cluster.firstId ?? null);
               return;
             }
-            // Members that would still be one cluster at the deepest zoom spread at once, since zooming would show nothing new.
+            // Members that would still be one cluster at the deepest zoom that clusters spread at once, since zooming would show nothing new.
             const members = guestView ? undefined : cluster.ids;
             const stays =
               members &&
               clusterPoints(
                 (items ?? []).filter((i) => members.includes(i.id)),
-                maxZoom ?? 24,
+                Math.min(maxZoom ?? 24, clusterMaxZoom ?? Infinity),
                 clusterAppearance,
                 guestView,
                 clusterMaxZoom,
