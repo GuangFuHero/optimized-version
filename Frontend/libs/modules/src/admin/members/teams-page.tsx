@@ -690,7 +690,12 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
         <Stack sx={{ gap: 1, minWidth: 0 }}>
           {isWide ? null : (
             <ButtonBase
-              onClick={() => setDetailOpen(false)}
+              onClick={() => {
+                setDetailOpen(false);
+                // Leaving `?team=` set would make tapping the same team's notice a no-op: the
+                // address would not change, so the detail would never open again.
+                void setParams({ team: null, member: null });
+              }}
               sx={{
                 ...typography.label[400],
                 alignSelf: 'flex-start',
@@ -703,7 +708,10 @@ function SuperTeamsView({ siteUrl }: { siteUrl?: string }) {
               所有團隊
             </ButtonBase>
           )}
+          {/* The chosen team follows the address, so a different team (browser back, a notice) must
+              rebuild the detail: an open edit, suspend or remove dialog would otherwise act on it. */}
           <TeamDetail
+            key={team.uuid}
             siteUrl={siteUrl}
             team={team}
             teams={teams}

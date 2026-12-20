@@ -31,7 +31,10 @@ import {
 import { adminHref } from '../../route/admin-routes';
 import { ReasonDialog } from './dialogs';
 import {
+  absenceConfirmed,
+  listIsShown,
   needsRecheck,
+  type RecheckOutcome,
   showsNotInQueue,
   widensFilterOnFirstSight,
 } from './queue-focus';
@@ -274,9 +277,12 @@ export function RoleRequestQueue({
   const [rejecting, setRejecting] = useState<RoleRequest | null>(null);
   const [filter, setFilter] = useState<KindFilter>('all');
 
-  const focused = focusRequest
-    ? data?.find((request) => request.uuid === focusRequest)
-    : undefined;
+  const listShown = listIsShown({ isPending, isError });
+  // After a failed read the cache may still hold the application, but only the error is on screen.
+  const focused =
+    focusRequest && listShown
+      ? data?.find((request) => request.uuid === focusRequest)
+      : undefined;
   const hiddenByFilter =
     focused !== undefined &&
     filter !== 'all' &&
@@ -304,7 +310,10 @@ export function RoleRequestQueue({
   const listed = focused !== undefined;
   // The cached list can predate the application: read it once more before saying it is gone.
   const recheckStarted = useRef<string | null>(null);
-  const [absentFor, setAbsentFor] = useState<string | null>(null);
+  const [recheckResult, setRecheckResult] = useState<{
+    request: string;
+    outcome: RecheckOutcome;
+  } | null>(null);
 
   useEffect(() => {
     if (isPending || isError) return;
@@ -320,13 +329,14 @@ export function RoleRequestQueue({
     }
     recheckStarted.current = focusRequest;
     void refetch().then((result) => {
-      // A failed read says nothing about the application.
-      if (
-        !result.isError &&
-        result.data &&
+      if (!focusRequest) return;
+      // A failed read says nothing about the application; the next successful read decides.
+      if (result.isError || !result.data) {
+        setRecheckResult({ request: focusRequest, outcome: 'failed' });
+      } else if (
         !result.data.some((request) => request.uuid === focusRequest)
       ) {
-        setAbsentFor(focusRequest);
+        setRecheckResult({ request: focusRequest, outcome: 'absent' });
       }
     });
   }, [focusRequest, listed, seenListed, isPending, isError, refetch]);
@@ -334,10 +344,11 @@ export function RoleRequestQueue({
   useEffect(() => {
     if (!focusRequest || !focused || hiddenByFilter) return;
     if (scrolledTo.current === focusRequest) return;
+    // Counts as scrolled only once the card is in the DOM; a list that comes back later is retried.
+    const card = document.getElementById(cardId(focusRequest));
+    if (!card) return;
     scrolledTo.current = focusRequest;
-    document
-      .getElementById(cardId(focusRequest))
-      ?.scrollIntoView({ block: 'center' });
+    card.scrollIntoView({ block: 'center' });
   }, [focusRequest, focused, hiddenByFilter]);
 
   if (isPending) return <Typography sx={captionSx}>載入中…</Typography>;
@@ -356,7 +367,13 @@ export function RoleRequestQueue({
         focusRequest,
         listed,
         seenListed,
-        confirmedAbsent: absentFor === focusRequest,
+        confirmedAbsent: absenceConfirmed({
+          outcome:
+            recheckResult?.request === focusRequest
+              ? recheckResult.outcome
+              : null,
+          listShown,
+        }),
       }) ? (
         <Callout tone="info">{NOT_IN_QUEUE_TEXT}</Callout>
       ) : null}

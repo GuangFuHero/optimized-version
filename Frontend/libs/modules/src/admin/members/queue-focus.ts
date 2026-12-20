@@ -63,3 +63,34 @@ export function showsNotInQueue(
     state.confirmedAbsent
   );
 }
+
+/**
+ * Whether the queue draws its list at all. While the first read is pending, or after a failed read
+ * (which leaves the old cache behind but shows only an error), nothing in the list is on screen, so
+ * nothing counts as seen, scrolled to or missing.
+ */
+export function listIsShown(state: {
+  isPending: boolean;
+  isError: boolean;
+}): boolean {
+  return !state.isPending && !state.isError;
+}
+
+/** How the one extra read for the named application ended. */
+export type RecheckOutcome = 'absent' | 'failed';
+
+/**
+ * Whether a read has shown the named application to be gone, for `showsNotInQueue`. A read that
+ * succeeded without it settles it. A read that failed settles nothing, but the next read that
+ * succeeds (`listShown` again) and still lacks it does; the list is not read again in between, so
+ * a server that keeps failing is asked once.
+ */
+export function absenceConfirmed(state: {
+  outcome: RecheckOutcome | null;
+  listShown: boolean;
+}): boolean {
+  return (
+    state.outcome === 'absent' ||
+    (state.outcome === 'failed' && state.listShown)
+  );
+}

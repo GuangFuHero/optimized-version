@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  absenceConfirmed,
+  listIsShown,
   needsRecheck,
   showsNotInQueue,
   widensFilterOnFirstSight,
@@ -97,5 +99,36 @@ describe('showsNotInQueue', () => {
     expect(
       showsNotInQueue({ ...base, focusRequest: null, confirmedAbsent: true }),
     ).toBe(false);
+  });
+});
+
+describe('listIsShown', () => {
+  it('is false while the first read is pending or after a failed read, even with a cached list', () => {
+    expect(listIsShown({ isPending: true, isError: false })).toBe(false);
+    expect(listIsShown({ isPending: false, isError: true })).toBe(false);
+  });
+
+  it('is true once a read has succeeded', () => {
+    expect(listIsShown({ isPending: false, isError: false })).toBe(true);
+  });
+});
+
+describe('absenceConfirmed', () => {
+  it('is settled by a successful extra read that lacked the application', () => {
+    expect(absenceConfirmed({ outcome: 'absent', listShown: true })).toBe(true);
+  });
+
+  it('is not settled before any extra read has ended', () => {
+    expect(absenceConfirmed({ outcome: null, listShown: true })).toBe(false);
+  });
+
+  it('is not settled while the failed read is still what is on screen', () => {
+    expect(absenceConfirmed({ outcome: 'failed', listShown: false })).toBe(
+      false,
+    );
+  });
+
+  it('is settled by the next successful read after a failed one', () => {
+    expect(absenceConfirmed({ outcome: 'failed', listShown: true })).toBe(true);
   });
 });

@@ -76,7 +76,14 @@ export function DedupReviewPage() {
   const tab: PairTab = tabParam ?? 'ticket';
   const [view, setView] = useState<PairView>('pending');
   const [sort, setSort] = useState<Sort>('similarity');
-  const [page, setPage] = useState(0);
+  // The page number belongs to the tab it was chosen on: when `?tab=` changes under it (上一頁 or
+  // 下一頁 in the browser), the number no longer applies and the list starts again at page 1.
+  const [pageOf, setPageOf] = useState<{ tab: PairTab; page: number }>({
+    tab,
+    page: 0,
+  });
+  const page = pageOf.tab === tab ? pageOf.page : 0;
+  const setPage = (next: number) => setPageOf({ tab, page: next });
   const { data: user } = useCurrentUser();
   // DEDUP-008 decision 2: what the capabilities allow, never role names. Without the view the
   // shell shows its 403, and nothing is asked of the API.
