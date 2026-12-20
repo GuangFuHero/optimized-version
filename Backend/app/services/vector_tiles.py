@@ -55,6 +55,8 @@ MAX_CONCURRENT_REQUESTS = 8
 COUNTY_CONCURRENT_QUERIES = 4
 UPSTREAM_TIMEOUT = 10.0
 BOUNDS_REFRESH_SECONDS = 60
+# A database that does not answer holds the tile requests no longer than this.
+BOUNDS_READ_SECONDS = 3
 
 logger = logging.getLogger(__name__)
 
@@ -437,7 +439,7 @@ async def _map_bounds() -> tuple[float, float, float, float]:
     """The box the map serves: the settings row's bounds, else `MAP_BOUNDS`, re-read at most once a minute.
 
     Concurrent requests share one read, or keep the box in use while it refreshes. When the database fails
-    the old box stays and the next try is a minute away.
+    or does not answer within `BOUNDS_READ_SECONDS`, the old box stays and the next try is a minute away.
     """
     cache = _map_bounds_cache
 
@@ -448,7 +450,7 @@ async def _map_bounds() -> tuple[float, float, float, float]:
         async with _map_bounds_lock:
             if stale():
                 try:
-                    async with SessionLocal() as db:
+                    async with asyncio.timeout(BOUNDS_READ_SECONDS), SessionLocal() as db:
                         row = await project_settings_repository.get_singleton(db)
                 except (SQLAlchemyError, OSError):
                     logger.warning("Could not read the map bounds; keeping the box in use", exc_info=True)

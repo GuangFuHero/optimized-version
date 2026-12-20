@@ -1123,6 +1123,13 @@ async def test_the_settings_row_sets_the_bounds_and_is_read_again_only_after_a_m
         gate.set()
         assert [r.status_code for r in await asyncio.wait_for(both, timeout=5)] == [204, 204]
 
+        # A read that never answers is given up on, and the box is `MAP_BOUNDS` again.
+        gate.clear()
+        cache.update(box=None, read=float("-inf"))
+        with monkeypatch.context() as quick:
+            quick.setattr(vector_tiles, "BOUNDS_READ_SECONDS", 0.1)
+            assert (await asyncio.wait_for(ac.get(taiwan), timeout=2)).status_code == 200
+
         gate.clear()
         entered.clear()
         cache.update(box=None, read=float("-inf"))
