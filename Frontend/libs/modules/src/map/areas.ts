@@ -21,7 +21,7 @@ export function isAreaKind(value: string): value is RescueMapAreaKind {
 }
 
 /** A 危險區 on the 封閉區域 layer carries no kind of its own. */
-export function areaKind(
+function areaKind(
   area: RescueMapArea | RescueMapPublicZone,
 ): RescueMapAreaKind {
   return 'kind' in area ? area.kind : 'hazardous_zone';

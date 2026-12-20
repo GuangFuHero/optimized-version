@@ -233,10 +233,7 @@ export interface RescueMapLayerPreferences {
   knownOverlayLayers?: RescueMapOverlayLayer[];
 }
 
-/**
- * Opt-in look for a marker: a small teardrop pin with no label. Markers without it keep the default
- * pin.
- */
+/** Per-marker look the vector map reads: `dimmed`, `selected`, and a `square` with its `count`. */
 export interface RescueMapPinAppearance {
   /** Faded, e.g. for a closed station. */
   dimmed?: boolean;
@@ -316,7 +313,6 @@ export interface RescueMapMarkerItem {
   requiredVolunteers?: number;
   /** 初始已媒合志工數；使用者操作後以前臺本地狀態為準。 */
   matchedVolunteers?: number;
-  /** Draws a teardrop pin instead of the default marker. Absent: the default marker. */
   pin?: RescueMapPinAppearance;
   /**
    * An open building (開啟空間) drawn as its entry: a tap opens its floors (`Map`'s `onOpenBuilding`)

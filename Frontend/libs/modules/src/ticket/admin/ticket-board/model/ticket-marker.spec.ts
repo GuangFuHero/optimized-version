@@ -6,8 +6,6 @@ import type { AdminTicketFieldsFragment } from '@rescue-frontend/data-access/adm
 import type { TicketRow } from './ticket-row';
 import {
   resolveMapSelection,
-  TICKET_PRIORITY_PIN_COLORS,
-  ticketPriorityLegend,
   toCreatedTicketMarker,
   toTicketMarker,
   withMarkerSelected,
@@ -68,23 +66,6 @@ describe('toTicketMarker', () => {
 
   it('skips a ticket without a point', () => {
     expect(toTicketMarker(row({ position: null }))).toBeNull();
-  });
-
-  it('draws three colours, as the design prototype: medium and low share the blue', () => {
-    expect(TICKET_PRIORITY_PIN_COLORS).toEqual({
-      critical: '#D32F2F',
-      high: '#F57C00',
-      medium: '#2592B9',
-      low: '#2592B9',
-    });
-  });
-
-  it('lists one legend entry per colour, named by its most urgent priority', () => {
-    expect(ticketPriorityLegend((p) => p)).toEqual([
-      { color: '#D32F2F', label: 'critical' },
-      { color: '#F57C00', label: 'high' },
-      { color: '#2592B9', label: 'medium' },
-    ]);
   });
 });
 

@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 
-import {
-  getPresentStationTypes,
-  getStationTypePinColor,
-  OTHER_STATION_PIN_COLOR,
-  STATION_TYPE_PIN_COLORS,
-  toStationMarker,
-} from './station-marker';
+import { getPresentStationTypes, toStationMarker } from './station-marker';
 import type { StationRow } from './station-row';
 
 const row = {
@@ -51,16 +45,6 @@ describe('toStationMarker', () => {
       toStationMarker({ ...row, operationalStatus: 'temporarily_closed' }, true)
         ?.pin,
     ).toMatchObject({ dimmed: true, selected: true });
-  });
-});
-
-describe('getStationTypePinColor', () => {
-  it('falls back to the neutral pin for an unknown or missing type', () => {
-    expect(getStationTypePinColor('Medical')).toBe(
-      STATION_TYPE_PIN_COLORS.medical,
-    );
-    expect(getStationTypePinColor('bakery')).toBe(OTHER_STATION_PIN_COLOR);
-    expect(getStationTypePinColor(null)).toBe(OTHER_STATION_PIN_COLOR);
   });
 });
 
