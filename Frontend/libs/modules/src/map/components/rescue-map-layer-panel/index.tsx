@@ -59,7 +59,7 @@ function RescueMapLayerPanelContent({
   guestLayerCopy = false,
   mobile,
 }: RescueMapLayerPanelProps & { mobile: boolean }) {
-  // SAFETY: each config is a complete Record keyed only by the base layers it holds.
+  // SAFETY: the config is a complete Record keyed only by the base layers it holds.
   const baseLayers = Object.entries(VECTOR_BASEMAP_CONFIG) as Array<
     [
       RescueMapBaseLayer,
