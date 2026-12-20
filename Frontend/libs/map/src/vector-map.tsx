@@ -620,7 +620,8 @@ export function VectorMap({
               return;
             }
             // Members that would still be one cluster at the deepest zoom that clusters spread at once, since zooming would show nothing new.
-            const members = guestView ? undefined : cluster.ids;
+            const members =
+              guestView && cluster.kind === 'ticket' ? undefined : cluster.ids;
             const stays =
               members &&
               clusterPoints(
