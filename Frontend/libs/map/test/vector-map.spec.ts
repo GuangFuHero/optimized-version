@@ -533,7 +533,7 @@ describe('VectorMap clicks', () => {
       expect(deck.props?.viewState.zoom).toBeGreaterThan(3);
       expect(ids()).toEqual([]);
       // Re-showing the same map keeps its spread open, where `show` would mount it again.
-      const rerender = (items: SceneItem[]) =>
+      const rerender = (items: SceneItem[], selectedId?: string) =>
         act(async () =>
           root?.render(
             createElement(VectorMap, {
@@ -541,6 +541,7 @@ describe('VectorMap clicks', () => {
               creditsHref: '#',
               initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
               items,
+              selectedId,
               maxZoom: 18,
             }),
           ),
@@ -585,6 +586,12 @@ describe('VectorMap clicks', () => {
         ...piles.slice(stacked.length),
       ]);
       expect(ids()).toEqual([]);
+      // Selecting one of its pins keeps it open: the item that was selected when it opened stays out of the pile.
+      const trio = [...stacked, ticket('third', [121.4, 23.6])];
+      await tap({ items: trio, selectedId: 'ticket', maxZoom: 18 });
+      expect(pins().map((d) => d.item.id)).toEqual(['same', 'third']);
+      await rerender(trio, 'same');
+      expect(pins().map((d) => d.item.id)).toEqual(['same', 'third']);
     });
   });
 });

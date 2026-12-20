@@ -187,15 +187,20 @@ export function itemsToOverlayData(
     guestView?: boolean;
     clusterMaxZoom?: number;
     style?: OverlayStyle;
-    /** A cluster spread out: its members, where they stand (in the same order) and the point they spread from. The members stay in their cluster, which draws faded under them. */
-    spread?: { ids: string[]; centre: LngLat; positions: LngLat[] };
+    /** A cluster spread out: its members, where they stand (in the same order) and the point they spread from. The members stay in their cluster, which draws faded under them; `apart` is the item that was picked when it opened, which stays out of the cluster. */
+    spread?: {
+      ids: string[];
+      centre: LngLat;
+      positions: LngLat[];
+      apart?: string;
+    };
   },
 ): OverlayData {
   const { selectedId, zoom } = options;
   const picked = (i: SceneItem) => i.id === selectedId;
   // The picked teardrop leaves its cluster, as in the app; in the guest view a picked ticket stays in its stack, which is never split.
   const apart = (i: SceneItem) =>
-    picked(i) &&
+    (picked(i) || i.id === options.spread?.apart) &&
     !(options.guestView && isTicket(i)) &&
     !options.spread?.ids.includes(i.id);
   const grouped = clusterPoints(

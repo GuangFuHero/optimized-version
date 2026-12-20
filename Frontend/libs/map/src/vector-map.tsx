@@ -393,6 +393,7 @@ export function VectorMap({
     centre: [number, number];
     positions: [number, number][];
     zoom: number;
+    apart?: string;
   } | null>(null);
   const clusterZoom = Math.floor(viewState.zoom);
   const data = useMemo(
@@ -646,6 +647,7 @@ export function VectorMap({
                     viewport.unproject([x + dx, y + dy]) as [number, number],
                 ),
                 zoom: viewState.zoom,
+                apart: selectedId ?? undefined,
               });
               return;
             }
