@@ -225,6 +225,14 @@ ROLES_DATA = [
             Perm.TEAM_MEMBER_VIEW: "team",  # Spec/026: their own team's member list
             Perm.TEAM_AUDIT_VIEW: "team",  # Spec/026 ADR-358: changes to their own team
             Perm.ANN_VIEW_ADMIN: "all",  # staff read admin-page announcements
+            # ADR-467: gov teams publish and close announcements and edit and publish the
+            # briefing. GOV_TEAM_ROLE_ONLY_PERMS, so an NGO admin's grant resolves to `none`. `all`:
+            # neither has an owner or a team, and a gov team handles any announcement, a super
+            # admin's included. No `.delete`: deleting stays super_admin's.
+            Perm.ANN_PUBLISH: "all",
+            Perm.ANN_EDIT: "all",
+            Perm.PREDEP_PUBLISH: "all",
+            Perm.PREDEP_EDIT: "all",
             Perm.PROJECT_VIEW: "all",  # ADR-324: every back-office page's shell shows the disaster
             Perm.ANALYTICS_VIEW: "all",
             Perm.ZONE_VIEW: "all",
@@ -277,6 +285,11 @@ ROLES_DATA = [
             Perm.TEAM_VIEW: "team",
             Perm.TEAM_MEMBER_VIEW: "team",  # Spec/026: their own team's member list
             Perm.ANN_VIEW_ADMIN: "all",  # staff read admin-page announcements
+            # ADR-467, as the admin role: gov members publish too; an NGO member's is `none`.
+            Perm.ANN_PUBLISH: "all",
+            Perm.ANN_EDIT: "all",
+            Perm.PREDEP_PUBLISH: "all",
+            Perm.PREDEP_EDIT: "all",
             Perm.PROJECT_VIEW: "all",  # ADR-324, see the admin role above
             Perm.ANALYTICS_VIEW: "all",
             # BE-RBAC-3 B3 (Carol, 2026-11-01 to 2026-11-03): a gov member works as a gov admin does

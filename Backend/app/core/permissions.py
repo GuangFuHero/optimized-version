@@ -229,8 +229,8 @@ GOV_MEMBER_ONLY_PERMS = frozenset(
 )
 
 # Capabilities a team role (admin or member) holds for gov teams only: publishing and closing the emergency
-# announcements and the volunteer briefing. The team roles get the grants in a second phase, after this fence
-# is deployed (ADR-473). Deleting stays super_admin's.
+# announcements and the volunteer briefing. The team roles `admin` and `member` hold them (ADR-467), granted
+# only after this fence was deployed (ADR-473). Deleting stays super_admin's.
 # Unlike GOV_MEMBER_ONLY_PERMS this is fenced by team type alone, so an NGO admin is turned away as an NGO
 # member is. Like it, the fence is on the role's grant: a direct grant someone gave the NGO identity at
 # /admin/rbac still counts (ADR-073, ADR-468). Applied in `resolve_scope`.

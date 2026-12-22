@@ -263,13 +263,16 @@ briefing_templates                    briefings
 - **BR-009** (ADR-468): `announcement.publish`, `announcement.edit`, `pre_departure.publish` and
   `pre_departure.edit` granted to a team role count only for an active gov team. An NGO team identity's
   role grant of them resolves to `none` (`GOV_TEAM_ROLE_ONLY_PERMS`); a direct grant a super admin gave
-  it at `/admin/rbac` still counts. The team roles get the grants in a second phase (ADR-473).
+  it at `/admin/rbac` still counts.
 - **BR-010** (ADR-471, ADR-474): only a platform identity edits an announcement once published (live or
   taken down), or puts one live again once taken down. A team identity edits and publishes drafts only; a
   published one it closes or replaces with a new one. A platform identity is any identity that is not a
   team's, so an account acting as `user` with a direct grant bound to no team counts as one (ADR-468).
 - **BR-011** (ADR-472): only a platform identity (as in BR-010) creates or edits a briefing template. A team identity
   reads templates and generates drafts from them.
+- **BR-012** (ADR-467): besides `super_admin`, the team roles `admin` and `member` hold the four
+  at `all`, so an active gov team writes, publishes, closes and takes down announcements and the briefing,
+  a super admin's included. `.delete` stays `super_admin`'s.
 
 GraphQL surface: `briefingTemplates` / `briefingTemplate` / `briefings` / `briefing` (the list
 queries filter by `state` and by tag; `briefings` also by `status`), plus

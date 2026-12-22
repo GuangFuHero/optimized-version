@@ -1,6 +1,6 @@
 """Gov teams publish and close announcements and publish the briefing; NGO teams do not (ADR-468).
 
-Each team identity holds the publishing grants at `all` (the second phase gives them, ADR-473)
+Each team identity holds the publishing grants at `all`, as the seeded `admin` and `member` do (ADR-467),
 through a team role of its own, so the shared GraphQL database's `admin` and `member` roles stay as
 other tests expect them. The fence keys on the
 identity being a team role and on the team's type, not on the role's name, so this is the same check.

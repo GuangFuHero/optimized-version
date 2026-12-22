@@ -177,13 +177,14 @@ async def test_gov_member_only_capabilities_follow_role_and_team_type(
 GOV_PUBLISHING = {Perm.ANN_PUBLISH, Perm.ANN_EDIT, Perm.PREDEP_PUBLISH, Perm.PREDEP_EDIT}
 
 
-async def _grant_publishing(db, role: Role) -> Role:
-    """Give `role` the four publishing capabilities at `all`, as the second phase does (ADR-473)."""
-    for perm in GOV_PUBLISHING:
-        permission = await _permission(db, perm)
-        db.add(RolePermissionAssign(role_uuid=role.uuid, permission_uuid=permission.uuid, scope="all"))
-    await db.flush()
-    return role
+@pytest.mark.parametrize("role_name", ["admin", "member"])
+async def test_the_seed_lets_every_team_role_publish_announcements_and_briefings_but_not_delete(role_name):
+    """Team admins and members publish and close; deleting stays super_admin's (ADR-467)."""
+    grants = GRANTS[role_name]
+
+    assert {perm: grants.get(perm) for perm in GOV_PUBLISHING} == dict.fromkeys(GOV_PUBLISHING, "all")
+    assert Perm.ANN_DELETE not in grants
+    assert Perm.PREDEP_DELETE not in grants
 
 
 async def test_the_fenced_capabilities_are_the_four_publishing_ones():
@@ -211,7 +212,7 @@ async def test_publishing_capabilities_hold_for_gov_teams_only(
     )
     db.add(team)
     await db.flush()
-    actor = await _acting(db, await _grant_publishing(db, await _seed_role(db, role_name)), team)
+    actor = await _acting(db, await _seed_role(db, role_name), team)
 
     capabilities = set(await authz.capabilities(actor, db))
 
