@@ -277,8 +277,14 @@ export const theme = extendTheme({
       },
     },
 
-    // A dialog then takes `shadow.lg` (DLG-101), not MUI's grey elevation shadow.
+    // A dialog then takes `shadow.lg` (DLG-101), not MUI's grey elevation shadow, and so does a
+    // drawer; one that sets its own shadow in `sx` keeps it.
     MuiDialog: {
+      styleOverrides: {
+        paper: { boxShadow: designExtensions.overlay.shadow },
+      },
+    },
+    MuiDrawer: {
       styleOverrides: {
         paper: { boxShadow: designExtensions.overlay.shadow },
       },
