@@ -127,9 +127,11 @@ def require_authenticated(info) -> User:
 def require_platform_identity(info, detail: str) -> None:
     """Refuse a caller acting as a team, whatever it holds; a platform identity (super_admin) passes.
 
-    For what BE-043 leaves to platform identities although a gov team holds the capability: rewriting an
-    announcement once published (ADR-471) and writing briefing templates (ADR-472). Call it after
-    `check_permission`, which has already turned away a caller with no identity.
+    For what stays with platform identities although a gov team holds the capability: rewriting an
+    announcement once published (ADR-471), putting one live again once taken down (ADR-474) and writing
+    briefing templates (ADR-472). Call it after `check_permission`, which has already turned away a caller
+    with no identity. A platform identity is any identity that is not a team's, so an account acting as
+    `user` with a direct grant bound to no team passes too (ADR-468).
     """
     if active_team(info.context["user"]) is not None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)

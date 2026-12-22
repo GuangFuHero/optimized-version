@@ -4,6 +4,7 @@ Roles come straight from `scripts/seed_rbac.py`, so the expectations are the gra
 holds rather than a hand-written restatement of them.
 """
 
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
@@ -177,7 +178,7 @@ GOV_PUBLISHING = {Perm.ANN_PUBLISH, Perm.ANN_EDIT, Perm.PREDEP_PUBLISH, Perm.PRE
 
 
 async def _grant_publishing(db, role: Role) -> Role:
-    """Give `role` the four publishing capabilities at `all`, as BE-043's second phase will (ADR-473)."""
+    """Give `role` the four publishing capabilities at `all`, as the second phase does (ADR-473)."""
     for perm in GOV_PUBLISHING:
         permission = await _permission(db, perm)
         db.add(RolePermissionAssign(role_uuid=role.uuid, permission_uuid=permission.uuid, scope="all"))
@@ -186,19 +187,28 @@ async def _grant_publishing(db, role: Role) -> Role:
 
 
 async def test_the_fenced_capabilities_are_the_four_publishing_ones():
-    """Publishing and closing announcements and the briefing; no delete among them (Carol, 2026-12-17)."""
+    """Publishing and closing announcements and the briefing; no delete among them."""
     assert GOV_TEAM_ROLE_ONLY_PERMS == GOV_PUBLISHING
 
 
 @pytest.mark.parametrize("role_name", ["admin", "member"])
 @pytest.mark.parametrize(
-    ("team_type", "team_status", "fenced"),
-    [("gov", "active", False), ("ngo", "active", True), ("gov", "suspended", True)],
-    ids=["active-gov", "ngo", "suspended-gov"],
+    ("team_type", "team_status", "deleted", "fenced"),
+    [
+        ("gov", "active", False, False),
+        ("ngo", "active", False, True),
+        ("gov", "suspended", False, True),
+        ("gov", "active", True, True),
+    ],
+    ids=["active-gov", "ngo", "suspended-gov", "deleted-gov"],
 )
-async def test_publishing_capabilities_hold_for_gov_teams_only(db, role_name, team_type, team_status, fenced):
-    """A gov team's admin and member publish announcements and briefings; an NGO team's do not (BE-043)."""
-    team = Team(name="隊", type=team_type, status=team_status)
+async def test_publishing_capabilities_hold_for_gov_teams_only(
+    db, role_name, team_type, team_status, deleted, fenced
+):
+    """A live, active gov team's admin and member publish announcements and briefings; others do not."""
+    team = Team(
+        name="隊", type=team_type, status=team_status, delete_at=datetime.now(UTC) if deleted else None
+    )
     db.add(team)
     await db.flush()
     actor = await _acting(db, await _grant_publishing(db, await _seed_role(db, role_name)), team)

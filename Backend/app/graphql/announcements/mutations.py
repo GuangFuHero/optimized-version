@@ -23,6 +23,16 @@ async def _refuse_team_rewrite(info: strawberry.types.Info) -> None:
     require_platform_identity(info, _PUBLISHED_IS_PLATFORMS)
 
 
+_REPUBLISH_IS_PLATFORMS = (
+    "A team cannot put an announcement live again once taken down; publish a new announcement instead."
+)
+
+
+async def _refuse_team_republish(info: strawberry.types.Info) -> None:
+    """Only a platform identity puts a taken-down announcement live again (ADR-474)."""
+    require_platform_identity(info, _REPUBLISH_IS_PLATFORMS)
+
+
 @strawberry.type
 class AnnouncementMutation:
     """Mutations for creating, editing, publishing, and removing announcements."""
@@ -75,11 +85,16 @@ class AnnouncementMutation:
     ) -> AnnouncementType:
         """Activate (publishing it, and replacing what is live on its pages) or deactivate.
 
-        Activating requires announcement.publish and deactivating announcement.edit.
+        Activating requires announcement.publish and deactivating announcement.edit. A team activates
+        drafts only: one taken down after it was published stays in the history (ADR-474).
         """
         await check_permission(info, Perm.ANN_PUBLISH if active else Perm.ANN_EDIT)
         a = await announcement_repository.set_active(
-            info.context["db"], uuid=uuid, active=active, actor_uuid=str(info.context["user"].uuid)
+            info.context["db"],
+            uuid=uuid,
+            active=active,
+            actor_uuid=str(info.context["user"].uuid),
+            check_republish=lambda: _refuse_team_republish(info),
         )
         if a is None:
             raise ValueError("Announcement not found")

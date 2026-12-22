@@ -1,4 +1,4 @@
-# 資訊發布（公告、行前通知）— ADR 全集（ADR-259~262、ADR-273~275、ADR-309、ADR-335、ADR-363~364、ADR-393、ADR-468~469、ADR-471~473）
+# 資訊發布（公告、行前通知）— ADR 全集（ADR-259~262、ADR-273~275、ADR-309、ADR-335、ADR-363~364、ADR-393、ADR-468~469、ADR-471~474）
 
 **慣例**：沿用 `Spec/008-rbac-authorization/decisions.md` 的「每個決策一條編號 ADR」。
 編號從 259 起跳，避開 `Spec/018-ticket-disaster-fields/decisions.md` 已佔用但尚未合併的 ADR-244~258。
@@ -12,8 +12,8 @@ ADR-363 是公告改成每頁一則、發布就取代；361、362 已分給 PR #
 ADR-364 是行前通知的下架：每個 state 一版上線、發布就取代，接在 ADR-363 之後編號。
 ADR-393 是 mock seed 重跑時保留真人的公告、行前通知（以及站點合併紀錄），源自 PR #125 的 review。它也改到站點
 建議的合併紀錄，但三個欄位裡有兩個在這裡的表上，所以記在這裡。386、387、392 已分給 PR #120、#121、#123。
-ADR-468~469、ADR-471~473 是 BE-043（政府隊可發布公告與行前資訊，issue #373）的第一階段，接在 main 最大的 ADR-466 之後
-編號。467、470 留給第二階段（授權本身，ADR-473）。
+ADR-468~469、ADR-471~474 是「政府隊可發布公告與行前資訊」的第一階段，接在 main 最大的 ADR-466 之後編號。
+467、470 留給第二階段（授權本身，ADR-473）。
 
 ---
 
@@ -508,10 +508,10 @@ operation 選的 `order`，在同一個 repo、同一個 PR 就改得完。
 - `require_gov_team`（ADR-064）：要在每支 API 自己呼叫，而且不看授權，NGO 有個別授權也一律擋。這四個權限的檢查
   在 `app/` 裡有 28 處（`check_permission`、`staff_user_ref`、`briefings/queries.py` 的 `_can_edit`），漏一處就漏。
   `capabilities()` 也會把 `GOV_TEAM_ONLY_PERMS` 從 NGO 的權限清單整個拿掉。
-- `GOV_MEMBER_ONLY_PERMS`（ADR-459，BE-RBAC-3 B3）：在 `resolve_scope` 擋，只擋 `member` 角色的授權，個別授權照算
+- `GOV_MEMBER_ONLY_PERMS`（ADR-459）：在 `resolve_scope` 擋，只擋 `member` 角色的授權，個別授權照算
   （ADR-073）。
 
-使用者 2026-12-14：「特別授權本身就是額外開權限的，如果還不能使用的話那這功能就沒用了」。
+使用者的決定：「特別授權本身就是額外開權限的，如果還不能使用的話那這功能就沒用了」。
 
 **Decision**：
 
@@ -528,11 +528,13 @@ operation 選的 `order`，在同一個 repo、同一個 PR 就改得完。
 **Consequences**：
 ➕ 所有檢查（API、權限清單、作者暱稱、後台權限頁的有效權限）都經過 `resolve_scope`，答案一致。
 ➖ 角色×capability 矩陣（`GET /admin/rbac/matrix`）顯示的是原始授權，「僅 gov」要看目錄旗標（ADR-469）。
-➖ 個別授權有幾個既有的坑，BE-043 之後會用在 NGO 身上（2026-12-14 在 main `ade9afc5a` 實測，不是本票造成）：
+➖ 個別授權有幾個既有的坑，這組權限開放後會用在 NGO 身上（在 main 上實測過，是既有行為，不是這次的改動造成的）：
   - 這四個權限的檢查不帶資源，所以個別授權的 scope 沒有作用：給 `own` 也能動別人的公告。
-  - 個別授權沒帶 `team_uuid` 時綁在 `user` 身分，後台會切成團隊身分，所以在後台用不到（403）。
+  - 個別授權沒帶 `team_uuid` 時綁在 `user` 身分，後台會切成團隊身分，所以在後台用不到（403）。反過來，在前台用
+    `user` 身分時，它算平台身分（不是任何團隊的身分），所以 ADR-471、472、474 只留給平台身分的事它也做得到：改發布過
+    的公告、讓下架的公告重新上線、寫範本。這要超管先個別授權才會發生，所以接受。
   - 綁到對方不在的 team，API 回 200，但什麼都沒授權。
-  - 前端沒有任何畫面呼叫個別授權的 API（`useSetUserPermission` 沒人用），目前只能直接打 API。
+  - 前端沒有任何畫面呼叫個別授權的 API，目前只能直接打 API。
 ◾ 測試：`tests/test_me_capabilities.py`（NGO 管理員、成員、停用的 gov 都擋；NGO 個別授權照算；
   `require_scope` 與權限清單一致）、`tests/test_graphql/test_gov_team_publishing.py`（NGO 發不了、關不了；
   NGO 有個別授權可以發）。拿掉 `resolve_scope` 這段後，上面 8 個測試失敗。
@@ -559,12 +561,11 @@ operation 選的 `order`，在同一個 repo、同一個 PR 就改得完。
 **白話**：公告一旦發布過，改字會蓋掉頁面上（或歷史紀錄裡）原本的內容，原本的字不會留下。政府隊要改，就關掉或發新的
 一則把它換掉；還沒發布過的草稿照樣可以改。超管照舊可以改。
 
-**Context**：ADR-335 讓已上線公告可以原地編輯（要 `.edit` 加 `.publish`），下架的公告只要 `.edit` 就能改。BE-043
-要給政府隊這兩個權限（第二階段，ADR-473）。2026-12-17 實測政府隊可以用 `updateAnnouncement` 改掉超管那則上線公告的字，這不在 Carol 說的
-「關掉或發新的取代」裡。前端沒有任何畫面呼叫 `updateAnnouncement`（`useUpdateAnnouncement` 只有定義），只能直接打
-API。使用者 2026-12-17 選「只擋政府隊」。
+**Context**：ADR-335 讓已上線公告可以原地編輯（要 `.edit` 加 `.publish`），下架的公告只要 `.edit` 就能改。這次
+要給政府隊這兩個權限（第二階段，ADR-473）。實測政府隊可以用 `updateAnnouncement` 改掉超管那則上線公告的字，這不在
+需求說的「關掉或發新的取代」裡。前端沒有任何畫面呼叫 `updateAnnouncement`，只能直接打 API。使用者選「只擋政府隊」。
 
-第一版只擋「上線中」的公告，同日 code review 指出可以繞過：先關掉（或被新公告取代下架），改字，再重新發布。所以改成
+第一版只擋「上線中」的公告，code review 指出可以繞過：先關掉（或被新公告取代下架），改字，再重新發布。所以改成
 看「有沒有發布過」。
 
 **Decision**：`updateAnnouncement` 改到 `published_at` 有值的公告（上線中或已下架）時，當前身分是團隊身分就 403
@@ -577,7 +578,8 @@ API。使用者 2026-12-17 選「只擋政府隊」。
 超管這部分跟 PRD 仍不一致，留待之後決定。
 
 **Consequences**：
-➕ 政府隊動得到任何一則公告，但不會無聲改掉發布過的字，包括自己發的；被取代的那則留在歷史紀錄。
+➕ 政府隊動得到任何一則公告，但不會無聲改掉發布過的字，包括自己發的；被取代的那則留在歷史紀錄。讓下架的公告重新
+  上線也會改寫歷史（發布者與時間），由 ADR-474 擋。
 ➖ 擋的是「團隊身分」，不是「政府隊」：NGO 有個別授權也一樣只能改草稿。
 ➖ 超管跟團隊的規則不同，要記得是身分決定，不是權限決定。
 ➖ 團隊改得到別人（包括超管）還沒發布的草稿。草稿不公開，也還沒進歷史，所以不擋。
@@ -590,11 +592,10 @@ API。使用者 2026-12-17 選「只擋政府隊」。
 
 **白話**：水災、地震、風災那幾份範本是起點，政府隊可以挑來產生草稿，但不能新增或改範本。
 
-**Context**：BE-043 要給政府隊 `pre_departure.edit` 與 `.publish`（第二階段，ADR-473）。新增範本要 `.publish`，修改要 `.edit` 加
+**Context**：這次要給政府隊 `pre_departure.edit` 與 `.publish`（第二階段，ADR-473）。新增範本要 `.publish`，修改要 `.edit` 加
 `.publish`，而且是原地覆寫、沒有版本。所以政府隊可以把超管的範本改成空白，效果跟刪除一樣，但刪除（`.delete`）
-是刻意不給的。2026-12-17 code review 指出。前端只用到「讀範本清單」與「從範本產生草稿」
-（`briefings-page.tsx`、`template-picker.tsx`）；新增、修改、刪除範本的 hook 只有定義、沒有頁面呼叫。使用者
-2026-12-17 選「範本只有超管能建、能改」。
+是刻意不給的。code review 指出這點。前端只用到「讀範本清單」與「從範本產生草稿」；新增、修改、刪除範本沒有頁面
+呼叫。使用者選「範本只有超管能建、能改」。
 
 **Decision**：`createBriefingTemplate`、`updateBriefingTemplate` 在權限檢查之後，當前身分是團隊身分就 403
 （`require_platform_identity`）。讀範本（`briefingTemplates`／`briefingTemplate`，要 `.publish`）與
@@ -608,25 +609,50 @@ API。使用者 2026-12-17 選「只擋政府隊」。
 
 ---
 
-### ADR-473 BE-043 分兩階段部署：先上擋人的規則，再上授權
+### ADR-473 政府隊的發布權限分兩階段部署：先上擋人的規則，再上授權
 
 **白話**：如果授權和擋 NGO 的程式一起部署，在新程式上線前那幾分鐘，舊程式不會擋 NGO，NGO 就能發公告；新版沒過健康
 檢查而自動回滾時，授權留在資料庫、舊程式繼續放行，問題會一直在。所以拆成兩支 PR：先上規則，再上授權。
 
 **Context**：`scripts/deploy.sh` 第 [8/9] 步用臨時容器跑 `alembic upgrade head` 與 `seed_rbac.py`，這時舊的 backend
-還在服務；第 [9/9] 步才換上新的 backend。新版 readiness 失敗時（`service` 階段）只回滾 image，不回滾資料庫。PR #385
-第一版把授權（seed＋migration）和擋人的程式放在一起，CodeRabbit 2026-12-17 指出這個時間差。同類寫法的前例
-`c4e7a2b91d05`（ADR-459）也有同樣的時間差，當時沒處理。使用者 2026-12-17 選「拆成兩支 PR」。
+還在服務；第 [9/9] 步才換上新的 backend。新版 readiness 失敗時（`service` 階段）只回滾 image，不回滾資料庫。第一版
+把授權（seed＋migration）和擋人的程式放在一起，code review 指出這個時間差。同類寫法的前例 `c4e7a2b91d05`
+（ADR-459）也有同樣的時間差，當時沒處理。使用者選「拆成兩支 PR」。
 
 **Decision**：
 
-1. **第一階段（#385）**：`GOV_TEAM_ROLE_ONLY_PERMS` 的擋人規則（ADR-468）、目錄旗標（ADR-469）、團隊只改草稿
-   （ADR-471）、範本限平台身分（ADR-472）。seed 不動、沒有 migration：團隊角色這時還沒有這四個權限，部署前後都
+1. **第一階段**：`GOV_TEAM_ROLE_ONLY_PERMS` 的擋人規則（ADR-468）、目錄旗標（ADR-469）、團隊只改草稿
+   （ADR-471）、範本限平台身分（ADR-472）、團隊不能讓下架的公告重新上線（ADR-474）。seed 不動、沒有 migration：團隊角色這時還沒有這四個權限，部署前後都
    沒有人多拿到權限。
-2. **第二階段（分支 `feat/gov-publish-grants`，接在 #385 之後的 PR）**：seed 與 migration 給團隊角色 `admin`、`member` 這四個權限（ADR-467、ADR-470）。
+2. **第二階段（接在第一階段之後的另一支 PR）**：seed 與 migration 給團隊角色 `admin`、`member` 這四個權限（ADR-467、ADR-470）。
    第一階段部署完成之後才合併、部署。這時就算第二階段回滾，跑的也是已經會擋 NGO 的第一階段程式。
 
 **Consequences**：
 ➕ 任何時間點 NGO 都拿不到這四個權限：舊程式不會遇到授權，第二階段的回滾目標也已經會擋。
 ➖ 要部署兩次；第一階段上線後到第二階段之前，政府隊還不能發。
 ➖ 要記得順序：第二階段必須等第一階段部署完才合併。
+
+---
+
+### ADR-474 下架的公告，只有平台身分可以讓它重新上線；團隊身分要發新的一則
+
+**白話**：讓一則下架的公告重新上線，會把它的發布者和發布時間改成這次的人和時間，歷史紀錄裡原本那筆就不見了。政府隊
+要再發同樣的內容，就發一則新的。超管照舊可以讓舊公告重新上線。
+
+**Context**：`setAnnouncementActive(active: true)` 對下架的公告也有效：`announcements_repository.set_active` 會讓它
+重新上線、取代頁面上現行的那則，並改寫 `published_at` 與 `published_by`。上線只要 `announcement.publish`，ADR-471
+只擋了 `updateAnnouncement`。第二階段（ADR-473）給政府隊這個權限後，政府隊就能把幾個月前下架的公告重新上線，改掉那
+筆歷史的發布者與時間，這跟需求說的「關掉或發新的取代」不一致。code review 指出這點，使用者選「擋掉」。前端的發布
+對話框只對剛建立的草稿呼叫上線，沒有讓舊公告重新上線的畫面。
+
+**Decision**：`setAnnouncementActive(active: true)` 遇到 `published_at` 有值、目前沒上線的公告時，當前身分是團隊
+身分就 403（「publish a new announcement instead」）。判斷放在 repository 的 `check_republish` 回呼裡，跟「是否
+上線」在同一把鎖下，用的是 ADR-471 的 `require_platform_identity`。草稿（`published_at IS NULL`）照常可以發布；
+關掉（`active: false`）不受影響。
+
+**Consequences**：
+➕ 團隊身分碰不到歷史紀錄：發布過的公告，團隊只能關掉，或發新的一則取代。
+➖ 政府隊關錯了也不能直接重新上線，要用同樣內容再發一則。
+➖ 跟 ADR-471 一樣看身分：NGO 有個別授權也一樣擋；用 `user` 身分的個別授權算平台身分，擋不到（ADR-468）。
+◾ 測試：`tests/test_graphql/test_gov_team_publishing.py`（政府隊讓超管下架的公告重新上線被擋，發布者與時間不變；
+  自己發布過再下架的也被擋；平台身分照舊可以重新上線）。
