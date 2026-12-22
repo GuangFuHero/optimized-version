@@ -1,6 +1,6 @@
-"""BE-043: gov teams publish and close announcements and publish the briefing; NGO teams do not (ADR-468).
+"""Gov teams publish and close announcements and publish the briefing; NGO teams do not (ADR-468).
 
-Each team identity holds the publishing grants at `all` (BE-043's second phase gives them, ADR-473)
+Each team identity holds the publishing grants at `all`, as the seeded `admin` and `member` do (ADR-467),
 through a team role of its own, so the shared GraphQL database's `admin` and `member` roles stay as
 other tests expect them. The fence keys on the
 identity being a team role and on the team's type, not on the role's name, so this is the same check.
@@ -8,6 +8,7 @@ The GraphQL test DB is not reset between tests: every assertion is about the row
 """
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -47,14 +48,27 @@ async def _permission(db, perm: Perm) -> Permission:
     return permission
 
 
-async def _team_token(redis, team_type: str, *, role_grants=True, direct: tuple[Perm, ...] = ()) -> str:
+async def _team_token(
+    redis,
+    team_type: str,
+    *,
+    role_grants=True,
+    direct: tuple[Perm, ...] = (),
+    team_status: str = "active",
+    team_deleted: bool = False,
+) -> str:
     """A token acting as a team identity of a new `team_type` team.
 
     With `role_grants` the team role holds the publishing grants at `all`; `direct`
     are per-user grants bound to the team, as a super admin gives them at /admin/rbac (ADR-073).
     """
     async with graphql_db() as db:
-        team = Team(name=f"發布-{uuid.uuid4().hex[:8]}", type=team_type)
+        team = Team(
+            name=f"發布-{uuid.uuid4().hex[:8]}",
+            type=team_type,
+            status=team_status,
+            delete_at=datetime.now(UTC) if team_deleted else None,
+        )
         role = Role(name=f"team-adhoc-{uuid.uuid4().hex[:8]}", kind="team")
         user = User(name=f"pub_{uuid.uuid4().hex[:8]}")
         db.add_all([team, role, user])
@@ -106,7 +120,7 @@ async def _super_admins_live_announcement(client, redis) -> str:
 
 
 async def test_a_gov_team_publishes_and_closes_any_announcement_but_cannot_delete(client, redis):
-    """Carol 2026-12-17: gov closes or replaces any announcement, a super admin's too, and deletes none."""
+    """A gov team closes or replaces any announcement, a super admin's too, and deletes none."""
     others = await _super_admins_live_announcement(client, redis)
     token = await _team_token(redis, "gov")
 
@@ -144,7 +158,7 @@ async def test_a_direct_grant_lets_an_ngo_team_publish(client, redis):
 
 
 async def test_a_gov_team_drafts_and_publishes_the_briefing_but_cannot_delete_a_draft(client, redis):
-    """Briefing: as the announcements (BE-043); deleting a draft stays super_admin's."""
+    """Briefing: as the announcements; deleting a draft stays super_admin's."""
     token = await _team_token(redis, "gov")
 
     draft = _ok(await _post(client, token, GENERATE, {"c": "## 交通資訊\n省道封閉"}), "generateBriefing")
@@ -162,10 +176,38 @@ async def test_an_ngo_team_does_not_draft_the_briefing(client, redis):
     _refused(await _post(client, token, GENERATE, {"c": "NGO 的草稿"}))
 
 
+@pytest.mark.parametrize(
+    ("team_status", "team_deleted"), [("suspended", False), ("active", True)], ids=["suspended", "deleted"]
+)
+async def test_a_suspended_or_deleted_gov_team_neither_writes_nor_closes_announcements(
+    client, redis, team_status, team_deleted
+):
+    """Such a team's identity is refused before any check, so it never reaches the fence.
+
+    The first request resets the session (identity_reset); the token is stale after that. `resolve_scope`
+    would refuse it too (ADR-468); tests/test_me_capabilities.py covers that layer.
+    """
+    others = await _super_admins_live_announcement(client, redis)
+    token = await _team_token(redis, "gov", team_status=team_status, team_deleted=team_deleted)
+
+    codes = [
+        (await _post(client, token, query, variables)).get("code")
+        for query, variables in (
+            (CREATE, {"c": "停權的政府隊想發的公告"}),
+            (SET_ACTIVE, {"u": others, "a": False}),
+            (GENERATE, {"c": "停權的政府隊的草稿"}),
+        )
+    ]
+
+    assert codes == ["identity_reset", "access_token_stale", "access_token_stale"]
+    assert (await _read_published(client, redis, others))["active"] is True
+
+
 UPDATE = (
     "mutation($u: UUID!, $c: String!) { updateAnnouncement(uuid: $u, input: {content: $c}) { uuid content } }"
 )
 GET = "query($u: UUID!) { announcement(uuid: $u) { content active } }"
+GET_PUBLISHED = "query($u: UUID!) { announcement(uuid: $u) { active publishedAt publisher { uuid } } }"
 
 
 async def test_a_gov_team_replaces_a_live_announcement_rather_than_rewriting_it(client, redis):
@@ -183,7 +225,7 @@ async def test_a_gov_team_replaces_a_live_announcement_rather_than_rewriting_it(
 
 
 async def test_a_gov_team_still_edits_its_own_draft(client, redis):
-    """Only live announcements are refused: a draft is not public, so editing it changes no page."""
+    """Only published announcements are refused: a draft was never public, so it is in no history."""
     token = await _team_token(redis, "gov")
     draft = _ok(await _post(client, token, CREATE, {"c": "草稿"}), "createAnnouncement")
 
@@ -264,3 +306,59 @@ async def test_templates_are_written_by_a_platform_identity_only(client, redis):
     assert edited.get("data") is None and "template" in edited["errors"][0]["message"], edited
     assert template in {t["uuid"] for t in listed}
     assert drafted["content"] == "水災範本"
+
+
+async def test_an_ngo_identity_with_a_direct_grant_also_edits_drafts_only(client, redis):
+    """ADR-471 is about the identity, not the team type: a direct grant does not lift it."""
+    others = await _super_admins_live_announcement(client, redis)
+    token = await _team_token(redis, "ngo", role_grants=False, direct=(Perm.ANN_EDIT, Perm.ANN_PUBLISH))
+
+    body = await _post(client, token, UPDATE, {"u": others, "c": "個別授權的 NGO 改字"})
+
+    assert body.get("data") is None, body
+    assert "publish a new announcement" in body["errors"][0]["message"], body
+
+
+async def _read_published(client, redis, announcement: str) -> dict:
+    """`announcement`'s active flag, publish time and publisher, as an editor reads them."""
+    _, reader = await _create_user_with_grants(redis, ((Perm.ANN_EDIT, "all"),))
+    return _ok(await _post(client, reader, GET_PUBLISHED, {"u": announcement}), "announcement")
+
+
+async def test_a_gov_team_cannot_put_a_taken_down_announcement_live_again(client, redis):
+    """ADR-474: putting it live again would rewrite who published it and when; publish a new one instead."""
+    others = await _super_admins_live_announcement(client, redis)
+    token = await _team_token(redis, "gov")
+    _ok(await _post(client, token, SET_ACTIVE, {"u": others, "a": False}), "setAnnouncementActive")
+    before = await _read_published(client, redis, others)
+
+    body = await _post(client, token, SET_ACTIVE, {"u": others, "a": True})
+
+    assert body.get("data") is None, body
+    assert "publish a new announcement" in body["errors"][0]["message"], body
+    assert await _read_published(client, redis, others) == before
+    assert before["active"] is False
+
+
+async def test_a_gov_team_cannot_put_its_own_taken_down_announcement_live_again(client, redis):
+    """As ADR-471: whose it is does not matter, the history it is in does."""
+    token = await _team_token(redis, "gov")
+    mine = _ok(await _post(client, token, CREATE, {"c": "第一版"}), "createAnnouncement")
+    _ok(await _post(client, token, SET_ACTIVE, {"u": mine["uuid"], "a": True}), "setAnnouncementActive")
+    _ok(await _post(client, token, SET_ACTIVE, {"u": mine["uuid"], "a": False}), "setAnnouncementActive")
+
+    body = await _post(client, token, SET_ACTIVE, {"u": mine["uuid"], "a": True})
+
+    assert body.get("data") is None, body
+    assert (await _read_published(client, redis, mine["uuid"]))["active"] is False
+
+
+async def test_a_platform_publisher_still_puts_a_taken_down_announcement_live_again(client, redis):
+    """ADR-474 leaves a platform identity such as super_admin as it was."""
+    others = await _super_admins_live_announcement(client, redis)
+    _, token = await _create_user_with_grants(redis, ((Perm.ANN_EDIT, "all"), (Perm.ANN_PUBLISH, "all")))
+    _ok(await _post(client, token, SET_ACTIVE, {"u": others, "a": False}), "setAnnouncementActive")
+
+    again = _ok(await _post(client, token, SET_ACTIVE, {"u": others, "a": True}), "setAnnouncementActive")
+
+    assert again["active"] is True

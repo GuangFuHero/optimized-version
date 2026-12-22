@@ -1,23 +1,30 @@
-"""gov teams publish and close announcements and edit and publish the briefing: grant admin and member (BE-043)
+"""gov teams publish and close announcements and edit and publish the briefing: grant admin and member
 
 Revision ID: a3d9c61f7b24
 Revises: b7f0c2a914de
 Create Date: 2026-12-17 10:00:00.000000
 
-Carol, 2026-12-10 and 2026-12-17: a gov team's admins and members publish and close the emergency
-announcements and edit and publish the volunteer briefing; deleting either stays super_admin's, and an
-NGO team does neither. Gov and NGO teams share the team roles `admin` and `member`, so the roles get the
-grants and `resolve_scope` keeps them to gov teams (GOV_TEAM_ROLE_ONLY_PERMS, ADR-468), which BE-043's
-first phase deployed before this one (ADR-473). The RBAC seed writes the grants on a new database, but it
-is an additive bootstrap an existing database only sees when someone re-runs it (ADR-055), so this
-revision writes them too (ADR-470).
+A gov team's admins and members publish and close the emergency announcements and edit and publish the
+volunteer briefing; deleting either stays super_admin's, and an NGO team does neither (ADR-467). Gov and
+NGO teams share the team roles `admin` and `member`, so the roles get the grants and `resolve_scope`
+keeps them to gov teams (GOV_TEAM_ROLE_ONLY_PERMS, ADR-468), a rule deployed before this revision
+(ADR-473).
+
+The RBAC seed also writes these grants, and scripts/deploy.sh runs it right after `alembic upgrade head`
+on every deploy, so on that path the seed alone would add them. This revision writes them first so that
+its downgrade can take them back: rows the seed inserts get random uuids, which no downgrade can tell
+from a grant set at runtime (ADR-470).
 
 Only missing grants are inserted: a grant someone already set at runtime through /admin/rbac keeps its
-scope, and a database without the roles yet is left for the seed. No capability key is new.
+scope. A database whose team roles do not exist yet when this runs (a new one, whose roles the seed
+creates after `upgrade head`) gets nothing here, and its downgrade then removes nothing. No capability
+key is new.
 
 Each row this revision inserts gets a uuid derived from the revision, role and key, md5 of
-"a3d9c61f7b24/<role>/<key>" read as a uuid, so the downgrade removes exactly those rows. A grant that
-existed before the upgrade has another uuid and stays, whatever its scope (CodeRabbit on #385).
+"a3d9c61f7b24/<role>/<key>" read as a uuid, so the downgrade removes those rows and no others: a grant
+that existed before the upgrade has another uuid and stays, whatever its scope. One of these rows that a
+super admin narrowed later (to `own` or `none`, which keeps its uuid) is still removed, as it did not
+exist before the upgrade.
 """
 
 from collections.abc import Sequence

@@ -123,15 +123,26 @@ class AnnouncementRepository(GenericRepository[Announcement]):
         return await self.get_by_uuid_active(db, uuid, for_update=True), live
 
     async def set_active(
-        self, db: AsyncSession, *, uuid: Any, active: bool, actor_uuid: Any
+        self,
+        db: AsyncSession,
+        *,
+        uuid: Any,
+        active: bool,
+        actor_uuid: Any,
+        check_republish: Callable[[], Awaitable[object]] | None = None,
     ) -> Announcement | None:
         """Activate (publishing a draft, and replacing what is live on its pages) or deactivate.
+
+        Activating one published before and taken down rewrites its `published_at` and `published_by`,
+        so ``check_republish`` runs first for it, under the locks (ADR-474).
 
         Returns the updated announcement, or None if not found / already soft-deleted.
         """
         target, live = await self._lock_target(db, uuid)
         if target is None:
             return None
+        if active and not target.active and target.published_at is not None and check_republish is not None:
+            await check_republish()
         if active and not target.active:
             await self._take_down_overlapping(db, live, target, target.placement, actor_uuid)
             target.active = True

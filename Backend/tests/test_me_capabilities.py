@@ -4,6 +4,7 @@ Roles come straight from `scripts/seed_rbac.py`, so the expectations are the gra
 holds rather than a hand-written restatement of them.
 """
 
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
@@ -178,7 +179,7 @@ GOV_PUBLISHING = {Perm.ANN_PUBLISH, Perm.ANN_EDIT, Perm.PREDEP_PUBLISH, Perm.PRE
 
 @pytest.mark.parametrize("role_name", ["admin", "member"])
 async def test_the_seed_lets_every_team_role_publish_announcements_and_briefings_but_not_delete(role_name):
-    """BE-043 (Carol, 2026-12-10/17): team admins and members publish and close; deleting is super_admin's."""
+    """Team admins and members publish and close; deleting stays super_admin's (ADR-467)."""
     grants = GRANTS[role_name]
 
     assert {perm: grants.get(perm) for perm in GOV_PUBLISHING} == dict.fromkeys(GOV_PUBLISHING, "all")
@@ -187,19 +188,28 @@ async def test_the_seed_lets_every_team_role_publish_announcements_and_briefings
 
 
 async def test_the_fenced_capabilities_are_the_four_publishing_ones():
-    """Publishing and closing announcements and the briefing; no delete among them (Carol, 2026-12-17)."""
+    """Publishing and closing announcements and the briefing; no delete among them."""
     assert GOV_TEAM_ROLE_ONLY_PERMS == GOV_PUBLISHING
 
 
 @pytest.mark.parametrize("role_name", ["admin", "member"])
 @pytest.mark.parametrize(
-    ("team_type", "team_status", "fenced"),
-    [("gov", "active", False), ("ngo", "active", True), ("gov", "suspended", True)],
-    ids=["active-gov", "ngo", "suspended-gov"],
+    ("team_type", "team_status", "deleted", "fenced"),
+    [
+        ("gov", "active", False, False),
+        ("ngo", "active", False, True),
+        ("gov", "suspended", False, True),
+        ("gov", "active", True, True),
+    ],
+    ids=["active-gov", "ngo", "suspended-gov", "deleted-gov"],
 )
-async def test_publishing_capabilities_hold_for_gov_teams_only(db, role_name, team_type, team_status, fenced):
-    """A gov team's admin and member publish announcements and briefings; an NGO team's do not (BE-043)."""
-    team = Team(name="隊", type=team_type, status=team_status)
+async def test_publishing_capabilities_hold_for_gov_teams_only(
+    db, role_name, team_type, team_status, deleted, fenced
+):
+    """A live, active gov team's admin and member publish announcements and briefings; others do not."""
+    team = Team(
+        name="隊", type=team_type, status=team_status, delete_at=datetime.now(UTC) if deleted else None
+    )
     db.add(team)
     await db.flush()
     actor = await _acting(db, await _seed_role(db, role_name), team)

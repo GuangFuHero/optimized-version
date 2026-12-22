@@ -215,12 +215,12 @@
 
 > 新公告是草稿：建立要 `announcement.edit`，上線（`setAnnouncementActive(true)`）或修改已上線的公告要 `announcement.publish`。
 >
-> **政府隊可以發布、關閉（BE-043，Carol 2026-12-10、12-17；Spec 007 ADR-467～473）。** 團隊 `admin` 與 `member` 都有上表的
+> **政府隊可以發布、關閉（Spec 007 ADR-467～474）。** 團隊 `admin` 與 `member` 都有上表的
 > `.publish`、`.edit`（`all`，政府隊可以關掉或用新的一則取代任何一則，包括超管發的；`.delete` 只給超管），但只有 active gov team
 > 身分才算數；ngo team 身分（管理員、成員都一樣）與停用的 gov team 解析為 `none`（`GOV_TEAM_ROLE_ONLY_PERMS`，在
 > `resolve_scope` 判斷，capability 目錄以 `team_gov_role_only` 旗標標示）。超管在 `/admin/rbac` 直接給 ngo 帳號的授權
-> 照樣算數（ADR-073、ADR-468）。團隊身分只改得了從沒發布過的草稿，發布過的（上線中或已下架）只有平台身分能改字
-> （ADR-471）。
+> 照樣算數（ADR-073、ADR-468）。團隊身分只改得了、發得了從沒發布過的草稿；發布過的（上線中或已下架）只有平台身分能改字
+> （ADR-471），下架後也只有平台身分能讓它重新上線（ADR-474）。
 
 ### 行前通知 Pre-Departure（功能 007）
 
@@ -233,7 +233,7 @@
 
 > 公開的是**已發布的 briefing**；草稿的讀寫要 `pre_departure.edit`，發布或從 template 產生草稿要 `pre_departure.publish`。template 是編輯者的作業面，讀取要 `pre_departure.publish`，修改要 `pre_departure.edit` 加 `pre_departure.publish`。
 >
-> **政府隊可以編輯、發布、下架（BE-043）**，規則同上面的緊急公告：只有 active gov team 身分算數，刪草稿與刪 template 的 `.delete` 只給超管。
+> **政府隊可以編輯、發布、下架**，規則同上面的緊急公告：只有 active gov team 身分算數，刪草稿與刪 template 的 `.delete` 只給超管。
 > template 只有平台身分能新增、修改；團隊身分讀得到、能從它產生草稿（ADR-472）。
 
 ### 稽核 / RBAC 自管

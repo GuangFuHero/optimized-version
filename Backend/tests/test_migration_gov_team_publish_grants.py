@@ -1,11 +1,10 @@
-"""Migration a3d9c61f7b24: existing databases give the team roles the publishing grants (BE-043, ADR-470).
+"""Migration a3d9c61f7b24: existing databases give the team roles the publishing grants (ADR-470).
 
 Built like tests/test_migration_data_auditor_no_export.py: a deployed database where super_admin holds
 the announcement and briefing capabilities, two team-role grants were already set at runtime through
 /admin/rbac (one narrowed to `own`, one at `all`), and one account holds a direct grant. The upgrade must
 add the missing team-role grants at `all` and leave every other grant as it was; the downgrade must take
-back only the rows the upgrade inserted, the runtime `all` grant included in what stays (CodeRabbit on
-#385).
+back only the rows the upgrade inserted, the runtime `all` grant included in what stays.
 """
 
 import asyncio
@@ -19,7 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.conftest import _ADMIN_DB_URL, TEST_DB_URL
 
-# The revision this one chains off (BE-040b, resolved notifications).
+# The revision this one chains off (resolved notifications).
 _BEFORE = "b7f0c2a914de"
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _KEYS = (
@@ -152,7 +151,7 @@ async def test_the_team_roles_gain_the_publishing_grants_they_lacked(outcome):
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_no_team_role_gains_a_delete(outcome):
-    """Deleting stays super_admin's (Carol, 2026-12-17)."""
+    """Deleting stays super_admin's."""
     deletes = {grant for grant in outcome["upgraded"] if grant[1].endswith(".delete")}
     assert deletes == {
         ("super_admin", "announcement.delete", "all"),

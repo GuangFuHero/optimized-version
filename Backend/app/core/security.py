@@ -486,7 +486,8 @@ async def resolve_scope(actor: User, perm: Perm, db: AsyncSession, cache: dict |
     if fenced_role and not await _acts_for_gov_team(actor, db, cache):
         # The fence is on the team role's grant only (the `member` role's for GOV_MEMBER_ONLY_PERMS, any
         # team role's for GOV_TEAM_ROLE_ONLY_PERMS): an NGO identity keeps what someone granted it directly
-        # at /admin/rbac (ADR-073, ADR-468), as the notification resolver does.
+        # at /admin/rbac (ADR-073, ADR-468). The notification resolver does the same for
+        # GOV_MEMBER_ONLY_PERMS; it resolves no recipients by GOV_TEAM_ROLE_ONLY_PERMS.
         scope = await _direct_grant_scope(actor, perm, db, cache)
         if scope == Scope.NONE:
             return scope
