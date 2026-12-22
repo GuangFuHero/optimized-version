@@ -12,13 +12,9 @@ import { usePageHelp } from './use-page-help';
 
 const { color } = designTokens;
 
-/**
- * Solid, as the prototype's: the theme's frosted popover lets the map through, and paragraphs read
- * over a green blur do not.
- */
+/** The help panel's surface: solid white with a hairline, as the prototype's. */
 const panelSurface = {
   bgcolor: color.bg.neutral.default,
-  backdropFilter: 'none',
   border: `1px solid ${color.border.default}`,
   borderRadius: `${designTokens.radius.md}px`,
   px: 2.25,
