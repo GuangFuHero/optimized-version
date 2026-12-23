@@ -1,35 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /**
  * A space on the 任務管理 map (designer, `Design/後台/docs/任務管理.md` §開啟空間 3): one square pin
- * per space, the only square on the map, coloured as the list's priority and grey with no tickets
- * (or none in yet).
+ * per space, the only square on the map.
  * The tickets inside a space draw no pin of their own: they share its point.
  */
 
-import { designTokens } from '@rescue-frontend/ui';
-
 import type { RescueMapMarkerItem } from '../../../map/types';
 import type { MapViewport } from '../ticket-board/model/ticket-filters';
-import { TICKET_PRIORITY_PIN_COLORS } from '../ticket-board/model/ticket-marker';
-import {
-  isSpaceLoad,
-  SPACE_LOAD_LABEL,
-  type SpaceListRow,
-  type SpacePriority,
-} from './space-analysis';
-
-/** A space with no ticket that counts. */
-export const SPACE_PIN_EMPTY = designTokens.color.fg.neutral.muted;
+import type { SpaceListRow } from './space-analysis';
 
 /** The legend's entry for the square pin. */
 export const SPACE_LEGEND_LABEL = '空間';
 
 /** Marker ids for spaces: never a ticket uuid, nor a location cell's `cell:` id. */
 const SPACE_MARKER_PREFIX = 'space:';
-
-export function spacePinColor(priority: SpacePriority | null): string {
-  return priority ? TICKET_PRIORITY_PIN_COLORS[priority] : SPACE_PIN_EMPTY;
-}
 
 /** The space a marker id stands for, or null for any other marker. */
 export function spaceIdOfMarker(markerId: string): string | null {
@@ -53,18 +37,8 @@ export function toSpaceMarker(row: SpaceListRow): RescueMapMarkerItem | null {
     pin: {
       shape: 'square',
       count: row.ticketCount,
-      color: spacePinColor(row.priority),
       dimmed: row.status === 'done',
       selected: false,
-    },
-    // The prototype's tipHtml for a space.
-    tooltip: {
-      title: `空間：${row.name}`,
-      subtitle: isSpaceLoad(row.status)
-        ? `任務單${SPACE_LOAD_LABEL[row.status]}`
-        : `${row.ticketCount} 張任務單${
-            row.needFloors ? ` · ${row.needFloors} 層還需要幫忙` : ''
-          }`,
     },
   };
 }

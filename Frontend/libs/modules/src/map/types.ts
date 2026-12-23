@@ -19,7 +19,7 @@ export type RescueMapMarkerVariant =
   | 'resource-station'
   | 'pinned-location';
 
-/** The layers the Leaflet canvas draws, each with a tile source of its own. */
+/** The layers the picker fallback's Leaflet map draws, each with a tile source of its own. */
 export type RescueMapLeafletBaseLayer =
   | 'osm-direct'
   | 'osm'
@@ -118,8 +118,6 @@ export interface RescueMapBaseLayerConfig {
   preview: string;
   attribution: string;
   url: string;
-  /** Where the backend says whose tiles they are (`/map/attribution/{type_}/{source}`). */
-  attributionSource?: { type_: string; source: string };
   tileSourceType: RescueMapTileSourceType;
   tileSource: RescueMapTileSource;
   icon: LucideIcon;
@@ -173,7 +171,7 @@ export interface RescueMapArea {
   polygons: [number, number][][][];
   /** The area the admin 互助地圖 list has picked: drawn heavier so it stands out. */
   highlighted?: boolean;
-  /** Another area is picked: this one is drawn fainter (admin 互助地圖, `adminAreaStyle`). */
+  /** Another area is picked: this one is drawn fainter (admin 互助地圖). */
   dimmed?: boolean;
 }
 
@@ -235,32 +233,16 @@ export interface RescueMapLayerPreferences {
   knownOverlayLayers?: RescueMapOverlayLayer[];
 }
 
-/**
- * Opt-in look for a marker: a small teardrop pin in a colour of the caller's choosing, with no
- * label. Markers without it keep the default round pin and label pill.
- */
+/** Per-marker look the vector map reads: `dimmed`, `selected`, and a `square` with its `count`. */
 export interface RescueMapPinAppearance {
-  /** Any CSS colour. */
-  color: string;
   /** Faded, e.g. for a closed station. */
   dimmed?: boolean;
   /** Outlined, enlarged and lifted above the other pins. */
   selected?: boolean;
-  /**
-   * A teardrop unless set. `square` marks a 開啟空間 space on the admin ticket map. On the admin
-   * 互助地圖 a ticket is a `dot` (the page's subject is the areas, and a hundred drops would cover
-   * them) and a station a `station`: a dark rounded square with its type's icon, a different shape
-   * and not just a different colour, so the two read apart at a glance (prototype `map-canvas.jsx`).
-   */
-  shape?: 'drop' | 'square' | 'dot' | 'station';
+  /** A teardrop unless set. `square` marks a 開啟空間 space on the admin ticket map. */
+  shape?: 'square';
   /** The tickets in a `square`, which the vector map draws as a building with this count. */
   count?: number;
-}
-
-/** Opt-in hover tooltip for a marker. Plain text; it is escaped. */
-export interface RescueMapMarkerTooltip {
-  title: string;
-  subtitle?: string;
 }
 
 /** Opt-in cluster look: `solid` is a flat primary disc in a white ring (admin station map). */
@@ -331,10 +313,7 @@ export interface RescueMapMarkerItem {
   requiredVolunteers?: number;
   /** 初始已媒合志工數；使用者操作後以前臺本地狀態為準。 */
   matchedVolunteers?: number;
-  /** Draws a teardrop pin instead of the default marker. Absent: the default marker. */
   pin?: RescueMapPinAppearance;
-  /** Shown on hover. Absent: no tooltip. */
-  tooltip?: RescueMapMarkerTooltip;
   /**
    * An open building (開啟空間) drawn as its entry: a tap opens its floors (`Map`'s `onOpenBuilding`)
    * and selects nothing, with its counts for the entry to show (null to a guest). Absent on every
@@ -428,7 +407,6 @@ export interface RescueMapControllerValue {
   overlayLayerMeta: Partial<
     Record<RescueMapOverlayLayer, RescueMapOverlayLayerMeta>
   >;
-  tileLayer: RescueMapBaseLayerConfig;
   initialView: {
     center: [number, number];
     zoom: number;

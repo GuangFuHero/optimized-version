@@ -203,7 +203,6 @@ export function StationMapView({
         }}
       >
         <Map
-          vectorMap
           compactCredits
           markers={markers}
           hideDetailDrawer

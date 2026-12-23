@@ -30,9 +30,7 @@ export { boardCountLine } from './board-count';
 export { SpaceMapCard } from './space-map-card';
 export {
   SPACE_LEGEND_LABEL,
-  SPACE_PIN_EMPTY,
   spaceIdOfMarker,
-  spacePinColor,
   toSpaceMarker,
 } from './space-map';
 export { sortSpaceRows, visibleSpaceRows } from './space-board';

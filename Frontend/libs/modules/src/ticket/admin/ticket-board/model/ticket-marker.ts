@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { AdminTicketFieldsFragment } from '@rescue-frontend/data-access/admin';
-import { designTokens } from '@rescue-frontend/ui';
 
 import {
   isLocationCellId,
@@ -8,42 +7,7 @@ import {
 } from '../../../../map/location-cells';
 import type { RescueMapMarkerItem } from '../../../../map/types';
 import { stationPoint } from '../../../../station/station-point';
-import {
-  TICKET_PRIORITIES,
-  UNTITLED_TICKET,
-  type TicketPin,
-  type TicketPriority,
-} from './ticket-row';
-
-const c = designTokens.primitives.color;
-
-/**
- * Pin colour per priority on the Leaflet admin ticket map, as the design prototype has it (tk-map.jsx's
- * `PRI_HEX`): three colours, medium and low sharing the blue. Each is the token with that exact
- * hex (#D32F2F, #F57C00, #2592B9). `ticketPriorityLegend` reads the same record.
- */
-export const TICKET_PRIORITY_PIN_COLORS: Record<TicketPriority, string> = {
-  critical: c.red[500],
-  high: c.amber[500],
-  medium: c.blue[400],
-  low: c.blue[400],
-};
-
-/**
- * The map legend, as the design draws it (tk-map.jsx): one entry per pin colour, in priority
- * order, named by the most urgent priority drawn in it — 生命危急、緊急、一般, the blue standing
- * for 一般 and 低 alike.
- */
-export function ticketPriorityLegend(
-  label: (priority: TicketPriority) => string,
-): { color: string; label: string }[] {
-  const entries = new Map<string, string>();
-  for (const priority of TICKET_PRIORITIES) {
-    const color = TICKET_PRIORITY_PIN_COLORS[priority];
-    if (!entries.has(color)) entries.set(color, label(priority));
-  }
-  return [...entries].map(([color, name]) => ({ color, label: name }));
-}
+import { UNTITLED_TICKET, type TicketPin } from './ticket-row';
 
 /** A finished ticket stays on the map, faded. */
 export function isTicketClosed(row: { status?: string | null }): boolean {
@@ -68,11 +32,9 @@ export function toTicketMarker(row: TicketPin): RescueMapMarkerItem | null {
     // The vector map glows a waiting ticket by its priority and names its status in the hover.
     ticketMeta: { priority: row.priority, status: row.status },
     pin: {
-      color: TICKET_PRIORITY_PIN_COLORS[row.priority],
       dimmed: isTicketClosed(row),
       selected: false,
     },
-    tooltip: { title: row.title, subtitle: row.area },
   };
 }
 

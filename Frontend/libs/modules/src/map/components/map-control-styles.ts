@@ -10,8 +10,7 @@ export const CONTROL_MARGIN = 10;
 export const scaleLineStyle = (ticketTone: boolean) => ({
   padding: '2px 8px',
   // Map furniture stays off the display scale, in raw px: `site.css` pins Leaflet's scale line,
-  // attribution and tooltip the same way, and this style is shared with the vector canvas. It is
-  // not content to be read at arm's length.
+  // attribution and tooltip the same way. It is not content to be read at arm's length.
   fontSize: designTokens.typography.fontSize[11],
   fontWeight: 700,
   color: color.fg.neutral.default,

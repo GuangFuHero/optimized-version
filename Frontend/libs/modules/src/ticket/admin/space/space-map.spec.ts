@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 
-import { TICKET_PRIORITY_PIN_COLORS } from '../ticket-board/model/ticket-marker';
 import type { SpaceListRow } from './space-analysis';
 import {
   pinnedTickets,
-  SPACE_PIN_EMPTY,
   spaceIdOfMarker,
-  spacePinColor,
   spacesInView,
   toSpaceMarker,
 } from './space-map';
@@ -28,54 +25,28 @@ const row = (patch: Partial<SpaceListRow> = {}): SpaceListRow => ({
   ...patch,
 });
 
-describe('spacePinColor', () => {
-  it('colours a space as a ticket of its priority, and grey with no tickets', () => {
-    expect(spacePinColor('critical')).toBe(TICKET_PRIORITY_PIN_COLORS.critical);
-    expect(spacePinColor('low')).toBe(TICKET_PRIORITY_PIN_COLORS.low);
-    expect(spacePinColor(null)).toBe('#64748B');
-    expect(SPACE_PIN_EMPTY).toBe('#64748B');
-  });
-});
-
 describe('toSpaceMarker', () => {
-  it('is a square pin at the building, named on hover', () => {
+  it('is a square pin at the building', () => {
     const marker = toSpaceMarker(row());
 
     expect(marker?.position).toEqual([23.668, 121.425]);
     expect(marker?.pin).toMatchObject({
       shape: 'square',
       count: 2,
-      color: TICKET_PRIORITY_PIN_COLORS.critical,
       dimmed: false,
     });
-    // The prototype's tipHtml: its tickets, and how many floors still need help.
-    expect(marker?.tooltip).toEqual({
-      title: '空間：林森61',
-      subtitle: '2 張任務單 · 1 層還需要幫忙',
-    });
-    expect(
-      toSpaceMarker(row({ ticketCount: 3, needFloors: 0 }))?.tooltip?.subtitle,
-    ).toBe('3 張任務單');
   });
 
-  it('is grey when the space has no ticket that counts, and faded when all are done', () => {
-    expect(
-      toSpaceMarker(row({ priority: null, status: 'empty' }))?.pin?.color,
-    ).toBe('#64748B');
+  it('is faded when all its tickets are done', () => {
     expect(toSpaceMarker(row({ status: 'done' }))?.pin?.dimmed).toBe(true);
   });
 
-  it('is grey and counts nothing while its tickets are not in', () => {
+  it('counts nothing while its tickets are not in', () => {
     const loading = toSpaceMarker(
       row({ status: 'loading', priority: null, ticketCount: 0, needFloors: 0 }),
     );
 
-    expect(loading?.pin).toMatchObject({ color: '#64748B', dimmed: false });
-    expect(loading?.tooltip?.subtitle).toBe('任務單載入中…');
-    expect(
-      toSpaceMarker(row({ status: 'failed', priority: null }))?.tooltip
-        ?.subtitle,
-    ).toBe('任務單無法載入');
+    expect(loading?.pin).toMatchObject({ count: 0, dimmed: false });
   });
 
   it('is not drawn without a point', () => {

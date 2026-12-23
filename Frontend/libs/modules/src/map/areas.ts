@@ -21,7 +21,7 @@ export function isAreaKind(value: string): value is RescueMapAreaKind {
 }
 
 /** A 危險區 on the 封閉區域 layer carries no kind of its own. */
-export function areaKind(
+function areaKind(
   area: RescueMapArea | RescueMapPublicZone,
 ): RescueMapAreaKind {
   return 'kind' in area ? area.kind : 'hazardous_zone';
@@ -99,19 +99,4 @@ export function areaLabelOpensPopup(
   return (
     areaPopupLines(area).length > 1 || areaLabelText(area) !== areaTitle(area)
   );
-}
-
-/** Changes whenever what an area draws or says does. */
-export function areaSignature(
-  area: RescueMapArea | RescueMapPublicZone,
-): string {
-  return [
-    area.id,
-    areaKind(area),
-    JSON.stringify(area.polygons),
-    'isPublic' in area ? String(area.isPublic) : '',
-    String(area.highlighted ?? false),
-    String(area.dimmed ?? false),
-    ...areaPopupLines(area),
-  ].join('|');
 }

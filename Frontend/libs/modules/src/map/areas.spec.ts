@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { polygonsLargestFirst as largestAreasFirst } from '@rescue-frontend/leaflet/geometry';
 import { describe, expect, it } from 'vitest';
 
 import {
   areaLabelOpensPopup,
   areaLabelText,
   areaPopupLines,
-  areaSignature,
   areaTitle,
   isAreaKind,
   responsibleTeamsText,
@@ -147,81 +145,6 @@ describe('areaLabelOpensPopup', () => {
     expect(areaPopupLines(long)).toEqual([
       '標示區・光復國小操場北側臨時集合點',
     ]);
-  });
-});
-
-describe('areaSignature', () => {
-  it('changes when the shape moves, even by a point kept in number', () => {
-    const moved = {
-      ...ZONE,
-      polygons: [
-        [
-          [
-            [23.66, 121.42],
-            [23.67, 121.42],
-            [23.68, 121.43],
-          ],
-        ],
-      ] as RescueMapPublicZone['polygons'],
-    };
-
-    expect(areaSignature(moved)).not.toBe(areaSignature(ZONE));
-  });
-
-  it('changes with the kind, which decides the colour', () => {
-    expect(areaSignature({ ...ZONE, kind: 'mark_zone', teams: [] })).not.toBe(
-      areaSignature({ ...ZONE, teams: [] }),
-    );
-  });
-});
-
-describe('largestAreasFirst', () => {
-  const square = (id: string, size: number) => ({
-    ...ZONE,
-    id,
-    polygons: [
-      [
-        [
-          [23.6, 121.4],
-          [23.6 + size, 121.4],
-          [23.6 + size, 121.4 + size],
-        ],
-      ],
-    ] as RescueMapPublicZone['polygons'],
-  });
-
-  it('puts a township before the village zone inside it, so the village is drawn over it', () => {
-    expect(
-      largestAreasFirst([
-        square('village', 0.01),
-        square('township', 0.2),
-        square('street', 0.001),
-      ]).map((area) => area.id),
-    ).toEqual(['township', 'village', 'street']);
-  });
-
-  it('measures every part of a MultiPolygon, and an area with no shape as nothing', () => {
-    const twoParts = {
-      ...square('two-parts', 0.01),
-      polygons: [
-        ...square('', 0.01).polygons,
-        [
-          [
-            [23.9, 121.9],
-            [23.91, 121.9],
-            [23.91, 121.91],
-          ],
-        ],
-      ] as RescueMapPublicZone['polygons'],
-    };
-
-    expect(
-      largestAreasFirst([
-        { ...ZONE, id: 'empty', polygons: [] },
-        square('one-part', 0.1),
-        twoParts,
-      ]).map((area) => area.id),
-    ).toEqual(['two-parts', 'one-part', 'empty']);
   });
 });
 

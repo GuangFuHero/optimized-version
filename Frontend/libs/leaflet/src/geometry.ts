@@ -232,19 +232,3 @@ export function boundsOfPolygons(
   }
   return west === Infinity ? null : [west, south, east, north];
 }
-
-/** Order polygon sets by bounding-box area so smaller features can be drawn on top. */
-export function polygonsLargestFirst<
-  T extends { polygons: readonly PolygonRings[] },
->(items: readonly T[]): T[] {
-  return items
-    .map((item) => {
-      const bounds = boundsOfPolygons(item.polygons);
-      const size = bounds
-        ? (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
-        : 0;
-      return { item, size };
-    })
-    .sort((a, b) => b.size - a.size)
-    .map(({ item }) => item);
-}

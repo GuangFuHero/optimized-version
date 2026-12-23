@@ -2,15 +2,14 @@
   "name": "@rescue-frontend/leaflet",
   "version": "0.1.0",
   "private": true,
-  "description": "Headless React components for live Leaflet maps, drawing, editing, and undoable saves.",
+  "description": "React components for a Leaflet map container, tile layer and point picker, and undoable saves.",
   "license": "GPL-3.0-only",
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./geometry": "./src/geometry.ts",
-    "./edit-sync": "./src/edit-sync.ts",
-    "./labels": "./src/labels.ts"
+    "./edit-sync": "./src/edit-sync.ts"
   },
   "files": [
     "dist"
@@ -28,10 +27,6 @@
       "./edit-sync": {
         "types": "./dist/edit-sync.d.ts",
         "import": "./dist/edit-sync.js"
-      },
-      "./labels": {
-        "types": "./dist/labels.d.ts",
-        "import": "./dist/labels.js"
       }
     }
   },

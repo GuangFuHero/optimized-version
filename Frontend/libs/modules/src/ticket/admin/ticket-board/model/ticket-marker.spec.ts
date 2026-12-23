@@ -6,8 +6,6 @@ import type { AdminTicketFieldsFragment } from '@rescue-frontend/data-access/adm
 import type { TicketRow } from './ticket-row';
 import {
   resolveMapSelection,
-  TICKET_PRIORITY_PIN_COLORS,
-  ticketPriorityLegend,
   toCreatedTicketMarker,
   toTicketMarker,
   withMarkerSelected,
@@ -28,13 +26,7 @@ const row = (over: Partial<TicketRow> = {}): TicketRow =>
   }) as TicketRow;
 
 describe('toTicketMarker', () => {
-  it('colours the pin by priority', () => {
-    expect(toTicketMarker(row({ priority: 'critical' }))?.pin?.color).toBe(
-      TICKET_PRIORITY_PIN_COLORS.critical,
-    );
-    expect(toTicketMarker(row({ priority: 'low' }))?.pin?.color).toBe(
-      TICKET_PRIORITY_PIN_COLORS.low,
-    );
+  it('carries the priority and status the vector map reads', () => {
     // The vector map glows a waiting ticket by this.
     expect(toTicketMarker(row({ priority: 'critical' }))?.ticketMeta).toEqual({
       priority: 'critical',
@@ -60,7 +52,6 @@ describe('toTicketMarker', () => {
       id: 't1',
       detailType: 'ticket',
       position: [23.6, 121.4],
-      tooltip: { title: '淹水' },
     });
     expect(marker?.pin?.selected).toBe(false);
   });
@@ -75,23 +66,6 @@ describe('toTicketMarker', () => {
 
   it('skips a ticket without a point', () => {
     expect(toTicketMarker(row({ position: null }))).toBeNull();
-  });
-
-  it('draws three colours, as the design prototype: medium and low share the blue', () => {
-    expect(TICKET_PRIORITY_PIN_COLORS).toEqual({
-      critical: '#D32F2F',
-      high: '#F57C00',
-      medium: '#2592B9',
-      low: '#2592B9',
-    });
-  });
-
-  it('lists one legend entry per colour, named by its most urgent priority', () => {
-    expect(ticketPriorityLegend((p) => p)).toEqual([
-      { color: '#D32F2F', label: 'critical' },
-      { color: '#F57C00', label: 'high' },
-      { color: '#2592B9', label: 'medium' },
-    ]);
   });
 });
 
@@ -182,7 +156,6 @@ describe('withMarkerSelected', () => {
     const marker = markerOf(row());
     const selected = withMarkerSelected(marker, true);
     expect(selected.pin?.selected).toBe(true);
-    expect(selected.pin?.color).toBe(marker.pin?.color);
     expect(marker.pin?.selected).toBe(false);
   });
 

@@ -148,10 +148,13 @@ describe('the scene the canvas hands the vector map', () => {
             stationMeta: { type: 'water' },
           }),
           marker('sp1', {
-            pin: { shape: 'square', color: '#000', count: 2, dimmed: true },
+            pin: { shape: 'square', count: 2, dimmed: true },
           }),
           marker('b1', {
             building: { uuid: 'u', ticketCount: 4, shortfall: null },
+          }),
+          marker('b2', {
+            building: { uuid: 'u2', ticketCount: null, shortfall: null },
           }),
           marker('coarse', { locationCell: 'abc' }),
         ],
@@ -189,14 +192,17 @@ describe('the scene the canvas hands the vector map', () => {
         component: 'teardrop-building',
         tickets: 4,
       }),
+      // A guest is given no counts.
+      expect.objectContaining({
+        id: 'b2',
+        component: 'teardrop-building',
+        tickets: 0,
+      }),
     ]);
     expect(vectorMap.props?.selectedId).toBe('t1');
     expect(vectorMap.props?.guestView).toBe(false);
     // With no selection in the controller, the pin marked selected is the open one; the controller's wins.
-    const markers = [
-      marker('t1'),
-      marker('t2', { pin: { color: '#000', selected: true } }),
-    ];
+    const markers = [marker('t1'), marker('t2', { pin: { selected: true } })];
     await show({ controller: controller({ markers }) });
     expect(vectorMap.props?.selectedId).toBe('t2');
     await show({ controller: controller({ markers, selectedMarkerId: 't1' }) });
@@ -270,7 +276,7 @@ describe('the scene the canvas hands the vector map', () => {
       label: '責任區・team',
       popup: ['責任區・team', '負責：甲隊', '備註'],
     });
-    // A part after the first draws unlabelled, as the Leaflet map labels an area once.
+    // A part after the first draws unlabelled, so an area is labelled once.
     expect(items()[2].label).toBeUndefined();
     expect(items()[2].popup).toBeUndefined();
     expect(items()[3].popup).toBeUndefined();
@@ -308,8 +314,14 @@ describe('what a click gives back', () => {
       invalid: true,
     };
     const onDraftPointChange = vi.fn();
-    await show({ draftPoint: { lat: 23.7, lng: 121.5 }, onDraftPointChange });
+    const draftPointAction = createElement('button', null, '清除');
+    await show({
+      draftPoint: { lat: 23.7, lng: 121.5 },
+      onDraftPointChange,
+      draftPointAction,
+    });
     expect(vectorMap.props?.draftPoint).toEqual([121.5, 23.7]);
+    expect(vectorMap.props?.draftPointAction).toBe(draftPointAction);
     vectorMap.props?.onDraftPointChange?.([121.6, 23.8]);
     vectorMap.props?.onDraftPointChange?.(null);
     expect(onDraftPointChange.mock.calls).toEqual([
