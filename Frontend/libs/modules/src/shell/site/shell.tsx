@@ -62,10 +62,13 @@ export function SiteShell({
     setRoleRequestOpen(true);
   };
   // From the bell's notice of an application turned down: the answer came after the applications
-  // were read, so they are read again for the drawer to show it.
+  // were read, so they are read again, and the drawer waits for them as it does at first rather
+  // than show the application as still waiting. A read that fails leaves what was known.
+  const [readingAnswer, setReadingAnswer] = useState(false);
   const openRoleRequestAnswer = () => {
-    void refetchRoleRequests();
+    setReadingAnswer(true);
     setRoleRequestOpen(true);
+    void refetchRoleRequests().finally(() => setReadingAnswer(false));
   };
   // Back from proving the person at LINE before adding a phone: the form opens again as it was.
   const [applyReturn, setApplyReturn] = useState<ApplyReturn | null>(null);
@@ -235,7 +238,7 @@ export function SiteShell({
       <RoleRequestDrawer
         open={roleRequestOpen}
         onClose={() => setRoleRequestOpen(false)}
-        myRoleRequests={myRoleRequests}
+        myRoleRequests={readingAnswer ? null : myRoleRequests}
         onSubmitted={refetchRoleRequests}
         applyReturn={applyReturn}
         onApplyReturnHandled={clearApplyReturn}
