@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from starlette.requests import Request
 
 from app.core.permissions import PUBLIC_PERMS, Perm
-from app.core.rbac_scopes import Scope
+from app.core.rbac_scopes import Scope, active_team
 from app.core.request_auth import accept_access_token
 from app.core.security import REALM_HEADER, get_current_user, get_db
 from app.graphql.loaders import build_loaders
@@ -122,3 +122,16 @@ def require_authenticated(info) -> User:
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def require_platform_identity(info, detail: str) -> None:
+    """Refuse a caller acting as a team, whatever it holds; a platform identity (super_admin) passes.
+
+    For what stays with platform identities although a gov team holds the capability: rewriting an
+    announcement once published (ADR-471), putting one live again once taken down (ADR-474) and writing
+    briefing templates (ADR-472). Call it after `check_permission`, which has already turned away a caller
+    with no identity. A platform identity is any identity that is not a team's, so an account acting as
+    `user` with a direct grant bound to no team passes too (ADR-468).
+    """
+    if active_team(info.context["user"]) is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)

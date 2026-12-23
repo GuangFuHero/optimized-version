@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.permissions import (
     GOV_MEMBER_ONLY_PERMS,
     GOV_TEAM_ONLY_PERMS,
+    GOV_TEAM_ROLE_ONLY_PERMS,
     GOV_TEAM_WIDENED_PERMS,
     GOV_TEAM_ZONE_WIDENED_PERMS,
     Perm,
@@ -121,6 +122,11 @@ async def test_capabilities_flag_station_caps_whose_team_scope_widens_for_gov(cl
     assert zone_widened == {p.value for p in GOV_TEAM_ZONE_WIDENED_PERMS}
     member_only = {key for key, cap in by_key.items() if cap["team_gov_member_only"] is True}
     assert member_only == {p.value for p in GOV_MEMBER_ONLY_PERMS}
+
+    # ADR-469: publishing announcements and the briefing is gov-only for every team role.
+    role_only = {key for key, cap in by_key.items() if cap["team_gov_role_only"] is True}
+    assert role_only == {p.value for p in GOV_TEAM_ROLE_ONLY_PERMS}
+    assert by_key["announcement.delete"]["team_gov_role_only"] is False
 
 
 @pytest.mark.asyncio

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.permissions import (
     GOV_MEMBER_ONLY_PERMS,
     GOV_TEAM_ONLY_PERMS,
+    GOV_TEAM_ROLE_ONLY_PERMS,
     GOV_TEAM_WIDENED_PERMS,
     GOV_TEAM_ZONE_WIDENED_PERMS,
     PUBLIC_PERMS,
@@ -84,6 +85,7 @@ def list_capabilities() -> CapabilityCatalogResponse:
                 team_gov_widened=perm in GOV_TEAM_WIDENED_PERMS,
                 team_gov_zone_widened=perm in GOV_TEAM_ZONE_WIDENED_PERMS,
                 team_gov_member_only=perm in GOV_MEMBER_ONLY_PERMS,
+                team_gov_role_only=perm in GOV_TEAM_ROLE_ONLY_PERMS,
             )
         )
     return CapabilityCatalogResponse(scopes=[s.value for s in Scope], capabilities=capabilities)
@@ -121,8 +123,9 @@ async def _effective_scopes(db: AsyncSession, user_uuid: str, identity) -> dict[
     """What `identity` resolves to at checkpoint 1: its grants after the gov-team rules.
 
     The grants alone are not the answer: a gov team's `team` and `zone` grants widen to `all`
-    (GOV_TEAM_WIDENED_PERMS, GOV_TEAM_ZONE_WIDENED_PERMS), and an NGO member's GOV_MEMBER_ONLY_PERMS
-    resolve to `none`. Each grant goes through `resolve_scope`, so this view and every check agree.
+    (GOV_TEAM_WIDENED_PERMS, GOV_TEAM_ZONE_WIDENED_PERMS), an NGO member's GOV_MEMBER_ONLY_PERMS
+    and any NGO team identity's GOV_TEAM_ROLE_ONLY_PERMS resolve to `none`. Each grant goes through
+    `resolve_scope`, so this view and every check agree.
     A capability that resolves to `none` is left out, as one never granted is.
     """
     grants = await user_repository.get_user_permissions(db, user_uuid, identity=identity)

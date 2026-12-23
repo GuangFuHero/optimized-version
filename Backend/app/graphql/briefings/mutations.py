@@ -13,7 +13,7 @@ from app.graphql.briefings.types import (
     UpdateBriefingInput,
     UpdateBriefingTemplateInput,
 )
-from app.graphql.context import check_permission
+from app.graphql.context import check_permission, require_platform_identity
 from app.repositories.briefings_repository import (
     briefing_repository,
     briefing_template_repository,
@@ -32,6 +32,12 @@ def _update_fields(input) -> dict:
     return obj_in
 
 
+# ADR-472: a gov team reads templates and drafts from them; writing one stays a platform identity's.
+_TEMPLATES_ARE_PLATFORMS = (
+    "A team cannot create or edit a briefing template; draft a briefing from one instead."
+)
+
+
 @strawberry.type
 class BriefingMutation:
     """Mutations for creating, generating, editing, publishing, taking down, and removing briefings."""
@@ -40,8 +46,9 @@ class BriefingMutation:
     async def create_briefing_template(
         self, info: strawberry.types.Info, input: CreateBriefingTemplateInput
     ) -> BriefingTemplateType:
-        """Create a briefing template. Requires pre_departure.publish."""
+        """Create a briefing template. Requires pre_departure.publish and a platform identity (ADR-472)."""
         await check_permission(info, Perm.PREDEP_PUBLISH)
+        require_platform_identity(info, _TEMPLATES_ARE_PLATFORMS)
         t = await briefing_template_repository.create(
             info.context["db"],
             obj_in={
@@ -57,9 +64,10 @@ class BriefingMutation:
     async def update_briefing_template(
         self, info: strawberry.types.Info, uuid: UUID, input: UpdateBriefingTemplateInput
     ) -> BriefingTemplateType:
-        """Edit a briefing template. Requires pre_departure.edit and, as the reply shows it, .publish."""
+        """Edit a briefing template: pre_departure.edit, .publish and a platform identity (ADR-472)."""
         await check_permission(info, Perm.PREDEP_EDIT)
         await check_permission(info, Perm.PREDEP_PUBLISH)
+        require_platform_identity(info, _TEMPLATES_ARE_PLATFORMS)
         db = info.context["db"]
         t = await briefing_template_repository.get_by_uuid_active(db, uuid)
         if not t:

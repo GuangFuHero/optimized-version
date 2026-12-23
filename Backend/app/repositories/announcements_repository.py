@@ -123,15 +123,26 @@ class AnnouncementRepository(GenericRepository[Announcement]):
         return await self.get_by_uuid_active(db, uuid, for_update=True), live
 
     async def set_active(
-        self, db: AsyncSession, *, uuid: Any, active: bool, actor_uuid: Any
+        self,
+        db: AsyncSession,
+        *,
+        uuid: Any,
+        active: bool,
+        actor_uuid: Any,
+        check_republish: Callable[[], Awaitable[object]] | None = None,
     ) -> Announcement | None:
         """Activate (publishing a draft, and replacing what is live on its pages) or deactivate.
+
+        Activating one published before and taken down rewrites its `published_at` and `published_by`,
+        so ``check_republish`` runs first for it, under the locks (ADR-474).
 
         Returns the updated announcement, or None if not found / already soft-deleted.
         """
         target, live = await self._lock_target(db, uuid)
         if target is None:
             return None
+        if active and not target.active and target.published_at is not None and check_republish is not None:
+            await check_republish()
         if active and not target.active:
             await self._take_down_overlapping(db, live, target, target.placement, actor_uuid)
             target.active = True
@@ -159,18 +170,22 @@ class AnnouncementRepository(GenericRepository[Announcement]):
         placement: str | None,
         actor_uuid: Any,
         check_live: Callable[[], Awaitable[object]],
+        check_published: Callable[[], Awaitable[object]] | None = None,
     ) -> Announcement | None:
         """Change an announcement's content and, unless None, its placement.
 
         A live one's change is public once saved, so ``check_live`` runs first for it, under the locks,
         which also catches a draft another call publishes meanwhile. A live one moved onto a page
-        replaces what is live there, as publishing it would.
+        replaces what is live there, as publishing it would. ``check_published`` runs, under the same
+        locks, for one ever published, live or taken down (ADR-471): `published_at` is never cleared.
 
         Returns the updated announcement, or None if not found / already soft-deleted.
         """
         target, live = await self._lock_target(db, uuid)
         if target is None:
             return None
+        if target.published_at is not None and check_published is not None:
+            await check_published()
         if target.active:
             await check_live()
             if placement is not None:

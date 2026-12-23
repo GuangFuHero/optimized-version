@@ -41,6 +41,9 @@ class CapabilityInfo(BaseModel):
     a gov team has no zone, so it reaches every ticket instead.
     `team_gov_member_only` (BE-RBAC-3 B3) = the team role `member` holds it for gov teams only;
     an ngo member's grant of it resolves to `none`, while an ngo admin's still counts.
+    `team_gov_role_only` (ADR-469) = every team role (admin and member) holds it for gov teams
+    only; an ngo identity's role grant of it resolves to `none`. A direct grant to an ngo identity still
+    counts (ADR-073), so the note is on the role's grant, not on the account.
     """
 
     key: str
@@ -51,6 +54,7 @@ class CapabilityInfo(BaseModel):
     team_gov_widened: bool = False
     team_gov_zone_widened: bool = False
     team_gov_member_only: bool = False
+    team_gov_role_only: bool = False
 
 
 class CapabilityCatalogResponse(BaseModel):
