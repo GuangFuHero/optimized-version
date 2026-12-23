@@ -35,11 +35,19 @@ export type SiteNoticeKind =
   | 'suggestion-not-adopted';
 
 /**
- * What a click on a notice opens. `need`: the ticket of the need it names, while that need is still
- * on the viewer's lists — one they filed, or one they are on. `ticket`: the ticket it names, which
- * is still there. `station-reports`: 我回報的站點, where the suggestion it names is. Neither, for a need called off or gone, and for an application, which is no need.
+ * What a click on a notice opens (Backend ADR-465). `need`: the ticket of the need it names, which
+ * the notice names too (`params.ticket_uuid`); one sent before it did opens the ticket only while
+ * that need is still on the viewer's lists — one they filed, or one they are on. `ticket`: the
+ * ticket it names, which is still there. `station-reports`: 我回報的站點, at the suggestion it
+ * names. `back-office`: 管理平台, which an approval lets the viewer into. `application`: the
+ * 申請管理權限 drawer, where the reviewer's reply is. Nothing, for a ticket deleted whole.
  */
-type Opens = 'need' | 'ticket' | 'station-reports';
+type Opens =
+  | 'need'
+  | 'ticket'
+  | 'station-reports'
+  | 'back-office'
+  | 'application';
 
 /**
  * The backend's event types the site shows, how each reads, and what it opens. A list of what to
@@ -62,9 +70,10 @@ const SITE_NOTICE_TYPES: Partial<
   // To the volunteer: still on the list, go as planned.
   task_full: { kind: 'need-full', opens: 'need' },
   task_recruiting_stopped: { kind: 'need-full', opens: 'need' },
-  // To the volunteer: no need to go. `ticket_deleted` names its ticket, which is gone.
-  task_assignment_removed: { kind: 'called-off' },
-  task_deleted: { kind: 'called-off' },
+  // To the volunteer: no need to go. The ticket is still there to read, without them or the need on
+  // it; `ticket_deleted` names its ticket, which is gone.
+  task_assignment_removed: { kind: 'called-off', opens: 'need' },
+  task_deleted: { kind: 'called-off', opens: 'need' },
   ticket_deleted: { kind: 'called-off' },
   // A duplicate review folded one ticket into another (Spec 028 §6). Each names the ticket kept,
   // where everyone now looks: the other one is cancelled.
@@ -82,8 +91,8 @@ const SITE_NOTICE_TYPES: Partial<
   // be on their way. Neither says what was wrong: the auditor's note is for staff.
   ticket_audit_issue: { kind: 'audit-issue', opens: 'ticket' },
   // To the applicant, a team application's answer included.
-  role_request_approved: { kind: 'role-approved' },
-  role_request_rejected: { kind: 'role-rejected' },
+  role_request_approved: { kind: 'role-approved', opens: 'back-office' },
+  role_request_rejected: { kind: 'role-rejected', opens: 'application' },
   // To whoever sent a station a suggestion: how the review came out, read as 我回報的站點 reads it.
   station_suggestion_adopted: {
     kind: 'suggestion-adopted',
@@ -113,12 +122,21 @@ export interface SiteNotice
   kind: SiteNoticeKind;
   /** 「10/21 14:05」, or null for a notice with no time on it. */
   at: string | null;
-  /** The need whose ticket a click opens, found on the viewer's lists (`ticketOfNeed`). */
+  /**
+   * The need whose ticket a click opens, found on the viewer's lists (`ticketOfNeed`) when the
+   * notice does not name the ticket.
+   */
   needUuid: string | null;
   /** The ticket a click opens, named by the notice itself. */
   ticketUuid: string | null;
   /** A click opens 我回報的站點. */
   opensStationReports: boolean;
+  /** The suggestion 我回報的站點 opens at, or null for a notice that names none. */
+  suggestionUuid: string | null;
+  /** A click goes to 管理平台. */
+  opensBackOffice: boolean;
+  /** A click opens the 申請管理權限 drawer. */
+  opensApplication: boolean;
 }
 
 /** The notices the site shows, in the order the server sends them. */
@@ -136,6 +154,12 @@ export function readSiteNotices(
       type.opens === opens && row.ref_type === refType
         ? (row.ref_uuid ?? null)
         : null;
+    // Null on a notice sent before the backend put the uuid in `params`.
+    const param = (opens: Opens, key: string) => {
+      const value = type.opens === opens ? row.params?.[key] : null;
+
+      return typeof value === 'string' && value !== '' ? value : null;
+    };
 
     return [
       {
@@ -146,8 +170,13 @@ export function readSiteNotices(
         read: row.read,
         at: formatTaiwanTime(row.created_at),
         needUuid: names('need', 'ticket_task'),
-        ticketUuid: names('ticket', 'ticket'),
+        ticketUuid: names('ticket', 'ticket') ?? param('need', 'ticket_uuid'),
         opensStationReports: type.opens === 'station-reports',
+        suggestionUuid:
+          param('station-reports', 'suggestion_uuid') ??
+          names('station-reports', 'station_suggestion'),
+        opensBackOffice: type.opens === 'back-office',
+        opensApplication: type.opens === 'application',
       },
     ];
   });

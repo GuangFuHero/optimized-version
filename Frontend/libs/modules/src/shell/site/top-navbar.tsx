@@ -79,6 +79,8 @@ interface SiteTopNavBarProps {
   portalEntry?: SitePortalEntry;
   /** 申請管理權限: opens the application drawer, which the shell holds. */
   onApplyRoleRequest?: () => void;
+  /** The same drawer, from the bell's notice of an application turned down. */
+  onOpenRoleRequestAnswer?: () => void;
   onSignIn?: () => void;
   onSignOut?: () => void;
 }
@@ -88,6 +90,7 @@ export function SiteTopNavBar({
   userName,
   portalEntry = 'none',
   onApplyRoleRequest,
+  onOpenRoleRequestAnswer,
   onSignIn,
   onSignOut,
 }: SiteTopNavBarProps) {
@@ -147,7 +150,11 @@ export function SiteTopNavBar({
         {/* The site's pages have no title to sit beside, so here. */}
         <PageHelpButton ringColor={palette.frame} />
         {isAuthenticated ? (
-          <SiteNotifyBell size={36} ringColor={palette.frame} />
+          <SiteNotifyBell
+            size={36}
+            ringColor={palette.frame}
+            onOpenApplication={onOpenRoleRequestAnswer}
+          />
         ) : null}
         {isAuthenticated ? (
           <SiteUserMenu userName={userName} onSignOut={onSignOut} />
