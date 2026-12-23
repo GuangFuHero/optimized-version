@@ -23,8 +23,8 @@ function setCachedReadState(
     return;
   }
 
-  queryClient.setQueryData<InfiniteData<NotificationPage>>(
-    listKey,
+  queryClient.setQueriesData<InfiniteData<NotificationPage>>(
+    { queryKey: listKey },
     (data) =>
       data && {
         ...data,

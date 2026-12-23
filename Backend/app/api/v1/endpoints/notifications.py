@@ -12,8 +12,11 @@ from app.schemas.notification import (
     MarkAllReadResponse,
     NotificationItem,
     NotificationListResponse,
+    NotificationType,
     UnreadCountResponse,
 )
+
+MAX_TYPE_FILTERS = 50
 
 router = APIRouter()
 
@@ -23,6 +26,11 @@ async def list_notifications(
     page: int = Query(1, ge=1, description="頁碼 (1-based)"),
     page_size: int = Query(20, ge=1, le=100, description="每頁筆數 (上限 100)"),
     unread_only: bool = Query(False, description="僅篩選未讀通知"),
+    types: list[NotificationType] | None = Query(
+        None,
+        max_length=MAX_TYPE_FILTERS,
+        description="僅篩選指定類型的通知，可重複傳入多個",
+    ),
     db: AsyncSession = Depends(security.get_db),
     current_user: User = Depends(security.get_current_user),
 ) -> NotificationListResponse:
@@ -34,11 +42,13 @@ async def list_notifications(
         skip=skip,
         limit=page_size,
         unread_only=unread_only,
+        types=types,
     )
     total = await notification_repository.count_for_recipient(
         db,
         recipient_uuid=current_user.uuid,
         unread_only=unread_only,
+        types=types,
     )
     return NotificationListResponse(
         items=items,
@@ -51,6 +61,11 @@ async def list_notifications(
 
 @router.get("/unread-count")
 async def get_unread_count(
+    types: list[NotificationType] | None = Query(
+        None,
+        max_length=MAX_TYPE_FILTERS,
+        description="僅篩選指定類型的未讀通知，可重複傳入多個",
+    ),
     db: AsyncSession = Depends(security.get_db),
     current_user: User = Depends(security.get_current_user),
 ) -> UnreadCountResponse:
@@ -58,6 +73,7 @@ async def get_unread_count(
     count, has_urgent = await notification_repository.get_unread_summary(
         db,
         recipient_uuid=current_user.uuid,
+        types=types,
     )
     return UnreadCountResponse(
         unread_count=count,

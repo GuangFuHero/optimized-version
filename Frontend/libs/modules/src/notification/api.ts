@@ -4,13 +4,24 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { responseData } from '@rescue-frontend/data-access';
-import type { components } from '@rescue-frontend/data-access/openapi';
+import type { components, paths } from '@rescue-frontend/data-access/openapi';
 
 import { siteRestClient } from '../session/site-clients';
 
 /** One page of `GET /notifications`. */
 export type NotificationPage =
   components['schemas']['NotificationListResponse'];
+
+/** A bell's unread count and whether any of those notifications is urgent. */
+export type NotificationUnreadCount =
+  components['schemas']['UnreadCountResponse'];
+
+/** Notification type values accepted by the backend `types` filter. */
+export type NotificationTypeFilter = NonNullable<
+  NonNullable<
+    paths['/api/v1/notifications']['get']['parameters']['query']
+  >['types']
+>[number];
 
 /**
  * Where TanStack keeps the viewer's notifications: the bell's count and the drawer's list, both
@@ -30,16 +41,34 @@ export const adminNotificationKeys = {
 } as const;
 
 /**
- * The most the backend sends in one page. The site shows only some of the kinds it sends, so it
- * reads as many as it can at once rather than a page of 20 that may hold none of its own.
+ * The most the backend sends in one page.
  */
 export const NOTIFICATION_PAGE_SIZE = 100;
 
-/** The viewer's notifications, urgent first and then newest first, as the backend orders them. */
+/**
+ * The viewer's notifications, urgent first and then newest first, as the backend orders them. An
+ * omitted `types` asks for every type; an empty one asks for no type at all, which a query string
+ * cannot say, so it answers here instead of reaching the backend and being read as omitted.
+ */
 export function listNotificationsAsync({
   page = 1,
   unreadOnly = false,
-}: { page?: number; unreadOnly?: boolean } = {}) {
+  types,
+}: {
+  page?: number;
+  unreadOnly?: boolean;
+  types?: readonly NotificationTypeFilter[];
+} = {}): Promise<NotificationPage> {
+  if (types?.length === 0) {
+    return Promise.resolve({
+      items: [],
+      total: 0,
+      page,
+      page_size: NOTIFICATION_PAGE_SIZE,
+      has_more: false,
+    });
+  }
+
   return siteRestClient
     .GET('/api/v1/notifications', {
       params: {
@@ -47,6 +76,26 @@ export function listNotificationsAsync({
           page,
           page_size: NOTIFICATION_PAGE_SIZE,
           unread_only: unreadOnly,
+          ...(types ? { types: [...types] } : {}),
+        },
+      },
+    })
+    .then(responseData);
+}
+
+/** Unread count for the requested notification types; an empty `types` counts no type at all. */
+export function getUnreadNotificationCountAsync(
+  types?: readonly NotificationTypeFilter[],
+): Promise<NotificationUnreadCount> {
+  if (types?.length === 0) {
+    return Promise.resolve({ unread_count: 0, has_urgent: false });
+  }
+
+  return siteRestClient
+    .GET('/api/v1/notifications/unread-count', {
+      params: {
+        query: {
+          ...(types ? { types: [...types] } : {}),
         },
       },
     })
@@ -60,18 +109,38 @@ export function listNotificationsAsync({
 export const NOTIFICATION_POLL_INTERVAL_MS = 60_000;
 
 /**
- * A bell's read of the viewer's unread notifications, polled: the 100 newest at most, of every
- * kind, each bell keeping its own under its own key. A failed read keeps the last answer and
- * raises no error toast: nobody asked.
+ * A bell's read of the viewer's unread notifications, polled: the 100 newest at most of the
+ * requested types, each bell keeping its own under its own key. A failed read keeps the last
+ * answer and raises no error toast: nobody asked.
  */
 export function unreadNotificationsQuery(
   queryKey:
     | typeof siteNotificationKeys.unread
     | typeof adminNotificationKeys.unread,
+  types?: readonly NotificationTypeFilter[],
 ) {
   return queryOptions({
-    queryKey,
-    queryFn: () => listNotificationsAsync({ unreadOnly: true }),
+    queryKey: [...queryKey, types ?? null] as const,
+    queryFn: () => listNotificationsAsync({ unreadOnly: true, types }),
+    refetchInterval: NOTIFICATION_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    meta: { quietErrors: true },
+  });
+}
+
+/**
+ * A bell's polled unread count for the requested notification types.
+ */
+export function unreadNotificationCountQuery(
+  queryKey:
+    | typeof siteNotificationKeys.unread
+    | typeof adminNotificationKeys.unread,
+  types?: readonly NotificationTypeFilter[],
+) {
+  return queryOptions({
+    queryKey: [...queryKey, types ?? null] as const,
+    queryFn: () => getUnreadNotificationCountAsync(types),
     refetchInterval: NOTIFICATION_POLL_INTERVAL_MS,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',

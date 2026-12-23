@@ -9,6 +9,7 @@
 import { adminHref, type AdminRoute } from '../route/admin-routes';
 import { timeAgo } from '../time';
 import { adminNoticeText } from './admin-notice-text';
+import type { NotificationTypeFilter } from './api';
 import type { NotificationRow } from './site-notices';
 
 /** The kinds of notice the back office shows, each with its own icon. */
@@ -62,7 +63,9 @@ type AdminNoticeEntry = AdminNoticeDestination & {
  * what to show rather than of what to hide, so an event added later stays out until someone
  * decides it is for the back office.
  */
-const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
+const ADMIN_NOTICE_TYPES: Partial<
+  Record<NotificationTypeFilter, AdminNoticeEntry>
+> = {
   // Opens the station to review it. A notice sent before the backend reffed the station (it reffed
   // the suggestion, which no route reads) opens the list.
   station_suggestion_created: {
@@ -105,6 +108,21 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
   },
 };
 
+/** Every notification type shown in the back office's list. */
+export const ADMIN_NOTICE_TYPE_LIST = Object.keys(
+  ADMIN_NOTICE_TYPES,
+) as readonly NotificationTypeFilter[];
+
+/** Back-office notification types that contribute to the bell's new-notice badge. */
+export const ADMIN_BELL_NOTICE_TYPES = (
+  Object.entries(ADMIN_NOTICE_TYPES) as [
+    NotificationTypeFilter,
+    AdminNoticeEntry,
+  ][]
+)
+  .filter(([, entry]) => entry.countsOnBell !== false)
+  .map(([type]) => type);
+
 /**
  * The page a notice opens, or null for a type that is not the back office's. A notice that names
  * a station or zone opens it; one that names anything else, a suggestion included, opens the page.
@@ -112,7 +130,7 @@ const ADMIN_NOTICE_TYPES: Partial<Record<string, AdminNoticeEntry>> = {
 export function adminNoticeHref(
   row: Pick<NotificationRow, 'type' | 'ref_type' | 'ref_uuid' | 'params'>,
 ): string | null {
-  const entry = ADMIN_NOTICE_TYPES[row.type];
+  const entry = ADMIN_NOTICE_TYPES[row.type as NotificationTypeFilter];
 
   return entry ? hrefOf(entry, row) : null;
 }
@@ -191,7 +209,7 @@ export function readAdminNotices(
   now: Date = new Date(),
 ): AdminNotice[] {
   return rows.flatMap((row) => {
-    const entry = ADMIN_NOTICE_TYPES[row.type];
+    const entry = ADMIN_NOTICE_TYPES[row.type as NotificationTypeFilter];
 
     if (!entry) {
       return [];

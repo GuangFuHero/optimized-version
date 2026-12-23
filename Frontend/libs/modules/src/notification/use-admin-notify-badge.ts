@@ -7,7 +7,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useCurrentUser } from '@rescue-frontend/data-access/admin';
 
 import { localDeviceStorage } from '../storage';
-import { readAdminNotices, type AdminNotice } from './admin-notices';
+import {
+  ADMIN_BELL_NOTICE_TYPES,
+  readAdminNotices,
+  type AdminNotice,
+} from './admin-notices';
 import {
   countNewAdminNotices,
   newestCreatedAt,
@@ -31,9 +35,12 @@ export function useAdminNotifyBadge(): {
   const userUuid = user?.uuid ?? null;
 
   const unread = useQuery({
-    // The 100 newest unread, site notices among them: an account with more misses the oldest
-    // (待後端: an unread count by type).
-    ...unreadNotificationsQuery(adminNotificationKeys.unread),
+    // Filtered server-side to back-office types that count on the bell, so site notices and
+    // station updates never crowd out the 100 newest unread.
+    ...unreadNotificationsQuery(
+      adminNotificationKeys.unread,
+      ADMIN_BELL_NOTICE_TYPES,
+    ),
     select: (page): AdminNotice[] => readAdminNotices(page.items),
     enabled: userUuid !== null,
   });
