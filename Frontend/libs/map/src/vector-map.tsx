@@ -199,19 +199,25 @@ export function VectorMap({
   // Turning 3D off levels the view out and turns it back to north; the tilt limit stays until it has.
   const [levelling, setLevelling] = useState(false);
   const wasThreeD = useRef(threeD);
+  const levelOut = useRef(false);
   useEffect(() => {
     if (wasThreeD.current && !threeD) {
       // A view that is neither tilted nor turned has no transition, so none would end; a drag ends it by interrupting.
       setLevelling(!!viewState.pitch);
+      levelOut.current = !!(viewState.pitch || viewState.bearing);
       setViewState((view) => ({
         ...view,
         pitch: 0,
         bearing: 0,
         transitionDuration: TRANSITION_MS,
         transitionInterpolator: new LinearInterpolator(['pitch', 'bearing']),
-        onTransitionEnd: () => setLevelling(false),
+        onTransitionEnd: () => {
+          setLevelling(false);
+          levelOut.current = false;
+        },
         onTransitionInterrupt: () => {
           setLevelling(false);
+          levelOut.current = false;
           // The interrupting event still counts as in the transition, so the turn to north is finished here.
           if (!wasThreeD.current)
             setViewState((view) => ({ ...view, bearing: 0 }));
@@ -219,7 +225,7 @@ export function VectorMap({
       }));
     }
     wasThreeD.current = threeD;
-  }, [threeD, viewState.pitch]);
+  }, [threeD, viewState.pitch, viewState.bearing]);
   const overlayStyle = useMemo(
     () => withBasemap(BUNDLED_STYLE, basemap),
     [basemap],
@@ -321,8 +327,9 @@ export function VectorMap({
           // The camera height comes from the ground under the centre, not from the controller.
           const flat = { ...(next as View & { position?: number[] }) };
           delete flat.position;
-          // This is what keeps the flat map facing north: a turn by hand is undone before it is drawn, except while the level-out runs.
-          if (!threeD && !interactionState?.inTransition) flat.bearing = 0;
+          // This is what keeps the flat map facing north: a turn by hand is undone before it is drawn, except in a frame of the level-out.
+          if (!threeD && !(levelOut.current && interactionState?.inTransition))
+            flat.bearing = 0;
           setViewState(flat);
         }}
         onResize={setSize}

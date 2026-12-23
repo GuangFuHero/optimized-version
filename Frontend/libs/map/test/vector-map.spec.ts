@@ -177,6 +177,14 @@ describe('VectorMap tilt limit after 3D', () => {
     expect(before?.maxPitch).toBe(60);
     await rerender(false);
     expect(deck.props?.viewState.maxPitch).toBe(0);
+    // No level-out runs from a flat view, so a turn in a transition is stored facing north.
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: -15 },
+        interactionState: { inTransition: true },
+      }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(0);
     expect(() =>
       new LinearInterpolator(['pitch', 'bearing']).initializeProps(
         before ?? {},
@@ -191,9 +199,18 @@ describe('VectorMap tilt limit after 3D', () => {
     expect(deck.props?.viewState.bearing).toBe(40);
     await rerender(false);
     expect(deck.props?.viewState.bearing).toBe(0);
+    await act(async () => deck.props?.viewState.onTransitionEnd?.());
     // With 3D off, a view turned by hand is stored facing north.
     await act(async () =>
       deck.props?.onViewStateChange({ viewState: { ...view, bearing: 30 } }),
+    );
+    expect(deck.props?.viewState.bearing).toBe(0);
+    // A turn in a transition of its own, such as a key pressed during another key's move, is stored facing north too.
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: -15 },
+        interactionState: { inTransition: true },
+      }),
     );
     expect(deck.props?.viewState.bearing).toBe(0);
   });
@@ -225,6 +242,13 @@ describe('VectorMap tilt limit after 3D', () => {
     // The event that interrupts still reports the transition, so the interrupt finishes the turn.
     await act(async () => deck.props?.viewState.onTransitionInterrupt?.());
     expect(deck.props?.viewState.maxPitch).toBe(0);
+    expect(deck.props?.viewState.bearing).toBe(0);
+    await act(async () =>
+      deck.props?.onViewStateChange({
+        viewState: { ...deck.props?.viewState, bearing: 20 },
+        interactionState: { inTransition: true },
+      }),
+    );
     expect(deck.props?.viewState.bearing).toBe(0);
     // With 3D back on, an interrupt leaves the bearing alone.
     await rerender(true);
