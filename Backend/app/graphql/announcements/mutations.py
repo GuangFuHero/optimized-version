@@ -13,6 +13,17 @@ from app.graphql.announcements.types import (
 from app.graphql.context import check_permission
 from app.repositories.announcements_repository import announcement_repository
 
+# The admin form stops at 50 characters (an urgent notice has to read at a glance); the API holds the
+# same line, or a client calling it directly could publish a notice the banner was never laid out for.
+# Counted in code points, as the form counts them.
+ANNOUNCEMENT_MAX_LENGTH = 50
+
+
+def _check_content(content: str) -> None:
+    """Refuse content the admin form would not have let through."""
+    if len(content) > ANNOUNCEMENT_MAX_LENGTH:
+        raise ValueError(f"content must be at most {ANNOUNCEMENT_MAX_LENGTH} characters")
+
 
 @strawberry.type
 class AnnouncementMutation:
@@ -24,6 +35,7 @@ class AnnouncementMutation:
     ) -> AnnouncementType:
         """Create a draft announcement; activating it publishes it. Requires announcement.edit."""
         await check_permission(info, Perm.ANN_EDIT)
+        _check_content(input.content)
         actor = str(info.context["user"].uuid)
         a = await announcement_repository.create(
             info.context["db"],
@@ -46,6 +58,7 @@ class AnnouncementMutation:
         announcement.publish, and moving one onto a page replaces what is live there.
         """
         await check_permission(info, Perm.ANN_EDIT)
+        _check_content(input.content)
         a = await announcement_repository.edit(
             info.context["db"],
             uuid=uuid,

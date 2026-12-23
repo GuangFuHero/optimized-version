@@ -326,3 +326,38 @@ async def test_edit_alone_cannot_put_an_announcement_live(client, redis, content
     assert "errors" not in await _post(client, SET_ACTIVE, {"uuid": live, "active": False}, editor)
     edited = await _post(client, UPDATE, {"uuid": live, "content": "staff only!"}, editor)
     assert "errors" not in edited, edited
+
+
+@pytest.mark.asyncio
+async def test_content_up_to_fifty_characters_is_accepted(client, content_admin_auth):
+    """The admin form's limit, counted in characters: fifty CJK characters fit."""
+    _, token = content_admin_auth
+    body = await _post(client, CREATE, {"content": "停" * 50}, token)
+    assert "errors" not in body, body
+    assert body["data"]["createAnnouncement"]["content"] == "停" * 50
+
+
+@pytest.mark.asyncio
+async def test_content_over_fifty_characters_is_refused_and_nothing_is_stored(client, content_admin_auth):
+    """Calling the API directly does not get past the limit the admin form holds."""
+    _, token = content_admin_auth
+    content = "停" * 51
+    body = await _post(client, CREATE, {"content": content}, token)
+    assert body["errors"][0]["message"] == "content must be at most 50 characters"
+    async with _test_db() as session:
+        stored = await session.scalar(select(Announcement.uuid).where(Announcement.content == content))
+    assert stored is None
+
+
+@pytest.mark.asyncio
+async def test_an_edit_over_fifty_characters_is_refused_and_the_content_is_kept(client, content_admin_auth):
+    """An edit is held to the same limit, and a refused one leaves the stored content as it was."""
+    _, token = content_admin_auth
+    created = await _post(client, CREATE, {"content": "原本的公告"}, token)
+    uuid = created["data"]["createAnnouncement"]["uuid"]
+
+    body = await _post(client, UPDATE, {"uuid": uuid, "content": "停" * 51}, token)
+    assert body["errors"][0]["message"] == "content must be at most 50 characters"
+    async with _test_db() as session:
+        stored = await session.scalar(select(Announcement.content).where(Announcement.uuid == UUID(uuid)))
+    assert stored == "原本的公告"
