@@ -6,6 +6,7 @@ import { useForm, useStore, type Updater } from '@tanstack/react-form';
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -22,6 +23,7 @@ import {
 } from '@mui/material';
 import {
   type AdminTicketFieldsFragment,
+  adminAddressLookup,
   useAttachTicketPhoto,
   useCreateTicket,
   useDetachTicketPhoto,
@@ -41,10 +43,22 @@ import { Check, Plus, Trash2 } from 'lucide-react';
 
 import { applyReverseGeocode } from '../../../admin/shared/model/address-fill';
 import { Muted } from '../../../admin/shared/muted';
-import { LocationPicker } from '../../../map/components/location-picker';
+import {
+  LocationPicker,
+  useMapless,
+} from '../../../map/components/location-picker';
 import type { ClaimError } from '../../needs/claim-error';
 import { filledInputSx } from '../../../station/form/station-form-fields';
+import {
+  addressNote,
+  addressToCheck,
+  pointFromDoor,
+  typedDoor,
+  type AddressCheck,
+  type AddressFields,
+} from '../../address-lookup';
 import { PhotoLinkEditor } from '../../photos';
+import { useTypedAddressLookup } from '../../use-address-lookup';
 import {
   householdFloorChoice,
   type SpaceHouseholdTarget,
@@ -227,6 +241,50 @@ export function TicketForm(props: TicketFormProps) {
     key: K,
     value: TicketFormValues[K],
   ) => change({ [key]: value } as Partial<TicketFormValues>, [key]);
+
+  // Without WebGL 2 there is no map to place the 地標 on: the checked address's 門牌 is the point.
+  const mapless = useMapless() && mode === 'create';
+  const [check, setCheck] = useState<AddressCheck | null>(null);
+  const typedLookup = useTypedAddressLookup(check, adminAddressLookup);
+  const addressFields: AddressFields = {
+    address: values.fullAddress,
+    floor: '',
+    room: '',
+    addressFilled: null,
+    addressKept: null,
+  };
+  const door = typedDoor(addressFields, check, typedLookup);
+  const doorToken = door?.token ?? null;
+  const lastDoorToken = useRef(doorToken);
+  const placeFromDoor = useEffectEvent(() =>
+    set('point', pointFromDoor(values.point, door)),
+  );
+  // Only when the 門牌 changes, not on opening, and a later 用目前定位 is not undone by the same 門牌.
+  useEffect(() => {
+    if (lastDoorToken.current === doorToken) {
+      return;
+    }
+
+    lastDoorToken.current = doorToken;
+
+    if (mapless) {
+      // `set` also clears the point's error and the duplicate notice, which the new point makes stale.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      placeFromDoor();
+    }
+  }, [doorToken, mapless]);
+  const checkNote = mapless
+    ? addressNote({
+        fields: addressFields,
+        pin: null,
+        pinLookup: null,
+        check:
+          check && typedLookup
+            ? { address: check.address, lookup: typedLookup }
+            : null,
+        mapless,
+      })
+    : null;
   const setNeed = (index: number, key: keyof NeedDraft, value: string) =>
     change(
       {
@@ -381,6 +439,9 @@ export function TicketForm(props: TicketFormProps) {
                 error={errors.fullAddress}
                 value={values.fullAddress}
                 onChange={(event) => set('fullAddress', event.target.value)}
+                onBlur={() =>
+                  mapless && setCheck(addressToCheck(addressFields, null))
+                }
               />
               <TextInput
                 label="樓層（選填）"
@@ -403,7 +464,9 @@ export function TicketForm(props: TicketFormProps) {
                 mode === 'create'
                   ? errors.point
                     ? undefined
-                    : '點地圖任一處或拖曳大頭針調整；救援端以此座標導航'
+                    : mapless
+                      ? '填上面的地址，對到門牌就會標上地標；救援端以此座標導航'
+                      : '點地圖任一處或拖曳大頭針調整；救援端以此座標導航'
                   : '建立後無法修改地標'
               }
             >
@@ -416,7 +479,14 @@ export function TicketForm(props: TicketFormProps) {
                     invalid={Boolean(errors.point)}
                     autoLocate={false}
                   />
-                  {errors.point ? <ErrorText>{errors.point}</ErrorText> : null}
+                  {errors.point ? (
+                    <ErrorText>
+                      {mapless
+                        ? '請填地址並對到門牌，或按「用目前定位」'
+                        : errors.point}
+                    </ErrorText>
+                  ) : null}
+                  {checkNote ? <Muted>{checkNote.text}</Muted> : null}
                 </>
               ) : values.point ? (
                 // Shown, not editable: the point can't change after the ticket is created.
