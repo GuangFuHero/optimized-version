@@ -103,14 +103,20 @@ describe('the view picker’s vector map', () => {
     });
   }
 
-  const report = (longitude: number, latitude: number, zoom: number) =>
+  const report = (
+    longitude: number,
+    latitude: number,
+    zoom: number,
+    width = 800,
+    height = 600,
+  ) =>
     act(async () =>
       vectorMap.props?.onViewChange?.({
         longitude,
         latitude,
         zoom,
-        width: 800,
-        height: 600,
+        width,
+        height,
         bounds: [longitude - 1, latitude - 1, longitude + 1, latitude + 1],
       }),
     );
@@ -143,29 +149,58 @@ describe('the view picker’s vector map', () => {
     ]);
   });
 
-  it('frames a box it is given once the map has a size, no wider than its zoom limit, and reports from then on', async () => {
+  it('frames a box it is given for the map’s size, no wider than its zoom limit, again for a new size while the view is still the framed one, and reports from then on', async () => {
     const box: MapBounds = [100, 0, 140, 50];
-    vi.mocked(fitBounds).mockReturnValueOnce({
-      longitude: 121,
-      latitude: 23.6,
-      zoom: 3,
-    } as ReturnType<typeof fitBounds>);
+    vi.mocked(fitBounds)
+      .mockReturnValueOnce({
+        longitude: 121,
+        latitude: 23.6,
+        zoom: 3,
+      } as ReturnType<typeof fitBounds>)
+      .mockReturnValueOnce({
+        longitude: 121.1,
+        latitude: 23.7,
+        zoom: 9,
+      } as ReturnType<typeof fitBounds>);
     await renderPanel(pickerView({ editable: true, bounds: box }));
 
-    await report(120.9, 23.6, 7);
+    await report(120.9, 23.6, 7, 300, 150);
 
-    expect(fitBounds).toHaveBeenCalledWith({ width: 800, height: 600 }, box, {
-      maxZoom: 17,
-    });
+    expect(fitBounds).toHaveBeenLastCalledWith(
+      { width: 300, height: 150 },
+      box,
+      { maxZoom: 17 },
+    );
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121,
       latitude: 23.6,
       zoom: 6,
     });
+
+    // The real size arrives while the map still shows the framed view: the box is framed again.
+    await report(121, 23.6, 6, 736, 258);
+
+    expect(fitBounds).toHaveBeenLastCalledWith(
+      { width: 736, height: 258 },
+      box,
+      { maxZoom: 17 },
+    );
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121.1,
+      latitude: 23.7,
+      zoom: 9,
+    });
     expect(moved).toEqual([]);
 
-    await report(121, 23.6, 6);
-    expect(moved).toEqual([{ lat: 23.6, lng: 121, zoom: 6 }]);
+    // Moved by the admin: reported, and a later size change leaves it alone.
+    await report(121.3, 23.8, 9, 736, 258);
+    await report(121.3, 23.8, 9, 500, 300);
+
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+    expect(moved).toEqual([
+      { lat: 23.8, lng: 121.3, zoom: 9 },
+      { lat: 23.8, lng: 121.3, zoom: 9 },
+    ]);
   });
 
   it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons, and says so in place of a map without WebGL 2', async () => {
