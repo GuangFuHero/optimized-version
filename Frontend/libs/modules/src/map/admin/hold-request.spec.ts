@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // @vitest-environment jsdom
 import { act, createElement, useEffect } from 'react';
-import { useEditSync, type EditSync } from '@rescue-frontend/leaflet/edit-sync';
+import { useEditSync, type EditSync } from './edit-sync';
 import { createRoot, type Root } from 'react-dom/client';
 import { Toaster, toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

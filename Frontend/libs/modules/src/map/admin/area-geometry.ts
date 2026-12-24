@@ -2,7 +2,7 @@
 import {
   boundsOfPolygons,
   pointInPolygon,
-} from '@rescue-frontend/leaflet/geometry';
+} from './geometry';
 import type { RescueMapArea, RescueMapMarkerItem } from '../types';
 
 type LatLng = [number, number];

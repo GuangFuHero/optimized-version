@@ -7,9 +7,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./geometry": "./src/geometry.ts",
-    "./edit-sync": "./src/edit-sync.ts"
+    ".": "./src/index.ts"
   },
   "files": [
     "dist"
@@ -19,14 +17,6 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
-      },
-      "./geometry": {
-        "types": "./dist/geometry.d.ts",
-        "import": "./dist/geometry.js"
-      },
-      "./edit-sync": {
-        "types": "./dist/edit-sync.d.ts",
-        "import": "./dist/edit-sync.js"
       }
     }
   },

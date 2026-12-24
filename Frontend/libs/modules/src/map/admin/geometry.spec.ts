@@ -6,7 +6,7 @@ import {
   polygonAreaKm2,
   polygonSelfIntersects,
   toGeoJsonPolygon,
-} from '../src/geometry.ts';
+} from './geometry';
 
 const SQUARE: [number, number][] = [
   [0, 0],
