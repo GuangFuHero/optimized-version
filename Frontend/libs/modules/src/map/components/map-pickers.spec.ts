@@ -124,6 +124,7 @@ describe('the view picker’s vector map', () => {
   beforeEach(() => {
     moved = [];
     shown = [];
+    vi.mocked(fitBounds).mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
