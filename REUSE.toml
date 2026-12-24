@@ -22,6 +22,8 @@ SPDX-FileCopyrightText = "2026 Wan Guard 島嶼守望 contributors"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # Design material: illustrations, icons and pictures.
+# Sources, noted in LICENSING.md: the login picture (login-hero-from-figma.png) was made with
+# Google's generative AI, with the team writing the prompts, editing it and placing it on the page.
 [[annotations]]
 path = ["Design/**/*.png", "Design/**/*.svg", "Frontend/**/*.png", "Frontend/**/*.svg"]
 precedence = "aggregate"
@@ -29,15 +31,30 @@ SPDX-FileCopyrightText = "2026 島嶼守望團隊 (Wan Guard team)"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # Components that hold a drawing: the code is GPL, the drawing CC BY-SA.
+# Source, noted in LICENSING.md: the avatar mark has no drawing yet.
 [[annotations]]
 path = [
   "Frontend/libs/modules/src/brand/guang-fu-mascot.tsx",
-  "Frontend/libs/ui/src/components/Icon/generated/SearchIconSvg.tsx",
   "Frontend/libs/ui/src/components/Icon/generated/UserAvatarMarkIconSvg.tsx",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = ["2026 Wan Guard 島嶼守望 contributors", "2026 島嶼守望團隊 (Wan Guard team)"]
 SPDX-License-Identifier = "GPL-3.0-only AND CC-BY-SA-4.0"
+
+# The search icon is team design material too, and its magnifier comes from Google Material Symbols
+# ("search"), so Apache-2.0 and Google's copyright are kept for that part, as Apache-2.0 requires.
+# This entry comes after the general ones, so it is the one that applies to these files.
+[[annotations]]
+path = "Frontend/libs/ui/src/components/Icon/source/search.svg"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 島嶼守望團隊 (Wan Guard team)", "Google LLC"]
+SPDX-License-Identifier = "CC-BY-SA-4.0 AND Apache-2.0"
+
+[[annotations]]
+path = "Frontend/libs/ui/src/components/Icon/generated/SearchIconSvg.tsx"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 Wan Guard 島嶼守望 contributors", "2026 島嶼守望團隊 (Wan Guard team)", "Google LLC"]
+SPDX-License-Identifier = "GPL-3.0-only AND CC-BY-SA-4.0 AND Apache-2.0"
 
 # The project's names and logos are not licensed.
 [[annotations]]
