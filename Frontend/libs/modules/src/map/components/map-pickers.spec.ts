@@ -126,7 +126,7 @@ describe('the view picker’s vector map', () => {
     expect(moved).toEqual([INITIAL, { lat: 23.9, lng: 121.2, zoom: 10 }]);
   });
 
-  it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons', async () => {
+  it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons, and says so in place of a map without WebGL 2', async () => {
     await renderPanel(pickerView({ editable: false }));
 
     const host = container.querySelector<HTMLElement>('[role="img"]');
@@ -357,7 +357,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
   });
 
-  it('shows the no-WebGL 2 sentence instead of a map, keeps 用目前定位, and says to type an address when the device fails', async () => {
+  it('shows the no-WebGL 2 sentence instead of a map, keeps 用目前定位, says to type an address when the device fails, reads the address point’s 座標 line, and ignores a late automatic look', async () => {
     const getContext = vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(null);
