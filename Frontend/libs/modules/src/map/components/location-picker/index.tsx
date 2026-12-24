@@ -128,6 +128,7 @@ export function LocationPicker({
   // Read once, on opening, like the initial value.
   const autoLocateRef = useRef(autoLocate);
   const pickedByHandRef = useRef(false);
+  const currentSource = useEventCallback(() => value?.source);
   // With no point to open at, the map opens at the event's view, so it waits for it.
   const eventMapView = useEventMapView();
   const mapShown = Boolean(initialValue) || eventMapView.ready;
@@ -151,8 +152,11 @@ export function LocationPicker({
 
           setStatus('idle');
 
-          // A pin placed by hand while the device was still looking stays where it was put.
-          if (!asked && pickedByHandRef.current) {
+          // A pin placed by hand, or a point the address gave, while the device was still looking stays where it was put.
+          if (
+            !asked &&
+            (pickedByHandRef.current || currentSource() === 'address')
+          ) {
             return;
           }
 
@@ -170,7 +174,7 @@ export function LocationPicker({
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
       );
     },
-    [changePoint],
+    [changePoint, currentSource],
   );
 
   useEffect(() => {

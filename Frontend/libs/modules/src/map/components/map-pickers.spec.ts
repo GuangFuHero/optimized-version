@@ -419,6 +419,31 @@ describe('the location picker’s vector map', () => {
     );
     expect(changed).toEqual([{ lat: 23.5, lng: 121.3, source: 'gps' }]);
 
+    // The automatic look on opening, answering after the address gave the point, leaves the point.
+    let late: PositionCallback | undefined;
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) => {
+          late = ok;
+        },
+      },
+    });
+    const auto = (value: PickedPoint | null) =>
+      createElement(LocationPicker, {
+        key: 'auto',
+        value,
+        onChange: (point: PickedPoint) => changed.push(point),
+      });
+    await renderPanel(auto(null));
+    await rerender(auto({ lat: 23.6725, lng: 121.4235, source: 'address' }));
+    await act(async () =>
+      late?.({
+        coords: { latitude: 23.4, longitude: 121.2 },
+      } as GeolocationPosition),
+    );
+    expect(changed).toHaveLength(1);
+
     getContext.mockRestore();
     Reflect.deleteProperty(navigator, 'geolocation');
   });
