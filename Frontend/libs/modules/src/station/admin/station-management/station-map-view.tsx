@@ -50,9 +50,9 @@ const { color, radius, shadow, spacing, typography } = designTokens;
 /** Prototype `MAP_H` (station-table.jsx): list and map share one fixed height. */
 const MAP_HEIGHT = 560;
 /** Below this zoom markers merge into clusters (prototype `CLUSTER_MAX_ZOOM`). */
-const CLUSTER_MAX_ZOOM = 14;
+const CLUSTER_MAX_ZOOM = 13;
 /** A station picked in the list is shown at least this close. */
-const FOCUS_ZOOM = 16;
+const FOCUS_ZOOM = 15;
 /** The status column, in the list's header and in each card. */
 const LIST_COLUMNS = 'minmax(0, 1fr) 96px';
 /** Gap between the map's edge and the overlays on it. */
@@ -289,7 +289,7 @@ function useFitStations(
     if (step === 'keep') return;
     const points = getMarkers().map((marker) => marker.position);
     if (points.length === 1) {
-      map.move({ center: points[0], zoom: 15 });
+      map.move({ center: points[0], zoom: 14 });
     } else {
       const lats = points.map(([lat]) => lat);
       const lngs = points.map(([, lng]) => lng);
