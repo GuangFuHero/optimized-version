@@ -81,7 +81,7 @@ const navigationMessage = {
     newWindow:
       'Navigation: open a share page with openPointShareLink or openShareTab from @rescue-frontend/modules (libs/modules/src/point-share/share-links.ts), which open only the share pages built there.',
   },
-  // ui, data-access and leaflet, which cannot depend on @rescue-frontend/modules.
+  // ui and data-access, which cannot depend on @rescue-frontend/modules.
   library: {
     leave: LEAVE_TO_CALLER,
     destination: LEAVE_TO_CALLER,
@@ -254,7 +254,6 @@ export default [
               onlyDependOnLibsWithTags: [
                 'type:ui',
                 'type:data-access',
-                'type:leaflet',
                 'type:map',
               ],
             },
@@ -264,10 +263,6 @@ export default [
             },
             {
               sourceTag: 'type:data-access',
-              onlyDependOnLibsWithTags: [],
-            },
-            {
-              sourceTag: 'type:leaflet',
               onlyDependOnLibsWithTags: [],
             },
             {

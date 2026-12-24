@@ -72,7 +72,7 @@ function mercatorPixel([lat, lng]: MapPoint, zoom: number) {
 
 /**
  * Whether a map of `size` shows the whole box at `zoom`, its widest, inside the padding `fitBounds`
- * keeps. Leaflet fits a wider one at that zoom anyway, around the box's middle (`framingMove`).
+ * keeps. The map fits a wider one at that zoom anyway, around the box's middle (`framingMove`).
  */
 export function boxFitsWhole(
   { southWest, northEast }: { southWest: MapPoint; northEast: MapPoint },

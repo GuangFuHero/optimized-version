@@ -546,7 +546,7 @@ describe('the zoom buttons and the scale line', () => {
     expect([disabled('放大'), disabled('縮小')]).toEqual([true, false]);
   });
 
-  it("measures the scale line as Leaflet's does", () => {
+  it("measures the scale line's length and label", () => {
     expect(scaleBar(0, 9, 120)).toEqual({ width: 65, label: '10 km' });
     expect(scaleBar(23.6, 17, 120)).toEqual({ width: 91, label: '50 m' });
   });
