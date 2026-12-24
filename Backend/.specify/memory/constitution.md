@@ -2,36 +2,34 @@
 ═══════════════════════════════════════════════════════════════════════════
 SYNC IMPACT REPORT
 ═══════════════════════════════════════════════════════════════════════════
-Version Change: [INITIAL] → 1.0.0
-Constitution Type: MINOR (initial creation with comprehensive principles)
+Version Change: 1.0.0 → 1.0.1
+Constitution Type: PATCH (wording only; no principle added, removed or redefined)
 
 Modified Principles:
-  - Created: I. Rapid Deployment Readiness (NEW)
-  - Created: II. Disaster-First Design (NEW)
-  - Created: III. Maintainability & Documentation (NEW)
-  - Created: IV. Flexibility & Adaptability (NEW)
-  - Created: V. Progressive Enhancement (NEW)
+  - None
+
+Modified Sections:
+  - Technology Constraints: the Maps line names the data and how tiles are served
+    instead of a map library
 
 Added Sections:
-  - Core Principles (5 principles total)
-  - Technology Constraints
-  - Development Standards
-  - Governance
+  - None
+
+Removed Sections:
+  - None
 
 Templates Requiring Updates:
-  ✅ .specify/templates/plan-template.md (constitution check section updated)
-  ✅ .specify/templates/spec-template.md (aligned with disaster relief scenarios)
-  ✅ .specify/templates/tasks-template.md (aligned with rapid deployment tasks)
-  ✅ README.md (project description confirmed)
+  ✅ .specify/templates/plan-template.md (no change needed)
+  ✅ .specify/templates/spec-template.md (no change needed)
+  ✅ .specify/templates/tasks-template.md (no change needed)
+  ✅ README.md (no change needed)
 
 Follow-up TODOs:
-  - None - all placeholders filled with concrete values
+  - None
 
 Rationale:
-  This is the initial constitution (v1.0.0) for the optimized disaster relief
-  platform. Principles are designed around the core mission: rapid deployment,
-  disaster adaptability, maintainability, and flexibility. All principles are
-  actionable and testable.
+  The platform's map no longer uses Leaflet.js, so the Maps constraint says what
+  stays true: OpenStreetMap data, through self-hosted or proxied tiles.
 ═══════════════════════════════════════════════════════════════════════════
 -->
 
@@ -132,7 +130,7 @@ Rationale:
 - **Backend**: Python (Flask/FastAPI), Node.js (Express), or Go (avoid niche frameworks)
 - **Frontend**: HTML/CSS/JavaScript with optional React/Vue (progressive enhancement required)
 - **Database**: PostgreSQL (with PostGIS for geospatial) or SQLite (for simpler deployments)
-- **Maps**: OpenStreetMap (Leaflet.js) or self-hosted tile servers
+- **Maps**: OpenStreetMap data, through self-hosted or proxied tiles
 - **Deployment**: Docker + Docker Compose (must run on any Linux server)
 
 **Avoid**:
@@ -196,4 +194,4 @@ Rationale:
 
 ---
 
-**Version**: 1.0.0 | **Ratified**: 2025-11-23 | **Last Amended**: 2025-11-23
+**Version**: 1.0.1 | **Ratified**: 2025-11-23 | **Last Amended**: 2026-12-24
