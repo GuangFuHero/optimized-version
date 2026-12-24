@@ -311,7 +311,7 @@ class MapViewType:
 
     lat: float = strawberry.field(description="Latitude of the centre, e.g. 23.67")
     lng: float = strawberry.field(description="Longitude of the centre, e.g. 121.418")
-    zoom: int = strawberry.field(description="Zoom level, 7 to 18 as the site's map allows, e.g. 14")
+    zoom: int = strawberry.field(description="Zoom level, 6 to 17 as the site's map allows, e.g. 13")
 
 
 @strawberry.type(description="The disaster this deployment responds to, as the public site names it")

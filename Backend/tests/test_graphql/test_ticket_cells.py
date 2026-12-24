@@ -138,12 +138,12 @@ async def test_the_counts_agree_with_paging_through_tickets(client, statuses):
     await _ticket(HERE, status="completed")
     await _ticket(EAST, status="in_progress")
 
-    variables = {"bounds": AREA, "zoom": 12.0, "statuses": statuses}
+    variables = {"bounds": AREA, "zoom": 11.0, "statuses": statuses}
     counted: dict[str, int] = {}
     for item in (await _query(client, TICKETS, variables))["tickets"]["items"]:
         counted[item["locationCell"]] = counted.get(item["locationCell"], 0) + 1
 
-    cells = await _cells(client, {"zoom": 12.0, "statuses": statuses})
+    cells = await _cells(client, {"zoom": 11.0, "statuses": statuses})
     assert {cell: n for cell, (n, _) in cells.items()} == counted
 
 
@@ -166,12 +166,12 @@ async def test_zoom_coarsens_the_cells_but_never_refines_them(client):
     await _ticket(EAST)
     coarse = await _cell(HERE, 4)
     assert await _cell(EAST, 4) == coarse
-    # Zoom 7 is resolution 4, whose centre can lie well outside AREA.
+    # Zoom 6 is resolution 4, whose centre can lie well outside AREA.
     around_coarse = _box(await _centre(HERE, 4), 0.5)
 
-    zoomed_out = await _query(client, CELLS, {"bounds": around_coarse, "zoom": 7.0})
+    zoomed_out = await _query(client, CELLS, {"bounds": around_coarse, "zoom": 6.0})
     assert zoomed_out["ticketCells"] == [{"cell": coarse, "ticketCount": 2, "urgentCount": 0}]
-    assert set(await _cells(client, {"zoom": 18.0})) == {await _cell(HERE), await _cell(EAST)}
+    assert set(await _cells(client, {"zoom": 17.0})) == {await _cell(HERE), await _cell(EAST)}
 
 
 async def test_statuses_narrow_the_count_to_those_given(client):
@@ -351,7 +351,7 @@ async def test_a_cell_lists_its_own_tickets_and_their_count(client):
     mine = {await _ticket(HERE), await _ticket(BESIDE)}
     await _ticket(EAST)
 
-    page = (await _query(client, TICKETS, {"locationCell": here, "zoom": 7.0}))["tickets"]
+    page = (await _query(client, TICKETS, {"locationCell": here, "zoom": 6.0}))["tickets"]
 
     assert {item["uuid"] for item in page["items"]} == mine
     assert {item["locationCell"] for item in page["items"]} == {here}

@@ -31,7 +31,7 @@ class ProjectSettings(Base, UUIDPKMixin):
         # 跟管理端 API 同一組範圍：用 SQL 寫進來的值也不能是地圖開不了的位置（ADR-395）
         CheckConstraint(
             "map_center_lat BETWEEN -90 AND 90 AND map_center_lng BETWEEN -180 AND 180"
-            " AND map_zoom BETWEEN 7 AND 18",
+            " AND map_zoom BETWEEN 6 AND 17",
             name="ck_project_settings_map_view_range",
         ),
         # 地圖範圍四個值一起有、一起沒有：缺一邊就不是一個框

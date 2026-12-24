@@ -362,8 +362,8 @@ async def test_the_map_view_is_set_kept_and_cleared(client, db_session, redis):
     [
         {**GUANGFU, "lat": 90.5},
         {**GUANGFU, "lng": -180.5},
-        {**GUANGFU, "zoom": 6},
-        {**GUANGFU, "zoom": 19},
+        {**GUANGFU, "zoom": 5},
+        {**GUANGFU, "zoom": 18},
         {**GUANGFU, "zoom": 14.5},
         {"lat": 23.67, "lng": 121.418},
     ],
@@ -377,7 +377,7 @@ async def test_the_map_view_is_set_kept_and_cleared(client, db_session, redis):
     ],
 )
 async def test_a_map_view_the_site_cannot_open_is_refused(client, db_session, redis, map_view):
-    """The map allows zoom 7 to 18 (rescue-map-canvas); the centre is on the globe; all three are needed."""
+    """The map allows zoom 6 to 17; the centre is on the globe; all three are needed."""
     admin_uuid, role_uuid = await _make_project_admin(db_session)
     headers = await _auth_header(redis, admin_uuid, role_uuid)
 

@@ -2,9 +2,11 @@
 
 The three columns arrive empty, so a deployment keeps opening the site's map where the frontend's
 own default puts it until someone sets one. Downgrade drops them, and with them any view that was set.
+It also guards the later move of the saved zoom to the vector map's zoom numbers.
 """
 
 import asyncio
+import math
 import os
 import sys
 
@@ -19,6 +21,9 @@ from tests.conftest import _ADMIN_DB_URL, TEST_DB_URL
 # The revision this one chains off (#125's actor columns), and this one.
 _BEFORE = "facf37b5c79d"
 _AFTER = "ba24b9c49284"
+# The revision before the zoom range moves down by one, and the one that moves it.
+_ZOOM_BEFORE = "7c3e91d2a5b8"
+_ZOOM_AFTER = "498d7299db6e"
 
 _DB_NAME = f"{TEST_DB_URL.rsplit('/', 1)[-1]}_map_view"
 _DB_URL = TEST_DB_URL.rsplit("/", 1)[0] + "/" + _DB_NAME
@@ -170,3 +175,75 @@ async def test_downgrade_drops_the_view_and_keeps_the_row(outcomes):
     """The columns go, and with them any view that was set; the disaster itself stays."""
     assert not outcomes["columns_back"] & _MAP_COLUMNS
     assert outcomes["name_back"] == "花蓮馬太鞍溪堰塞湖專案"
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def rescaled():
+    """A saved view at several zooms taken up to the vector map's zoom numbers and back down."""
+    admin = create_async_engine(_ADMIN_DB_URL, isolation_level="AUTOCOMMIT")
+    try:
+        await _drop(admin)
+        async with admin.connect() as conn:
+            await conn.exec_driver_sql(f'CREATE DATABASE "{_DB_NAME}"')
+        engine = create_async_engine(_DB_URL, isolation_level="AUTOCOMMIT")
+        async with engine.connect() as conn:
+            await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS postgis")
+            await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+
+        code, output = await _alembic("upgrade", _ZOOM_BEFORE)
+        assert code == 0, output
+        async with engine.connect() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO project_settings (uuid, name, map_center_lat, map_center_lng, map_zoom)"
+                    " VALUES (gen_random_uuid(), '花蓮馬太鞍溪堰塞湖專案', 23.67, 121.418, 14)"
+                )
+            )
+
+        async def zoom() -> int:
+            async with engine.connect() as conn:
+                return (await conn.execute(text("SELECT map_zoom FROM project_settings"))).scalar_one()
+
+        moved = {}
+        for old in (7, 14, 18):
+            async with engine.connect() as conn:
+                await conn.execute(text(f"UPDATE project_settings SET map_zoom = {old}"))
+            code, output = await _alembic("upgrade", _ZOOM_AFTER)
+            assert code == 0, output
+            up = await zoom()
+            code, output = await _alembic("downgrade", _ZOOM_BEFORE)
+            assert code == 0, output
+            moved[old] = (up, await zoom())
+
+        code, output = await _alembic("upgrade", _ZOOM_AFTER)
+        assert code == 0, output
+        view = "map_center_lat = 23.67, map_center_lng = 121.418, "
+        refused = {z: await _refused(engine, f"{view}map_zoom = {z}") for z in (5, 6, 17, 18)}
+        await engine.dispose()
+
+        yield {"moved": moved, "refused": refused}
+    finally:
+        await _drop(admin)
+        await admin.dispose()
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_a_saved_view_keeps_its_scale_on_the_vector_maps_zoom_numbers(rescaled):
+    """The vector map's zoom is one less for the same metres per pixel, so a saved zoom moves down by one."""
+    up, _ = rescaled["moved"][14]
+    metres_per_pixel_before = 40075016.686 * math.cos(math.radians(23.67)) / (256 * 2**14)
+    metres_per_pixel_after = 40075016.686 * math.cos(math.radians(23.67)) / (512 * 2**up)
+    assert up == 13
+    assert metres_per_pixel_after == pytest.approx(metres_per_pixel_before)
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_the_ends_of_the_zoom_range_move_with_it_and_the_downgrade_restores_them(rescaled):
+    """Zoom 7 and 18 become 6 and 17, and the downgrade gives back every saved zoom."""
+    assert rescaled["moved"] == {7: (6, 7), 14: (13, 14), 18: (17, 18)}
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_the_database_allows_the_vector_maps_zoom_range_only(rescaled):
+    """Zoom 6 to 17 is accepted and 5 or 18 is refused, for a row written by SQL too."""
+    assert rescaled["refused"] == {5: True, 6: False, 17: False, 18: True}
