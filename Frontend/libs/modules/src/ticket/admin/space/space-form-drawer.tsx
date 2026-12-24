@@ -3,7 +3,14 @@
 
 import { useForm, useStore, type Updater } from '@tanstack/react-form';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { Box, TextField, Typography } from '@mui/material';
 import {
@@ -18,6 +25,7 @@ import { toast } from 'sonner';
 
 import {
   LocationPicker,
+  useMapless,
   type PickedPoint,
 } from '../../../map/components/location-picker';
 import {
@@ -30,9 +38,11 @@ import {
   addressToCheck,
   applyPinLookup,
   applyTypedLookup,
+  pointFromDoor,
   restorePinAddress,
   restoreTypedLine,
   shortDoor,
+  typedDoor,
   type AddressCheck,
   type AddressNote,
 } from '../../address-lookup';
@@ -129,6 +139,33 @@ function CreateSpaceForm({
 
   const pinLookup = usePinAddressLookup(values.pin, adminAddressLookup);
   const typedLookup = useTypedAddressLookup(check, adminAddressLookup);
+  // Without WebGL 2 there is no map to place the 位置 on: the checked address's 門牌 is the point.
+  const mapless = useMapless();
+  const door = typedDoor(values, check, typedLookup);
+  const doorToken = door?.token ?? null;
+  const lastDoorToken = useRef(doorToken);
+  const placeFromDoor = useEffectEvent(() =>
+    setValues((current) => {
+      const next = pointFromDoor(
+        current.pin && { source: 'manual', ...current.pin },
+        door,
+      );
+
+      return { ...current, pin: next };
+    }),
+  );
+  // Only when the 門牌 changes, not on opening, and a later 用目前定位 is not undone by the same 門牌.
+  useEffect(() => {
+    if (lastDoorToken.current === doorToken) {
+      return;
+    }
+
+    lastDoorToken.current = doorToken;
+
+    if (mapless) {
+      placeFromDoor();
+    }
+  }, [doorToken, mapless]);
 
   // BM-11/12: a 門牌 found for the pin fills the line until someone writes in it.
   useEffect(() => {
@@ -158,6 +195,8 @@ function CreateSpaceForm({
       check && typedLookup
         ? { address: check.address, lookup: typedLookup }
         : null,
+    mapless,
+    pointName: mapless ? '位置' : undefined,
   });
   const near = nearbySpace(
     values.pin,
@@ -203,21 +242,42 @@ function CreateSpaceForm({
           label="位置"
           required
           hint={
-            shown('pin') ? undefined : '先在地圖上點那棟建築，地址會自動帶出來'
+            shown('pin')
+              ? undefined
+              : mapless
+                ? '填好下面的地址，對到門牌就會標上位置'
+                : '先在地圖上點那棟建築，地址會自動帶出來'
           }
         >
           {() => (
             <>
               <LocationPicker
-                value={values.pin ? { ...values.pin, source: 'manual' } : null}
+                value={
+                  values.pin
+                    ? {
+                        ...values.pin,
+                        source: (mapless && values.pin.source) || 'manual',
+                      }
+                    : null
+                }
                 onChange={(next: PickedPoint) =>
-                  set('pin', { lat: next.lat, lng: next.lng })
+                  set('pin', {
+                    lat: next.lat,
+                    lng: next.lng,
+                    source: next.source,
+                  })
                 }
                 invalid={Boolean(shown('pin'))}
                 height={260}
                 autoLocate={false}
               />
-              {shown('pin') ? <ErrorText>{shown('pin')}</ErrorText> : null}
+              {shown('pin') ? (
+                <ErrorText>
+                  {mapless
+                    ? '請填地址並對到門牌，或按「用目前定位」'
+                    : shown('pin')}
+                </ErrorText>
+              ) : null}
             </>
           )}
         </Labeled>
@@ -246,7 +306,7 @@ function CreateSpaceForm({
                   note?.kind === 'no_door' ? undefined : shown('address')
                 }
                 placeholder={
-                  values.pin
+                  values.pin || mapless
                     ? '例：花蓮縣光復鄉中正路二段120號'
                     : '放好大頭針後會自動帶入'
                 }
@@ -256,6 +316,7 @@ function CreateSpaceForm({
                 <AddressNoteLine
                   note={note}
                   danger={touched && !values.address.trim()}
+                  pointName={mapless ? '位置' : '大頭針'}
                   onUsePin={(door) =>
                     setValues((current) => restorePinAddress(current, door))
                   }
@@ -556,11 +617,14 @@ function FloorPreview({ values }: { values: SpaceFormValues }) {
 function AddressNoteLine({
   note,
   danger,
+  pointName,
   onUsePin,
   onUseTyped,
 }: {
   note: AddressNote;
   danger: boolean;
+  /** What the point is called in the button: 大頭針 on a map, 位置 without one. */
+  pointName: string;
   onUsePin: (door: NonNullable<AddressNote['pinDoor']>) => void;
   onUseTyped: (line: string) => void;
 }) {
@@ -595,7 +659,7 @@ function AddressNoteLine({
       </Box>
       {pinDoor ? (
         <Button variant="ghost" size="sm" onClick={() => onUsePin(pinDoor)}>
-          {`用大頭針的地址：${shortDoor(pinDoor.fullAddress)}`}
+          {`用${pointName}的地址：${shortDoor(pinDoor.fullAddress)}`}
         </Button>
       ) : null}
       {typedLine ? (
