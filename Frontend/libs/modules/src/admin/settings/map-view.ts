@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { ProjectSettings } from '@rescue-frontend/data-access/admin';
 
+import type { MapBounds } from '../../map/components/map-view-picker';
 import {
   MAP_VIEW_MAX_ZOOM,
   MAP_VIEW_MIN_ZOOM,
@@ -8,6 +9,7 @@ import {
 } from '../../map/constants';
 
 export type MapView = NonNullable<ProjectSettings['map_view']>;
+export type MapBoundsValue = NonNullable<ProjectSettings['map_bounds']>;
 
 /** Under this, two centres are the same place on the small map (prototype `st-app.jsx` `same`). */
 const SAME_CENTER_TOLERANCE = 1e-4;
@@ -47,4 +49,38 @@ export function initialMapView(saved: MapView | null | undefined): MapView {
 /** The PATCH body: the view whole to set it, null to clear it. Nothing else rides along. */
 export function mapViewBody(view: MapView | null) {
   return { map_view: view };
+}
+
+/** What the small map shows as a range, as it is saved: the four edges to 5 decimals, about a metre. */
+export function mapBoundsFromMap([
+  west,
+  south,
+  east,
+  north,
+]: MapBounds): MapBoundsValue {
+  const round = (value: number) => Number(value.toFixed(5));
+  return {
+    west: round(west),
+    south: round(south),
+    east: round(east),
+    north: round(north),
+  };
+}
+
+export function sameMapBounds(
+  a: MapBoundsValue | null,
+  b: MapBoundsValue | null,
+): boolean {
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.west - b.west) < SAME_CENTER_TOLERANCE &&
+    Math.abs(a.south - b.south) < SAME_CENTER_TOLERANCE &&
+    Math.abs(a.east - b.east) < SAME_CENTER_TOLERANCE &&
+    Math.abs(a.north - b.north) < SAME_CENTER_TOLERANCE
+  );
+}
+
+/** The PATCH body: the range whole to set it, null to clear it. Nothing else rides along. */
+export function mapBoundsBody(bounds: MapBoundsValue | null) {
+  return { map_bounds: bounds };
 }
