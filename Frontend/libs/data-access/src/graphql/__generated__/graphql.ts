@@ -643,7 +643,7 @@ export type MapViewType = {
   lat: Scalars['Float']['output'];
   /** Longitude of the centre, e.g. 121.418 */
   lng: Scalars['Float']['output'];
-  /** Zoom level, 7 to 18 as the site's map allows, e.g. 14 */
+  /** Zoom level, 6 to 17 as the site's map allows, e.g. 13 */
   zoom: Scalars['Int']['output'];
 };
 
