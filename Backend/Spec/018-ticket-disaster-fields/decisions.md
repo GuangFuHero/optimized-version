@@ -651,7 +651,7 @@ resolution 平均邊長的 2 倍（`app/db/h3.py:coarse_margin_degrees`；H3 同
 對話中描述為「大約直徑 550m 的圓會被 mapping 在同一個點」。
 
 **Decision**：沿用 #23：`h3` + `h3_postgis` extension，`h3_cell_to_geometry(h3_lat_lng_to_cell(點, r))`。
-`zoom` 決定 resolution（錨點 zoom 13 → resolution 8，每一級 zoom 約 0.71 級 resolution），
+`zoom` 決定 resolution（錨點 zoom 12 → resolution 8，每一級 zoom 約 0.71 級 resolution），
 **封頂 resolution 8**，不論前端送什麼。`ticket` / `tickets` 新增選填參數 `zoom`。
 DB image 改為 `Backend/docker/postgres-h3/Dockerfile`（`postgis/postgis:16-3.4` + `postgresql-16-h3`），
 `deploy.sh` 第 5 步一併 build `db`。
