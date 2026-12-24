@@ -439,9 +439,9 @@ export function TicketForm(props: TicketFormProps) {
                 error={errors.fullAddress}
                 value={values.fullAddress}
                 onChange={(event) => set('fullAddress', event.target.value)}
-                onBlur={() =>
-                  mapless && setCheck(addressToCheck(addressFields, null))
-                }
+                onBlur={() => {
+                  if (mapless) setCheck(addressToCheck(addressFields, null));
+                }}
               />
               <TextInput
                 label="樓層（選填）"
