@@ -282,9 +282,8 @@ export function shortDoor(fullAddress: string): string {
 }
 
 /**
- * The 門牌 the line now in the field was checked to, else null: the lookup found one, and the line is
- * still the check's answer or exactly what was checked (before the answer is applied, or put back by
- * 改回你打的).
+ * The 門牌 the line now in the field was checked to, else null. That is the check's answer, or
+ * exactly what was checked (before the answer is applied, or put back by 改回你打的).
  */
 export function typedDoor(
   fields: AddressFields,

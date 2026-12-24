@@ -350,11 +350,10 @@ describe('the location picker’s vector map', () => {
       configurable: true,
       value: {
         getCurrentPosition: (
-          ok: PositionCallback,
+          _ok: PositionCallback,
           err: PositionErrorCallback,
         ) => {
           fail = err;
-          void ok;
         },
       },
     });
