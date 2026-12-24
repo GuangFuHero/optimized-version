@@ -25,7 +25,6 @@ import type {
   MapViewValue,
 } from './map-view-picker/types';
 import { VectorMapViewPickerCanvas } from './map-view-picker/vector-map-view-picker-canvas';
-import { toVectorZoom } from './vector-map-canvas/view';
 
 // The picker reads where the event says maps open, which needs a query client the test has no use for.
 vi.mock('../hooks/use-event-map-view', () => ({
@@ -379,7 +378,7 @@ describe('the view picker’s vector map', () => {
     vi.useRealTimers();
   });
 
-  it('opens on the initial view, with the zoom limits, and reports every view in Leaflet’s zoom', async () => {
+  it('opens on the initial view, with the zoom limits, and reports every view as the map has it', async () => {
     await renderPanel(pickerView({ editable: true }));
 
     expect(vectorMap.props).toMatchObject({
@@ -388,11 +387,11 @@ describe('the view picker’s vector map', () => {
       compactCredits: true,
       minZoom: 6,
       maxZoom: 17,
-      initialViewState: { longitude: 120.9, latitude: 23.6, zoom: 7 },
+      initialViewState: { longitude: 120.9, latitude: 23.6, zoom: 8 },
     });
-    await report(120.9, 23.6, 7);
+    await report(120.9, 23.6, 8);
     await report(121.2, 23.9, 10);
-    expect(moved).toEqual([INITIAL, { lat: 23.9, lng: 121.2, zoom: 11 }]);
+    expect(moved).toEqual([INITIAL, { lat: 23.9, lng: 121.2, zoom: 10 }]);
   });
 
   it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons', async () => {
@@ -423,7 +422,7 @@ describe('the view picker’s vector map', () => {
           ?.click(),
       );
     await press('放大');
-    expect(vectorMap.props?.initialViewState?.zoom).toBe(8);
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(9);
     for (let n = 0; n < 12; n++) await press('放大');
     expect(vectorMap.props?.initialViewState?.zoom).toBe(17);
 
@@ -444,7 +443,7 @@ describe('the view picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 120.5,
       latitude: 24.2,
-      zoom: 10,
+      zoom: 11,
     });
 
     // Moved elsewhere in the meantime; the same view asked for again, with a new id, brings it back.
@@ -457,7 +456,7 @@ describe('the view picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 120.5,
       latitude: 24.2,
-      zoom: 10,
+      zoom: 11,
     });
   });
 
@@ -514,7 +513,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: EVENT_VIEW.center[1],
       latitude: EVENT_VIEW.center[0],
-      zoom: toVectorZoom(EVENT_VIEW.zoom),
+      zoom: EVENT_VIEW.zoom,
     });
     expect(vectorMap.props?.draftPoint).toBeNull();
     expect(vectorMap.props?.compactCredits).toBe(true);
@@ -532,7 +531,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.1,
       latitude: 23.7,
-      zoom: toVectorZoom(PICKED_ZOOM),
+      zoom: 16,
     });
     expect(vectorMap.props?.draftPoint).toEqual([121.1, 23.7]);
     // Showing the point on the map is not picking it: the page already knows where it is.
@@ -577,7 +576,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.1,
       latitude: 23.7,
-      zoom: toVectorZoom(PICKED_ZOOM) + 1,
+      zoom: 17,
     });
 
     // Brought from the main map: the view goes to it, keeping the closer zoom.
@@ -588,7 +587,7 @@ describe('the location picker’s vector map', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.15,
       latitude: 23.75,
-      zoom: toVectorZoom(PICKED_ZOOM) + 1,
+      zoom: 17,
     });
     expect(picked).toEqual([]);
   });

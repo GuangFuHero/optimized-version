@@ -8,12 +8,12 @@ import { useState } from 'react';
 import type { RescueMapView } from '../../types';
 import { CONTROL_MARGIN } from '../map-control-styles';
 import { CREDITS_HREF, WORKER_BASE_URL } from '../vector-map-canvas';
-import { toVectorZoom, type VectorView } from '../vector-map-canvas/view';
+import type { VectorView } from '../vector-map-canvas/view';
 import { MapZoomButtons } from '../vector-map-canvas/zoom-buttons';
 import type { PickedPoint } from './types';
 
-const PICKED_ZOOM = 17;
-const MAX_ZOOM = 19;
+const PICKED_ZOOM = 16;
+const MAX_ZOOM = 18;
 
 interface VectorLocationPickerCanvasProps {
   value: PickedPoint | null;
@@ -32,12 +32,12 @@ export function VectorLocationPickerCanvas({
       ? {
           longitude: value.lng,
           latitude: value.lat,
-          zoom: toVectorZoom(PICKED_ZOOM),
+          zoom: PICKED_ZOOM,
         }
       : {
           longitude: startView.center[1],
           latitude: startView.center[0],
-          zoom: toVectorZoom(startView.zoom),
+          zoom: startView.zoom,
         },
   );
   // A point brought in (not placed on this map) is looked at, keeping a closer zoom.
@@ -57,7 +57,7 @@ export function VectorLocationPickerCanvas({
       setView({
         longitude: value.lng,
         latitude: value.lat,
-        zoom: Math.max(view.zoom, toVectorZoom(PICKED_ZOOM)),
+        zoom: Math.max(view.zoom, PICKED_ZOOM),
       });
   }
 
@@ -70,7 +70,7 @@ export function VectorLocationPickerCanvas({
         compactCredits
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
-        maxZoom={toVectorZoom(MAX_ZOOM)}
+        maxZoom={MAX_ZOOM}
         onViewChange={({ longitude, latitude, zoom }) =>
           setView({ longitude, latitude, zoom })
         }
@@ -84,7 +84,7 @@ export function VectorLocationPickerCanvas({
       <MapZoomButtons
         zoom={view.zoom}
         minZoom={0}
-        maxZoom={toVectorZoom(MAX_ZOOM)}
+        maxZoom={MAX_ZOOM}
         onZoom={(zoom) => setView({ ...view, zoom })}
         className="location-picker-zoom"
         sx={{

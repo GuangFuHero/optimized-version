@@ -55,7 +55,7 @@ export interface RescueMapView {
   zoom: number;
 }
 
-/** A map's view as the pages read it: centre [lat, lng], Leaflet's zoom, the edges, and its size in px. */
+/** A map's view as the pages read it: centre [lat, lng], the zoom, the edges, and its size in px. */
 export interface RescueMapHandleView {
   center: [number, number];
   zoom: number;
@@ -67,7 +67,7 @@ export interface RescueMapHandleView {
   height: number;
 }
 
-/** What a page steers a vector map with. Zooms are Leaflet's. */
+/** What a page steers a vector map with. */
 export interface RescueMapHandle {
   /** Goes to a centre and zoom, or to the view that shows `bounds` ([west, south, east, north]); `duration` (ms) flies there, none jumps. */
   move(

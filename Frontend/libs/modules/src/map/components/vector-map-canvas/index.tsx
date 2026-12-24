@@ -40,13 +40,7 @@ import type {
 import { createMapViewportStore } from '../../viewport-store';
 import { CONTROL_MARGIN, scaleLineStyle } from '../map-control-styles';
 import { toSceneItems } from './items';
-import {
-  fromVectorZoom,
-  sameInAddress,
-  scaleBar,
-  toVectorZoom,
-  type VectorView,
-} from './view';
+import { sameInAddress, scaleBar, type VectorView } from './view';
 import { NO_WEBGL2_WORDING, supportsWebGL2 } from './webgl2';
 import { MapZoomButtons } from './zoom-buttons';
 
@@ -66,7 +60,7 @@ const EMPTY_VIEWPORT_STORE = createMapViewportStore({});
 const flip = (points: [number, number][]) =>
   points.map(([a, b]): [number, number] => [b, a]);
 
-/** The view the map last reported, in Leaflet's zoom. */
+/** The view the map last reported. */
 function readView(
   latest: RefObject<{
     view: VectorView;
@@ -81,7 +75,7 @@ function readView(
   const [west, south, east, north] = bbox;
   return {
     center: [view.latitude, view.longitude],
-    zoom: fromVectorZoom(view.zoom),
+    zoom: view.zoom,
     west,
     south,
     east,
@@ -112,7 +106,6 @@ interface VectorMapCanvasProps {
   cursor?: string;
   disableDoubleClickZoom?: boolean;
   editingArea?: boolean;
-  /** In Leaflet's zoom. */
   clusterMaxZoom?: number;
   onMapReady?: (handle: RescueMapHandle) => void;
   /** Whether the no-WebGL 2 notice links to the list. */
@@ -173,7 +166,7 @@ export function VectorMapCanvas({
   const stored = {
     longitude: centreLng,
     latitude: centreLat,
-    zoom: toVectorZoom(viewport?.zoom ?? controller.initialView.zoom),
+    zoom: viewport?.zoom ?? controller.initialView.zoom,
   };
   // Where the map is: it follows the address (a link, the back button) and the user, and holds
   // what the address hands back after the user moves as no move.
@@ -198,7 +191,7 @@ export function VectorMapCanvas({
     const { view: v, bbox } = latest.current;
     const next = {
       center: [v.latitude, v.longitude] as [number, number],
-      zoom: fromVectorZoom(v.zoom),
+      zoom: v.zoom,
     };
     controller.setViewportState({
       ...next,
@@ -227,19 +220,19 @@ export function VectorMapCanvas({
           'bounds' in target
             ? fitBounds(at, target.bounds, {
                 padding: target.padding,
-                maxZoom: toVectorZoom(target.maxZoom ?? MAP_VIEW_MAX_ZOOM),
+                maxZoom: target.maxZoom ?? MAP_VIEW_MAX_ZOOM,
               })
             : {
                 latitude: target.center[0],
                 longitude: target.center[1],
-                zoom: toVectorZoom(target.zoom),
+                zoom: target.zoom,
               };
         const goal = {
           longitude: next.longitude,
           latitude: next.latitude,
           zoom: Math.min(
-            toVectorZoom(MAP_VIEW_MAX_ZOOM),
-            Math.max(toVectorZoom(MAP_VIEW_MIN_ZOOM), next.zoom),
+            MAP_VIEW_MAX_ZOOM,
+            Math.max(MAP_VIEW_MIN_ZOOM, next.zoom),
           ),
           transitionMs: duration,
         };
@@ -275,11 +268,7 @@ export function VectorMapCanvas({
     if (marker) onMarkerClick(marker);
   };
 
-  const bar = scaleBar(
-    view.latitude,
-    fromVectorZoom(view.zoom),
-    SCALE_MAX_WIDTH,
-  );
+  const bar = scaleBar(view.latitude, view.zoom, SCALE_MAX_WIDTH);
 
   if (!webgl2) {
     return (
@@ -328,8 +317,8 @@ export function VectorMapCanvas({
         }
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
-        minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-        maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+        minZoom={MAP_VIEW_MIN_ZOOM}
+        maxZoom={MAP_VIEW_MAX_ZOOM}
         items={items}
         selectedId={selectedId}
         onSelect={select}
@@ -390,14 +379,14 @@ export function VectorMapCanvas({
             ? -1
             : clusterMaxZoom === undefined
               ? undefined
-              : toVectorZoom(clusterMaxZoom)
+              : clusterMaxZoom
         }
       />
       {showZoomControl && (
         <MapZoomButtons
           zoom={view.zoom}
-          minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-          maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+          minZoom={MAP_VIEW_MIN_ZOOM}
+          maxZoom={MAP_VIEW_MAX_ZOOM}
           onZoom={(zoom) => setView({ ...view, zoom })}
           sx={{
             position: 'absolute',

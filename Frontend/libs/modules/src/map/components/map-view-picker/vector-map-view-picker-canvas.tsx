@@ -8,11 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAP_VIEW_MAX_ZOOM, MAP_VIEW_MIN_ZOOM } from '../../constants';
 import { CONTROL_MARGIN } from '../map-control-styles';
 import { CREDITS_HREF, WORKER_BASE_URL } from '../vector-map-canvas';
-import {
-  fromVectorZoom,
-  toVectorZoom,
-  type VectorView,
-} from '../vector-map-canvas/view';
+import type { VectorView } from '../vector-map-canvas/view';
 import { MapZoomButtons } from '../vector-map-canvas/zoom-buttons';
 import type { MapViewPickerRequest, MapViewValue } from './types';
 
@@ -38,7 +34,7 @@ export function VectorMapViewPickerCanvas({
   const [view, setView] = useState<VectorView>({
     longitude: initial.lng,
     latitude: initial.lat,
-    zoom: toVectorZoom(initial.zoom),
+    zoom: initial.zoom,
   });
   const [asked, setAsked] = useState<MapViewPickerRequest | null>(null);
   if (request !== asked) {
@@ -47,7 +43,7 @@ export function VectorMapViewPickerCanvas({
       setView({
         longitude: request.view.lng,
         latitude: request.view.lat,
-        zoom: toVectorZoom(request.view.zoom),
+        zoom: request.view.zoom,
       });
   }
   const timer = useRef<number>(undefined);
@@ -74,11 +70,11 @@ export function VectorMapViewPickerCanvas({
         compactCredits
         workerBaseUrl={WORKER_BASE_URL}
         initialViewState={view}
-        minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-        maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+        minZoom={MAP_VIEW_MIN_ZOOM}
+        maxZoom={MAP_VIEW_MAX_ZOOM}
         onViewChange={({ longitude, latitude, zoom }) => {
           setView({ longitude, latitude, zoom });
-          onMove({ lat: latitude, lng: longitude, zoom: fromVectorZoom(zoom) });
+          onMove({ lat: latitude, lng: longitude, zoom });
           window.clearTimeout(timer.current);
           if (zoom !== Math.round(zoom))
             timer.current = window.setTimeout(
@@ -90,8 +86,8 @@ export function VectorMapViewPickerCanvas({
       {editable && (
         <MapZoomButtons
           zoom={view.zoom}
-          minZoom={toVectorZoom(MAP_VIEW_MIN_ZOOM)}
-          maxZoom={toVectorZoom(MAP_VIEW_MAX_ZOOM)}
+          minZoom={MAP_VIEW_MIN_ZOOM}
+          maxZoom={MAP_VIEW_MAX_ZOOM}
           onZoom={(zoom) => setView({ ...view, zoom })}
           sx={{
             position: 'absolute',

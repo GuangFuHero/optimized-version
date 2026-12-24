@@ -60,9 +60,9 @@ export const TICKET_MAP_HEIGHT = 560;
 /** What `fitBounds` keeps clear around a framed box, each side, in pixels. */
 export const TICKET_MAP_FIT_PADDING = 48;
 
-/** A point's place in pixels at `zoom`, as Leaflet's Web Mercator (EPSG:3857) puts it. */
+/** A point's place in pixels at `zoom`, as Web Mercator (EPSG:3857) puts it on the vector map's 512 px tiles. */
 function mercatorPixel([lat, lng]: MapPoint, zoom: number) {
-  const scale = 256 * 2 ** zoom;
+  const scale = 512 * 2 ** zoom;
   const sin = Math.sin((lat * Math.PI) / 180);
   return {
     x: (scale * (lng + 180)) / 360,

@@ -18,7 +18,7 @@ import type {
 } from '../../types';
 import { createMapViewportStore } from '../../viewport-store';
 import { VectorMapCanvas } from '.';
-import { scaleBar, sameInAddress, toVectorZoom, fromVectorZoom } from './view';
+import { scaleBar, sameInAddress } from './view';
 
 const vectorMap: { props?: VectorMapProps } = {};
 // deck.gl needs WebGL, so the canvas is shown with a stand-in for the vector map that keeps what it was given.
@@ -364,7 +364,7 @@ describe('what a click gives back', () => {
   });
 });
 
-describe("the view, in Leaflet's zoom outside the map", () => {
+describe('the view, in the map’s own zoom', () => {
   const report = (longitude: number, latitude: number, zoom: number) =>
     act(async () =>
       vectorMap.props?.onViewChange?.({
@@ -377,16 +377,15 @@ describe("the view, in Leaflet's zoom outside the map", () => {
       }),
     );
 
-  it('opens at the stored view, converted, with the zoom limits, and takes the page’s cursor, double-click zoom, cluster zoom and credits', async () => {
+  it('opens at the stored view as it is, with the zoom limits, and takes the page’s cursor, double-click zoom, cluster zoom and credits', async () => {
     const viewportStore = createMapViewportStore({
       position: { center: [23.5, 121.3], zoom: 16 },
     });
     await show({ viewportStore });
-    expect(toVectorZoom(16)).toBe(15);
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.3,
       latitude: 23.5,
-      zoom: 15,
+      zoom: 16,
     });
     expect(vectorMap.props).toMatchObject({
       minZoom: 6,
@@ -405,7 +404,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props).toMatchObject({
       cursor: 'crosshair',
       doubleClickZoom: false,
-      clusterMaxZoom: 13,
+      clusterMaxZoom: 14,
       compactCredits: true,
     });
     await show({ clusterMaxZoom: 14, editingArea: true });
@@ -428,7 +427,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.4,
       latitude: 23.6,
-      zoom: 14,
+      zoom: 15,
     });
   });
 
@@ -444,7 +443,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     });
     await act(async () =>
       viewportStore.setState({
-        position: { center: [23.9876543, 121.1234568], zoom: 15.12 },
+        position: { center: [23.9876543, 121.1234568], zoom: 14.12 },
       }),
     );
     expect(vectorMap.props?.initialViewState).toEqual(held);
@@ -456,7 +455,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.2,
       latitude: 23.1,
-      zoom: 11,
+      zoom: 12,
     });
   });
 
@@ -467,16 +466,15 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(sameInAddress(a, { ...a, zoom: 14.02 })).toBe(false);
   });
 
-  it('writes the opening view to the controller at once and not to the page, and later moves to both after 250 ms, with the zoom in Leaflet steps', async () => {
+  it('writes the opening view to the controller at once and not to the page, and later moves to both after 250 ms', async () => {
     vi.useFakeTimers();
     const c = controller();
     const onViewChange = vi.fn();
     await show({ controller: c, onViewChange });
-    expect(fromVectorZoom(13)).toBe(14);
     await report(121.5, 23.7, 13);
     expect(c.setViewportState).toHaveBeenCalledExactlyOnceWith({
       center: [23.7, 121.5],
-      zoom: 14,
+      zoom: 13,
       bbox: [120.5, 22.7, 122.5, 24.7],
     });
     expect(onViewChange).not.toHaveBeenCalled();
@@ -494,7 +492,7 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     await act(async () => vi.advanceTimersByTimeAsync(250));
     expect(c.setViewportState).toHaveBeenLastCalledWith({
       center: [23.7, 121.5],
-      zoom: 14,
+      zoom: 13,
       bbox: [121, 23, 122, 24],
     });
     expect(onViewChange).not.toHaveBeenCalled();
@@ -506,12 +504,12 @@ describe("the view, in Leaflet's zoom outside the map", () => {
     expect(c.setViewportState).toHaveBeenCalledTimes(3);
     expect(c.setViewportState).toHaveBeenLastCalledWith({
       center: [23.8, 121.6],
-      zoom: 14,
+      zoom: 13,
       bbox: [120.6, 22.8, 122.6, 24.8],
     });
     expect(onViewChange).toHaveBeenCalledExactlyOnceWith({
       center: [23.8, 121.6],
-      zoom: 14,
+      zoom: 13,
     });
   });
 });
@@ -532,10 +530,10 @@ describe('the zoom buttons and the scale line', () => {
   it('move the view one whole step, no further than the limits', async () => {
     await show({ showZoomControl: true });
     await press('放大');
-    expect(vectorMap.props?.initialViewState?.zoom).toBe(15);
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(16);
     await press('縮小');
     await press('縮小');
-    expect(vectorMap.props?.initialViewState?.zoom).toBe(13);
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(14);
     const disabled = (title: string) =>
       container?.querySelector<HTMLButtonElement>(`button[title="${title}"]`)
         ?.disabled;
@@ -549,8 +547,8 @@ describe('the zoom buttons and the scale line', () => {
   });
 
   it("measures the scale line as Leaflet's does", () => {
-    expect(scaleBar(0, 10, 120)).toEqual({ width: 65, label: '10 km' });
-    expect(scaleBar(23.6, 18, 120)).toEqual({ width: 91, label: '50 m' });
+    expect(scaleBar(0, 9, 120)).toEqual({ width: 65, label: '10 km' });
+    expect(scaleBar(23.6, 17, 120)).toEqual({ width: 91, label: '50 m' });
   });
 
   it('writes the scale line of the view in the corner when asked for', async () => {
@@ -595,7 +593,7 @@ describe('the handle a page steers the map with', () => {
     return { onMapReady, opening };
   };
 
-  it('is handed over once, at the opening view, and reads the reported view in Leaflet’s zoom', async () => {
+  it('is handed over once, at the opening view, and reads the reported view', async () => {
     const { onMapReady, opening } = await open();
     await act(async () =>
       vectorMap.props?.onViewChange?.({ ...opening, zoom: 14 }),
@@ -603,7 +601,7 @@ describe('the handle a page steers the map with', () => {
     expect(onMapReady).toHaveBeenCalledTimes(1);
     expect(onMapReady.mock.calls[0][0].view()).toEqual({
       center: [23.6, 121.4],
-      zoom: 15,
+      zoom: 14,
       west: 121,
       south: 23,
       east: 122,
@@ -622,7 +620,7 @@ describe('the handle a page steers the map with', () => {
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.5,
       latitude: 23.7,
-      zoom: 15,
+      zoom: 16,
       transitionMs: 500,
     });
     await act(async () =>
@@ -631,7 +629,7 @@ describe('the handle a page steers the map with', () => {
     expect(fitBounds).toHaveBeenCalledWith(
       expect.objectContaining({ width: 800, height: 600 }),
       [121, 23, 122, 24],
-      { padding: 20, maxZoom: 14 },
+      { padding: 20, maxZoom: 15 },
     );
     expect(vectorMap.props?.initialViewState).toEqual({
       longitude: 121.5,
@@ -659,15 +657,15 @@ describe('the handle a page steers the map with', () => {
     expect(heard).not.toHaveBeenCalled();
     await act(async () => vi.advanceTimersByTimeAsync(250));
     expect(heard).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ center: [23.6, 121.6], zoom: 14 }),
+      expect.objectContaining({ center: [23.6, 121.6], zoom: 13 }),
     );
     heard.mockClear();
-    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 14 }));
+    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 13 }));
     expect(heard).not.toHaveBeenCalled();
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(heard).toHaveBeenCalledTimes(1);
     stop();
-    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 14 }));
+    await act(async () => handle.move({ center: [23.6, 121.6], zoom: 13 }));
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(heard).toHaveBeenCalledTimes(1);
   });

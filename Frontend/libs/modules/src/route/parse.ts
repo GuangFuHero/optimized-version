@@ -5,6 +5,7 @@ import {
   SITE_FALLBACK_DATA_TYPE,
   normalizeSiteSubDataTypes,
 } from './constants';
+import { MAP_VIEW_MAX_ZOOM, MAP_VIEW_MIN_ZOOM } from '../map/constants';
 import type { ReturnQuery } from './return-query';
 import type {
   RescueMapBaseLayer,
@@ -144,7 +145,10 @@ function parsePosition(value: string | null): SiteRouteState['position'] {
 
   return {
     center: [lat, lng],
-    zoom: Math.min(18, Math.max(7, Math.round(zoom))),
+    zoom: Math.min(
+      MAP_VIEW_MAX_ZOOM,
+      Math.max(MAP_VIEW_MIN_ZOOM, Math.round(zoom)),
+    ),
   };
 }
 
@@ -173,7 +177,7 @@ function parsePositionSegment(
 
   return {
     center: [lat, lng],
-    zoom: Math.min(18, Math.max(7, zoom)),
+    zoom: Math.min(MAP_VIEW_MAX_ZOOM, Math.max(MAP_VIEW_MIN_ZOOM, zoom)),
   };
 }
 

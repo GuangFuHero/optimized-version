@@ -44,19 +44,19 @@ function mapPosition(segments: string[], query = '') {
 
 describe('parseSiteRouteState position', () => {
   it('keeps the zoom of all of Taiwan, where a map opens with no event view set', () => {
-    expect(mapPosition(['@23.6500000,120.9500000,7z'])).toEqual({
+    expect(mapPosition(['@23.6500000,120.9500000,6z'])).toEqual({
       center: [23.65, 120.95],
-      zoom: 7,
+      zoom: 6,
     });
-    expect(mapPosition([], 'pos=23.65,120.95,7')).toEqual({
+    expect(mapPosition([], 'pos=23.65,120.95,6')).toEqual({
       center: [23.65, 120.95],
-      zoom: 7,
+      zoom: 6,
     });
   });
 
-  it('holds the zoom to what the map allows, 7 to 18', () => {
-    expect(mapPosition(['@23.65,120.95,5z'])?.zoom).toBe(7);
-    expect(mapPosition([], 'pos=23.65,120.95,5')?.zoom).toBe(7);
-    expect(mapPosition(['@23.65,120.95,20z'])?.zoom).toBe(18);
+  it('holds the zoom to what the map allows, 6 to 17', () => {
+    expect(mapPosition(['@23.65,120.95,5z'])?.zoom).toBe(6);
+    expect(mapPosition([], 'pos=23.65,120.95,5')?.zoom).toBe(6);
+    expect(mapPosition(['@23.65,120.95,20z'])?.zoom).toBe(17);
   });
 });
