@@ -135,7 +135,7 @@ describe('the view picker’s vector map', () => {
     expect(getComputedStyle(host as HTMLElement).pointerEvents).toBe('none');
     expect(container.querySelector('button')).toBeNull();
 
-    // Without WebGL 2 it says so in place of its map and centre ring.
+    // Without WebGL 2 it says so and draws no map.
     const getContext = vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(null);
