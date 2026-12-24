@@ -99,7 +99,7 @@ const controller = (
   extra: Partial<RescueMapControllerValue> = {},
 ): RescueMapControllerValue =>
   ({
-    baseLayer: 'osm',
+    baseLayer: 'light',
     markers: [],
     closureAreas: [],
     publicZones: [],
@@ -412,7 +412,7 @@ describe('the view, in the map’s own zoom', () => {
   });
 
   it('draws the basemap of the controller’s layer, flat', async () => {
-    await show({ controller: controller({ baseLayer: 'nlsc' }) });
+    await show({ controller: controller({ baseLayer: 'satellite' }) });
     expect(vectorMap.props).toMatchObject({
       basemap: 'satellite',
       workerBaseUrl: '/map-workers',

@@ -11,9 +11,7 @@ import {
   MAP_VIEW_TAIWAN,
   OVERLAY_LAYER_CONFIG,
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
-  isSelectableBaseLayer,
   isVectorBasemap,
-  toBasemap,
 } from '../constants';
 import { RESCUE_MAP_MARKERS } from '../mock-data';
 import type {
@@ -91,9 +89,7 @@ export function normalizeLayerPreferences(
 
   const candidate = value as Partial<RescueMapLayerPreferences>;
   const baseLayer =
-    candidate.baseLayer &&
-    (isSelectableBaseLayer(candidate.baseLayer) ||
-      isVectorBasemap(candidate.baseLayer))
+    candidate.baseLayer && isVectorBasemap(candidate.baseLayer)
       ? candidate.baseLayer
       : undefined;
 
@@ -181,9 +177,8 @@ export function useRescueMapController({
   const state = isControlled
     ? (routeState ?? EMPTY_ROUTE_STATE)
     : internalState;
-  const baseLayer: RescueMapBaseLayer = toBasemap(
-    state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER,
-  );
+  const baseLayer: RescueMapBaseLayer =
+    state.baseLayer ?? layerPreferences.baseLayer ?? DEFAULT_BASE_LAYER;
   const updateLayerPreferences = useCallback(
     (
       updater: (

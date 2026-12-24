@@ -26,10 +26,10 @@ describe('createSiteHref', () => {
   });
 
   it('keeps a picked base layer through a reload', () => {
-    expect(roundTrip('/map/nlsc/station')).toBe('/map/nlsc/station');
+    expect(roundTrip('/map/satellite/station')).toBe('/map/satellite/station');
     expect(
-      roundTrip('/map/osm-direct/ticket/pending/@23.6000000,121.4000000,15z'),
-    ).toBe('/map/osm-direct/ticket/pending/@23.6000000,121.4000000,15z');
+      roundTrip('/map/light/ticket/pending/@23.6000000,121.4000000,15z'),
+    ).toBe('/map/light/ticket/pending/@23.6000000,121.4000000,15z');
   });
 
   it('keeps a link without a base layer without one through a reload', () => {

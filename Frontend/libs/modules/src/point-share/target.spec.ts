@@ -31,12 +31,12 @@ describe('createPointShareTarget', () => {
     const target = createPointShareTarget({
       marker: station,
       module: 'map',
-      state: { baseLayer: 'nlsc' },
+      state: { baseLayer: 'satellite' },
       origin: 'https://example.test',
     });
 
     expect(target.url).toBe(
-      'https://example.test/map/nlsc/station?id=station-1',
+      'https://example.test/map/satellite/station?id=station-1',
     );
   });
 

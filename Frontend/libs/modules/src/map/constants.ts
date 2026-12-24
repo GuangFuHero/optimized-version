@@ -12,11 +12,9 @@ import { designTokens } from '@rescue-frontend/ui';
 import type {
   RescueMapBaseLayer,
   RescueMapBaseLayerConfig,
-  RescueMapLeafletBaseLayer,
   RescueMapOverlayLayer,
   RescueMapOverlayLayerConfig,
   RescueMapPublicZone,
-  RescueMapVectorBaseLayer,
 } from './types';
 
 const { color, primitives } = designTokens;
@@ -50,71 +48,9 @@ export const MAP_VIEW_MAX_ZOOM = 17;
 
 export const RESCUE_MAP_DESKTOP_DETAIL_DRAWER_WIDTH = 352;
 
-export const BASE_LAYER_CONFIG: Record<
-  RescueMapLeafletBaseLayer,
-  RescueMapBaseLayerConfig
-> = {
-  'osm-direct': {
-    label: 'OSM 標準街道圖',
-    description: '',
-    preview: STREET_PREVIEW,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    tileSourceType: 'road',
-    tileSource: 'osm-direct',
-    icon: MapIcon,
-  },
-  osm: {
-    label: 'OSM 標準街道圖',
-    description: '快取資源',
-    preview: STREET_PREVIEW,
-    attribution: '&copy; OpenStreetMap contributors',
-    url: '/api/v1/map/tile/road/osm/{z}/{x}/{y}',
-    tileSourceType: 'road',
-    tileSource: 'osm',
-    icon: MapIcon,
-  },
-  eox: {
-    label: '衛星影像（EOX）',
-    description: '適合觀察地形與現地狀況',
-    preview: TERRAIN_PREVIEW,
-    attribution:
-      'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
-    url: '/api/v1/map/tile/satellite/eox/{z}/{x}/{y}',
-    tileSourceType: 'satellite',
-    tileSource: 'eox',
-    icon: Satellite,
-    licenseNote: '僅限非商業用途（CC BY-NC-SA 4.0）',
-  },
-  nasa_gibs: {
-    label: '衛星影像（NASA GIBS）',
-    description: 'NASA HLS Sentinel-2 最新日期前一日的過境影像，可能有雲或空白',
-    preview: TERRAIN_PREVIEW,
-    attribution:
-      '&copy; NASA EOSDIS GIBS, contains modified Copernicus Sentinel data',
-    url: '/api/v1/map/tile/satellite/nasa_gibs/{z}/{x}/{y}',
-    tileSourceType: 'satellite',
-    tileSource: 'nasa_gibs',
-    icon: Satellite,
-    maxNativeZoom: 12,
-  },
-  nlsc: {
-    label: '衛星影像（國土測繪中心）',
-    description: '內政部國土測繪中心混合正射影像',
-    preview: TERRAIN_PREVIEW,
-    attribution: '&copy; 內政部國土測繪中心',
-    url: '/api/v1/map/tile/satellite/nlsc/{z}/{x}/{y}',
-    tileSourceType: 'satellite',
-    tileSource: 'nlsc',
-    icon: Satellite,
-    licenseNote: '依國土測繪圖資服務雲服務使用條款',
-  },
-};
-
 /** The basemaps the site's layer panel offers on the vector map. */
 export const VECTOR_BASEMAP_CONFIG: Record<
-  RescueMapVectorBaseLayer,
+  RescueMapBaseLayer,
   Pick<RescueMapBaseLayerConfig, 'label' | 'description' | 'preview' | 'icon'>
 > = {
   light: {
@@ -137,35 +73,11 @@ export const VECTOR_BASEMAP_CONFIG: Record<
   },
 };
 
-export const isVectorBasemap = (
-  layer: string,
-): layer is RescueMapVectorBaseLayer =>
+export const isVectorBasemap = (layer: string): layer is RescueMapBaseLayer =>
   Object.prototype.hasOwnProperty.call(VECTOR_BASEMAP_CONFIG, layer);
 
-/** The vector map's basemap for any layer: the old road layers are 淺色, the old satellite layers 衛星. */
-export function toBasemap(layer: RescueMapBaseLayer): RescueMapVectorBaseLayer {
-  if (isVectorBasemap(layer)) {
-    return layer;
-  }
-
-  return layer === 'osm-direct' || layer === 'osm' ? 'light' : 'satellite';
-}
-
 /** The base layer a map opens on, until the viewer picks another. */
-export const DEFAULT_BASE_LAYER: RescueMapLeafletBaseLayer = 'osm-direct';
-
-/** 可選取並寫入偏好設定的底圖：已知、未隱藏且未停用。 */
-export function isSelectableBaseLayer(
-  layer: string,
-): layer is RescueMapLeafletBaseLayer {
-  if (!Object.prototype.hasOwnProperty.call(BASE_LAYER_CONFIG, layer)) {
-    return false;
-  }
-
-  const config = BASE_LAYER_CONFIG[layer as RescueMapLeafletBaseLayer];
-
-  return !config.hidden && !config.disabledReason;
-}
+export const DEFAULT_BASE_LAYER: RescueMapBaseLayer = 'light';
 
 export const RESCUE_MAP_OVERLAY_LAYER_ORDER: readonly RescueMapOverlayLayer[] =
   ['closure-areas', 'public-zones', 'routes', 'secondary-locations'];

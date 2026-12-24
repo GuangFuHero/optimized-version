@@ -31,7 +31,9 @@ describe('layer preferences where the browser blocks site data', () => {
     blockSiteData();
 
     expect(() =>
-      writeLayerPreferences(normalizeLayerPreferences({ baseLayer: 'nlsc' })),
+      writeLayerPreferences(
+        normalizeLayerPreferences({ baseLayer: 'satellite' }),
+      ),
     ).not.toThrow();
   });
 });
@@ -40,11 +42,11 @@ describe('normalizeLayerPreferences', () => {
   it('turns on 責任區與標示區 for preferences saved before it existed', () => {
     expect(
       normalizeLayerPreferences({
-        baseLayer: 'osm',
+        baseLayer: 'dark',
         enabledOverlayLayers: ['closure-areas'],
       }),
     ).toEqual({
-      baseLayer: 'osm',
+      baseLayer: 'dark',
       enabledOverlayLayers: ['closure-areas', 'public-zones'],
       knownOverlayLayers: [
         'closure-areas',
@@ -60,13 +62,13 @@ describe('normalizeLayerPreferences', () => {
     ).toEqual(['public-zones']);
   });
 
-  it('keeps a vector basemap choice as well as a Leaflet layer', () => {
+  it('keeps a saved basemap choice, and drops the old raster layers and unknown names', () => {
     expect(normalizeLayerPreferences({ baseLayer: 'dark' }).baseLayer).toBe(
       'dark',
     );
-    expect(normalizeLayerPreferences({ baseLayer: 'nlsc' }).baseLayer).toBe(
-      'nlsc',
-    );
+    expect(
+      normalizeLayerPreferences({ baseLayer: 'eox' }).baseLayer,
+    ).toBeUndefined();
     expect(
       normalizeLayerPreferences({ baseLayer: 'carto' }).baseLayer,
     ).toBeUndefined();
