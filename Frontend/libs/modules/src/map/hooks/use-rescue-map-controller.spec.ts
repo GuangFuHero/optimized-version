@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_BASE_LAYER } from '../constants';
 import {
   normalizeLayerPreferences,
   readLayerPreferences,
@@ -66,9 +67,10 @@ describe('normalizeLayerPreferences', () => {
     expect(normalizeLayerPreferences({ baseLayer: 'dark' }).baseLayer).toBe(
       'dark',
     );
-    expect(
-      normalizeLayerPreferences({ baseLayer: 'eox' }).baseLayer,
-    ).toBeUndefined();
+    const old = normalizeLayerPreferences({ baseLayer: 'eox' }).baseLayer;
+    expect(old).toBeUndefined();
+    // The controller then opens on its default.
+    expect(old ?? DEFAULT_BASE_LAYER).toBe('light');
     expect(
       normalizeLayerPreferences({ baseLayer: 'carto' }).baseLayer,
     ).toBeUndefined();
