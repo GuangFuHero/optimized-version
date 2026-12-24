@@ -198,6 +198,10 @@ describe('the view picker’s vector map', () => {
     });
     expect(moved).toEqual([]);
 
+    // The framed view itself is not reported, as nothing was changed.
+    await report(121.1, 23.7, 9, 736, 258);
+    expect(moved).toEqual([]);
+
     // Moved by the admin: reported, and a later size change leaves it alone.
     await report(121.3, 23.8, 9, 736, 258);
     await report(121.3, 23.8, 9, 500, 300);

@@ -89,15 +89,16 @@ export function VectorMapViewPickerCanvas({
           bounds: shown,
         }) => {
           // The box is framed for the map's size, and again for a new size while the view
-          // is still the framed one; the move that frames it is what gets reported.
+          // is still the framed one. The framed view is not reported, only the first move away from it.
           const at = framed.current;
+          const onFrame =
+            !!at &&
+            longitude === at.view.longitude &&
+            latitude === at.view.latitude &&
+            zoom === at.view.zoom;
           if (
             opening &&
-            (!at ||
-              ((width !== at.width || height !== at.height) &&
-                longitude === at.view.longitude &&
-                latitude === at.view.latitude &&
-                zoom === at.view.zoom))
+            (!at || (onFrame && (width !== at.width || height !== at.height)))
           ) {
             const fit = fitBounds({ width, height }, opening, {
               maxZoom: MAP_VIEW_MAX_ZOOM,
@@ -111,6 +112,7 @@ export function VectorMapViewPickerCanvas({
             setView(framedView);
             return;
           }
+          if (opening && onFrame) return;
           setView({ longitude, latitude, zoom });
           onMove({ lat: latitude, lng: longitude, zoom }, shown);
           window.clearTimeout(timer.current);
