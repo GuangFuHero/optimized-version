@@ -34,8 +34,8 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.repositories.project_settings_repository import project_settings_repository
 from app.services import contour_tiles, county_tiles
+from app.services.address import NON_STRICT_SSL
 from app.services.tile_proxy import (
-    NON_STRICT_SSL,
     SOURCE_REGISTRY,
     SourceConfig,
     _try,

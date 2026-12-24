@@ -233,26 +233,6 @@ class DownRedis:
         return fail
 
 
-class ExpiryFails:
-    """A Redis that answers like `redis`, except that setting an expiry and transactions fail."""
-
-    def __init__(self, redis):
-        """Wrap `redis`."""
-        self._redis = redis
-
-    def __getattr__(self, name):
-        """Pass a call on to the wrapped Redis."""
-        return getattr(self._redis, name)
-
-    async def expire(self, *args, **kwargs):
-        """Fail, as a Redis that went away between two calls would."""
-        raise ConnectionError("Redis is down")
-
-    def pipeline(self, *args, **kwargs):
-        """Fail, as a Redis that went away between two calls would."""
-        raise ConnectionError("Redis is down")
-
-
 @pytest_asyncio.fixture
 async def tile_env(redis, monkeypatch):
     """(client, upstream, tile redis): requests go to the app, upstream calls to FakeUpstream."""
@@ -1336,14 +1316,17 @@ async def test_satellite_zoom_limit_follows_the_source(satellite):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("satellite", SATELLITE_SOURCES, indirect=True)
-async def test_satellite_requests_use_the_platform_user_agent_and_the_sources_tls(satellite):
-    """Satellite requests use the platform user agent and the sources tls."""
+async def test_satellite_requests_use_the_platform_user_agent_and_the_sources_tls(satellite, monkeypatch):
+    """Satellite requests use the platform user agent, as a deployment sets it, and the sources tls."""
     ac, upstream, _, _ = satellite
+    monkeypatch.setattr(settings, "UPSTREAM_USER_AGENT", "ExampleRelief/2.0 (+mailto:ops@example.test)")
 
     await ac.get(satellite_path(*HUALIEN))
 
     assert upstream.requests
-    assert {r.headers["user-agent"] for r in upstream.requests} == {settings.UPSTREAM_USER_AGENT}
+    assert {r.headers["user-agent"] for r in upstream.requests} == {
+        "ExampleRelief/2.0 (+mailto:ops@example.test)"
+    }
     assert all("referer" not in r.headers for r in upstream.requests)
     expected = NON_STRICT_SSL if settings.SATELLITE_SOURCE == "nlsc" else True
     assert [kwargs["verify"] for kwargs in upstream.client_kwargs if "verify" in kwargs] == [expected]
@@ -1385,14 +1368,8 @@ async def test_satellite_tiles_come_from_upstream_when_the_tile_redis_is_down(ti
     assert response.status_code == 200
     assert response.content == b"JPEG-1"
 
-    # The old route and the GIBS date lookup call a failing tile Redis once, then leave it alone.
+    # The GIBS date lookup calls a failing tile Redis once, then leaves it alone.
     z, x, y = HUALIEN
-    old_route = "/api/v1/map/tile/satellite/nasa_gibs"
-    tile_proxy._tile_redis_skip["until"] = 0.0
-    down.calls = 0
-    for tile_x in (x, x + 1):
-        assert (await ac.get(f"{old_route}/{z}/{tile_x}/{y}")).content == b"JPEG-1"
-        assert down.calls == 1
     tile_proxy._tile_redis_skip["until"] = 0.0
     down.calls = 0
     for tile_x in (x, x + 1):
@@ -1736,7 +1713,7 @@ async def test_a_short_header_is_an_upstream_failure(tile_env):
 
 @pytest.mark.asyncio
 async def test_the_new_route_asks_nlsc_for_the_plain_photo_with_y_before_x(tile_env, monkeypatch):
-    """The new route asks nlsc for the plain photo with y before x."""
+    """The satellite route asks nlsc for the plain photo with y before x."""
     ac, upstream, _ = tile_env
     monkeypatch.setattr(settings, "SATELLITE_SOURCE", "nlsc")
 
@@ -1745,26 +1722,6 @@ async def test_the_new_route_asks_nlsc_for_the_plain_photo_with_y_before_x(tile_
     assert str(upstream.satellite_reads()[0].url) == (
         "https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/10/442/857"
     )
-
-
-@pytest.mark.asyncio
-async def test_the_old_route_still_asks_nlsc_for_the_mixed_photo(tile_env):
-    """The old route still asks nlsc for the mixed photo, and keeps a tile only together with its expiry."""
-    ac, upstream, redis = tile_env
-
-    response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/857/442")
-
-    assert response.status_code == 200
-    assert str(upstream.satellite_reads()[0].url) == (
-        "https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/EPSG:3857/10/442/857"
-    )
-    assert await redis.ttl("tile:nlsc:satellite:_:10:857:442") > 0
-
-    app.state.tile_redis = ExpiryFails(redis)
-    response = await ac.get("/api/v1/map/tile/satellite/nlsc/10/858/442")
-
-    assert response.status_code == 200
-    assert await redis.ttl("tile:nlsc:satellite:_:10:858:442") != -1
 
 
 @pytest.mark.asyncio
