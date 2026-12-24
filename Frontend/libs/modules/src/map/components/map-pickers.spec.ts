@@ -382,6 +382,7 @@ describe('the location picker’s vector map', () => {
     expect(container.textContent).toContain(
       '座標 23.67250, 121.42350 · 地址的門牌',
     );
+    expect(container.textContent).not.toContain('拿不到定位');
 
     // A device that answers still gives a point from 用目前定位.
     Object.defineProperty(navigator, 'geolocation', {

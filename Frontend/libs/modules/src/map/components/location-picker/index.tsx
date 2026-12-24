@@ -269,7 +269,7 @@ export function LocationPicker({
         </Typography>
       </Stack>
 
-      {status === 'error' ? (
+      {status === 'error' && !(mapless && value) ? (
         <Stack
           direction="row"
           sx={{ alignItems: 'center', gap: 0.75, color: color.fg.danger }}
