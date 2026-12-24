@@ -411,8 +411,8 @@ const NOTE_TEXT = {
 /**
  * What to say about the address line, or null for nothing: a lookup that could not be made says
  * nothing, since the form sends all the same (the guide's 「say nothing alarming」). A form without a
- * map (`mapless`) cannot send without a point, so there a check that found none or could not be made
- * says so, and `pointName` is what its point is called.
+ * map (`mapless`) says so when its check found none or could not be made; `pointName` names its
+ * point.
  */
 export function addressNote(input: {
   fields: AddressFields;
