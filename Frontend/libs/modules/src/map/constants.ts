@@ -51,7 +51,7 @@ export const RESCUE_MAP_DESKTOP_DETAIL_DRAWER_WIDTH = 352;
 /** The basemaps the site's layer panel offers on the vector map. */
 export const VECTOR_BASEMAP_CONFIG: Record<
   RescueMapBaseLayer,
-  Pick<RescueMapBaseLayerConfig, 'label' | 'description' | 'preview' | 'icon'>
+  RescueMapBaseLayerConfig
 > = {
   light: {
     label: '淺色',
