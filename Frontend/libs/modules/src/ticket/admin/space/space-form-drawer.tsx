@@ -299,7 +299,14 @@ function CreateSpaceForm({
                 hiddenLabel
                 value={values.address}
                 onChange={(event) => set('address', event.target.value)}
-                onBlur={() => setCheck(addressToCheck(values, values.pin))}
+                onBlur={() => {
+                  const next = addressToCheck(values, values.pin);
+
+                  // Without a map the last check stays: the 位置 came from it.
+                  if (next || !mapless) {
+                    setCheck(next);
+                  }
+                }}
                 // 查不到門牌 already asks for it by hand; no second 「必填」 beside it.
                 error={Boolean(shown('address'))}
                 helperText={
