@@ -3,6 +3,6 @@
 export interface PickedPoint {
   lat: number;
   lng: number;
-  /** Brought from the main map; the device's location; or a tap or drag on this map. */
-  source: 'seed' | 'gps' | 'manual';
+  /** Brought from the main map; the device's location; a tap or drag on this map; or the 門牌 the typed address was checked to. */
+  source: 'seed' | 'gps' | 'manual' | 'address';
 }
