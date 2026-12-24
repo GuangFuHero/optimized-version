@@ -334,38 +334,57 @@ async def test_spaces_around_a_30_character_short_name_do_not_count(client, db_s
 
 
 GUANGFU = {"lat": 23.67, "lng": 121.418, "zoom": 14}
+GUANGFU_BOUNDS = {"west": 121.2, "south": 23.5, "east": 121.6, "north": 23.8}
 
 
 async def test_the_map_view_is_set_kept_and_cleared(client, db_session, redis):
-    """ADR-395: sent whole, kept while a PATCH leaves it out, cleared by null."""
+    """ADR-395: sent whole, kept while a PATCH leaves it out, cleared by null.
+
+    The bounds work the same way, and clearing them keeps the view.
+    """
     admin_uuid, role_uuid = await _make_project_admin(db_session)
     headers = await _auth_header(redis, admin_uuid, role_uuid)
     unconfigured = await client.get(SETTINGS_URL, headers=headers)
     await client.patch(SETTINGS_URL, headers=headers, json={"name": "花蓮馬太鞍溪堰塞湖專案"})
     unset = await client.get(SETTINGS_URL, headers=headers)
 
-    set_ = await client.patch(SETTINGS_URL, headers=headers, json={"map_view": GUANGFU})
+    set_ = await client.patch(
+        SETTINGS_URL, headers=headers, json={"map_view": GUANGFU, "map_bounds": GUANGFU_BOUNDS}
+    )
     read = await client.get(SETTINGS_URL, headers=headers)
     untouched = await client.patch(SETTINGS_URL, headers=headers, json={"disaster_types": ["flood"]})
+    bounds_cleared = await client.patch(SETTINGS_URL, headers=headers, json={"map_bounds": None})
     cleared = await client.patch(SETTINGS_URL, headers=headers, json={"map_view": None})
 
     assert (unconfigured.json()["map_view"], unset.json()["map_view"]) == (None, None)
+    assert (unconfigured.json()["map_bounds"], unset.json()["map_bounds"]) == (None, None)
     assert set_.status_code == 200, set_.text
     assert (set_.json()["map_view"], read.json()["map_view"]) == (GUANGFU, GUANGFU)
+    assert (set_.json()["map_bounds"], read.json()["map_bounds"]) == (GUANGFU_BOUNDS, GUANGFU_BOUNDS)
     assert untouched.json()["map_view"] == GUANGFU
+    assert untouched.json()["map_bounds"] == GUANGFU_BOUNDS
+    assert bounds_cleared.json()["map_view"] == GUANGFU
+    assert bounds_cleared.json()["map_bounds"] is None
     assert cleared.json()["map_view"] is None
+    assert cleared.json()["map_bounds"] is None
     assert await db_session.scalar(text("SELECT map_zoom FROM project_settings")) is None
+    assert await db_session.scalar(text("SELECT map_bounds_west FROM project_settings")) is None
 
 
 @pytest.mark.parametrize(
-    "map_view",
+    "part",
     [
-        {**GUANGFU, "lat": 90.5},
-        {**GUANGFU, "lng": -180.5},
-        {**GUANGFU, "zoom": 5},
-        {**GUANGFU, "zoom": 18},
-        {**GUANGFU, "zoom": 14.5},
-        {"lat": 23.67, "lng": 121.418},
+        {"map_view": {**GUANGFU, "lat": 90.5}},
+        {"map_view": {**GUANGFU, "lng": -180.5}},
+        {"map_view": {**GUANGFU, "zoom": 5}},
+        {"map_view": {**GUANGFU, "zoom": 18}},
+        {"map_view": {**GUANGFU, "zoom": 14.5}},
+        {"map_view": {"lat": 23.67, "lng": 121.418}},
+        {"map_bounds": {**GUANGFU_BOUNDS, "west": -180.5}},
+        {"map_bounds": {**GUANGFU_BOUNDS, "north": 90.5}},
+        {"map_bounds": {k: v for k, v in GUANGFU_BOUNDS.items() if k != "north"}},
+        {"map_bounds": {**GUANGFU_BOUNDS, "west": GUANGFU_BOUNDS["east"]}},
+        {"map_bounds": {**GUANGFU_BOUNDS, "south": 24.0}},
     ],
     ids=[
         "latitude off the globe",
@@ -374,14 +393,22 @@ async def test_the_map_view_is_set_kept_and_cleared(client, db_session, redis):
         "zoomed in past the map",
         "a fractional zoom",
         "no zoom",
+        "bounds west off the globe",
+        "bounds north off the globe",
+        "bounds with no north",
+        "bounds west not west of east",
+        "bounds south not south of north",
     ],
 )
-async def test_a_map_view_the_site_cannot_open_is_refused(client, db_session, redis, map_view):
-    """The map allows zoom 6 to 17; the centre is on the globe; all three are needed."""
+async def test_a_map_view_the_site_cannot_open_is_refused(client, db_session, redis, part):
+    """The map allows zoom 6 to 17; the centre is on the globe; all three are needed.
+
+    The bounds are on the globe, all four, with west < east and south < north.
+    """
     admin_uuid, role_uuid = await _make_project_admin(db_session)
     headers = await _auth_header(redis, admin_uuid, role_uuid)
 
-    resp = await client.patch(SETTINGS_URL, headers=headers, json={"name": "花蓮", "map_view": map_view})
+    resp = await client.patch(SETTINGS_URL, headers=headers, json={"name": "花蓮", **part})
 
     assert resp.status_code == 422, resp.text
     assert await db_session.scalar(text("SELECT count(*) FROM project_settings")) == 0
