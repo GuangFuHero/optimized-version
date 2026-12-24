@@ -134,6 +134,24 @@ describe('the view picker’s vector map', () => {
     expect(host?.hasAttribute('inert')).toBe(true);
     expect(getComputedStyle(host as HTMLElement).pointerEvents).toBe('none');
     expect(container.querySelector('button')).toBeNull();
+
+    // Without WebGL 2 it says so in place of its map and centre ring.
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(null);
+    vectorMap.props = undefined;
+    await renderPanel(
+      createElement(MapViewPicker, {
+        label: '事件地圖視角',
+        initial: INITIAL,
+        editable: true,
+        onMove: (view: MapViewValue) => moved.push(view),
+      }),
+    );
+    getContext.mockRestore();
+
+    expect(container.textContent).toContain(NO_WEBGL2_WORDING.message);
+    expect(vectorMap.props).toBeUndefined();
   });
 
   it('can be moved once the viewer may change it, and not again when they may not', async () => {
@@ -400,18 +418,6 @@ describe('the location picker’s vector map', () => {
         ?.click(),
     );
     expect(changed).toEqual([{ lat: 23.5, lng: 121.3, source: 'gps' }]);
-
-    // The 設定 view picker says the same in place of its map and centre ring.
-    await renderPanel(
-      createElement(MapViewPicker, {
-        label: '事件地圖視角',
-        initial: { lat: 23.6, lng: 120.9, zoom: 8 },
-        editable: true,
-        onMove: () => undefined,
-      }),
-    );
-    expect(container.textContent).toContain(NO_WEBGL2_WORDING.message);
-    expect(vectorMap.props).toBeUndefined();
 
     getContext.mockRestore();
     Reflect.deleteProperty(navigator, 'geolocation');
