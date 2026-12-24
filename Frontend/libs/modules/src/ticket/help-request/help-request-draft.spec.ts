@@ -249,6 +249,11 @@ describe('help request draft', () => {
       { ...empty, needs: [{ need: 'care', name: '', quantity: '' }] },
       { ...empty, photoUrls: ['https://i.duk.tw/a.jpg'] },
       { ...empty, landmark: point('manual') },
+      {
+        ...empty,
+        address: '花蓮縣光復鄉中山路100號',
+        landmark: point('address'),
+      },
     ];
 
     for (const form of forms) {

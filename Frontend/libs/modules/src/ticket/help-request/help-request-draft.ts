@@ -74,7 +74,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const NEED_VALUES = new Set<unknown>(
   SITE_NEED_OPTIONS.map((option) => option.value),
 );
-const POINT_SOURCES = new Set<unknown>(['seed', 'gps', 'manual']);
+const POINT_SOURCES = new Set<unknown>(['seed', 'gps', 'manual', 'address']);
 
 function isPoint(value: unknown): value is PickedPoint {
   return (
