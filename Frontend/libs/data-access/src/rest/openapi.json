@@ -10911,6 +10911,43 @@
         "title": "LoginMethodOut",
         "description": "One of the caller's login methods.\n\nDeliberately only `provider`: `provider_subject` is the SSO provider's internal\nidentifier and the frontend has no use for it (ADR-089)."
       },
+      "MapBounds": {
+        "properties": {
+          "west": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "West"
+          },
+          "south": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "South"
+          },
+          "east": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "East"
+          },
+          "north": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "North"
+          }
+        },
+        "type": "object",
+        "required": [
+          "west",
+          "south",
+          "east",
+          "north"
+        ],
+        "title": "MapBounds",
+        "description": "The box the map serves tiles for: all four edges or none, so it is one value rather than four."
+      },
       "MapView": {
         "properties": {
           "lat": {
@@ -11451,6 +11488,16 @@
               }
             ]
           },
+          "map_bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapBounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -11520,6 +11567,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MapView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "map_bounds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapBounds"
               },
               {
                 "type": "null"

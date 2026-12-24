@@ -3535,6 +3535,20 @@ export interface components {
       provider: string;
     };
     /**
+     * MapBounds
+     * @description The box the map serves tiles for: all four edges or none, so it is one value rather than four.
+     */
+    MapBounds: {
+      /** West */
+      west: number;
+      /** South */
+      south: number;
+      /** East */
+      east: number;
+      /** North */
+      north: number;
+    };
+    /**
      * MapView
      * @description Where the site's map opens (ADR-395): all three or none, so it is one value rather than three.
      */
@@ -3826,6 +3840,7 @@ export interface components {
       /** Started At */
       started_at?: string | null;
       map_view?: components['schemas']['MapView'] | null;
+      map_bounds?: components['schemas']['MapBounds'] | null;
       /** Warnings */
       warnings?: string[];
     };
@@ -3843,6 +3858,7 @@ export interface components {
       /** Started At */
       started_at?: string | null;
       map_view?: components['schemas']['MapView'] | null;
+      map_bounds?: components['schemas']['MapBounds'] | null;
     };
     /**
      * PropertyForReviewResponse
