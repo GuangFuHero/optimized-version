@@ -6,6 +6,9 @@ export interface MapViewValue {
   zoom: number;
 }
 
+/** The box a map shows: [west, south, east, north]. */
+export type MapBounds = [number, number, number, number];
+
 /** A view for the map to move to. A new `id` moves it again, even to the same view. */
 export interface MapViewPickerRequest {
   view: MapViewValue;

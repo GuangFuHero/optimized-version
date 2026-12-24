@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // @vitest-environment jsdom
-import type { VectorMapProps } from '@rescue-frontend/map';
+import { fitBounds, type VectorMapProps } from '@rescue-frontend/map';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { LocationPicker } from './location-picker';
 import type { PickedPoint } from './location-picker/types';
 import { VectorLocationPickerCanvas } from './location-picker/vector-location-picker-canvas';
 import type {
+  MapBounds,
   MapViewPickerRequest,
   MapViewValue,
 } from './map-view-picker/types';
@@ -33,6 +34,7 @@ vi.mock('@rescue-frontend/map', () => ({
     vectorMap.props = props;
     return null;
   },
+  fitBounds: vi.fn(() => ({ longitude: 121.5, latitude: 23.5, zoom: 12.5 })),
 }));
 
 beforeEach(() => {
@@ -72,22 +74,32 @@ afterEach(async () => {
 
 describe('the view picker’s vector map', () => {
   let moved: MapViewValue[];
+  let shown: MapBounds[];
 
   const INITIAL: MapViewValue = { lat: 23.6, lng: 120.9, zoom: 8 };
 
   function pickerView({
     editable,
     request = null,
+    bounds,
+    wholeZoom,
   }: {
     editable: boolean;
     request?: MapViewPickerRequest | null;
+    bounds?: MapBounds;
+    wholeZoom?: boolean;
   }): ReactElement {
     return createElement(VectorMapViewPickerCanvas, {
       label: '事件地圖視角',
       initial: INITIAL,
       editable,
       request,
-      onMove: (view: MapViewValue) => moved.push(view),
+      bounds,
+      wholeZoom,
+      onMove: (view: MapViewValue, box: MapBounds) => {
+        moved.push(view);
+        shown.push(box);
+      },
     });
   }
 
@@ -105,6 +117,7 @@ describe('the view picker’s vector map', () => {
 
   beforeEach(() => {
     moved = [];
+    shown = [];
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -124,6 +137,35 @@ describe('the view picker’s vector map', () => {
     await report(120.9, 23.6, 8);
     await report(121.2, 23.9, 10);
     expect(moved).toEqual([INITIAL, { lat: 23.9, lng: 121.2, zoom: 10 }]);
+    expect(shown).toEqual([
+      [119.9, 22.6, 121.9, 24.6],
+      [120.2, 22.9, 122.2, 24.9],
+    ]);
+  });
+
+  it('frames a box it is given once the map has a size, no wider than its zoom limit, and reports from then on', async () => {
+    const box: MapBounds = [100, 0, 140, 50];
+    vi.mocked(fitBounds).mockReturnValueOnce({
+      longitude: 121,
+      latitude: 23.6,
+      zoom: 3,
+    } as ReturnType<typeof fitBounds>);
+    await renderPanel(pickerView({ editable: true, bounds: box }));
+
+    await report(120.9, 23.6, 7);
+
+    expect(fitBounds).toHaveBeenCalledWith({ width: 800, height: 600 }, box, {
+      maxZoom: 17,
+    });
+    expect(vectorMap.props?.initialViewState).toEqual({
+      longitude: 121,
+      latitude: 23.6,
+      zoom: 6,
+    });
+    expect(moved).toEqual([]);
+
+    await report(121, 23.6, 6);
+    expect(moved).toEqual([{ lat: 23.6, lng: 121, zoom: 6 }]);
   });
 
   it('is a picture the pointer and the keyboard cannot reach when it cannot be moved, with no zoom buttons, and says so in place of a map without WebGL 2', async () => {
@@ -228,6 +270,12 @@ describe('the view picker’s vector map', () => {
     await report(121, 23.8, 9);
     await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(vectorMap.props?.initialViewState?.zoom).toBe(9);
+
+    // With rounding off, a fractional zoom stays.
+    await rerender(pickerView({ editable: true, wholeZoom: false }));
+    await report(121, 23.8, 8.4);
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(vectorMap.props?.initialViewState?.zoom).toBe(8.4);
   });
 });
 
