@@ -147,6 +147,12 @@ describe('the view picker’s vector map', () => {
       [119.9, 22.6, 121.9, 24.6],
       [120.2, 22.9, 122.2, 24.9],
     ]);
+
+    // A box given only after the map opened is not where it opens: a move is reported, not framed.
+    await rerender(pickerView({ editable: true, bounds: [120, 23, 121, 24] }));
+    await report(121.5, 23.5, 9);
+    expect(fitBounds).not.toHaveBeenCalled();
+    expect(moved).toHaveLength(3);
   });
 
   it('frames a box it is given for the map’s size, no wider than its zoom limit, again for a new size while the view is still the framed one, and reports from then on', async () => {

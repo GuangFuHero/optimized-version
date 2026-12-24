@@ -11,7 +11,7 @@ import {
 export type MapView = NonNullable<ProjectSettings['map_view']>;
 export type MapBoundsValue = NonNullable<ProjectSettings['map_bounds']>;
 
-/** Under this, two centres are the same place on the small map (prototype `st-app.jsx` `same`). */
+/** Under this, two centres, or two range edges, are the same place on the small map (prototype `st-app.jsx` `same`). */
 const SAME_CENTER_TOLERANCE = 1e-4;
 
 /**

@@ -50,6 +50,7 @@ export function VectorMapViewPickerCanvas({
         zoom: request.view.zoom,
       });
   }
+  const [opening] = useState(bounds);
   const framed = useRef<{ view: VectorView; width: number; height: number }>(
     undefined,
   );
@@ -87,17 +88,18 @@ export function VectorMapViewPickerCanvas({
           height,
           bounds: shown,
         }) => {
-          // The box is framed for the map's size, and again for a new size while the view is still the framed one; the move that frames it is what gets reported.
+          // The box is framed for the map's size, and again for a new size while the view
+          // is still the framed one; the move that frames it is what gets reported.
           const at = framed.current;
           if (
-            bounds &&
+            opening &&
             (!at ||
               ((width !== at.width || height !== at.height) &&
                 longitude === at.view.longitude &&
                 latitude === at.view.latitude &&
                 zoom === at.view.zoom))
           ) {
-            const fit = fitBounds({ width, height }, bounds, {
+            const fit = fitBounds({ width, height }, opening, {
               maxZoom: MAP_VIEW_MAX_ZOOM,
             });
             const framedView = {

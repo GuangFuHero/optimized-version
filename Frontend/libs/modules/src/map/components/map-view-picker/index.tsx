@@ -31,7 +31,7 @@ interface MapViewPickerProps {
   onMove: (view: MapViewValue, bounds: MapBounds) => void;
   request?: MapViewPickerRequest | null;
   height?: number;
-  /** Opens framing this box instead of `initial`. */
+  /** Opens framing this box instead of `initial`. Read once, like `initial`. */
   bounds?: MapBounds;
   /** Whether a fractional zoom is made whole once a move settles. */
   wholeZoom?: boolean;
