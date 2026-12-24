@@ -668,14 +668,18 @@ describe('addressNote', () => {
       kind: 'mismatch',
       text: '地址和大頭針相距 1115 公尺，請確認哪一個不對',
     });
-    expect(
-      note({
-        fields: filledFromPin(),
-        pin: moved,
-        pinLookup: { status: 'unavailable' },
-        pointName: '位置',
-      }),
-    ).toMatchObject({ text: '地址和位置相距 1115 公尺，請確認哪一個不對' });
+    for (const pointName of ['地標', '位置']) {
+      expect(
+        note({
+          fields: filledFromPin(),
+          pin: moved,
+          pinLookup: { status: 'unavailable' },
+          pointName,
+        }),
+      ).toMatchObject({
+        text: `地址和${pointName}相距 1115 公尺，請確認哪一個不對`,
+      });
+    }
   });
 
   it('warns when the checked 門牌 is more than 500 m from the pin, and offers what was typed back', () => {
