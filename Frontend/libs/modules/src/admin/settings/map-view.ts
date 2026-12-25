@@ -13,7 +13,7 @@ export type MapView = NonNullable<ProjectSettings['map_view']>;
 const SAME_CENTER_TOLERANCE = 1e-4;
 
 /**
- * What the small map shows, as it is saved. The backend refuses a zoom that is not a whole 7 to 18,
+ * What the small map shows, as it is saved. The backend refuses a zoom that is not a whole 6 to 17,
  * so it is rounded and held there whatever the map reports. The centre keeps 5 decimals, about a
  * metre (prototype `st-app.jsx`).
  */

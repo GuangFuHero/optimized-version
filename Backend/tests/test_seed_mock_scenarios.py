@@ -750,7 +750,7 @@ async def _settings() -> list[tuple]:
 @pytest.mark.asyncio(loop_scope="module")
 async def test_the_seed_names_an_unconfigured_deployment_and_opens_its_map_on_guangfu(seeded):
     """ADR-395: with no settings row, as on staging, the seed's disaster becomes the deployment's."""
-    assert await _settings() == [("花蓮馬太鞍溪堰塞湖專案", "花蓮馬太鞍溪", 23.67, 121.418, 14)]
+    assert await _settings() == [("花蓮馬太鞍溪堰塞湖專案", "花蓮馬太鞍溪", 23.67, 121.418, 13)]
 
 
 @pytest.mark.asyncio(loop_scope="module")
@@ -769,7 +769,7 @@ async def test_the_seed_fills_a_missing_view_and_leaves_what_someone_set(seeded)
     await _execute(_CASE_DSN, SEED_SQL)
     kept = await _settings()
 
-    assert filled == [("真的災害", None, 23.67, 121.418, 14)]
+    assert filled == [("真的災害", None, 23.67, 121.418, 13)]
     assert kept == [("真的災害", None, 24.0, 121.6, 12)]
 
 

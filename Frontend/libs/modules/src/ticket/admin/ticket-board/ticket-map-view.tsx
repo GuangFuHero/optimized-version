@@ -80,10 +80,10 @@ const { color, radius, shadow, typography } = designTokens;
 
 /** The side list's columns: 任務, 優先級, 狀態 (tk-map's list beside the map). */
 const LIST_COLUMNS = 'minmax(0, 1fr) 92px 84px';
-const CLUSTER_MAX_ZOOM = 14;
+const CLUSTER_MAX_ZOOM = 13;
 const OVERLAY_INSET = 12;
 /** A lone ticket, or the open one, is shown this close. */
-const FOCUS_ZOOM = 16;
+const FOCUS_ZOOM = 15;
 const latLng = ([lat, lng]: MapPoint): [number, number] => [lat, lng];
 /** A pan or zoom settles this long before the map asks for the tickets in view. */
 const VIEWPORT_DEBOUNCE_MS = 300;

@@ -63,8 +63,8 @@ class MapView(BaseModel):
 
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    # The site's map allows 7 to 18 (rescue-map-canvas `minZoom` / `maxZoom`).
-    zoom: int = Field(ge=7, le=18)
+    # The site's map allows 6 to 17.
+    zoom: int = Field(ge=6, le=17)
 
 
 class ProjectSettingsResponse(BaseModel):

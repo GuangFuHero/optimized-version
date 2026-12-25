@@ -218,7 +218,7 @@ export function AdminMapPageClient() {
     if (!isInView(ticket.position, view.bbox)) {
       viewportStore.setState({
         ...view,
-        position: { center: ticket.position, zoom: view.position?.zoom ?? 16 },
+        position: { center: ticket.position, zoom: view.position?.zoom ?? 15 },
       });
     }
   };
@@ -232,7 +232,7 @@ export function AdminMapPageClient() {
     if (bounds) {
       const [west, south, east, north] = bounds;
       map.move(
-        { bounds: [west, south, east, north], padding: 64, maxZoom: 17 },
+        { bounds: [west, south, east, north], padding: 64, maxZoom: 16 },
         { duration: 500 },
       );
     }

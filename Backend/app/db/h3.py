@@ -30,10 +30,10 @@ COARSE_MAX_H3_RESOLUTION = 8
 # Each H3 resolution step shrinks a cell's edge by sqrt(7) (a cell splits into ~7 children);
 # each map zoom level halves ground distance per pixel. So one zoom level of precision takes
 # log_sqrt(7)(2) = 2/log2(7) ~= 0.7124 resolution steps. Our own calibration — there is no
-# official zoom<->H3 mapping — anchored so the frontend's default zoom (13) lands exactly on
+# official zoom<->H3 mapping — anchored so zoom 12 (13 on 256 px tiles) lands exactly on
 # the cap, and zooming out only ever gets coarser.
 _ZOOM_TO_RES_SLOPE = 2 / math.log2(7)
-_ANCHOR_ZOOM = 13
+_ANCHOR_ZOOM = 12
 
 # Average hexagon edge length in metres for resolutions 0..COARSE_MAX_H3_RESOLUTION, as
 # h3-pg's `h3_get_hexagon_edge_length_avg(r, 'm')` reports them (asserted in the tests). The

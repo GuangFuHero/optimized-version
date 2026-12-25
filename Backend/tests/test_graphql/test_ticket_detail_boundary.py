@@ -269,7 +269,7 @@ async def test_location_cell_names_the_cell_the_centre_stands_in_for(client):
     query = "query($uuid: UUID!, $zoom: Float) { ticket(uuid: $uuid, zoom: $zoom) { locationCell } }"
 
     at_cap = (await _query(client, query, {"uuid": uuid}))["ticket"]
-    zoomed_out = (await _query(client, query, {"uuid": uuid, "zoom": 7}))["ticket"]
+    zoomed_out = (await _query(client, query, {"uuid": uuid, "zoom": 6}))["ticket"]
 
     assert at_cap["locationCell"] == await _cell(INSIDE, 8)
     assert zoomed_out["locationCell"] == await _cell(INSIDE, 4)
@@ -301,11 +301,11 @@ async def test_two_points_in_one_cell_come_back_as_the_same_centre(client):
 
 @pytest.mark.asyncio
 async def test_zoom_can_coarsen_the_cell_but_never_refine_it(client):
-    """Zoom 18 would map to resolution 12; the server cap holds it at 8. Zoom 7 is 4."""
+    """Zoom 17 would map to resolution 12; the server cap holds it at 8. Zoom 6 is 4."""
     uuid = await _ticket(INSIDE)
 
-    zoomed_in = (await _query(client, TICKET, {"uuid": uuid, "zoom": 18}))["ticket"]
-    zoomed_out = (await _query(client, TICKET, {"uuid": uuid, "zoom": 7}))["ticket"]
+    zoomed_in = (await _query(client, TICKET, {"uuid": uuid, "zoom": 17}))["ticket"]
+    zoomed_out = (await _query(client, TICKET, {"uuid": uuid, "zoom": 6}))["ticket"]
 
     assert _point(zoomed_in["geometry"]) == pytest.approx(await _centre(INSIDE, 8))
     assert _point(zoomed_out["geometry"]) == pytest.approx(await _centre(INSIDE, 4))

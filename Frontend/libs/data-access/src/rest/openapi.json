@@ -11055,8 +11055,8 @@
           },
           "zoom": {
             "type": "integer",
-            "maximum": 18.0,
-            "minimum": 7.0,
+            "maximum": 17.0,
+            "minimum": 6.0,
             "title": "Zoom"
           }
         },

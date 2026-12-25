@@ -1130,9 +1130,9 @@ END $$;
 --     project_settings 是整個部署共用的一列,只補沒人設的:還沒有那一列就建一列;已經有了,只在還沒設地圖時補上,
 --     名稱和別人設的地圖都不動(跟 8b 公告同一個原則)。清除段不碰這一列,它不是 mock 資料。
 INSERT INTO project_settings (uuid, name, short_name, map_center_lat, map_center_lng, map_zoom)
-SELECT gen_random_uuid(), '花蓮馬太鞍溪堰塞湖專案', '花蓮馬太鞍溪', 23.67, 121.418, 14
+SELECT gen_random_uuid(), '花蓮馬太鞍溪堰塞湖專案', '花蓮馬太鞍溪', 23.67, 121.418, 13
  WHERE NOT EXISTS (SELECT 1 FROM project_settings);
-UPDATE project_settings SET map_center_lat = 23.67, map_center_lng = 121.418, map_zoom = 14
+UPDATE project_settings SET map_center_lat = 23.67, map_center_lng = 121.418, map_zoom = 13
  WHERE map_zoom IS NULL;
 
 -- 9. 角色申請(功能 019):一筆審核中、一筆未通過附回覆,讓抽屜的兩種卡片一登入就看得到。

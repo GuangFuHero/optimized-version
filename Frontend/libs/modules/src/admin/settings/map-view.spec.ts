@@ -9,11 +9,11 @@ import {
 } from './map-view';
 
 describe('地圖預設位置', () => {
-  it('saves a whole zoom within 7 to 18, as the backend takes no other', () => {
+  it('saves a whole zoom within 6 to 17, as the backend takes no other', () => {
     const at = (zoom: number) => ({ lat: 23.67, lng: 121.418, zoom });
     expect(mapViewFromMap(at(13.6)).zoom).toBe(14);
-    expect(mapViewFromMap(at(6.4)).zoom).toBe(7);
-    expect(mapViewFromMap(at(18.7)).zoom).toBe(18);
+    expect(mapViewFromMap(at(5.4)).zoom).toBe(6);
+    expect(mapViewFromMap(at(17.7)).zoom).toBe(17);
     expect(mapViewFromMap(at(14)).zoom).toBe(14);
   });
 
@@ -45,11 +45,11 @@ describe('地圖預設位置', () => {
   it('opens on the saved view, or on all of Taiwan when none is set', () => {
     const saved = { lat: 23.67, lng: 121.418, zoom: 14 };
     expect(initialMapView(saved)).toEqual(saved);
-    expect(initialMapView(null)).toEqual({ lat: 23.65, lng: 120.95, zoom: 7 });
+    expect(initialMapView(null)).toEqual({ lat: 23.65, lng: 120.95, zoom: 6 });
     expect(initialMapView(undefined)).toEqual({
       lat: 23.65,
       lng: 120.95,
-      zoom: 7,
+      zoom: 6,
     });
   });
 

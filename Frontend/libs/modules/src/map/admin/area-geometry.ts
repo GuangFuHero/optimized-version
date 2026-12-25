@@ -66,11 +66,11 @@ export interface AreaView {
   bbox: [number, number, number, number];
 }
 
-const MAX_ZOOM = 17;
-const MIN_ZOOM = 5;
+const MAX_ZOOM = 16;
+const MIN_ZOOM = 4;
 // How wide the map is taken to be when the caller does not know: a desktop's, less its side panel.
 const DEFAULT_VIEW_WIDTH_PX = 760;
-const TILE_PX = 256;
+const TILE_PX = 512;
 // Room round the area, as a share of its size.
 const VIEW_PADDING = 1.25;
 

@@ -101,6 +101,7 @@ describe('viewOfArea', () => {
     const large = viewOfArea(SQUARE);
 
     expect(small?.zoom).toBeGreaterThan(large?.zoom ?? Infinity);
+    expect(small?.zoom).toBe(15);
   });
 
   it('has no view for an area with nothing drawn', () => {

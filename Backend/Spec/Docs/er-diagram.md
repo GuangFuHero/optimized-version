@@ -476,7 +476,7 @@ project_settings {
     timestamp started_at "nullable"
     float map_center_lat "nullable; where the site's map opens (ADR-395)"
     float map_center_lng "nullable"
-    smallint map_zoom "nullable; 7 to 18"
+    smallint map_zoom "nullable; 6 to 17"
     float map_bounds_west "nullable; the box the map serves tiles for, with south, east and north"
     float map_bounds_south "nullable"
     float map_bounds_east "nullable"
@@ -486,7 +486,7 @@ project_settings {
 }
 %% UNIQUE INDEX uq_project_settings_singleton ON project_settings ((true))
 %% CHECK ck_project_settings_map_view_all_or_none: the three map columns are all set or all NULL
-%% CHECK ck_project_settings_map_view_range: lat -90..90, lng -180..180, zoom 7..18 (as the admin API)
+%% CHECK ck_project_settings_map_view_range: lat -90..90, lng -180..180, zoom 6..17 (as the admin API)
 %% CHECK ck_project_settings_map_bounds_all_or_none: the four bounds columns are all set or all NULL
 %% CHECK ck_project_settings_map_bounds_range: lng -180..180, lat -90..90, west < east, south < north
 %% -- single-row invariant on a constant expression: no magic UUID needed
