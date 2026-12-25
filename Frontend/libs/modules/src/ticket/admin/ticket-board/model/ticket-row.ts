@@ -104,7 +104,7 @@ export interface TicketRow {
   county: string;
   town: string;
   area: string;
-  /** [lat, lng] for Leaflet, or null when the ticket has no point. */
+  /** [lat, lng], or null when the ticket has no point. */
   position: [number, number] | null;
   locationCell: string | null;
   /** The 開啟空間 space it was filed in (BE-036); null outside one, or to a viewer without detail. */

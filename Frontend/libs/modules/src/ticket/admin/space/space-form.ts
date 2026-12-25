@@ -11,6 +11,7 @@ import type {
   UpdateBuildingMapInput,
 } from '@rescue-frontend/data-access/admin';
 
+import type { PickedPoint } from '../../../map/components/location-picker/types';
 import {
   distanceM,
   toAddressInput,
@@ -27,7 +28,8 @@ export const FLOORS_BELOW_MAX = 20;
 export const NEARBY_M = 30;
 
 export interface SpaceFormValues extends AddressFields {
-  pin: LatLng | null;
+  /** `source`: how a form without a map got it, so 用目前定位's point is not taken for the address's. */
+  pin: (LatLng & { source?: PickedPoint['source'] }) | null;
   name: string;
   /** As typed: 「12」. */
   above: string;

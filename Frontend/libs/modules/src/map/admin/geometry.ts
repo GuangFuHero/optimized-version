@@ -137,7 +137,7 @@ export function polygonAreaKm2(points: readonly LatLng[]): number {
 }
 
 /**
- * Convert an open ring of at least three Leaflet vertices to a closed GeoJSON polygon.
+ * Convert an open ring of at least three vertices to a closed GeoJSON polygon.
  */
 export function toGeoJsonPolygon(points: readonly LatLng[]) {
   if (points.length < 3) {

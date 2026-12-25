@@ -10,15 +10,18 @@ import {
   distanceM,
   isFilledByLookup,
   lookupPoint,
+  pointFromDoor,
   readAddressLookup,
   restorePinAddress,
   restoreTypedLine,
   shortDoor,
   toAddressInput,
+  typedDoor,
   type AddressFields,
   type AddressLookup,
   type FoundDoor,
 } from './address-lookup';
+import type { PickedPoint } from '../map/components/location-picker/types';
 
 // 光復車站 and a 門牌 a few metres from it.
 const PIN = { lat: 23.6587, lng: 121.4206 };
@@ -399,6 +402,66 @@ describe('toAddressInput', () => {
   });
 });
 
+describe('typedDoor', () => {
+  const check = { address: '糖廠街19號' };
+
+  it('is the 門牌 the line was checked to, whether it is the official line, the line as typed, or put back after 改回你打的', () => {
+    const checked = applyTypedLookup(
+      fields({ address: '糖廠街19號' }),
+      '糖廠街19號',
+      found(),
+    );
+
+    expect(
+      typedDoor(fields({ address: '糖廠街19號' }), check, found()),
+    ).toEqual(door());
+    expect(typedDoor(checked, check, found())).toEqual(door());
+    expect(
+      typedDoor(restoreTypedLine(checked, '糖廠街19號'), check, found()),
+    ).toEqual(door());
+  });
+
+  it('is nothing once the line changed, or while the check has no 門牌', () => {
+    const checked = applyTypedLookup(
+      fields({ address: '糖廠街19號' }),
+      '糖廠街19號',
+      found(),
+    );
+
+    expect(
+      typedDoor({ ...checked, address: '糖廠街21號' }, check, found()),
+    ).toBeNull();
+    expect(
+      typedDoor(fields({ address: '糖廠街19號' }), check, {
+        status: 'not_found',
+      }),
+    ).toBeNull();
+    expect(typedDoor(checked, null, null)).toBeNull();
+  });
+});
+
+describe('pointFromDoor', () => {
+  const picked = (source: PickedPoint['source']): PickedPoint => ({
+    lat: 23.5,
+    lng: 121.3,
+    source,
+  });
+
+  it('puts the 門牌 in place of a point, as one from the address', () => {
+    expect(pointFromDoor(picked('gps'), door())).toEqual({
+      lat: door().lat,
+      lng: door().lng,
+      source: 'address',
+    });
+  });
+
+  it('clears a point the address gave once there is no 門牌, and keeps any other', () => {
+    expect(pointFromDoor(picked('address'), null)).toBeNull();
+    expect(pointFromDoor(picked('gps'), null)).toEqual(picked('gps'));
+    expect(pointFromDoor(null, null)).toBeNull();
+  });
+});
+
 describe('addressNote', () => {
   const note = (
     input: Partial<Parameters<typeof addressNote>[0]> & {
@@ -430,6 +493,13 @@ describe('addressNote', () => {
       pinDoor: null,
       typedLine: null,
     });
+    for (const pointName of ['地標', '位置']) {
+      expect(
+        note({ fields: filledFromPin(), pinLookup: found(), pointName }),
+      ).toMatchObject({
+        text: `已帶入最近的門牌（距離${pointName} 4 公尺）。不對的話可以直接改`,
+      });
+    }
   });
 
   it("offers the pin's 門牌 beside a line that differs from it, changed or typed first", () => {
@@ -449,6 +519,15 @@ describe('addressNote', () => {
     expect(
       note({ fields: fields({ address: '我家' }), pinLookup: found() }),
     ).toEqual(expected);
+    for (const pointName of ['地標', '位置']) {
+      expect(
+        note({
+          fields: fields({ address: '我家' }),
+          pinLookup: found(),
+          pointName,
+        }),
+      ).toMatchObject({ text: `跟${pointName}的地址不一樣` });
+    }
   });
 
   it('says nothing beside a blank line when the pin has a 門牌: there is nothing to compare', () => {
@@ -475,6 +554,19 @@ describe('addressNote', () => {
       note({ fields: fields(), pinLookup: { status: 'unavailable' } }),
     ).toBeNull();
     expect(note({ fields: fields(), pin: null })).toBeNull();
+
+    // A typed line's check that could not be made: nothing, unless there is no map to point from.
+    const check = {
+      address: '糖廠街19號',
+      lookup: { status: 'unavailable' } as const,
+    };
+    const typed = fields({ address: '糖廠街19號' });
+
+    expect(note({ fields: typed, check })).toBeNull();
+    expect(note({ fields: typed, check, mapless: true })).toMatchObject({
+      kind: 'not_found',
+      text: '現在查不了門牌，無法用地址標位置。可以按「用目前定位」',
+    });
   });
 
   it('says how the typed line was checked, while it is still that line', () => {
@@ -489,6 +581,16 @@ describe('addressNote', () => {
     expect(checked({ status: 'not_found' })).toMatchObject({
       kind: 'not_found',
       text: '查無此門牌，仍可送出',
+    });
+    expect(
+      note({
+        fields: typed,
+        check: { address: '糖廠街190號', lookup: { status: 'not_found' } },
+        mapless: true,
+      }),
+    ).toMatchObject({
+      kind: 'not_found',
+      text: '查無此門牌，無法用它標位置。請把地址寫完整（鄉鎮市區、路、號），或按「用目前定位」',
     });
     expect(checked({ status: 'ambiguous' })).toMatchObject({
       kind: 'ambiguous',
@@ -566,6 +668,18 @@ describe('addressNote', () => {
       kind: 'mismatch',
       text: '地址和大頭針相距 1115 公尺，請確認哪一個不對',
     });
+    for (const pointName of ['地標', '位置']) {
+      expect(
+        note({
+          fields: filledFromPin(),
+          pin: moved,
+          pinLookup: { status: 'unavailable' },
+          pointName,
+        }),
+      ).toMatchObject({
+        text: `地址和${pointName}相距 1115 公尺，請確認哪一個不對`,
+      });
+    }
   });
 
   it('warns when the checked 門牌 is more than 500 m from the pin, and offers what was typed back', () => {

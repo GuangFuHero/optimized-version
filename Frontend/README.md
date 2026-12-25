@@ -4,7 +4,7 @@
 
 - `apps/demo`：民眾與志工前台（`:3000`）
 - `apps/admin`：救災單位與管理員後台（`:3001`）
-- `libs/*`：前後台共用的 UI 設計系統（`@rescue-frontend/ui`）、業務模組（`@rescue-frontend/modules`）、資料存取層（`@rescue-frontend/data-access`）、Leaflet 元件（`@rescue-frontend/leaflet`）與向量地圖（`@rescue-frontend/map`）
+- `libs/*`：前後台共用的 UI 設計系統（`@rescue-frontend/ui`）、業務模組（`@rescue-frontend/modules`）、資料存取層（`@rescue-frontend/data-access`）與向量地圖（`@rescue-frontend/map`）
 
 兩個 app 都使用 **Next.js 16（App Router）+ React 19**。
 
@@ -34,7 +34,7 @@
 | :--- | :--- |
 | **Monorepo** | Nx 22 + pnpm workspaces，各 app 與 library 使用自己的 `package.json` |
 | **App framework** | Next.js 16（App Router）、React 19 |
-| **UI 與地圖** | MUI 9 + Emotion、deck.gl + tangram.gl 向量地圖（`libs/map`）；Leaflet 只留給表單選點的 fallback |
+| **UI 與地圖** | MUI 9 + Emotion、deck.gl + tangram.gl 向量地圖（`libs/map`） |
 | **資料存取** | GraphQL Code Generator、openapi-fetch、TanStack Query |
 | **Client state / 表單 / 資料表** | Zustand、nuqs、TanStack Form / Table；兩個 app 啟用 React Compiler |
 | **驗證** | 後端的 `HttpOnly` session cookie + 共用 REST / GraphQL proxy（`/api/v1/*`、`/api/graphql`） |
@@ -134,7 +134,6 @@ Frontend/
       src/providers/           # client-side context providers
   libs/
     ui/                        # @rescue-frontend/ui：designTokens、MUI theme、icons、通用 UI primitives
-    leaflet/                   # @rescue-frontend/leaflet：地圖容器、tile layer、選點元件、可復原的儲存
     map/                       # @rescue-frontend/map：deck.gl 與 tangram.gl 向量地圖
     modules/                   # @rescue-frontend/modules：具備業務語意、可重用的功能模組
       src/auth/                #   登入與認證相關

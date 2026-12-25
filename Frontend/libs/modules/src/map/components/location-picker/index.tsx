@@ -15,24 +15,23 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Button, designTokens, displayTextSize } from '@rescue-frontend/ui';
+import {
+  Button,
+  Callout,
+  designTokens,
+  displayTextSize,
+} from '@rescue-frontend/ui';
 
-import { supportsWebGL2 } from '../vector-map-canvas/webgl2';
+import { NO_WEBGL2_WORDING } from '../vector-map-canvas/webgl2';
 import { useEventMapView } from '../../hooks/use-event-map-view';
 import { shouldAutoLocate } from './auto-locate';
 import type { PickedPoint } from './types';
+import { useMapless } from './use-mapless';
 
 export type { PickedPoint };
+export { useMapless };
 
 const { color, radius, shadow } = designTokens;
-
-const LocationPickerCanvas = dynamic(
-  () =>
-    import('./location-picker-canvas').then(
-      (module) => module.LocationPickerCanvas,
-    ),
-  { ssr: false },
-);
 
 const VectorLocationPickerCanvas = dynamic(
   () =>
@@ -46,6 +45,7 @@ const SOURCE_LABEL: Record<PickedPoint['source'], string> = {
   seed: '地圖上選的位置',
   gps: '目前定位',
   manual: '手動標記',
+  address: '地址的門牌',
 };
 
 type LocateStatus = 'idle' | 'locating' | 'error';
@@ -57,18 +57,14 @@ interface LocationPickerProps {
   height?: number;
   /** Ask the device where it is when opened with no point (default). Off for back-office forms. */
   autoLocate?: boolean;
-  /** Draws with the shared vector map instead of Leaflet. */
-  vectorMap?: boolean;
 }
 
-/** Pinned over the map's lower left, or its upper left with `top`, clear of the shared map's credits line. It takes no taps: the map under it must stay tappable. */
+/** Pinned over the map's upper left, clear of the shared map's credits line. It takes no taps: the map under it must stay tappable. */
 function HintPill({
   icon,
-  top = false,
   children,
 }: {
   icon: ReactNode;
-  top?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -76,7 +72,7 @@ function HintPill({
       sx={{
         position: 'absolute',
         left: 10,
-        ...(top ? { top: 10 } : { bottom: 10 }),
+        top: 10,
         zIndex: 500,
         display: 'inline-flex',
         alignItems: 'center',
@@ -124,7 +120,6 @@ export function LocationPicker({
   invalid = false,
   height = 176,
   autoLocate = true,
-  vectorMap = false,
 }: LocationPickerProps) {
   const [status, setStatus] = useState<LocateStatus>('idle');
   const changePoint = useEventCallback(onChange);
@@ -133,11 +128,12 @@ export function LocationPicker({
   // Read once, on opening, like the initial value.
   const autoLocateRef = useRef(autoLocate);
   const pickedByHandRef = useRef(false);
+  const currentSource = useEventCallback(() => value?.source);
   // With no point to open at, the map opens at the event's view, so it waits for it.
   const eventMapView = useEventMapView();
   const mapShown = Boolean(initialValue) || eventMapView.ready;
-  // The vector map needs WebGL 2, else the Leaflet map is drawn; the drawer mounts on the client only, so this can be read here.
-  const [vector] = useState(() => vectorMap && supportsWebGL2());
+  // Without WebGL 2 the box says so; 用目前定位 or the form's address gives the point.
+  const mapless = useMapless();
 
   /** `asked`: pressed 用目前定位, which overwrites; the first, automatic look does not. */
   const locate = useCallback(
@@ -156,8 +152,11 @@ export function LocationPicker({
 
           setStatus('idle');
 
-          // A pin placed by hand while the device was still looking stays where it was put.
-          if (!asked && pickedByHandRef.current) {
+          // A pin placed by hand, or a point the address gave, while the device was still looking stays where it was put.
+          if (
+            !asked &&
+            (pickedByHandRef.current || currentSource() === 'address')
+          ) {
             return;
           }
 
@@ -175,7 +174,7 @@ export function LocationPicker({
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
       );
     },
-    [changePoint],
+    [changePoint, currentSource],
   );
 
   useEffect(() => {
@@ -218,35 +217,29 @@ export function LocationPicker({
           bgcolor: color.bg.neutral.sunken,
         }}
       >
-        {mapShown ? (
-          vector ? (
-            <VectorLocationPickerCanvas
-              value={value}
-              onPick={handlePick}
-              startView={eventMapView.view}
-            />
-          ) : (
-            <LocationPickerCanvas
-              value={value}
-              onPick={handlePick}
-              startView={eventMapView.view}
-            />
-          )
+        {mapless ? (
+          <Box
+            sx={{ display: 'grid', placeItems: 'center', height: '100%', p: 2 }}
+          >
+            <Callout tone="warning">{NO_WEBGL2_WORDING.message}</Callout>
+          </Box>
+        ) : mapShown ? (
+          <VectorLocationPickerCanvas
+            value={value}
+            onPick={handlePick}
+            startView={eventMapView.view}
+          />
         ) : null}
         {/* Said while there is a pin too: that it drags is otherwise told nowhere (designer, a004385).
             Until the map is there, there is nothing to tap or drag, so only the locating line shows. */}
-        {status === 'locating' ? (
-          <HintPill icon={<LocateFixed />} top={vector}>
-            正在取得目前定位…
-          </HintPill>
+        {mapless ? null : status === 'locating' ? (
+          <HintPill icon={<LocateFixed />}>正在取得目前定位…</HintPill>
         ) : !mapShown ? null : value ? (
-          <HintPill icon={<Move />} top={vector}>
+          <HintPill icon={<Move />}>
             可拖曳大頭針微調，或點地圖其他位置
           </HintPill>
         ) : (
-          <HintPill icon={<MapPin />} top={vector}>
-            點地圖任一處放置大頭針
-          </HintPill>
+          <HintPill icon={<MapPin />}>點地圖任一處放置大頭針</HintPill>
         )}
       </Box>
 
@@ -280,14 +273,16 @@ export function LocationPicker({
         </Typography>
       </Stack>
 
-      {status === 'error' ? (
+      {status === 'error' && !(mapless && value) ? (
         <Stack
           direction="row"
           sx={{ alignItems: 'center', gap: 0.75, color: color.fg.danger }}
         >
           <Box component={CircleAlert} sx={{ width: 14, height: 14 }} />
           <Typography sx={{ fontSize: displayTextSize[12], lineHeight: 1.5 }}>
-            拿不到定位，請在地圖上點一下
+            {mapless
+              ? '拿不到定位，請改填地址'
+              : '拿不到定位，請在地圖上點一下'}
           </Typography>
         </Stack>
       ) : null}

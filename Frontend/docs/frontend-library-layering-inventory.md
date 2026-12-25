@@ -88,7 +88,7 @@
 - `form/*`：新增／編輯站點表單（`StationForm` 不帶外框，由呼叫端決定；`StationFormDrawer` 是共用 `Sheet` 版），`/map`、前台地圖與 `/stations` 共用
 - `report/*`
 - `operational-status.ts`
-- `station-point.ts`：站點 GeoJSON 點轉 Leaflet `[lat, lng]`
+- `station-point.ts`：站點 GeoJSON 點轉 `[lat, lng]`
 - `type-options.ts`
 
 ### `ticket/`

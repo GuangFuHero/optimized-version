@@ -14,11 +14,6 @@ import {
 export const SITE_FALLBACK_DATA_TYPE: RescueMapDataType = 'station';
 
 export const SITE_BASE_LAYERS: readonly RescueMapBaseLayer[] = [
-  'osm-direct',
-  'osm',
-  'nasa_gibs',
-  'eox',
-  'nlsc',
   'light',
   'dark',
   'satellite',

@@ -3,14 +3,13 @@ import { designTokens } from '@rescue-frontend/ui';
 
 const { color, radius, shadow } = designTokens;
 
-/** How far from the map's edge the controls in its corners sit, in px: Leaflet's own margin. */
+/** How far from the map's edge the controls in its corners sit, in px. */
 export const CONTROL_MARGIN = 10;
 
 /** The scale line: a pill-cornered tab in the data type's tone, with a thick top edge. */
 export const scaleLineStyle = (ticketTone: boolean) => ({
   padding: '2px 8px',
-  // Map furniture stays off the display scale, in raw px: `site.css` pins Leaflet's scale line,
-  // attribution and tooltip the same way. It is not content to be read at arm's length.
+  // Map furniture stays off the display scale, in raw px: it is not content to be read at arm's length.
   fontSize: designTokens.typography.fontSize[11],
   fontWeight: 700,
   color: color.fg.neutral.default,

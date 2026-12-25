@@ -21,7 +21,7 @@ export interface BuildingMapEntry {
   name: string;
   /** The street address; null when the building has none. */
   address: string | null;
-  /** Its point as Leaflet's `[lat, lng]`; null when it has none, and then no marker. */
+  /** Its point as `[lat, lng]`; null when it has none, and then no marker. */
   point: [number, number] | null;
   floors: readonly Pick<BuildingFloor, 'label'>[];
   /**

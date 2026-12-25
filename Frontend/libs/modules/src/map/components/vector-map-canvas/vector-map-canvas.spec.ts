@@ -99,7 +99,7 @@ const controller = (
   extra: Partial<RescueMapControllerValue> = {},
 ): RescueMapControllerValue =>
   ({
-    baseLayer: 'osm',
+    baseLayer: 'light',
     markers: [],
     closureAreas: [],
     publicZones: [],
@@ -412,7 +412,7 @@ describe('the view, in the map’s own zoom', () => {
   });
 
   it('draws the basemap of the controller’s layer, flat', async () => {
-    await show({ controller: controller({ baseLayer: 'nlsc' }) });
+    await show({ controller: controller({ baseLayer: 'satellite' }) });
     expect(vectorMap.props).toMatchObject({
       basemap: 'satellite',
       workerBaseUrl: '/map-workers',
@@ -546,7 +546,7 @@ describe('the zoom buttons and the scale line', () => {
     expect([disabled('放大'), disabled('縮小')]).toEqual([true, false]);
   });
 
-  it("measures the scale line as Leaflet's does", () => {
+  it("measures the scale line's length and label", () => {
     expect(scaleBar(0, 9, 120)).toEqual({ width: 65, label: '10 km' });
     expect(scaleBar(23.6, 17, 120)).toEqual({ width: 91, label: '50 m' });
   });

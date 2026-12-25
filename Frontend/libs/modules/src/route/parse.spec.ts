@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe, expect, it } from 'vitest';
 
-import { BASE_LAYER_CONFIG } from '../map/constants';
+import { VECTOR_BASEMAP_CONFIG } from '../map/constants';
 import { SITE_DATA_TYPES } from './constants';
 import { parseSiteRouteState } from './parse';
 
@@ -9,9 +9,9 @@ const noQuery = new URLSearchParams();
 
 describe('parseSiteRouteState', () => {
   it('never takes a base layer for a data type', () => {
-    // Every layer the map knows, not only those offered: an old link can name one the site dropped.
+    // Every layer the map knows.
     expect(
-      Object.keys(BASE_LAYER_CONFIG).filter((layer) =>
+      Object.keys(VECTOR_BASEMAP_CONFIG).filter((layer) =>
         (SITE_DATA_TYPES as readonly string[]).includes(layer),
       ),
     ).toEqual([]);

@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {
-  type EditSync,
-  type EditWrite,
-} from '@rescue-frontend/leaflet/edit-sync';
+import { type EditSync, type EditWrite } from './edit-sync';
 import { toast } from 'sonner';
 
-export { DEFAULT_UNDO_MS as UNDO_MS } from '@rescue-frontend/leaflet/edit-sync';
+export { DEFAULT_UNDO_MS as UNDO_MS } from './edit-sync';
 
 export function holdRequest<Edit, Result>({
   save,

@@ -11,7 +11,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useEditSync } from '@rescue-frontend/leaflet/edit-sync';
+import { useEditSync } from './edit-sync';
 import { toast } from 'sonner';
 import { GraphqlError } from '@rescue-frontend/data-access';
 import type { RescueMapArea, RescueMapAreaTeam } from '../types';

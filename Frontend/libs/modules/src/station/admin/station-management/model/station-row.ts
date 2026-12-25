@@ -23,7 +23,7 @@ export interface StationRow {
   isOfficial: boolean;
   createdAt: string | null;
   updatedAt: string | null;
-  /** [lat, lng] for Leaflet, or null when the station has no point. */
+  /** [lat, lng], or null when the station has no point. */
   position: [number, number] | null;
   pendingFieldCount: number;
   /** The viewer may edit this station — the capability checked against this row's scope. */

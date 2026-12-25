@@ -8,7 +8,7 @@ import {
   type EditSync,
   type EditWrite,
   type HeldEdit,
-} from '../src/edit-sync.ts';
+} from './edit-sync';
 
 let container: HTMLDivElement;
 let root: Root;

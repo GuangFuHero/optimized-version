@@ -18,11 +18,7 @@ import { useStore } from 'zustand';
 import { useEventCallback } from 'usehooks-ts';
 
 import { createSiteHref } from '../../../route/serialize';
-import {
-  MAP_VIEW_MAX_ZOOM,
-  MAP_VIEW_MIN_ZOOM,
-  toBasemap,
-} from '../../constants';
+import { MAP_VIEW_MAX_ZOOM, MAP_VIEW_MIN_ZOOM } from '../../constants';
 import { isLocationCellId } from '../../location-cells';
 import type {
   RescueMapClusterAppearance,
@@ -295,7 +291,7 @@ export function VectorMapCanvas({
   return (
     <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
       <VectorMap
-        basemap={toBasemap(controller.baseLayer)}
+        basemap={controller.baseLayer}
         creditsHref={CREDITS_HREF}
         compactCredits={compactCredits}
         aboveCredits={

@@ -15,6 +15,8 @@ import {
   type NormalizeAddressQueryVariables,
 } from '@rescue-frontend/data-access';
 
+import type { PickedPoint } from '../map/components/location-picker/types';
+
 /** The `full_address` column's width (backend `models/secondary_location.py`). */
 export const ADDRESS_MAX_LENGTH = 255;
 
@@ -279,6 +281,42 @@ export function shortDoor(fullAddress: string): string {
   );
 }
 
+/**
+ * The 門牌 the line now in the field was checked to, else null. That is the check's answer, or
+ * exactly what was checked (before the answer is applied, or put back by 改回你打的).
+ */
+export function typedDoor(
+  fields: AddressFields,
+  check: AddressCheck | null,
+  lookup: AddressLookup | null,
+): FoundDoor | null {
+  if (!check || lookup?.status !== 'found') {
+    return null;
+  }
+
+  const { addressFilled } = fields;
+  const answered =
+    isFilledByLookup(fields) &&
+    addressFilled?.from === 'typed' &&
+    addressFilled.token === lookup.door.token;
+
+  return answered || fields.address.trim() === check.address
+    ? lookup.door
+    : null;
+}
+
+/** The point for a form without a map: the checked 門牌, or none once an address point has lost its 門牌; any other point stays. */
+export function pointFromDoor(
+  point: PickedPoint | null,
+  door: FoundDoor | null,
+): PickedPoint | null {
+  if (door) {
+    return { lat: door.lat, lng: door.lng, source: 'address' };
+  }
+
+  return point?.source === 'address' ? null : point;
+}
+
 /** The token goes only with the line it was issued for; changed and changed back, it goes again. */
 export function addressTokenFor(fields: AddressFields): string | null {
   return isFilledByLookup(fields)
@@ -353,22 +391,28 @@ export interface AddressNote {
 // the backend guide's (§3).
 const NOTE_TEXT = {
   looking: '正在找最近的門牌…',
-  filled: (metres: number) =>
-    `已帶入最近的門牌（距離大頭針 ${metres} 公尺）。不對的話可以直接改`,
+  filled: (metres: number, pointName: string) =>
+    `已帶入最近的門牌（距離${pointName} ${metres} 公尺）。不對的話可以直接改`,
   confirmed: '已對到門牌，換成正式寫法。不對的話可以直接改',
-  mismatch: (metres: number) =>
-    `地址和大頭針相距 ${metres} 公尺，請確認哪一個不對`,
+  mismatch: (metres: number, pointName: string) =>
+    `地址和${pointName}相距 ${metres} 公尺，請確認哪一個不對`,
   checking: '正在確認門牌…',
   not_found: '查無此門牌，仍可送出',
+  // Without a map the address is the main way to a point, so a check that finds none or cannot be made says so.
+  notFoundMapless:
+    '查無此門牌，無法用它標位置。請把地址寫完整（鄉鎮市區、路、號），或按「用目前定位」',
+  unavailableMapless: '現在查不了門牌，無法用地址標位置。可以按「用目前定位」',
   ambiguous: '符合的門牌不只一個，請加上鄉鎮市區',
   // Not 「你改過地址」: whoever typed the address before putting the pin down changed nothing.
-  edited: '跟大頭針的地址不一樣',
+  edited: (pointName: string) => `跟${pointName}的地址不一樣`,
   no_door: `這附近 ${PIN_TOLERANCE_M} 公尺內查不到門牌，請自己填地址`,
 } as const;
 
 /**
  * What to say about the address line, or null for nothing: a lookup that could not be made says
- * nothing, since the form sends all the same (the guide's 「say nothing alarming」).
+ * nothing, since the form sends all the same (the guide's 「say nothing alarming」). A form without a
+ * map (`mapless`) says so when its check found none or could not be made; `pointName` names its
+ * point.
  */
 export function addressNote(input: {
   fields: AddressFields;
@@ -376,8 +420,11 @@ export function addressNote(input: {
   pinLookup: AddressLookup | null;
   /** The last typed line checked, and what the check found. */
   check: { address: string; lookup: AddressLookup } | null;
+  mapless?: boolean;
+  pointName?: string;
 }): AddressNote | null {
-  const { fields, pin, pinLookup, check } = input;
+  const { fields, pin, pinLookup, check, mapless } = input;
+  const pointName = input.pointName ?? '大頭針';
   const line = fields.address.trim();
   // One thing said at a time, with at most one offer.
   const say = (
@@ -403,13 +450,17 @@ export function addressNote(input: {
         : null;
 
     if (metres !== null && metres > PIN_TOLERANCE_M) {
-      return say('mismatch', NOTE_TEXT.mismatch(metres), { typedLine });
+      return say('mismatch', NOTE_TEXT.mismatch(metres, pointName), {
+        typedLine,
+      });
     }
     if (filled.from === 'typed') {
       return say('confirmed', NOTE_TEXT.confirmed, { typedLine });
     }
 
-    return metres === null ? null : say('filled', NOTE_TEXT.filled(metres));
+    return metres === null
+      ? null
+      : say('filled', NOTE_TEXT.filled(metres, pointName));
   }
 
   if (check && check.address === line) {
@@ -417,9 +468,18 @@ export function addressNote(input: {
       case 'looking':
         return say('checking', NOTE_TEXT.checking);
       case 'not_found':
-        return say('not_found', NOTE_TEXT.not_found);
+        return say(
+          'not_found',
+          mapless ? NOTE_TEXT.notFoundMapless : NOTE_TEXT.not_found,
+        );
       case 'ambiguous':
         return say('ambiguous', NOTE_TEXT.ambiguous);
+      case 'unavailable':
+        // The same kind as a not-found check: it looks and acts alike in the forms.
+        if (mapless) {
+          return say('not_found', NOTE_TEXT.unavailableMapless);
+        }
+        break;
       default:
         break;
     }
@@ -433,7 +493,7 @@ export function addressNote(input: {
 
       // Nothing to compare a blank line with; one typed out exactly as found has nothing to offer.
       return line && line !== pinDoor.fullAddress
-        ? say('edited', NOTE_TEXT.edited, { pinDoor })
+        ? say('edited', NOTE_TEXT.edited(pointName), { pinDoor })
         : null;
     }
     case 'not_found':

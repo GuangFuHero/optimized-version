@@ -19,20 +19,8 @@ export type RescueMapMarkerVariant =
   | 'resource-station'
   | 'pinned-location';
 
-/** The layers the picker fallback's Leaflet map draws, each with a tile source of its own. */
-export type RescueMapLeafletBaseLayer =
-  | 'osm-direct'
-  | 'osm'
-  | 'nasa_gibs'
-  | 'eox'
-  | 'nlsc';
 /** The basemaps of the shared vector map. */
-export type RescueMapVectorBaseLayer = 'light' | 'dark' | 'satellite';
-export type RescueMapBaseLayer =
-  | RescueMapLeafletBaseLayer
-  | RescueMapVectorBaseLayer;
-export type RescueMapTileSourceType = 'road' | 'satellite';
-export type RescueMapTileSource = RescueMapBaseLayer;
+export type RescueMapBaseLayer = 'light' | 'dark' | 'satellite';
 
 export type RescueMapDataType = 'station' | 'ticket';
 
@@ -116,19 +104,7 @@ export interface RescueMapBaseLayerConfig {
   label: string;
   description: string;
   preview: string;
-  attribution: string;
-  url: string;
-  tileSourceType: RescueMapTileSourceType;
-  tileSource: RescueMapTileSource;
   icon: LucideIcon;
-  /** 授權限制提示，例如非商用或條款未確認；會顯示於圖層面板。 */
-  licenseNote?: string;
-  /** 暫時從圖層面板與可選清單中隱藏，但設定保留。 */
-  hidden?: boolean;
-  /** 圖層面板中仍顯示但不可選，並以此說明取代描述。 */
-  disabledReason?: string;
-  /** 上游提供的最大縮放層級；超過時放大此層級的圖磚。 */
-  maxNativeZoom?: number;
 }
 
 export interface RescueMapOverlayLayerConfig {

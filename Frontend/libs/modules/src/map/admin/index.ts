@@ -29,7 +29,7 @@ export {
   polygonAreaKm2,
   polygonSelfIntersects,
   toGeoJsonPolygon,
-} from '@rescue-frontend/leaflet/geometry';
+} from './geometry';
 export { AdminMapPinPanel } from './admin-map-pin-panel';
 export { holdRequest, UNDO_MS } from './hold-request';
 export {

@@ -21,7 +21,7 @@ const inAddress = (view: VectorView) =>
 export const sameInAddress = (a: VectorView, b: VectorView) =>
   inAddress(a) === inAddress(b);
 
-/** The largest round length (1, 2, 3 or 5 times a power of ten) in metres that fits `maxWidth` px at `latitude`, with the px it takes: Leaflet's scale line. */
+/** The largest round length (1, 2, 3 or 5 times a power of ten) in metres that fits `maxWidth` px at `latitude`, with the px it takes. */
 export function scaleBar(latitude: number, zoom: number, maxWidth: number) {
   const perPixel =
     (40075016.686 * Math.cos((latitude * Math.PI) / 180)) / 2 ** (zoom + 9);

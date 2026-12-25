@@ -16,9 +16,9 @@ const CLOUDFLARE_BEACON_REPORT = 'https://cloudflareinsights.com';
  *   Cloudflare injects its Web Analytics beacon into both hosts' HTML (browsers only, not `curl`),
  *   and the beacon reports to `/cdn-cgi/rum` there. Without these, every page refuses it and
  *   Cloudflare's analytics stop. Kept on purpose; drop both if the injection is turned off.
- * - img-src `https:`: the direct OSM tiles (`tile.openstreetmap.org`) and photo links people paste
- *   (duk.tw and others), plus `data:`/`blob:` for the QR code, marker icons and downloads.
- * - style-src `'unsafe-inline'`: Emotion (MUI) and Leaflet both write inline styles.
+ * - img-src `https:`: photo links people paste (duk.tw and others), plus `data:`/`blob:` for the QR
+ *   code, marker icons and downloads.
+ * - style-src `'unsafe-inline'`: Emotion (MUI) writes inline styles.
  * - connect-src `'self'`: the browser reaches the backend only through the app's own `/api/*` proxy;
  *   TGOS, SMS, mail, OAuth tokens and the cached tile sources are all called by the backend.
  * - connect-src `data:`: the map library fetches its pin and cluster icons, which it builds as `data:`

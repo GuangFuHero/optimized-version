@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {
-  boundsOfPolygons,
-  pointInPolygon,
-} from '@rescue-frontend/leaflet/geometry';
+import { boundsOfPolygons, pointInPolygon } from './geometry';
 import type { RescueMapArea, RescueMapMarkerItem } from '../types';
 
 type LatLng = [number, number];

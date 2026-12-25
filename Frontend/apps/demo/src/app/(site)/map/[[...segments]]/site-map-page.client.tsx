@@ -22,7 +22,7 @@ const SiteMapView = dynamic(
   },
 );
 
-const LEAFLET_MOUNT_DELAY_MS = 120;
+const MAP_MOUNT_DELAY_MS = 120;
 
 export function SiteMapPageClient() {
   const [isReady, setIsReady] = useState(false);
@@ -30,7 +30,7 @@ export function SiteMapPageClient() {
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       setIsReady(true);
-    }, LEAFLET_MOUNT_DELAY_MS);
+    }, MAP_MOUNT_DELAY_MS);
 
     return () => {
       window.clearTimeout(timeoutId);

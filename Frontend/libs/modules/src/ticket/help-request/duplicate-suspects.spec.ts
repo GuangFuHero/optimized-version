@@ -242,7 +242,7 @@ describe('openSuspectTicket', () => {
     // Going to the list would remount the page, and the toast saying it was not sent with it.
     const map = {
       state: {
-        baseLayer: 'nlsc',
+        baseLayer: 'satellite',
         dataType: 'station',
         subDataTypes: ['hr'],
         search: '清淤',
@@ -252,7 +252,7 @@ describe('openSuspectTicket', () => {
 
     expect(openSuspectTicket(onMap, map, 'ticket-1', point)).toEqual({
       onMap: {
-        baseLayer: 'nlsc',
+        baseLayer: 'satellite',
         dataType: 'ticket',
         selectedMarkerId: 'ticket-1',
         position: { center: [23.6726, 121.4235], zoom: 16 },

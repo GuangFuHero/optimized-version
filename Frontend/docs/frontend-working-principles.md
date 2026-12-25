@@ -16,7 +16,6 @@
 apps -> modules -> ui
 apps -> data-access
 modules -> data-access
-modules -> leaflet
 map -> ui
 ui -> data-access (generated types only)
 ```
@@ -79,10 +78,6 @@ ui -> data-access (generated types only)
 - 帶明確產品能力語意
 - 可被多個 route 或 page composition 重用
 - 仍值得在 library 層維護
-
-### `libs/leaflet`
-
-表單選點 fallback 用的地圖容器、tile layer、選點元件、幾何輔助函式，以及可復原的儲存機制（互助地圖的區域儲存）放在這裡。救災地圖的圖示、圖層規則與 API 呼叫由 `libs/modules` 負責。
 
 ### `libs/map`
 
@@ -151,4 +146,4 @@ ui -> data-access (generated types only)
 - 表單開啟時的初值需固定，避免 refetch 覆寫尚未編輯的欄位。驗證時機、錯誤消失時機與取消後重開的內容都屬於行為契約。根層 submit errors 若需在編輯時保留，使用 `dontValidate: true`，再清除實際修改欄位的錯誤。
 - 有欄列、排序、分頁或差異篩選的資料表使用 TanStack Table。共用樣式由 `ui/DataTable` 提供；重複比對表保留自己的 merged-cell grid，由 Table 處理 rows 與差異篩選。
 - Search params 使用 nuqs。前台 URL 由 `useSiteRouteState` 處理，後台各頁的 query parsers 統一宣告在 `route/admin-routes.ts`（`ADMIN_ROUTE_PARSERS`），頁面用 `useQueryStates(ADMIN_ROUTE_PARSERS[route])` 或 `useBoardSearchParams(route)` 讀取，跨頁連結統一用 `adminHref(route, params)`；sign-in return marker 由 `useReturnQuery` 消費。保留原本的 push / replace、shallow / server navigation 與一次性讀取規則，不替 local filters 新增 URL persistence。
-- 兩個 Next app 啟用 React Compiler；ESLint 啟用 Rules of React。讓 compiler 處理 render 計算，無須預先加 `useMemo`。Effects 留給 DOM、Leaflet、瀏覽器事件、計時器與外部狀態同步；由事件直接造成的狀態變更放回 handler 或 workflow hook。
+- 兩個 Next app 啟用 React Compiler；ESLint 啟用 Rules of React。讓 compiler 處理 render 計算，無須預先加 `useMemo`。Effects 留給 DOM、地圖、瀏覽器事件、計時器與外部狀態同步；由事件直接造成的狀態變更放回 handler 或 workflow hook。

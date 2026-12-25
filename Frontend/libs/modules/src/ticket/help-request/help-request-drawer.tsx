@@ -17,6 +17,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -34,7 +35,10 @@ import {
 } from '@rescue-frontend/ui';
 
 import { useBuilding } from '../../building/use-building';
-import { LocationPicker } from '../../map/components/location-picker';
+import {
+  LocationPicker,
+  useMapless,
+} from '../../map/components/location-picker';
 import { siteGraphql } from '../../session/site-clients';
 import { SiteActionDrawer } from '../../shell/site/site-action-drawer';
 import { SiteBadge } from '../../shell/site/site-badge';
@@ -44,9 +48,11 @@ import {
   addressToCheck,
   applyPinLookup,
   applyTypedLookup,
+  pointFromDoor,
   restorePinAddress,
   restoreTypedLine,
   shortDoor,
+  typedDoor,
   type AddressCheck,
   type AddressNote,
   type FoundDoor,
@@ -337,6 +343,7 @@ function AddressLookupNote({
   note,
   error,
   onBlur,
+  pointName,
   onPinDoor,
   onTypedLine,
 }: {
@@ -348,6 +355,8 @@ function AddressLookupNote({
   error: boolean;
   /** Focus leaving one of the buttons. */
   onBlur: (event: FocusEvent) => void;
+  /** What the point is called in the button: 大頭針 on a map, 地標 without one. */
+  pointName: string;
   onPinDoor: (door: FoundDoor) => void;
   onTypedLine: (line: string) => void;
 }) {
@@ -392,7 +401,7 @@ function AddressLookupNote({
           {/* The road and number only: the whole line is in the field once it is used. */}
           {pinDoor ? (
             <NoteOffer onClick={() => onPinDoor(pinDoor)}>
-              用大頭針的地址：{shortDoor(pinDoor.fullAddress)}
+              用{pointName}的地址：{shortDoor(pinDoor.fullAddress)}
             </NoteOffer>
           ) : null}
         </Stack>
@@ -458,6 +467,30 @@ function HelpRequestFormDrawer({
   const [check, setCheck] = useState<AddressCheck | null>(null);
   const pinLookup = usePinAddressLookup(form.landmark, siteAddressLookup);
   const typedLookup = useTypedAddressLookup(check, siteAddressLookup);
+  // Without WebGL 2 there is no map to place the 地標 on: the checked address's 門牌 is the point.
+  const mapless = useMapless();
+  const door = typedDoor(form, check, typedLookup);
+  const doorToken = door?.token ?? null;
+  const lastDoorToken = useRef(doorToken);
+  const placeFromDoor = useEffectEvent(() =>
+    setForm((current) => ({
+      ...current,
+      landmark: pointFromDoor(current.landmark, door),
+    })),
+  );
+  // Only when the 門牌 changes, not on opening: a kept draft's point stays, and a later 用目前定位 is
+  // not undone by the same 門牌.
+  useEffect(() => {
+    if (lastDoorToken.current === doorToken) {
+      return;
+    }
+
+    lastDoorToken.current = doorToken;
+
+    if (mapless) {
+      placeFromDoor();
+    }
+  }, [doorToken, mapless]);
 
   // The pin's 門牌 into the line. Again on 清空重填, whose blank line the same answer is for.
   useEffect(() => {
@@ -498,6 +531,8 @@ function HelpRequestFormDrawer({
       check && typedLookup
         ? { address: check.address, lookup: typedLookup }
         : null,
+    mapless,
+    pointName: mapless ? '地標' : undefined,
   });
   // 「這附近查不到門牌，請自己填地址」 already asks for it: not a 必填 beside it too.
   const addressAsked = note?.kind === 'no_door';
@@ -568,7 +603,10 @@ function HelpRequestFormDrawer({
 
   const takeTypedLine = (line: string) => {
     backToAddress();
-    setCheck(null);
+    // Without a map the check stays: the 地標 came from it.
+    if (!mapless) {
+      setCheck(null);
+    }
     setForm((current) => restoreTypedLine(current, line));
   };
 
@@ -733,15 +771,22 @@ function HelpRequestFormDrawer({
                   value={form.landmark}
                   onChange={set('landmark')}
                   invalid={isMissing('landmark')}
-                  vectorMap
                 />
                 {isMissing('landmark') ? (
-                  <FieldNote error>請在地圖上標記位置</FieldNote>
+                  <FieldNote error>
+                    {mapless
+                      ? '請填地址並對到門牌，或按「用目前定位」'
+                      : '請在地圖上標記位置'}
+                  </FieldNote>
                 ) : (
                   <FieldNote>
-                    {form.landmark
-                      ? '位置不精準沒關係，可以拖曳大頭針微調'
-                      : '先在地圖上標好位置，下面的地址就只是補充說明'}
+                    {mapless
+                      ? form.landmark
+                        ? '改了地址，對到新的門牌時地標會跟著換'
+                        : '填好下面的地址，對到門牌就會標上地標'
+                      : form.landmark
+                        ? '位置不精準沒關係，可以拖曳大頭針微調'
+                        : '先在地圖上標好位置，下面的地址就只是補充說明'}
                   </FieldNote>
                 )}
               </Stack>
@@ -794,6 +839,7 @@ function HelpRequestFormDrawer({
                   note={note}
                   error={isMissing('address') && addressAsked}
                   onBlur={leaveAddress}
+                  pointName={mapless ? '地標' : '大頭針'}
                   onPinDoor={takePinDoor}
                   onTypedLine={takeTypedLine}
                 />

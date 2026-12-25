@@ -76,7 +76,7 @@ export function VectorLocationPickerCanvas({
         }
         onMapClick={([lng, lat]) => onPick({ lat, lng })}
         draftPoint={value ? [value.lng, value.lat] : null}
-        // The map sends null when it moves; the pin stays where it was put, as Leaflet's marker does.
+        // The map sends null when it moves; the pin stays where it was put.
         onDraftPointChange={(point) =>
           point && onPick({ lat: point[1], lng: point[0] })
         }

@@ -19,7 +19,7 @@ describe('contentSecurityPolicy', () => {
     expect(production.get('frame-ancestors')).toEqual(["'self'"]);
   });
 
-  it('allows the direct OSM tiles and https photo links as images', () => {
+  it('allows https photo links as images', () => {
     expect(production.get('img-src')).toEqual([
       "'self'",
       'data:',

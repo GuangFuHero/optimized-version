@@ -4,8 +4,10 @@
 import { Box } from '@mui/material';
 import dynamic from 'next/dynamic';
 
-import { designTokens } from '@rescue-frontend/ui';
+import { Callout, designTokens } from '@rescue-frontend/ui';
 
+import { NO_WEBGL2_WORDING } from '../vector-map-canvas/webgl2';
+import { useMapless } from '../location-picker/use-mapless';
 import type { MapViewPickerRequest, MapViewValue } from './types';
 
 export type { MapViewPickerRequest, MapViewValue };
@@ -43,6 +45,8 @@ export function MapViewPicker({
   request = null,
   height = 260,
 }: MapViewPickerProps) {
+  const mapless = useMapless();
+
   return (
     <Box
       sx={{
@@ -54,30 +58,40 @@ export function MapViewPicker({
         bgcolor: color.bg.neutral.sunken,
       }}
     >
-      <MapViewPickerCanvas
-        label={label}
-        initial={initial}
-        editable={editable}
-        onMove={onMove}
-        request={request}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          width: 18,
-          height: 18,
-          ml: '-9px',
-          mt: '-9px',
-          zIndex: 500,
-          pointerEvents: 'none',
-          borderRadius: `${radius.full}px`,
-          border: `2px solid ${color.brand.primary.default}`,
-          boxShadow: `0 0 0 2px ${color.bg.neutral.default}`,
-        }}
-      />
+      {mapless ? (
+        <Box
+          sx={{ display: 'grid', placeItems: 'center', height: '100%', p: 2 }}
+        >
+          <Callout tone="warning">{NO_WEBGL2_WORDING.message}</Callout>
+        </Box>
+      ) : (
+        <>
+          <MapViewPickerCanvas
+            label={label}
+            initial={initial}
+            editable={editable}
+            onMove={onMove}
+            request={request}
+          />
+          <Box
+            aria-hidden
+            sx={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              width: 18,
+              height: 18,
+              ml: '-9px',
+              mt: '-9px',
+              zIndex: 500,
+              pointerEvents: 'none',
+              borderRadius: `${radius.full}px`,
+              border: `2px solid ${color.brand.primary.default}`,
+              boxShadow: `0 0 0 2px ${color.bg.neutral.default}`,
+            }}
+          />
+        </>
+      )}
     </Box>
   );
 }

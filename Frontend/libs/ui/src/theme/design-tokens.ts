@@ -505,8 +505,7 @@ export type DisplayTextStep = keyof typeof displayTextSize;
  * `max-width` form of the same cutoff, for places MUI will not resolve a responsive value.
  *
  * `<GlobalStyles>` hands its object straight to Emotion without running the `sx` system, so
- * `{ mobile, tablet }` would be emitted as literal garbage there. That is how the Leaflet marker and
- * cluster classes get styled — their markup is an HTML string, outside React — so those rules use
+ * `{ mobile, tablet }` would be emitted as literal garbage there. Rules written there use
  * `displayTextSizeCss()` instead. The spec asserts this string equals
  * `theme.breakpoints.down('tablet')`, so the two paths cannot drift apart.
  */
