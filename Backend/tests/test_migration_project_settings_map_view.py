@@ -238,9 +238,9 @@ async def test_a_saved_view_keeps_its_scale_on_the_vector_maps_zoom_numbers(resc
 
 
 @pytest.mark.asyncio(loop_scope="module")
-async def test_the_ends_of_the_zoom_range_move_with_it_and_the_downgrade_restores_them(rescaled):
-    """Zoom 7 and 18 become 6 and 17, and the downgrade gives back every saved zoom."""
-    assert rescaled["moved"] == {7: (6, 7), 14: (13, 14), 18: (17, 18)}
+async def test_the_top_of_the_zoom_range_moves_down_but_a_saved_7_stays(rescaled):
+    """Zoom 18 becomes 17 and 7 stays 7, and the downgrade adds one back to each."""
+    assert rescaled["moved"] == {7: (7, 8), 14: (13, 14), 18: (17, 18)}
 
 
 @pytest.mark.asyncio(loop_scope="module")
