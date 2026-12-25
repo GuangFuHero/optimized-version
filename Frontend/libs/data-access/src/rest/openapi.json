@@ -6140,7 +6140,7 @@
           "地圖圖磚"
         ],
         "summary": "Get Tile",
-        "description": "Proxy a map tile from an upstream source with Redis caching.\n\n**type** — `satellite`, `road`, `vector` or `terrain`\n\n**source** — one of:\n- satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)\n- road: `osm` (image/png)\n- vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles\n- terrain: `dem` (image/webp elevation tiles)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at\nthe deepest zoom of its archive)\n\nTiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.\nA vector or terrain tile is kept until its source publishes a new version, which is looked for weekly,\nand one outside the map's bounds is empty (204).\n\nReturns the raw tile image bytes with the upstream Content-Type header.\nOn upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the\nprevious version's copy when there is one.",
+        "description": "Serve a vector or terrain map tile.\n\n**type** — `vector` or `terrain`\n\n**source** — one of:\n- vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles\n- terrain: `dem` (image/webp elevation tiles)\n\n**z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a source also stops at the deepest zoom\nof its archive)\n\nA tile is kept until its source publishes a new version, which is looked for weekly, and one outside the\nmap's bounds is empty (204). On upstream error a tile is empty (204), or the previous version's copy when\nthere is one.",
         "operationId": "get_tile_api_v1_map_tile__type____source___z___x___y__get",
         "parameters": [
           {
@@ -6226,58 +6226,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SatelliteAttributionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/map/attribution/{type_}/{source}": {
-      "get": {
-        "tags": [
-          "地圖圖磚"
-        ],
-        "summary": "Get Attribution Info",
-        "description": "Return attribution metadata for a given tile source.\n\nThe frontend should display `attribution_text` on the map.\nWhen `requires_logo` is true, also render the logo from `logo_url`.",
-        "operationId": "get_attribution_info_api_v1_map_attribution__type____source__get",
-        "parameters": [
-          {
-            "name": "type_",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Type "
-            }
-          },
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Source"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AttributionResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -8316,82 +8264,6 @@
         ],
         "title": "AssignRoleResponse",
         "description": "Confirms which user now holds which role."
-      },
-      "AttributionResponse": {
-        "properties": {
-          "source": {
-            "type": "string",
-            "title": "Source"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "license": {
-            "type": "string",
-            "title": "License"
-          },
-          "attribution_text": {
-            "type": "string",
-            "title": "Attribution Text"
-          },
-          "attribution_url": {
-            "type": "string",
-            "title": "Attribution Url"
-          },
-          "image_format": {
-            "type": "string",
-            "title": "Image Format"
-          },
-          "commercial_use": {
-            "type": "boolean",
-            "title": "Commercial Use"
-          },
-          "requires_logo": {
-            "type": "boolean",
-            "title": "Requires Logo"
-          },
-          "logo_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Logo Url"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          }
-        },
-        "type": "object",
-        "required": [
-          "source",
-          "type",
-          "name",
-          "license",
-          "attribution_text",
-          "attribution_url",
-          "image_format",
-          "commercial_use",
-          "requires_logo"
-        ],
-        "title": "AttributionResponse",
-        "description": "Schema for map tile source attribution metadata."
       },
       "AuditExportRequest": {
         "properties": {

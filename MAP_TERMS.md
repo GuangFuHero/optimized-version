@@ -8,11 +8,10 @@
 
 | 位置 | 內容 |
 |---|---|
-| `Frontend/libs/modules/src/map/constants.ts` 的 `BASE_LAYER_CONFIG` | 圖層名稱、網址、地圖上的出處文字、圖層說明裡的授權提醒（`licenseNote`） |
-| `Backend/app/services/tile_proxy.py` 的 `SOURCE_REGISTRY`、`ATTRIBUTION_REGISTRY` | 後端轉抓的網址、快取時間、出處與授權資料；新的衛星路徑也讀這裡 |
-| `Backend/app/services/vector_tiles.py`、`contour_tiles.py`、`county_tiles.py` | Protomaps、Overture、Mapterhorn 的網址與版本檢查、圖磚快取、等高線與縣市界的產生、新的衛星路徑 |
-| 環境設定 `SATELLITE_SOURCE`（`Backend/app/core/config.py`） | 新的衛星路徑用國土測繪中心（`nlsc`，預設）還是 NASA GIBS（`nasa_gibs`） |
-| 環境設定 `TILE_REDIS_URL`（`Backend/app/core/config.py`）與 compose 的 `tile-redis` | 存新類型圖磚的獨立 Redis |
+| `Backend/app/services/tile_proxy.py` 的 `SOURCE_REGISTRY`、`ATTRIBUTION_REGISTRY` | NASA GIBS 的網址與快取時間、衛星來源的出處與授權資料；衛星路徑讀這裡 |
+| `Backend/app/services/vector_tiles.py`、`contour_tiles.py`、`county_tiles.py` | Protomaps、Overture、Mapterhorn 的網址與版本檢查、圖磚快取、等高線與縣市界的產生、衛星路徑 |
+| 環境設定 `SATELLITE_SOURCE`（`Backend/app/core/config.py`） | 衛星路徑用國土測繪中心（`nlsc`，預設）還是 NASA GIBS（`nasa_gibs`） |
+| 環境設定 `TILE_REDIS_URL`（`Backend/app/core/config.py`）與 compose 的 `tile-redis` | 存圖磚的獨立 Redis |
 | 環境設定 `UPSTREAM_USER_AGENT`（`Backend/app/core/config.py`） | 向上游表明身分的字串 |
 | `Backend/app/services/address.py` | TGOS 門牌查詢 |
 
@@ -20,10 +19,10 @@
 
 | 服務 | 平台拿來做什麼 | 怎麼取得 | 條款 | 狀態 |
 |---|---|---|---|---|
-| OpenStreetMap 標準圖磚 | 預設底圖、選點的小地圖 | 瀏覽器直接向 `tile.openstreetmap.org` 取；另有一個經後端轉抓的選項 | 資料：ODbL 1.0；圖磚服務：OSMF Tile Usage Policy | 使用中 |
+| OpenStreetMap 標準圖磚 | 預設底圖、選點的小地圖 | 不提供 | 資料：ODbL 1.0；圖磚服務：OSMF Tile Usage Policy | 已移除 |
 | NASA GIBS（HLS Sentinel-2） | 衛星影像 | 後端轉抓，快取 1 天 | 美國政府資料，沒有使用限制；影像用 Sentinel-2 做，要標 Copernicus 的出處 | 使用中 |
-| EOX Sentinel-2 cloudless 2024 | 衛星影像 | 後端轉抓，快取 7 天 | CC BY-NC-SA 4.0，只准非商業用途 | 使用中；算不算商業用途待確認，已去信 EOX 詢問 |
-| 內政部國土測繪中心 正射影像：`PHOTO2`（新的衛星路徑）、混合 `PHOTO_MIX`（舊的 `satellite/nlsc` 路徑） | 衛星影像 | 後端轉抓，快取 7 天 | 國土測繪圖資服務雲服務使用條款 | 使用中；依條款逐項自行檢核，符合免費取用與公開顯示 |
+| EOX Sentinel-2 cloudless 2024 | 衛星影像 | 不提供 | CC BY-NC-SA 4.0，只准非商業用途 | 已移除 |
+| 內政部國土測繪中心 正射影像 `PHOTO2` | 衛星影像 | 後端轉抓，快取 7 天 | 國土測繪圖資服務雲服務使用條款 | 使用中；依條款逐項自行檢核，符合免費取用與公開顯示 |
 | Protomaps 底圖（OpenStreetMap 資料） | 向量底圖 | 後端以 HTTP range request 逐塊讀，快取在圖磚 Redis，每 7 天檢查新版本 | 資料：ODbL 1.0（Produced Work）；Protomaps 的下載說明 | 使用中 |
 | Overture Maps 建物（PMTiles） | 3D 建物 | 同上 | ODbL；其中 Esri、Google 的資料是 CC BY 4.0 | 使用中 |
 | Overture Maps `division_boundary` | 縣市界 | 後端的 DuckDB 依圖磚範圍讀遠端 GeoParquet，快取在圖磚 Redis | ODbL（臺灣的縣市線只來自 OpenStreetMap）；其他地區依各來源 | 使用中；臺灣以外的來源授權待確認 |
@@ -36,34 +35,20 @@
 
 - **出處**：地圖上要看得到「© OpenStreetMap contributors」，不可以藏在按鈕、開關後面或畫面外。建議連到 <https://www.openstreetmap.org/copyright>。
 - **資料授權**：Open Database License（ODbL）1.0。
-- **圖磚服務**：<https://operations.osmfoundation.org/policies/tiles/>。重點：
-  - 盡力提供，沒有服務保證，可能不經通知就被封鎖。
-  - 不可以大量下載，也不可以預先抓使用者畫面以外的範圍。不可以做離線使用，包括「下載離線地圖」這類功能。
-  - 瀏覽器直接取用：用預設設定的瀏覽器就符合技術要求。網頁要送出 Referer，不可以設定會擋掉 Referer 的 Referrer-Policy。
-  - 自己的伺服器轉抓：官方一般不建議。要用認得出服務、聯絡得到人的 User-Agent；要照上游回的快取標頭快取，讀不到時每張至少快取 7 天；過期的圖磚重抓時要用條件式請求（`If-None-Match`、`If-Modified-Since`）；不可以預設送 no-cache；不可以移除或清空瀏覽器送來的 Referer。
-- **平台現況**：預設底圖由瀏覽器直接取。後端轉抓的那個選項送出 `UPSTREAM_USER_AGENT` 設定的 User-Agent，把瀏覽器送來的 Referer 縮成網站來源（例如 `https://example.org/`，跟瀏覽器直接跨站取圖時預設送的一樣）再送上游，並照上游的 `Cache-Control: max-age` 或 `Expires` 快取，兩個都沒有時快取 7 天。過期的圖磚整張重抓，沒有用條件式請求（`If-None-Match`、`If-Modified-Since`）。地圖上的出處文字連到 <https://www.openstreetmap.org/copyright>。
-- **風險**：災害發生時流量會突然暴增，可能被限流或封鎖。一定要有其他來源的底圖可以切換。
+- 平台不再取用 OpenStreetMap 的圖磚服務。它的資料只經 Protomaps 底圖和 Overture 用到，所以出處仍要標。
 
 ## NASA GIBS
 
 - **授權**：美國政府資料，沒有使用限制。但這個圖層是 HLS S30，用歐盟 Copernicus 計畫的 Sentinel-2 影像做的，Copernicus Sentinel 資料的條款要求標出處「Contains modified Copernicus Sentinel data」，所以出處一定要標。`ATTRIBUTION_REGISTRY` 的出處文字已經有這一句。
-- **平台現況**：取 GIBS 列出的倒數第二個日期的那次衛星過境影像，因為最新那天台灣上空常常還沒有影像。快取 1 天。最多到第 12 級，再放大，舊的路徑回傳空白圖磚，新的衛星路徑回 400。影像可能有雲或空白。環境設定 `SATELLITE_SOURCE` 設成 `nasa_gibs` 時，新的衛星路徑用它。
+- **平台現況**：取 GIBS 列出的倒數第二個日期的那次衛星過境影像，因為最新那天台灣上空常常還沒有影像。快取 1 天。最多到第 12 級，再放大，衛星路徑回 400。影像可能有雲或空白。環境設定 `SATELLITE_SOURCE` 設成 `nasa_gibs` 時，衛星路徑用它。
 - 來源跟國土測繪中心不同，適合當備援的衛星底圖。
 
 ## EOX Sentinel-2 cloudless 2024
 
-- **授權**：CC BY-NC-SA 4.0。只准非商業用途；用它做出來的圖要用同一個授權；要照 <https://cloudless.eox.at/license-non-commercial> 標示「EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)」。商業用途 EOX 另外有付費授權。
-- **授權說明**（<https://cloudless.eox.at/documentation/license>）：
-  - 把「（地方）政府機關」（(local) government organizations and agencies）的使用列在商業用途。商業用途要向 EOX 取得商業授權。
-  - 不可以用自己的授權散布，也不可以沒有 EOX 書面同意就讓別人另外再利用；不可以把影像單獨當成產品賣。
-  - 沒有提到轉抓或快取。
-- **平台現況**：前端在這個圖層的說明寫「僅限非商業用途」。
-- **待確認**（已去信 EOX 詢問）：
-  - 平台給所有人免費使用，但由政府機關委託開發與部署。授權說明把政府機關的使用列為商業用途，所以很可能要另外取得商業授權。
-  - 後端轉抓、快取 7 天，條款沒有寫可不可以。
-- 部署自己的版本時，如果你的用途算商業用途，請關掉這個圖層，或向 EOX 購買授權。
+- **授權**：CC BY-NC-SA 4.0，只准非商業用途。
+- EOX 把（地方）政府機關的使用列為商業用途，要另外向 EOX 取得商業授權。
 
-## 內政部國土測繪中心 `PHOTO2`、`PHOTO_MIX`
+## 內政部國土測繪中心 `PHOTO2`
 
 - **條款**：國土測繪圖資服務雲「服務使用條款」<https://maps.nlsc.gov.tw/pro/use_clause.jsp>。重點：
   - WMTS 圖磚服務在條款範圍內。合法用途可以公開顯示，要附上來源；不可以大量下載。
@@ -72,11 +57,11 @@
   - 不保證服務可用；可以隨時修改、暫停或終止服務；可以隨時限制使用次數、資料量或頻寬，不必事先通知。
   - 條款沒有寫禁止商業用途，也沒有指定 User-Agent 或 Referer。
 - **商業用途**：可以，依第 4 條：「除了只開放給付費且需登入才能看到本服務提供地圖的網站外，都可免費使用本服務。」條款沒有其他關於商業用途的規定，所以後端的出處資料標 `commercial_use=True`；只開放給付費而且要登入才看得到地圖的網站不在免費範圍。
-- **平台現況**：後端轉抓、快取 7 天，地圖上標「© 內政部國土測繪中心」，連到服務使用條款。新的衛星路徑（不指定來源）預設用它的 `PHOTO2`（沒有印路名與道路，因為新地圖自己畫），舊的 `satellite/nlsc` 路徑仍用 `PHOTO_MIX`。新的路徑只服務地圖範圍內的圖磚（預設是臺灣、澎湖、金門、馬祖，可由專案設定或 `MAP_BOUNDS` 改），快取存在圖磚 Redis：過期後用條件式請求重取，上游失敗時沿用過期的那張。覆蓋範圍外它會回傳純深藍的圖片，平台視為空圖磚。
+- **平台現況**：後端轉抓、快取 7 天，地圖上標「© 內政部國土測繪中心」，連到服務使用條款。衛星路徑（不指定來源）預設用它的 `PHOTO2`（沒有印路名與道路，因為地圖自己畫）。這條路徑只服務地圖範圍內的圖磚（預設是臺灣、澎湖、金門、馬祖，可由專案設定或 `MAP_BOUNDS` 改），快取存在圖磚 Redis：過期後用條件式請求重取，上游失敗時沿用過期的那張。覆蓋範圍外它會回傳純深藍的圖片，平台視為空圖磚。
 - **檢核結果**：依服務使用條款逐項自行檢核，符合免費取用與公開顯示。原本的疑點這樣判斷：
   - **轉抓與快取 7 天**：條款沒有禁止轉抓或短期快取。平台只在有人看地圖時抓畫面上的圖磚，不預先抓、不大量下載。
   - **第 8 條「不可移轉」**：原文「本服務是不可移轉的，並且只能用在宣傳或是表示您使用的是本系統的服務，但您必須基於善意，不得有污衊、濫用之行為。」這一條講的是使用本服務的權利不能轉給別人。平台沒有把服務轉賣或轉授權，只顯示在自己的網站上，地圖上標「© 內政部國土測繪中心」並連到服務使用條款，看的人知道影像來自國土測繪中心。
-  - **`PHOTO_MIX`、`PHOTO2`**：兩個都列在 WMTS 公開的服務能力文件（GetCapabilities）裡，不用申請、不用金鑰就能取用，在條款涵蓋的 WMTS 圖磚服務範圍內。官方的 WMTS 圖層列表頁只列了 `PHOTO2`。
+  - **`PHOTO2`**：列在 WMTS 公開的服務能力文件（GetCapabilities）和官方的 WMTS 圖層列表頁裡，不用申請、不用金鑰就能取用，在條款涵蓋的 WMTS 圖磚服務範圍內。
   - **出處格式**：條款只要求附上來源，地圖上已標「© 內政部國土測繪中心」並連到服務使用條款。
 - 條款寫明可以隨時限流，災害期間流量暴增時也可能被限流，所以不要把它當成唯一的衛星底圖。
 
@@ -130,6 +115,5 @@
 
 1. 把環境設定 `UPSTREAM_USER_AGENT` 設成認得出你的服務、聯絡得到你的字串。預設值是本專案的名稱和 repo 網址，不設的話，等於用本專案的名義向各圖源要圖。
 2. 申請自己的 TGOS 金鑰。
-3. 判斷你的用途算不算商業用途，再決定要不要開 EOX。EOX 把政府機關的使用列為商業用途。
-4. 至少留兩個不同來源的底圖，一個被限流時還有另一個可以切換。
-5. 不要加「下載離線地圖」或預先抓大範圍圖磚的功能。OpenStreetMap 和國土測繪中心都禁止大量下載。
+3. 至少留兩個不同來源的底圖，一個被限流時還有另一個可以切換。現在街道底圖只有 Protomaps 一個來源，加了第二個來源才做得到。
+4. 不要加「下載離線地圖」或預先抓大範圍圖磚的功能。國土測繪中心禁止大量下載。

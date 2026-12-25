@@ -1780,26 +1780,20 @@ export interface paths {
     };
     /**
      * Get Tile
-     * @description Proxy a map tile from an upstream source with Redis caching.
+     * @description Serve a vector or terrain map tile.
      *
-     *     **type** — `satellite`, `road`, `vector` or `terrain`
+     *     **type** — `vector` or `terrain`
      *
      *     **source** — one of:
-     *     - satellite: `nasa_gibs` (image/png), `eox` (image/jpeg), `nlsc` (image/jpeg)
-     *     - road: `osm` (image/png)
      *     - vector: `basemap`, `buildings`, `contours` (z11–14), `counties` (z7–12); gzipped Mapbox vector tiles
      *     - terrain: `dem` (image/webp elevation tiles)
      *
-     *     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a vector or terrain source also stops at
-     *     the deepest zoom of its archive)
+     *     **z/x/y** — Standard XYZ slippy map tile coordinates (z: 0–19; a source also stops at the deepest zoom
+     *     of its archive)
      *
-     *     Tiles are cached for 7 days, `nasa_gibs` for 1 day, and `osm` for as long as its caching headers say.
-     *     A vector or terrain tile is kept until its source publishes a new version, which is looked for weekly,
-     *     and one outside the map's bounds is empty (204).
-     *
-     *     Returns the raw tile image bytes with the upstream Content-Type header.
-     *     On upstream error, returns a 1×1 transparent PNG; a vector or terrain tile is then empty (204), or the
-     *     previous version's copy when there is one.
+     *     A tile is kept until its source publishes a new version, which is looked for weekly, and one outside the
+     *     map's bounds is empty (204). On upstream error a tile is empty (204), or the previous version's copy when
+     *     there is one.
      */
     get: operations['get_tile_api_v1_map_tile__type____source___z___x___y__get'];
     put?: never;
@@ -1822,29 +1816,6 @@ export interface paths {
      * @description Attribution of the configured satellite provider, and the deepest zoom its tiles are served at.
      */
     get: operations['get_satellite_attribution_api_v1_map_attribution_satellite_get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/map/attribution/{type_}/{source}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get Attribution Info
-     * @description Return attribution metadata for a given tile source.
-     *
-     *     The frontend should display `attribution_text` on the map.
-     *     When `requires_logo` is true, also render the logo from `logo_url`.
-     */
-    get: operations['get_attribution_info_api_v1_map_attribution__type____source__get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2257,34 +2228,6 @@ export interface components {
        * Format: uuid
        */
       role_uuid: string;
-    };
-    /**
-     * AttributionResponse
-     * @description Schema for map tile source attribution metadata.
-     */
-    AttributionResponse: {
-      /** Source */
-      source: string;
-      /** Type */
-      type: string;
-      /** Name */
-      name: string;
-      /** License */
-      license: string;
-      /** Attribution Text */
-      attribution_text: string;
-      /** Attribution Url */
-      attribution_url: string;
-      /** Image Format */
-      image_format: string;
-      /** Commercial Use */
-      commercial_use: boolean;
-      /** Requires Logo */
-      requires_logo: boolean;
-      /** Logo Url */
-      logo_url?: string | null;
-      /** Notes */
-      notes?: string | null;
     };
     /**
      * AuditExportRequest
@@ -8475,38 +8418,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SatelliteAttributionResponse'];
-        };
-      };
-    };
-  };
-  get_attribution_info_api_v1_map_attribution__type____source__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        type_: string;
-        source: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['AttributionResponse'];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

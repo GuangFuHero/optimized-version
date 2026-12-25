@@ -2,15 +2,15 @@
 
 **Date:** 2026-04-08  
 **Status:** Approved  
-**Feature:** Satellite & Road Map Tile Proxy with Redis Cache
+**Feature:** Map Tile Routes with Redis Cache
 
 ---
 
 ## Overview
 
-A public tile proxy service that fetches map tiles from upstream sources (satellite and road), caches them in Redis (7 days by default), and returns them to the frontend. An attribution endpoint returns structured metadata so the frontend can render correct attribution per source.
+A public tile service for the map: vector and terrain tiles, satellite tiles from NLSC or NASA GIBS, all cached in the tile Redis (7 days by default for satellite). An attribution endpoint returns structured metadata so the frontend can render the satellite credit.
 
-Vector, terrain and source-free satellite tiles use a separate pipeline; `Backend/Spec/030-vector-map/plan.md` describes it. The `satellite/{source}` and `road/osm` routes, which the rest of this document describes, cache in the same tile Redis.
+`Backend/Spec/030-vector-map/plan.md` describes the pipeline that reads, caches and serves these tiles.
 
 ---
 
@@ -18,7 +18,6 @@ Vector, terrain and source-free satellite tiles use a separate pipeline; `Backen
 
 ```
 GET /api/v1/map/tile/{type}/{source}/{z}/{x}/{y}
-GET /api/v1/map/attribution/{type}/{source}
 GET /api/v1/map/tile/satellite/{z}/{x}/{y}
 GET /api/v1/map/attribution/satellite
 ```
@@ -33,9 +32,9 @@ All endpoints are **public** (no JWT required). The satellite tile takes an opti
 
 | Param | Type | Values | Notes |
 |---|---|---|---|
-| `type` | path | `satellite`, `road`, `vector`, `terrain` | Validated via enum |
-| `source` | path | `nasa_gibs`, `eox`, `nlsc`, `osm`, `basemap`, `buildings`, `contours`, `counties`, `dem` | Must be valid for the given `type` |
-| `z` | path | int 0–19 | Standard XYZ zoom level; a `vector` or `terrain` source stops at its own deepest zoom |
+| `type` | path | `vector`, `terrain` | Validated via enum |
+| `source` | path | `basemap`, `buildings`, `contours`, `counties`, `dem` | Must be valid for the given `type` |
+| `z` | path | int 0–19 | Standard XYZ zoom level; a source stops at its own deepest zoom |
 | `x` | path | int | Tile column |
 | `y` | path | int | Tile row |
 
@@ -43,100 +42,39 @@ All endpoints are **public** (no JWT required). The satellite tile takes an opti
 
 | type | allowed sources |
 |---|---|
-| `satellite` | `nasa_gibs`, `eox`, `nlsc` |
-| `road` | `osm` |
 | `vector` | `basemap`, `buildings`, `contours`, `counties` |
 | `terrain` | `dem` |
 
-The `vector` and `terrain` combinations have tile routes but no attribution endpoint (it answers 400 for them).
+Any other type or source on that route, including `satellite/*` and `road/*`, answers 400; satellite tiles come from `GET /api/v1/map/tile/satellite/{z}/{x}/{y}`, which takes an optional `source` query parameter.
 
 **Validation rules:**
 - Invalid `type`/`source` combo → HTTP 400
 - `z` outside 0–19 → HTTP 400
-- `z` above the source's deepest zoom (`vector`/`terrain` sources, and the source-free satellite route: 12 for `nasa_gibs`, 19 for `nlsc`) → HTTP 400
-- `x` or `y` outside the grid of `z` (`vector`/`terrain` sources and the source-free satellite route) → HTTP 400
-- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, a `vector`/`terrain` or source-free satellite tile outside the map's bounds, and, on the source-free satellite route only, an NLSC placeholder photo or empty body → HTTP 204 with no body (the old `satellite/nlsc` route passes the upstream body through)
+- `z` above the source's deepest zoom (12 for `nasa_gibs`, 19 for `nlsc`, and each `vector`/`terrain` source's own) → HTTP 400
+- `x` or `y` outside the grid of `z` → HTTP 400
+- A `vector`/`terrain` tile with no content, a `contours` or `counties` tile below its first zoom, any tile outside the map's bounds, and, on the satellite route, an NLSC placeholder photo or empty body → HTTP 204 with no body
 
 ---
 
 ## Upstream Source Registry
 
-Static config mapping `(type, source)` to upstream URL template:
+Upstream config for the satellite sources (`nasa_gibs` in `tile_proxy.py`, `nlsc` in `vector_tiles.py`):
 
 | source | URL template | Image format | Special headers |
 |---|---|---|---|
 | `nasa_gibs` | `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/HLS_S30_Nadir_BRDF_Adjusted_Reflectance/default/{date}/GoogleMapsCompatible_Level12/{z}/{y}/{x}.png` | `image/png` | none |
-| `eox` | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg` | `image/jpeg` | none |
-| `nlsc` | `https://wmts.nlsc.gov.tw/wmts/PHOTO_MIX/default/EPSG:3857/{z}/{y}/{x}` | `image/jpeg` | none |
-| `osm` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `image/png` | `Referer` (origin only) |
+| `nlsc` | `https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}` | `image/jpeg` | none |
 
 > Note: every upstream request (tiles and the GIBS dates lookup) sends the User-Agent from the `UPSTREAM_USER_AGENT` setting, by default `GuangFuHero/1.0 (+https://github.com/GuangFuHero/optimized-version)`.  
-> Note: `osm` follows the OSM Foundation tile usage policy: it passes on the browser's `Referer` cut to its origin (as a browser sends it cross-origin by default), and caches each tile for the upstream `Cache-Control: max-age` or `Expires`, or 7 days when neither is sent.  
 > Note: `nlsc` is verified with Python's strict X.509 check turned off, because its TWCA root CA has no Subject Key Identifier; the chain and hostname are still verified (same approach as the address lookup).  
-> Note: `nasa_gibs` is HLS Sentinel-2 (30 m, native max z12). `{date}` is the second-newest date listed in GIBS's `.../GoogleMapsCompatible_Level12/all/all.xml` (the newest is often still empty, and the list has gaps that GIBS answers with 404), cached in Redis (`tile:nasa_gibs:date`) for an hour and included in the tile cache key. Each day is one satellite pass, so it can be cloudy and is blank outside the swath. Its tiles are cached for 1 day instead of 7, since the date moves daily and older copies are never read again, and requests past z12 return the blank tile without asking GIBS.  
+> Note: `nasa_gibs` is HLS Sentinel-2 (30 m, native max z12). `{date}` is the second-newest date listed in GIBS's `.../GoogleMapsCompatible_Level12/all/all.xml` (the newest is often still empty, and the list has gaps that GIBS answers with 404), cached in Redis (`tile:nasa_gibs:date`) for an hour and used as the tile's version in its cache key. Each day is one satellite pass, so it can be cloudy and is blank outside the swath. Its tiles are cached for 1 day instead of 7, since the date moves daily and older copies are never read again, and requests past z12 answer 400 without asking GIBS.  
 > Note: CARTO and Academia Sinica are not served: CARTO's terms forbid server-side proxying and caching, and Sinica's terms are unconfirmed.
-
----
-
-## Tile Endpoint Behaviour
-
-### Cache Key
-
-The `satellite/{source}` and `road/osm` routes use a single unified key format:
-
-```
-tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}
-```
-
-`{sorted_params}` is a comma-separated string of `key=value` pairs sorted alphabetically by key. When no query params are provided, `{sorted_params}` is `_`. `nasa_gibs` adds its resolved `date` as a param.
-
-Examples:
-```
-tile:nasa_gibs:satellite:date=2026-10-21:10:123:456
-tile:eox:satellite:_:10:123:456
-```
-
-Sorting params before building the key ensures the same params in any order resolve to the same cache entry.
-
-### Cache Hit
-1. Build Redis key
-2. Read hash fields `data` (bytes) and `ct` (Content-Type string) from Redis
-3. Return bytes with correct `Content-Type` header
-
-### Cache Miss
-1. Look up upstream URL template, substitute `{z}`, `{x}`, `{y}` (and `{date}` for nasa_gibs)
-2. Fetch upstream with `httpx` (async), timeout 10s, include any required headers
-3. On success: store in Redis hash, set the source's TTL (604800s, 86400s for `nasa_gibs`, the upstream caching headers for `osm`), return tile
-4. On error (timeout, 4xx, 5xx): return **blank tile** (1×1 transparent PNG)
-
-### Redis Down
-- Bypass cache entirely, fetch upstream directly
-- Degrade gracefully — do not raise 500
-
-### Blank Tile
-A hardcoded 1×1 transparent PNG constant (67 bytes) in `tile_proxy.py`. No filesystem read required.
-
----
-
-## Redis Cache Structure
-
-Each tile is stored as a Redis hash using the unified key format:
-
-```
-HSET tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}  data <bytes>  ct "image/jpeg"
-EXPIRE tile:{source}:{type}:{sorted_params}:{z}:{x}:{y}  604800   # 86400 for nasa_gibs; upstream max-age or Expires for osm
-```
-
-`{sorted_params}` is `_` when no query params are provided.
-
-TTL: **7 days (604800 seconds)**; `nasa_gibs` **1 day (86400 seconds)**; `osm` as long as its `Cache-Control: max-age` or `Expires` says, **7 days** when neither is sent  
-Eviction: the tile Redis drops the least recently used tiles when it is full; otherwise a tile leaves it when its TTL ends.
 
 ---
 
 ## Attribution Endpoint
 
-Returns structured metadata for a given `type`/`source` combination. Used by the frontend to render map attribution correctly.
+`GET /attribution/satellite` returns structured metadata for the configured satellite provider (`SATELLITE_SOURCE`), plus the deepest zoom its tiles are served at. Used by the frontend to render the satellite credit.
 
 ### Response Schema
 
@@ -152,7 +90,8 @@ Returns structured metadata for a given `type`/`source` combination. Used by the
   "commercial_use": true,
   "requires_logo": false,
   "logo_url": "string | null",
-  "notes": "string | null"
+  "notes": "string | null",
+  "max_zoom": 12
 }
 ```
 
@@ -163,9 +102,7 @@ Returns structured metadata for a given `type`/`source` combination. Used by the
 | source | name | attribution_text | license | commercial_use | requires_logo | logo_url |
 |---|---|---|---|---|---|---|
 | `nasa_gibs` | NASA GIBS | `Imagery provided by NASA's Global Imagery Browse Services (GIBS), part of NASA's ESDIS (HLS, contains modified Copernicus Sentinel data)` | US Gov Open Data | true | false | null |
-| `eox` | EOxCloudless | `EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)` | CC BY-NC-SA 4.0 | false | false | null |
 | `nlsc` | 內政部國土測繪中心 | `© 內政部國土測繪中心` | 國土測繪圖資服務雲服務使用條款 | true | false | null |
-| `osm` | OpenStreetMap | `© OpenStreetMap contributors` | ODbL | true | false | null |
 
 ---
 
@@ -180,7 +117,8 @@ app/
 ├── core/
 │   └── config.py               # add REDIS_URL setting
 ├── services/
-│   └── tile_proxy.py           # upstream fetch + Redis cache logic + blank tile constant
+│   ├── tile_proxy.py           # NASA GIBS source settings, attribution, GIBS date lookup
+│   └── vector_tiles.py         # tile reading, caching and serving
 └── schemas/
     └── map.py                  # AttributionResponse Pydantic model
 ```
@@ -189,7 +127,7 @@ app/
 
 ## Docker Compose
 
-`docker-compose.yml` runs two Redis services: `redis` for the rest of the app, and the tile Redis for every tile route.
+`docker-compose.yml` runs two Redis services: `redis` for the rest of the app, and the tile Redis for every tile.
 
 The tile Redis has no volume and no persistence, and drops the least recently used tiles when full:
 
@@ -218,14 +156,13 @@ environment:
 | Scenario | Response |
 |---|---|
 | Invalid `type`/`source` combo | HTTP 400 |
-| `z` outside 0–19 | HTTP 400 |
-| Upstream timeout / 5xx | 1×1 transparent PNG, `Content-Type: image/png` |
-| Upstream 404 | 1×1 transparent PNG, `Content-Type: image/png` |
+| `z` outside 0–19 or above the source's deepest zoom | HTTP 400 |
+| Upstream failure on a vector, terrain or satellite tile | Previous copy if there is one, else HTTP 204 |
 | Redis unavailable | Bypass cache, fetch upstream directly |
 
 ---
 
 ## Testing
 
-- **Unit:** `tile_proxy.py` with mocked Redis + mocked `httpx` — test cache hit, cache miss, upstream error → blank tile, Redis down → passthrough, `osm` TTL from upstream caching headers and `Referer` origin
-- **Integration:** endpoint tests for valid tile request, removed sources (`carto`, `sinica`) → 400, invalid params → 400, upstream error → blank PNG response, attribution response shape
+- **Unit:** attribution lookup and the GIBS date (`test_map.py`); tile reading, caching, bounds and satellite behaviour with a fake upstream (`test_vector_tiles.py`)
+- **Integration:** endpoint tests for removed sources (`carto`, `sinica`, `osm`, `eox`) → 400 on the tile route and 404 on the removed attribution route, invalid params → 400
