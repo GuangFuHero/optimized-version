@@ -21,6 +21,9 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 RUN uv sync --locked --no-dev --no-install-project
 
+# DuckDB's httpfs extension, installed now so the running server only loads it and never downloads code.
+RUN python -c "import duckdb; duckdb.connect().execute('INSTALL httpfs')"
+
 # Copy application code
 COPY . .
 
