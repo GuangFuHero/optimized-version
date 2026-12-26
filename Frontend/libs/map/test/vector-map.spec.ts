@@ -341,10 +341,30 @@ describe('VectorMap clicks', () => {
     );
     expect(onMapClick).toHaveBeenCalledTimes(2);
     expect(onSelect).toHaveBeenLastCalledWith('ticket');
+    // A click inside an area closes a spread.
+    const pile = [lone, ticket('same', [121.4, 23.6])];
+    await click({ items: pile }, () => datum('overlay-clusters'));
+    expect(
+      deck.props?.layers.some((l) => l.id.startsWith('overlay-spread')),
+    ).toBe(true);
+    await act(async () =>
+      deck.props?.onClick({
+        object: { id: 'zone', polygon: [] },
+        coordinate: [121.5, 23.7, 0],
+      }),
+    );
+    expect(
+      deck.props?.layers.some((l) => l.id.startsWith('overlay-spread')),
+    ).toBe(false);
   });
   describe('on a cluster', () => {
     const apart = [lone, ticket('other', [121.41, 23.61])];
     const stacked = [lone, ticket('same', [121.4, 23.6])];
+    const piles = [
+      ...stacked,
+      ticket('far1', [100, 40]),
+      ticket('far2', [100, 40]),
+    ];
     const tap = (props: Partial<VectorMapProps>) =>
       click(props, () => datum('overlay-clusters'));
     it('zooms to fit its members, no further than maxZoom, and neither selects nor reports a map click', async () => {
@@ -378,15 +398,200 @@ describe('VectorMap clicks', () => {
           []) as unknown[];
       expect(drawn('overlay-clusters')).toEqual([]);
       expect(drawn('overlay-teardrops')).toHaveLength(2);
+      // A zoom closes a spread.
+      await tap({ items: stacked, maxZoom: 18 });
+      const spread = () =>
+        deck.props?.layers.filter((l) => l.id.startsWith('overlay-spread'));
+      expect(spread()).toHaveLength(2);
+      await act(async () =>
+        deck.props?.onViewStateChange({
+          viewState: { ...deck.props?.viewState, zoom: 4 },
+        }),
+      );
+      expect(spread()).toEqual([]);
     });
-    it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
+    it("opens a guest's stack on one point instead of zooming, and spreads a stack outside the guest view where it is, its pins selectable until the map is tapped", async () => {
       const onSelect = vi.fn();
       await tap({ items: stacked, guestView: true, onSelect });
       expect(['ticket', 'same']).toContain(onSelect.mock.calls[0][0]);
       expect(deck.props?.viewState.zoom).toBe(3);
-      await tap({ items: stacked, onSelect, maxZoom: 18 });
-      expect(onSelect).toHaveBeenCalledTimes(1);
+      // A guest's ticket cluster that is no single point but cannot split zooms, and never spreads.
+      await tap({
+        items: [lone, ticket('near', [121.4000001, 23.6])],
+        guestView: true,
+        maxZoom: 18,
+      });
       expect(deck.props?.viewState.zoom).toBe(18);
+      expect(
+        deck.props?.layers.some((l) => l.id.startsWith('overlay-spread')),
+      ).toBe(false);
+      // A guest's pile of stations on one point does spread: only the tickets are kept together.
+      const station = (id: string): SceneItem => ({
+        id,
+        component: 'teardrop-station',
+        position: [121.4, 23.6],
+      });
+      await tap({
+        items: [station('s1'), station('s2')],
+        guestView: true,
+        maxZoom: 18,
+      });
+      expect(
+        deck.props?.layers.some((l) => l.id.startsWith('overlay-spread')),
+      ).toBe(true);
+      await tap({ items: piles, onSelect, maxZoom: 18 });
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(deck.props?.viewState.zoom).toBe(3);
+      // The spread's layers carry the cluster's point in their ids, so each spread has its own.
+      const layer = (id: string) =>
+        deck.props?.layers.find((l) => l.id.startsWith(id))?.props as {
+          data: { item: { id: string; position: number[] } }[];
+          transitions: Record<
+            string,
+            { duration: number; enter: () => number[] }
+          >;
+          getSourcePosition: number[];
+          getTargetPosition: (pin: object) => number[];
+        };
+      const ids = () =>
+        (deck.props?.layers ?? [])
+          .map((l) => l.id)
+          .filter((id) => id.startsWith('overlay-spread'));
+      // The members stand around the stack's point, each with a leg to it, and the disc stays under them, faded.
+      const pins = () => layer('overlay-spread-pins').data;
+      expect(pins().map((d) => d.item.id)).toEqual(['ticket', 'same']);
+      // The two stand 35 px either side of the stack's point, in the same row, and each leg starts at that point.
+      const degrees =
+        (35 * 360) / (512 * 2 ** (deck.props?.viewState.zoom ?? 0));
+      const [east, west] = pins().map((d) => d.item.position);
+      expect(east[0] - lone.position[0]).toBeCloseTo(degrees, 4);
+      expect(west[0] - lone.position[0]).toBeCloseTo(-degrees, 4);
+      expect(east[1]).toBeCloseTo(lone.position[1], 4);
+      expect(west[1]).toBeCloseTo(lone.position[1], 4);
+      expect(layer('overlay-spread-legs').data).toHaveLength(2);
+      expect(layer('overlay-spread-legs').getSourcePosition[0]).toBeCloseTo(
+        lone.position[0],
+      );
+      expect(layer('overlay-spread-legs').getSourcePosition[1]).toBeCloseTo(
+        lone.position[1],
+      );
+      // Each leg ends at its pin (the legs' data are the pins themselves).
+      const legs = layer('overlay-spread-legs');
+      expect(
+        (legs.data as unknown as object[]).map((pin) =>
+          legs.getTargetPosition(pin),
+        ),
+      ).toEqual(pins().map((d) => d.item.position));
+      expect(layer('overlay-clusters').data).toHaveLength(2);
+      // Both glide out from the stack's point over 200 ms.
+      for (const [id, attribute] of [
+        ['overlay-spread-pins', 'getPosition'],
+        ['overlay-spread-legs', 'getTargetPosition'],
+      ]) {
+        const glide = layer(id).transitions[attribute];
+        expect(glide.duration).toBe(200);
+        expect(glide.enter()[0]).toBeCloseTo(lone.position[0]);
+        expect(glide.enter()[1]).toBeCloseTo(lone.position[1]);
+      }
+      // A tap on a pin selects it and leaves the spread open.
+      await act(async () =>
+        deck.props?.onClick({
+          object: pins()[1],
+          coordinate: [121.5, 23.7, 0],
+        }),
+      );
+      expect(onSelect).toHaveBeenLastCalledWith('same');
+      expect(pins()).toHaveLength(2);
+      // Another pile spreading takes the first one's place with layers of its own.
+      const first = ids();
+      const clusters = layer('overlay-clusters').data as unknown as {
+        item: { ids: string[] };
+      }[];
+      await act(async () =>
+        deck.props?.onClick({
+          object: clusters.find((c) => c.item.ids.includes('far1')),
+          coordinate: [121.5, 23.7, 0],
+        }),
+      );
+      expect(ids()).toHaveLength(2);
+      expect(ids()).not.toEqual(first);
+      expect(pins().map((d) => d.item.id)).toEqual(['far1', 'far2']);
+      // A tap on the map closes it.
+      await act(async () =>
+        deck.props?.onClick({ object: null, coordinate: [121.5, 23.7, 0] }),
+      );
+      expect(ids()).toEqual([]);
+      // A pile on one point spreads even where the map stops clustering early,
+      await tap({ items: stacked, maxZoom: 18, clusterMaxZoom: 10 });
+      expect(ids()).toHaveLength(2);
+      // but a pile that splits before clusterMaxZoom is zoomed to, not spread.
+      await tap({
+        items: [lone, ticket('wide', [121.5, 23.7])],
+        maxZoom: 18,
+        clusterMaxZoom: 10,
+      });
+      expect(deck.props?.viewState.zoom).toBeGreaterThan(3);
+      expect(ids()).toEqual([]);
+      // Re-showing the same map keeps its spread open, where `show` would mount it again.
+      const rerender = (items: SceneItem[], selectedId?: string) =>
+        act(async () =>
+          root?.render(
+            createElement(VectorMap, {
+              basemap: 'light',
+              creditsHref: '#',
+              initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+              items,
+              selectedId,
+              maxZoom: 18,
+            }),
+          ),
+        );
+      // But a member going away closes it,
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender(piles.slice(0, 1));
+      expect(ids()).toEqual([]);
+      // and so does the pile gaining one.
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([...piles, ticket('third', [121.4, 23.6])]);
+      expect(ids()).toEqual([]);
+      // and so does a member swapped for another at the same point,
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([
+        piles[0],
+        { ...piles[1], position: [100, 40] },
+        ticket('swapped', [121.4, 23.6]),
+      ]);
+      expect(ids()).toEqual([]);
+      // but a refresh that only re-orders the items leaves it open,
+      const nearby = [
+        ticket('n1', [121.40002377901713, 23.60004737247745]),
+        ticket('n2', [121.40005926379688, 23.600031077144244]),
+        ticket('n3', [121.40007742794839, 23.600012172934765]),
+      ];
+      await tap({ items: nearby, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([...nearby].reverse());
+      expect(ids()).toHaveLength(2);
+      // and the whole pile moving with the same members closes it.
+      await tap({ items: piles, maxZoom: 18 });
+      expect(ids()).toHaveLength(2);
+      await rerender([
+        ...stacked.map((p) => ({
+          ...p,
+          position: [121.41, 23.61] as [number, number],
+        })),
+        ...piles.slice(stacked.length),
+      ]);
+      expect(ids()).toEqual([]);
+      // Selecting one of its pins keeps it open: the item that was selected when it opened stays out of the pile.
+      const trio = [...stacked, ticket('third', [121.4, 23.6])];
+      await tap({ items: trio, selectedId: 'ticket', maxZoom: 18 });
+      expect(pins().map((d) => d.item.id)).toEqual(['same', 'third']);
+      await rerender(trio, 'same');
+      expect(pins().map((d) => d.item.id)).toEqual(['same', 'third']);
     });
   });
 });
