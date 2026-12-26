@@ -128,7 +128,7 @@ async function forwardRequest(
     }
     responseHeaders.set(
       'cache-control',
-      publicMap && upstream.ok
+      publicMap && upstream.status === 200
         ? `public, max-age=${MAP_STALE_SECONDS}, s-maxage=${MAP_CACHE_SECONDS}, stale-while-revalidate=${MAP_STALE_SECONDS}`
         : 'no-store',
     );
@@ -148,10 +148,8 @@ export function createBackendRestHandler(audience: Realm) {
   return (request: NextRequest, context: BackendRestContext) =>
     withClientIpAsync(async () => {
       const { segments } = await context.params;
-      const publicMap =
-        request.method === 'GET' &&
-        segments[0] === 'map' &&
-        ['tile', 'attribution'].includes(segments[1] ?? '');
+      const mapGet = request.method === 'GET' && segments[0] === 'map';
+      const publicMap = mapGet && segments[1] === 'tile';
       const url = new URL(
         `${getBackendApiBaseUrl()}/v1/${segments.map(encodeURIComponent).join('/')}`,
       );
@@ -164,8 +162,11 @@ export function createBackendRestHandler(audience: Realm) {
           publicMap,
           body,
         );
-      // A public tile is the same for everyone and cached once for all: it goes without cookies.
-      const cookieHeader = publicMap ? null : request.headers.get('cookie');
+      // A public tile is the same for everyone and cached once for all; the credits answer is too, but not cached. Both go without cookies.
+      const cookieHeader =
+        publicMap || (mapGet && segments[1] === 'attribution')
+          ? null
+          : request.headers.get('cookie');
       // Signing in reads the password, not the cookies: a wrong one is `credentials_invalid`, which
       // clears nothing, and whoever is already signed in on this browser stays so.
       const signingIn =

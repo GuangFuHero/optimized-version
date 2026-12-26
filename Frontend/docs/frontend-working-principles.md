@@ -17,6 +17,7 @@ apps -> modules -> ui
 apps -> data-access
 modules -> data-access
 modules -> leaflet
+map -> ui
 ui -> data-access (generated types only)
 ```
 
@@ -82,6 +83,10 @@ ui -> data-access (generated types only)
 ### `libs/leaflet`
 
 共用的 Leaflet 圖層、繪製與編輯手勢、viewport 觀察，以及可復原的儲存機制放在這裡。救災地圖的圖示、圖層規則與 API 呼叫由 `libs/modules` 負責。
+
+### `libs/map`
+
+共用的向量地圖元件（deck.gl 與 tangram.gl）放在這裡，標籤是 `type:map`，只可依賴 `libs/ui`。
 
 ### `libs/data-access`
 
