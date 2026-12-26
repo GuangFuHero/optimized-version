@@ -86,6 +86,8 @@ export interface VectorMapProps {
   creditsHref: string;
   /** Stands over the credits line, in the same corner. */
   aboveCredits?: ReactNode;
+  /** Shows the phone's short credits line at every width; off by default. */
+  compactCredits?: boolean;
   /** A folder on the page's own site holding `mvt-worker.js` and `terrain-worker.js`; unset, loaders.gl fetches them from its default host. */
   workerBaseUrl?: string;
   /** Where the map starts; when these values change later, the map jumps there, keeping its tilt and bearing. */
@@ -176,6 +178,7 @@ export function VectorMap({
   contours = true,
   creditsHref,
   aboveCredits,
+  compactCredits = false,
   workerBaseUrl,
   initialViewState,
   draftPoint,
@@ -667,17 +670,19 @@ export function VectorMap({
               return (
                 <Box key={credit} component="span">
                   {kept}
-                  <Box
-                    component="span"
-                    sx={
-                      kept === credit
-                        ? undefined
-                        : { display: { mobile: 'none', tablet: 'inline' } }
-                    }
-                  >
-                    {credit.slice(kept.length)}
-                    {kept ? '' : ' · '}
-                  </Box>
+                  {compactCredits && kept !== credit ? null : (
+                    <Box
+                      component="span"
+                      sx={
+                        kept === credit
+                          ? undefined
+                          : { display: { mobile: 'none', tablet: 'inline' } }
+                      }
+                    >
+                      {credit.slice(kept.length)}
+                      {kept ? '' : ' · '}
+                    </Box>
+                  )}
                   {kept ? ' · ' : ''}
                 </Box>
               );

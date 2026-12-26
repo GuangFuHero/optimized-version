@@ -14,14 +14,14 @@ const { color, radius } = designTokens;
 
 const MapViewPickerCanvas = dynamic(
   () =>
-    import('./map-view-picker-canvas').then(
-      (module) => module.MapViewPickerCanvas,
+    import('./vector-map-view-picker-canvas').then(
+      (module) => module.VectorMapViewPickerCanvas,
     ),
   { ssr: false },
 );
 
 interface MapViewPickerProps {
-  /** The map's name for a screen reader: Leaflet makes it a tab stop. */
+  /** The map's name for a screen reader. */
   label: string;
   /** Where the map opens. Read once: later changes move nothing, `request` does. */
   initial: MapViewValue;

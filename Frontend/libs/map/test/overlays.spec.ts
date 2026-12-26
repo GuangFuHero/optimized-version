@@ -492,6 +492,19 @@ describe('no text on the icons', () => {
       { zoom: 20 },
     );
     expect(padded.teardrops?.[0].tip?.head).toBe('站 · 醫療');
+    const finished = itemsToOverlayData(
+      [
+        {
+          id: 'finished',
+          component: 'teardrop-ticket-urgent',
+          position: [121.4, 23.6],
+          label: '標題',
+          status: '已完成',
+        },
+      ],
+      { zoom: 20 },
+    );
+    expect(finished.teardrops?.[0].tip?.head).toBe('標題 · 已完成');
     expect(heads(SAMPLES.building)[0]).toBe('大馬路 12 號 · 3 件');
     expect(heads(SAMPLES.building)[2]).toBe('社區活動中心');
   });

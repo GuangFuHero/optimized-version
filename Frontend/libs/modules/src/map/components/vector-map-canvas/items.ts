@@ -13,6 +13,7 @@ import type {
   RescueMapMarkerItem,
   RescueMapPublicZone,
 } from '../../types';
+import { formatTicketStatusLabel } from '../../../ticket/status';
 import { shownBuildingTickets } from '../map-marker/create-map-marker-icon';
 
 const lngLat = ([lat, lng]: [number, number]): [number, number] => [lng, lat];
@@ -23,11 +24,14 @@ function markerItem(marker: RescueMapMarkerItem): SceneItem {
     position: lngLat(marker.position),
     label: marker.title,
   };
-  if (marker.building) {
+  if (marker.building || marker.pin?.shape === 'square') {
     return {
       ...base,
       component: 'teardrop-building',
-      tickets: shownBuildingTickets(marker),
+      tickets: marker.building
+        ? shownBuildingTickets(marker)
+        : marker.pin?.count,
+      dimmed: marker.pin?.dimmed,
     };
   }
   if (marker.detailType === 'station') {
@@ -46,6 +50,9 @@ function markerItem(marker: RescueMapMarkerItem): SceneItem {
         : 'teardrop-ticket-in-progress',
     taskType: marker.ticketMeta?.taskType ?? undefined,
     priority: marker.ticketMeta?.priority ?? undefined,
+    status: marker.ticketMeta?.status
+      ? formatTicketStatusLabel(marker.ticketMeta.status)
+      : undefined,
     dimmed: marker.pin?.dimmed,
   };
 }
@@ -82,6 +89,8 @@ function areaItems(
       holes: rings.slice(1).map((ring) => ring.map(lngLat)),
       popup:
         n === 0 && areaLabelOpensPopup(area) ? areaPopupLines(area) : undefined,
+      highlighted: area.highlighted,
+      dimmed: area.dimmed,
     };
   });
 }

@@ -138,6 +138,29 @@ afterEach(async () => {
   container.remove();
 });
 
+describe('toAdminMapPin', () => {
+  it('fades a finished ticket and leaves an open one', async () => {
+    const { toAdminMapPin } = await import('./use-admin-map-live-markers');
+    const pin = (status: string) =>
+      toAdminMapPin({
+        id: 't',
+        title: 't',
+        subtitle: '',
+        position: [23.6, 121.4],
+        label: '',
+        variant: 'urgent-ticket',
+        detailType: 'ticket',
+        ticketMeta: { status, priority: 'high' },
+      }).pin?.dimmed;
+
+    expect([pin('completed'), pin('cancelled'), pin('pending')]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
 describe('useAdminMapLiveMarkers', () => {
   it('shows both sources side by side when both read', async () => {
     await mount();

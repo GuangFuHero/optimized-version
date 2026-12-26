@@ -44,6 +44,7 @@ describe('toSpaceMarker', () => {
     expect(marker?.position).toEqual([23.668, 121.425]);
     expect(marker?.pin).toMatchObject({
       shape: 'square',
+      count: 2,
       color: TICKET_PRIORITY_PIN_COLORS.critical,
       dimmed: false,
     });

@@ -6,15 +6,14 @@ import {
   useTicket,
   useTicketsExtent,
 } from '@rescue-frontend/data-access/admin';
-import { useMapViewport } from '@rescue-frontend/leaflet';
 import { Button, Callout, designTokens, Tag } from '@rescue-frontend/ui';
-import { Building2, ChevronRight, MapPinOff, X } from 'lucide-react';
-import type { Map as LeafletMap } from 'leaflet';
+import { ChevronRight, MapPinOff, X } from 'lucide-react';
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type RefObject,
 } from 'react';
 import { useEventCallback } from 'usehooks-ts';
@@ -26,9 +25,13 @@ import {
   rememberShownFilters,
 } from '../../../admin/shared/model/shown-filters';
 import { Map } from '../../../map';
+import { LegendSwatch } from '../../../map/legend-swatch';
+import { MAP_VIEW_MIN_ZOOM } from '../../../map/constants';
 import { useEventMapView } from '../../../map/hooks/use-event-map-view';
+import { useMapView } from '../../../map/hooks/use-map-view';
 import type {
   RescueMapControllerValue,
+  RescueMapHandle,
   RescueMapMarkerItem,
 } from '../../../map/types';
 import { stationPoint } from '../../../station/station-point';
@@ -57,7 +60,6 @@ import {
 } from './model/ticket-filters';
 import {
   resolveMapSelection,
-  ticketPriorityLegend,
   toTicketMarker,
   withMarkerSelected,
 } from './model/ticket-marker';
@@ -82,15 +84,29 @@ const CLUSTER_MAX_ZOOM = 14;
 const OVERLAY_INSET = 12;
 /** A lone ticket, or the open one, is shown this close. */
 const FOCUS_ZOOM = 16;
-const FIT_PADDING: [number, number] = [
-  TICKET_MAP_FIT_PADDING,
-  TICKET_MAP_FIT_PADDING,
-];
 const latLng = ([lat, lng]: MapPoint): [number, number] => [lat, lng];
 /** A pan or zoom settles this long before the map asks for the tickets in view. */
 const VIEWPORT_DEBOUNCE_MS = 300;
 
-const LEGEND = ticketPriorityLegend(ticketPriorityLabel);
+/** What the vector map draws for a ticket, by its priority: filled with its glow when 生命危急 or 緊急, outlined when 一般 or 低, faded once finished or cancelled. */
+const LEGEND: { label: string; swatch: ComponentProps<typeof LegendSwatch> }[] =
+  [
+    {
+      label: ticketPriorityLabel('critical'),
+      swatch: { kind: 'drop', look: 'filled', glow: 'critical' },
+    },
+    {
+      label: ticketPriorityLabel('high'),
+      swatch: { kind: 'drop', look: 'filled', glow: 'high' },
+    },
+    {
+      label: `${ticketPriorityLabel('medium')}、${ticketPriorityLabel('low')}`,
+      swatch: { kind: 'drop', look: 'outlined' },
+    },
+    { label: '已完成、已取消', swatch: { kind: 'drop', look: 'faded' } },
+  ];
+/** A count to show on the space's swatch. */
+const SPACE_LEGEND_COUNT = 3;
 
 interface TicketMapViewProps {
   /** The board's filters: the map loads only matching tickets inside its view. */
@@ -124,7 +140,7 @@ export function TicketMapView({
   spaces = NO_SPACES,
   onOpenSpace,
 }: TicketMapViewProps) {
-  const [leafletMap, setLeafletMap] = useState<LeafletMap | null>(null);
+  const [handle, setHandle] = useState<RescueMapHandle | null>(null);
   // Whether the map opened where this browser last left it; set with the map, before it is used.
   const restoredRef = useRef(false);
   // A link or a reload bringing other filters than this map last showed frames them even where it
@@ -134,12 +150,12 @@ export function TicketMapView({
       filtersFromLink &&
       readShownFilters('ticket-board') !== ticketFiltersKey(filters),
   );
-  const framing = useFrameMatching(leafletMap, filters, cutAt, selectedUuid, {
+  const framing = useFrameMatching(handle, filters, cutAt, selectedUuid, {
     restoredRef,
     arrivedWithNewFilters,
   });
   // The first load waits for the first framing, so it is of the framed view and not the default.
-  const viewport = useMapViewport(framing.ready ? leafletMap : null, {
+  const viewport = useMapView(framing.ready ? handle : null, {
     settleMs: VIEWPORT_DEBOUNCE_MS,
   });
   const variables = viewport ? toMapVariables(filters, viewport, cutAt) : {};
@@ -165,7 +181,7 @@ export function TicketMapView({
   const markers = rowMarkers.map((m) =>
     withMarkerSelected(m, m.id === selectedUuid),
   );
-  useFocusSelected(leafletMap, rowMarkers, selectedUuid);
+  useFocusSelected(handle, rowMarkers, selectedUuid);
   const inViewTotal = tickets.isPlaceholderData ? null : tickets.totalCount;
   const notice = ticketMapNotice({
     failed: tickets.error != null || framing.failed,
@@ -256,6 +272,8 @@ export function TicketMapView({
           }}
         >
           <Map
+            vectorMap
+            compactCredits
             markers={markers}
             hideDetailDrawer
             showZoomControl
@@ -264,7 +282,7 @@ export function TicketMapView({
             viewMemoryKey="tickets"
             onMapReady={(map, { restored }) => {
               restoredRef.current = restored;
-              setLeafletMap(map);
+              setHandle(map);
             }}
             renderControls={(controller) => (
               <SelectionSync
@@ -298,7 +316,7 @@ export function TicketMapView({
  * map has settled there (or the extent failed to load).
  */
 function useFrameMatching(
-  map: LeafletMap | null,
+  map: RescueMapHandle | null,
   filters: TicketFilters,
   cutAt: number,
   selectedUuid: string | null,
@@ -345,9 +363,10 @@ function useFrameMatching(
     framedRef.current = request;
     askedRef.current = false;
     rememberShownFilters('ticket-board', filtersKey);
-    const move = framingMove(step, box, (bounds) =>
-      boxFitsWhole(bounds, map.getSize(), map.getMinZoom()),
-    );
+    const move = framingMove(step, box, (bounds) => {
+      const { width, height } = map.view();
+      return boxFitsWhole(bounds, { x: width, y: height }, MAP_VIEW_MIN_ZOOM);
+    });
     frame.setState((current) => ({
       wentHome: move.kind === 'home',
       framed: current.framed + 1,
@@ -357,18 +376,27 @@ function useFrameMatching(
       frame.setState({ ready: true });
       return;
     }
-    // Leaflet ends every setView and fitBounds, even one that does not move, with moveend.
-    map.once('moveend', () => frame.setState({ ready: true }));
+    // Every move ends with a settled view, even one that does not move the map.
+    const stop = map.subscribe(() => {
+      stop();
+      frame.setState({ ready: true });
+    });
     if (move.kind === 'home') {
-      map.setView(getHome().center, getHome().zoom);
+      map.move({ center: getHome().center, zoom: getHome().zoom });
       return;
     }
     const { framing } = move;
     if (framing.kind === 'point') {
-      map.setView(latLng(framing.point), FOCUS_ZOOM);
+      map.move({ center: latLng(framing.point), zoom: FOCUS_ZOOM });
     } else {
-      map.fitBounds([latLng(framing.southWest), latLng(framing.northEast)], {
-        padding: FIT_PADDING,
+      map.move({
+        bounds: [
+          framing.southWest[1],
+          framing.southWest[0],
+          framing.northEast[1],
+          framing.northEast[0],
+        ],
+        padding: TICKET_MAP_FIT_PADDING,
       });
     }
   }, [
@@ -407,7 +435,7 @@ function useFrameMatching(
  * once its detail has loaded, once per ticket.
  */
 function useFocusSelected(
-  map: LeafletMap | null,
+  map: RescueMapHandle | null,
   markers: readonly RescueMapMarkerItem[],
   selectedUuid: string | null,
 ) {
@@ -430,7 +458,10 @@ function useFocusSelected(
     if (!step) return;
     focusedRef.current = selectedUuid;
     if (step.point) {
-      map.setView(latLng(step.point), Math.max(map.getZoom(), FOCUS_ZOOM));
+      map.move({
+        center: latLng(step.point),
+        zoom: Math.max(map.view().zoom, FOCUS_ZOOM),
+      });
     }
   }, [map, selectedUuid, detailLoaded, ticket, getMarkers]);
 }
@@ -908,22 +939,13 @@ function PriorityLegend({ withSpaces }: { withSpaces: boolean }) {
       >
         優先級
       </Typography>
-      {LEGEND.map(({ color: pinColor, label }) => (
+      {LEGEND.map(({ label, swatch }) => (
         <Box
           component="li"
-          key={pinColor}
+          key={label}
           sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Box
-            component="span"
-            sx={{
-              width: 13,
-              height: 13,
-              borderRadius: '50% 50% 50% 0',
-              transform: 'rotate(-45deg)',
-              bgcolor: pinColor,
-            }}
-          />
+          <LegendSwatch {...swatch} />
           <Typography
             component="span"
             sx={{
@@ -946,20 +968,7 @@ function PriorityLegend({ withSpaces }: { withSpaces: boolean }) {
             component="li"
             sx={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Box
-              component="span"
-              sx={{
-                width: 15,
-                height: 15,
-                borderRadius: `${radius.sm}px`,
-                bgcolor: color.fg.neutral.muted,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Building2 size={10} color={color.bg.neutral.default} />
-            </Box>
+            <LegendSwatch kind="space" count={SPACE_LEGEND_COUNT} />
             <Typography
               component="span"
               sx={{

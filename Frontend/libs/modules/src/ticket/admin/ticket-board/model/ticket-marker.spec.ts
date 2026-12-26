@@ -35,6 +35,11 @@ describe('toTicketMarker', () => {
     expect(toTicketMarker(row({ priority: 'low' }))?.pin?.color).toBe(
       TICKET_PRIORITY_PIN_COLORS.low,
     );
+    // The vector map glows a waiting ticket by this.
+    expect(toTicketMarker(row({ priority: 'critical' }))?.ticketMeta).toEqual({
+      priority: 'critical',
+      status: 'pending',
+    });
   });
 
   it('dims completed and cancelled tickets', () => {
