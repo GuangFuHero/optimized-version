@@ -17,6 +17,7 @@ import {
 
 import { Button, designTokens, displayTextSize } from '@rescue-frontend/ui';
 
+import { supportsWebGL2 } from '../vector-map-canvas/webgl2';
 import { useEventMapView } from '../../hooks/use-event-map-view';
 import { shouldAutoLocate } from './auto-locate';
 import type { PickedPoint } from './types';
@@ -29,6 +30,14 @@ const LocationPickerCanvas = dynamic(
   () =>
     import('./location-picker-canvas').then(
       (module) => module.LocationPickerCanvas,
+    ),
+  { ssr: false },
+);
+
+const VectorLocationPickerCanvas = dynamic(
+  () =>
+    import('./vector-location-picker-canvas').then(
+      (module) => module.VectorLocationPickerCanvas,
     ),
   { ssr: false },
 );
@@ -48,14 +57,18 @@ interface LocationPickerProps {
   height?: number;
   /** Ask the device where it is when opened with no point (default). Off for back-office forms. */
   autoLocate?: boolean;
+  /** Draws with the shared vector map instead of Leaflet: the public site's form passes it. */
+  vectorMap?: boolean;
 }
 
-/** Pinned over the map's lower left. It takes no taps: the map under it must stay tappable. */
+/** Pinned over the map's lower left, or its upper left with `top`, clear of the shared map's credits line. It takes no taps: the map under it must stay tappable. */
 function HintPill({
   icon,
+  top = false,
   children,
 }: {
   icon: ReactNode;
+  top?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -63,7 +76,7 @@ function HintPill({
       sx={{
         position: 'absolute',
         left: 10,
-        bottom: 10,
+        ...(top ? { top: 10 } : { bottom: 10 }),
         zIndex: 500,
         display: 'inline-flex',
         alignItems: 'center',
@@ -111,6 +124,7 @@ export function LocationPicker({
   invalid = false,
   height = 176,
   autoLocate = true,
+  vectorMap = false,
 }: LocationPickerProps) {
   const [status, setStatus] = useState<LocateStatus>('idle');
   const changePoint = useEventCallback(onChange);
@@ -122,6 +136,8 @@ export function LocationPicker({
   // With no point to open at, the map opens at the event's view, so it waits for it.
   const eventMapView = useEventMapView();
   const mapShown = Boolean(initialValue) || eventMapView.ready;
+  // The vector map needs WebGL 2, else the Leaflet map is drawn; the drawer mounts on the client only, so this can be read here.
+  const [vector] = useState(() => vectorMap && supportsWebGL2());
 
   /** `asked`: pressed 用目前定位, which overwrites; the first, automatic look does not. */
   const locate = useCallback(
@@ -203,22 +219,34 @@ export function LocationPicker({
         }}
       >
         {mapShown ? (
-          <LocationPickerCanvas
-            value={value}
-            onPick={handlePick}
-            startView={eventMapView.view}
-          />
+          vector ? (
+            <VectorLocationPickerCanvas
+              value={value}
+              onPick={handlePick}
+              startView={eventMapView.view}
+            />
+          ) : (
+            <LocationPickerCanvas
+              value={value}
+              onPick={handlePick}
+              startView={eventMapView.view}
+            />
+          )
         ) : null}
         {/* Said while there is a pin too: that it drags is otherwise told nowhere (designer, a004385).
             Until the map is there, there is nothing to tap or drag, so only the locating line shows. */}
         {status === 'locating' ? (
-          <HintPill icon={<LocateFixed />}>正在取得目前定位…</HintPill>
+          <HintPill icon={<LocateFixed />} top={vector}>
+            正在取得目前定位…
+          </HintPill>
         ) : !mapShown ? null : value ? (
-          <HintPill icon={<Move />}>
+          <HintPill icon={<Move />} top={vector}>
             可拖曳大頭針微調，或點地圖其他位置
           </HintPill>
         ) : (
-          <HintPill icon={<MapPin />}>點地圖任一處放置大頭針</HintPill>
+          <HintPill icon={<MapPin />} top={vector}>
+            點地圖任一處放置大頭針
+          </HintPill>
         )}
       </Box>
 
