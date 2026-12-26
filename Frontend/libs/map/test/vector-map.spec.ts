@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { LinearInterpolator } from '@deck.gl/core';
+import {
+  FlyToInterpolator,
+  LinearInterpolator,
+  WebMercatorViewport,
+} from '@deck.gl/core';
 import { TerrainLayer } from '@deck.gl/geo-layers';
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { BasemapLayer } from '@tangram.gl/basemap-layers';
@@ -10,12 +14,20 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { drawnSources } from '../src/attribution.ts';
 import { TerrainBasemapLayer } from '../src/terrain.ts';
 import type { SceneItem } from '../src/overlays/scene.ts';
-import { VectorMap, type VectorMapProps } from '../src/vector-map.tsx';
+import {
+  fitBounds,
+  VectorMap,
+  type VectorMapProps,
+} from '../src/vector-map.tsx';
 
 type DeckProps = {
   layers: { id: string; props: Record<string, unknown> }[];
+  views?: { props: { controller: { doubleClickZoom?: boolean } } };
+  getCursor?: (state: { isDragging: boolean }) => string;
   viewState: {
     longitude?: number;
+    transitionDuration?: number;
+    transitionInterpolator?: unknown;
     zoom?: number;
     minZoom?: number;
     maxZoom?: number;
@@ -187,10 +199,13 @@ describe('VectorMap view changes', () => {
       longitude: 121.4099,
       latitude: 23.6446,
       zoom: 14,
+      width: 800,
+      height: 600,
     });
     expect(onViewChange.mock.calls[0][0].bounds[2]).toBeGreaterThan(121.4099);
     await act(async () => deck.props?.onResize({ width: 900, height: 600 }));
     expect(onViewChange).toHaveBeenCalledTimes(2);
+    expect(onViewChange.mock.calls[1][0]).toMatchObject({ width: 900 });
     expect(onViewChange.mock.calls[1][0].bounds[2]).toBeGreaterThan(
       onViewChange.mock.calls[0][0].bounds[2],
     );
@@ -209,14 +224,19 @@ describe('VectorMap view changes', () => {
   });
   it('jumps and reports when the asked view changes, and not when the same one is shown again', async () => {
     const onViewChange = vi.fn();
-    const render = (longitude: number) =>
+    const render = (longitude: number, transitionMs?: number) =>
       act(async () =>
         root?.render(
           createElement(VectorMap, {
             basemap: 'light',
             creditsHref: '#',
             onViewChange,
-            initialViewState: { longitude, latitude: 23.6446, zoom: 14 },
+            initialViewState: {
+              longitude,
+              latitude: 23.6446,
+              zoom: 14,
+              transitionMs,
+            },
           }),
         ),
       );
@@ -238,10 +258,43 @@ describe('VectorMap view changes', () => {
     expect(deck.props?.viewState.longitude).toBe(121.6);
     expect(onViewChange).toHaveBeenCalledTimes(1);
     expect(onViewChange.mock.calls[0][0]).toMatchObject({ longitude: 121.6 });
+    expect(deck.props?.viewState.transitionInterpolator).toBeUndefined();
+    // With transitionMs the jump flies; a change of transitionMs alone moves nothing.
+    await render(121.7, 800);
+    expect(deck.props?.viewState.transitionDuration).toBe(800);
+    expect(deck.props?.viewState.transitionInterpolator).toBeInstanceOf(
+      FlyToInterpolator,
+    );
+    await render(121.7, 500);
+    expect(deck.props?.viewState.transitionDuration).toBe(800);
+    // An instant jump after a flight does not fly.
+    await render(121.8);
+    expect(deck.props?.viewState.transitionInterpolator).toBeUndefined();
   });
-  it('gives the zoom limits to the view', async () => {
+  it('gives the zoom limits, cursor and double-click zoom to the view', async () => {
     await show({ minZoom: 8, maxZoom: 18 });
     expect(deck.props?.viewState).toMatchObject({ minZoom: 8, maxZoom: 18 });
+    // Unset, the cursor is deck.gl's own; set, it is the page's, and it is given back once unset. Double-click zoom is on unless turned off.
+    expect(deck.props?.getCursor?.({ isDragging: false })).toBe('grab');
+    expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(true);
+    await show({ cursor: 'crosshair', doubleClickZoom: false });
+    expect(deck.props?.getCursor?.({ isDragging: true })).toBe('crosshair');
+    expect(deck.props?.views?.props.controller.doubleClickZoom).toBe(false);
+    await act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+        }),
+      ),
+    );
+    expect(deck.props?.getCursor?.({ isDragging: false })).toBe('grab');
+    expect(deck.props?.getCursor?.({ isDragging: true })).toBe('grabbing');
   });
 });
 
@@ -307,6 +360,24 @@ describe('VectorMap clicks', () => {
       expect(deck.props?.viewState.zoom).toBe(12);
       expect(onSelect).not.toHaveBeenCalled();
       expect(onMapClick).not.toHaveBeenCalled();
+      // The same fit is the exported one, which maxZoom caps.
+      const size = { width: 800, height: 600 };
+      const box: [number, number, number, number] = [
+        121.4, 23.6, 121.41, 23.61,
+      ];
+      expect(fitBounds(size, box, { padding: 50 }).zoom).toBe(view?.zoom);
+      expect(fitBounds(size, box, { maxZoom: 5 }).zoom).toBe(5);
+      // Below the view's zoom, clusterMaxZoom leaves the two tickets as teardrops.
+      await show({
+        items: apart,
+        clusterMaxZoom: 2,
+        initialViewState: { longitude: 0, latitude: 0, zoom: 3 },
+      });
+      const drawn = (id: string) =>
+        (deck.props?.layers.find((l) => l.id === id)?.props.data ??
+          []) as unknown[];
+      expect(drawn('overlay-clusters')).toEqual([]);
+      expect(drawn('overlay-teardrops')).toHaveLength(2);
     });
     it("opens a guest's stack on one point instead of zooming, and zooms a stack outside the guest view as far as it can", async () => {
       const onSelect = vi.fn();
@@ -320,26 +391,32 @@ describe('VectorMap clicks', () => {
   });
 });
 
+// jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
+const fire = (
+  type: string,
+  target: EventTarget,
+  x: number,
+  y: number,
+  pointerId?: number,
+  button = 0,
+) =>
+  act(async () => {
+    target.dispatchEvent(
+      Object.assign(
+        new MouseEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          button,
+        }),
+        { pointerId },
+      ),
+    );
+  });
 describe('VectorMap draft point', () => {
   const at: [number, number] = [121.4099, 23.6446];
   const crosshair = () =>
     container?.querySelector<HTMLElement>('[title="拖曳可移動位置"]');
-  // jsdom has no pointer events: a mouse event stands in, with the pointer's id set on it.
-  const fire = (
-    type: string,
-    target: EventTarget,
-    x: number,
-    y: number,
-    pointerId?: number,
-  ) =>
-    act(async () => {
-      target.dispatchEvent(
-        Object.assign(
-          new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
-          { pointerId },
-        ),
-      );
-    });
   const showDraft = async (props: Partial<VectorMapProps> = {}) => {
     await show({ draftPoint: at, ...props });
     await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
@@ -835,5 +912,342 @@ describe('VectorMap credits', () => {
     expect(container?.textContent).toBe(
       '© OpenStreetMap contributors · Mapterhorn · Copernicus · 資料來源',
     );
+  });
+});
+
+describe('VectorMap area drawing', () => {
+  const corners: [number, number][] = [
+    [121.4, 23.63],
+    [121.42, 23.63],
+    [121.41, 23.65],
+  ];
+  // One screen pixel in degrees of longitude at the starting zoom.
+  const px = 360 / (512 * 2 ** 14);
+  const draw = async (props: Partial<VectorMapProps>) => {
+    await show(props);
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+  };
+  const rerender = (props: Partial<VectorMapProps>) =>
+    act(async () =>
+      root?.render(
+        createElement(VectorMap, {
+          basemap: 'light',
+          creditsHref: '#',
+          initialViewState: {
+            longitude: 121.4099,
+            latitude: 23.6446,
+            zoom: 14,
+          },
+          ...props,
+        }),
+      ),
+    );
+  const click = (
+    [longitude, latitude]: [number, number],
+    object: object | null = null,
+  ) =>
+    act(async () =>
+      deck.props?.onClick({ object, coordinate: [longitude, latitude, 0] }),
+    );
+  const layer = (id: string) =>
+    deck.props?.layers.find((l) => l.id === id)?.props as Record<
+      string,
+      unknown
+    >;
+
+  it('draws an open dashed line through two corners and a closed polygon from three, red while it crosses itself, with a circle on each corner', async () => {
+    await draw({ drawArea: { points: corners.slice(0, 2), invalid: false } });
+    expect(layer('overlay-area-edit-line')).toMatchObject({
+      data: [corners.slice(0, 2)],
+      getColor: [15, 23, 42, 255],
+      getDashArray: [6, 6],
+      pickable: false,
+    });
+    expect(layer('overlay-area-edit-vertices')).toMatchObject({
+      data: corners.slice(0, 2),
+      getRadius: 6,
+      getFillColor: [255, 255, 255, 255],
+      getLineColor: [15, 23, 42, 255],
+      pickable: false,
+    });
+    await rerender({ drawArea: { points: corners, invalid: true } });
+    expect(layer('overlay-area-edit-outline')).toMatchObject({
+      data: [corners],
+      getLineColor: [211, 47, 47, 255],
+      getFillColor: [211, 47, 47, 46],
+      getDashArray: [6, 6],
+    });
+    expect(layer('overlay-area-edit-vertices').getLineColor).toEqual([
+      211, 47, 47, 255,
+    ]);
+    await rerender({ drawArea: { points: corners, invalid: false } });
+    expect(layer('overlay-area-edit-outline').getLineColor).toEqual([
+      15, 23, 42, 255,
+    ]);
+  });
+  it('turns every click into a corner, even on a ticket, and picks nothing', async () => {
+    const [onSelect, onMapClick, onChange] = [vi.fn(), vi.fn(), vi.fn()];
+    const ticket: SceneItem = {
+      id: 'ticket',
+      component: 'teardrop-ticket-urgent',
+      position: [121.4, 23.6],
+    };
+    await draw({
+      items: [ticket],
+      onSelect,
+      onMapClick,
+      drawArea: { points: corners.slice(0, 2), invalid: false, onChange },
+    });
+    expect(deck.props?._pickable).toBe(false);
+    await click(corners[2], { id: 'ticket', item: ticket });
+    expect(onChange).toHaveBeenCalledWith(corners);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+  it('shows the outline only, and clicks stay map clicks, without onChange', async () => {
+    const onMapClick = vi.fn();
+    await draw({
+      onMapClick,
+      drawArea: { points: corners.slice(0, 2), invalid: false },
+    });
+    expect(layer('overlay-area-edit-line')).toBeDefined();
+    await click(corners[2]);
+    expect(onMapClick).toHaveBeenCalledWith(corners[2]);
+  });
+  describe('a quick repeat click on the last corner', () => {
+    const last = corners[2];
+    const [onChange, onFinish] = [vi.fn(), vi.fn()];
+    // Adds the last corner by a click, then shows the outline with it, as the page does.
+    const withCorners = async (invalid = false) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onChange.mockClear();
+      onFinish.mockClear();
+      const drawArea = {
+        points: corners.slice(0, 2),
+        invalid,
+        onChange,
+        onFinish,
+      };
+      await draw({ drawArea });
+      await click(last);
+      await rerender({ drawArea: { ...drawArea, points: corners } });
+      onChange.mockClear();
+    };
+    const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+    const near = (px_: number): [number, number] => [
+      last[0] + px_ * px,
+      last[1],
+    ];
+    it('finishes a valid outline of three corners, and adds nothing', async () => {
+      await withCorners();
+      later(100);
+      await click(near(3));
+      expect(onFinish).toHaveBeenCalledWith(corners);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+    it('does nothing while the outline crosses itself', async () => {
+      await withCorners(true);
+      later(100);
+      await click(near(3));
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+    it('is a new corner after 500 ms or farther than 6 px, and a click on the last corner itself adds nothing', async () => {
+      await withCorners();
+      later(600);
+      await click(near(3));
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      later(100);
+      await click(near(10));
+      expect(onChange).toHaveBeenCalledTimes(2);
+      later(600);
+      await click(last);
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(onFinish).not.toHaveBeenCalled();
+      // Two corners are nothing to finish: a quick repeat click does nothing.
+      const two = {
+        points: corners.slice(0, 1),
+        invalid: false,
+        onChange,
+        onFinish,
+      };
+      await draw({ drawArea: two });
+      await click(corners[1]);
+      await rerender({ drawArea: { ...two, points: corners.slice(0, 2) } });
+      onChange.mockClear();
+      later(100);
+      await click([corners[1][0] + 3 * px, corners[1][1]]);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onFinish).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('VectorMap area editing', () => {
+  const corners: [number, number][] = [
+    [121.405, 23.64],
+    [121.415, 23.64],
+    [121.415, 23.65],
+    [121.405, 23.65],
+  ];
+  const projector = new WebMercatorViewport({
+    longitude: 121.4099,
+    latitude: 23.6446,
+    zoom: 14,
+    width: 800,
+    height: 600,
+  });
+  const handles = (kind: string) =>
+    Array.from(
+      container?.querySelectorAll<HTMLElement>(`[data-handle="${kind}"]`) ?? [],
+    );
+  const centre = (el: HTMLElement) => [
+    parseFloat(el.style.left) + parseFloat(el.style.width) / 2,
+    parseFloat(el.style.top) + parseFloat(el.style.height) / 2,
+  ];
+  const outline = () =>
+    deck.props?.layers.find((l) => l.id === 'overlay-area-edit-outline')
+      ?.props as { data: [number, number][][]; getLineColor: number[] };
+  const edit = async (
+    points: [number, number][],
+    onChange = vi.fn(),
+    invalid = false,
+  ) => {
+    await show({ editArea: { points, invalid, onChange } });
+    await act(async () => deck.props?.onResize({ width: 800, height: 600 }));
+    return onChange;
+  };
+
+  it('puts a handle on each corner and a 「+」 on each edge, and draws nothing under three corners; invalid colours the outline and the borders', async () => {
+    await edit(corners);
+    expect(deck.props?._pickable).toBe(false);
+    expect(handles('corner')).toHaveLength(4);
+    expect(handles('midpoint')).toHaveLength(4);
+    // The handles are clipped to the map.
+    expect(handles('corner')[0].parentElement?.style.overflow).toBe('hidden');
+    // The corners come last, so they are painted over the 「+」 handles.
+    expect(
+      handles('midpoint')[3].compareDocumentPosition(handles('corner')[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const [x, y] = projector.project(corners[2]);
+    expect(centre(handles('corner')[2])[0]).toBeCloseTo(x);
+    expect(centre(handles('corner')[2])[1]).toBeCloseTo(y);
+    const [mx, my] = projector.project([
+      (corners[3][0] + corners[0][0]) / 2,
+      (corners[3][1] + corners[0][1]) / 2,
+    ]);
+    expect(centre(handles('midpoint')[3])[0]).toBeCloseTo(mx);
+    expect(centre(handles('midpoint')[3])[1]).toBeCloseTo(my);
+    expect(handles('midpoint')[0].textContent).toBe('+');
+    expect(outline().data).toEqual([corners]);
+    expect(outline().getLineColor).toEqual([15, 23, 42, 255]);
+    expect(handles('corner')[0].style.borderColor).toBe('#0f172a');
+    await edit(corners, vi.fn(), true);
+    expect(outline().getLineColor).toEqual([211, 47, 47, 255]);
+    expect(handles('corner')[0].style.borderColor).toBe('#d32f2f');
+    await edit(corners.slice(0, 2));
+    expect(outline()).toBeUndefined();
+    expect(handles('corner')).toHaveLength(0);
+    expect(handles('midpoint')).toHaveLength(0);
+  });
+  it('reports the corners once a handle is let go, none while it is dragged, and the outline follows; kept corners put the handle back', async () => {
+    const onChange = await edit(corners);
+    const [x, y] = projector.project(corners[0]);
+    // Another button than the main one starts no drag.
+    await fire('pointerdown', handles('corner')[0], x, y, undefined, 2);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointerup', window, x + 40, y);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(outline().data).toEqual([corners]);
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(outline().data[0][0][0]).toBeGreaterThan(corners[0][0]);
+    expect(outline().data[0].slice(1)).toEqual(corners.slice(1));
+    expect(centre(handles('corner')[0])[0]).toBeCloseTo(x + 40);
+    await fire('pointerup', window, x + 40, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const [next] = onChange.mock.calls[0];
+    expect(next).toHaveLength(4);
+    expect(next[0][0]).toBeGreaterThan(corners[0][0]);
+    expect(next.slice(1)).toEqual(corners.slice(1));
+    expect(outline().data).toEqual([corners]);
+    expect(centre(handles('corner')[0])[0]).toBeCloseTo(x);
+    // A cancelled drag gives the outline back and reports nothing.
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    expect(outline().data).not.toEqual([corners]);
+    await fire('pointercancel', window, x + 40, y);
+    expect(outline().data).toEqual([corners]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // Fewer than three corners while the pointer is down clears the dragged outline.
+    const render = (points: [number, number][]) =>
+      act(async () =>
+        root?.render(
+          createElement(VectorMap, {
+            basemap: 'light',
+            creditsHref: '#',
+            initialViewState: {
+              longitude: 121.4099,
+              latitude: 23.6446,
+              zoom: 14,
+            },
+            editArea: { points, invalid: false, onChange },
+          }),
+        ),
+      );
+    await fire('pointerdown', handles('corner')[0], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await render(corners.slice(0, 2));
+    await render(corners);
+    expect(outline().data).toEqual([corners]);
+  });
+  it('removes a corner by a click with four, not with three, and not right after a drag', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const onChange = await edit(corners);
+    const [x, y] = projector.project(corners[1]);
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointerup', window, x + 40, y);
+    await fire('click', handles('corner')[1], x + 40, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // A corner dragged away and back to its start stays: that is a drag, not a click.
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 40, y);
+    await fire('pointermove', window, x, y);
+    await fire('pointerup', window, x, y);
+    await fire('click', handles('corner')[1], x, y);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 100);
+    // A press that moves 2 px is still a click.
+    await fire('pointerdown', handles('corner')[1], x, y);
+    await fire('pointermove', window, x + 2, y);
+    await fire('pointerup', window, x + 2, y);
+    await fire('click', handles('corner')[1], x, y);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith([
+      corners[0],
+      corners[2],
+      corners[3],
+    ]);
+    const three = await edit(corners.slice(0, 3));
+    await fire('click', handles('corner')[0], x, y);
+    expect(three).not.toHaveBeenCalled();
+  });
+  it('adds a corner at the middle of an edge by a click on its 「+」, after the edge’s first corner', async () => {
+    const onChange = await edit(corners);
+    await fire('click', handles('midpoint')[1], 0, 0);
+    expect(onChange).toHaveBeenCalledWith([
+      corners[0],
+      corners[1],
+      [
+        (corners[1][0] + corners[2][0]) / 2,
+        (corners[1][1] + corners[2][1]) / 2,
+      ],
+      corners[2],
+      corners[3],
+    ]);
   });
 });

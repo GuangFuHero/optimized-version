@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { WebMercatorViewport } from '@deck.gl/core';
 import { designTokens } from '@rescue-frontend/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { usePointerDrag } from './usePointerDrag.ts';
 
 const { color } = designTokens;
 // The crosshair is 26px to see and 44px to grab with a gloved thumb; white under the stroke, to read on any basemap.
@@ -25,11 +26,7 @@ export function DraftPoint({
   onChange?(point: [number, number]): void;
   children?: ReactNode;
 }) {
-  // Where the crosshair is on the screen while it is dragged.
-  const [dragged, setDragged] = useState<number[] | null>(null);
-  // Takes the window listeners of a drag in progress off, if the point goes away mid-drag.
-  const stopDrag = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopDrag.current?.(), []);
+  const { dragged, start } = usePointerDrag();
   const [x, y] = dragged ?? viewport.project(point);
   const draw = (stroke: string, width: number) => (
     <>
@@ -54,40 +51,11 @@ export function DraftPoint({
       ))}
     </>
   );
-  const startDrag = (down: React.PointerEvent) => {
-    stopDrag.current?.();
-    // A take-over starts from where the crosshair is now.
-    const [x0, y0] = dragged ?? viewport.project(point);
-    const at = (e: PointerEvent) => [
-      x0 + e.clientX - down.clientX,
-      y0 + e.clientY - down.clientY,
-    ];
-    const move = (e: PointerEvent) => {
-      if (e.pointerId === down.pointerId) setDragged(at(e));
-    };
-    const stop = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
-      stopDrag.current = null;
-    };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== down.pointerId) return;
-      stop();
-      setDragged(null);
-      if (dragged || e.clientX !== down.clientX || e.clientY !== down.clientY)
-        onChange?.(viewport.unproject(at(e)) as [number, number]);
-    };
-    const cancel = (e: PointerEvent) => {
-      if (e.pointerId !== down.pointerId) return;
-      stop();
-      setDragged(null);
-    };
-    stopDrag.current = stop;
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
-  };
+  // A take-over starts from where the crosshair is now.
+  const startDrag = (down: React.PointerEvent) =>
+    start(down, dragged ?? viewport.project(point), (at) => {
+      if (at) onChange?.(viewport.unproject(at) as [number, number]);
+    });
   return (
     <div
       style={{

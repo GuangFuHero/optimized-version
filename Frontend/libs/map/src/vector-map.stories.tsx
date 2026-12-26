@@ -90,3 +90,40 @@ export const GuestView = {
     <WithItemsDemo {...args} items={guest.items as SceneItem[]} />
   ),
 };
+
+// Click corners to draw an outline, and click the last one again to finish it; then drag a corner, click one away, or click a 「+」 to add one.
+function AreaEditingDemo(props: VectorMapProps) {
+  const [points, setPoints] = useState<[number, number][]>([]);
+  const [finished, setFinished] = useState(false);
+  return (
+    <div style={{ width: 960, height: 540 }}>
+      <VectorMap
+        {...props}
+        {...(finished
+          ? { editArea: { points, invalid: false, onChange: setPoints } }
+          : {
+              drawArea: {
+                points,
+                invalid: false,
+                onChange: setPoints,
+                onFinish: () => setFinished(true),
+              },
+              cursor: 'crosshair',
+              doubleClickZoom: false,
+            })}
+      />
+    </div>
+  );
+}
+
+export const AreaEditing = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The outline is always valid here: checking that it does not cross itself is the page’s job, and the map only draws what it is told.',
+      },
+    },
+  },
+  render: (args: VectorMapProps) => <AreaEditingDemo {...args} />,
+};

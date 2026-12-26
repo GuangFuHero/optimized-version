@@ -283,6 +283,8 @@ describe("the view, in Leaflet's zoom outside the map", () => {
         longitude,
         latitude,
         zoom,
+        width: 800,
+        height: 600,
         bounds: [longitude - 1, latitude - 1, longitude + 1, latitude + 1],
       }),
     );
@@ -375,6 +377,8 @@ describe("the view, in Leaflet's zoom outside the map", () => {
         longitude: 121.5,
         latitude: 23.7,
         zoom: 13,
+        width: 800,
+        height: 600,
         bounds: [121, 23, 122, 24],
       }),
     );
