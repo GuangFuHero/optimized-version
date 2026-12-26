@@ -354,6 +354,9 @@ importers:
       '@rescue-frontend/leaflet':
         specifier: workspace:*
         version: link:../leaflet
+      '@rescue-frontend/map':
+        specifier: workspace:*
+        version: link:../map
       '@rescue-frontend/ui':
         specifier: workspace:*
         version: link:../ui

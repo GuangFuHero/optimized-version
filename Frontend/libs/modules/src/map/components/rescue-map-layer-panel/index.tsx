@@ -18,8 +18,13 @@ import {
   BASE_LAYER_CONFIG,
   OVERLAY_LAYER_CONFIG,
   RESCUE_MAP_OVERLAY_LAYER_ORDER,
+  VECTOR_BASEMAP_CONFIG,
 } from '../../constants';
-import type { RescueMapBaseLayer, RescueMapControllerValue } from '../../types';
+import type {
+  RescueMapBaseLayer,
+  RescueMapBaseLayerConfig,
+  RescueMapControllerValue,
+} from '../../types';
 
 import {
   designTokens,
@@ -48,16 +53,28 @@ interface RescueMapLayerPanelProps {
   controller: RescueMapControllerValue;
   /** Use a layer's guest wording (`guestLabel`, `guestDescription`, `guestNote`). */
   guestLayerCopy?: boolean;
+  /** The map is the shared vector map: the panel offers its basemaps. */
+  vectorMap?: boolean;
 }
 
 function RescueMapLayerPanelContent({
   controller,
   guestLayerCopy = false,
+  vectorMap = false,
   mobile,
 }: RescueMapLayerPanelProps & { mobile: boolean }) {
-  // SAFETY: BASE_LAYER_CONFIG is a complete Record keyed only by RescueMapBaseLayer.
-  const baseLayers = Object.entries(BASE_LAYER_CONFIG) as Array<
-    [RescueMapBaseLayer, (typeof BASE_LAYER_CONFIG)[RescueMapBaseLayer]]
+  // SAFETY: each config is a complete Record keyed only by the base layers it holds.
+  const baseLayers = Object.entries(
+    vectorMap ? VECTOR_BASEMAP_CONFIG : BASE_LAYER_CONFIG,
+  ) as Array<
+    [
+      RescueMapBaseLayer,
+      Pick<
+        RescueMapBaseLayerConfig,
+        'label' | 'description' | 'preview' | 'icon'
+      > &
+        Partial<RescueMapBaseLayerConfig>,
+    ]
   >;
   return (
     <Box>
@@ -341,6 +358,7 @@ function RescueMapLayerPanelContent({
 export function RescueMapLayerPanel({
   controller,
   guestLayerCopy,
+  vectorMap,
 }: RescueMapLayerPanelProps) {
   // Each drawer opens at its own width only. One hidden by CSS is still an open modal, the top one,
   // so MUI hid the other from screen readers and only the hidden one heard Esc.
@@ -392,6 +410,7 @@ export function RescueMapLayerPanel({
         <RescueMapLayerPanelContent
           controller={controller}
           guestLayerCopy={guestLayerCopy}
+          vectorMap={vectorMap}
           mobile
         />
       </SwipeableDrawer>
@@ -427,6 +446,7 @@ export function RescueMapLayerPanel({
         <RescueMapLayerPanelContent
           controller={controller}
           guestLayerCopy={guestLayerCopy}
+          vectorMap={vectorMap}
           mobile={false}
         />
       </Drawer>

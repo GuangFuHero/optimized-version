@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 
 import dynamic from 'next/dynamic';
 
-import { preloadRescueMapCanvas } from '@rescue-frontend/modules';
+import { preloadVectorMapCanvas } from '@rescue-frontend/modules';
 
 // Fetched as this page's code runs, not once the map has read the event and laid itself out: on a
-// slow connection that wait put the canvas and Leaflet behind everything else the page asks for.
+// slow connection that wait put the canvas and the map library behind everything else the page asks for.
 if (typeof window !== 'undefined') {
-  preloadRescueMapCanvas();
+  preloadVectorMapCanvas();
 }
 
 const SiteMapView = dynamic(

@@ -21,6 +21,8 @@ const CLOUDFLARE_BEACON_REPORT = 'https://cloudflareinsights.com';
  * - style-src `'unsafe-inline'`: Emotion (MUI) and Leaflet both write inline styles.
  * - connect-src `'self'`: the browser reaches the backend only through the app's own `/api/*` proxy;
  *   TGOS, SMS, mail, OAuth tokens and the cached tile sources are all called by the backend.
+ * - connect-src `data:`: the map library fetches its pin and cluster icons, which it builds as `data:`
+ *   images; fetching a `data:` URL reaches no server.
  * - frame-ancestors `'self'`: the same rule as `X-Frame-Options: SAMEORIGIN`, which browsers that
  *   understand frame-ancestors ignore in its favour.
  * - form-action `'self'`: OAuth starts by navigating to `/api/v1/auth/oauth/*`, not by a form post.
@@ -37,7 +39,7 @@ function contentSecurityPolicy(
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' ${CLOUDFLARE_BEACON_REPORT}`,
+    `connect-src 'self' data: ${CLOUDFLARE_BEACON_REPORT}`,
     "frame-ancestors 'self'",
     "form-action 'self'",
     "object-src 'none'",

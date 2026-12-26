@@ -61,6 +61,18 @@ describe('normalizeLayerPreferences', () => {
     ).toEqual(['public-zones']);
   });
 
+  it('keeps a vector basemap choice as well as a Leaflet layer', () => {
+    expect(normalizeLayerPreferences({ baseLayer: 'dark' }).baseLayer).toBe(
+      'dark',
+    );
+    expect(normalizeLayerPreferences({ baseLayer: 'nlsc' }).baseLayer).toBe(
+      'nlsc',
+    );
+    expect(
+      normalizeLayerPreferences({ baseLayer: 'carto' }).baseLayer,
+    ).toBeUndefined();
+  });
+
   it('keeps it off for someone who turned it off', () => {
     const turnedOff = normalizeLayerPreferences({
       enabledOverlayLayers: ['closure-areas'],
