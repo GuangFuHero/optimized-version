@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class IdentitySummary(BaseModel):
@@ -67,6 +67,21 @@ class MapView(BaseModel):
     zoom: int = Field(ge=6, le=17)
 
 
+class MapBounds(BaseModel):
+    """The box the map serves tiles for: all four edges or none, so it is one value rather than four."""
+
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+
+    @model_validator(mode="after")
+    def _west_before_east_and_south_before_north(self):
+        if not (self.west < self.east and self.south < self.north):
+            raise ValueError("map_bounds needs west < east and south < north")
+        return self
+
+
 class ProjectSettingsResponse(BaseModel):
     """The deployment's single project settings row, or its unset shape before first write."""
 
@@ -78,6 +93,8 @@ class ProjectSettingsResponse(BaseModel):
     started_at: datetime | None = None
     # Null until set: the site then opens its map on its own default (ADR-395).
     map_view: MapView | None = None
+    # Null until set: the tiles then use the deployment's bounds.
+    map_bounds: MapBounds | None = None
     # Advisory only, and only on write: a saved disaster type that no configured dynamic
     # field is scoped to (ADR-169). The write succeeded either way — this is what tells an
     # operator a typo emptied the forms instead of leaving them to find out from a rescue
@@ -95,6 +112,7 @@ class ProjectSettingsUpdate(BaseModel):
     started_at: datetime | None = None
     # Sent whole; null clears it.
     map_view: MapView | None = None
+    map_bounds: MapBounds | None = None
 
     @field_validator("short_name", mode="before")
     @classmethod

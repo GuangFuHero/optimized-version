@@ -23,6 +23,7 @@ from app.schemas.admin import (
     AssignRoleRequest,
     AssignRoleResponse,
     CreateTeamRequest,
+    MapBounds,
     MapView,
     PlatformKey,
     ProjectSettingsResponse,
@@ -122,6 +123,16 @@ def _project_settings_response(settings, warnings: tuple[str, ...] = ()) -> Proj
         map_view=(
             MapView(lat=settings.map_center_lat, lng=settings.map_center_lng, zoom=settings.map_zoom)
             if settings.map_zoom is not None
+            else None
+        ),
+        map_bounds=(
+            MapBounds(
+                west=settings.map_bounds_west,
+                south=settings.map_bounds_south,
+                east=settings.map_bounds_east,
+                north=settings.map_bounds_north,
+            )
+            if settings.map_bounds_west is not None
             else None
         ),
         warnings=list(warnings),

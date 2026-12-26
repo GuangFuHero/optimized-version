@@ -8,9 +8,9 @@ import { Callout, designTokens } from '@rescue-frontend/ui';
 
 import { NO_WEBGL2_WORDING } from '../vector-map-canvas/webgl2';
 import { useMapless } from '../location-picker/use-mapless';
-import type { MapViewPickerRequest, MapViewValue } from './types';
+import type { MapBounds, MapViewPickerRequest, MapViewValue } from './types';
 
-export type { MapViewPickerRequest, MapViewValue };
+export type { MapBounds, MapViewPickerRequest, MapViewValue };
 
 const { color, radius } = designTokens;
 
@@ -28,9 +28,15 @@ interface MapViewPickerProps {
   /** Where the map opens. Read once: later changes move nothing, `request` does. */
   initial: MapViewValue;
   editable: boolean;
-  onMove: (view: MapViewValue) => void;
+  onMove: (view: MapViewValue, bounds: MapBounds) => void;
   request?: MapViewPickerRequest | null;
   height?: number;
+  /** Opens framing this box instead of `initial`. Read once, like `initial`. */
+  bounds?: MapBounds;
+  /** Whether a fractional zoom is made whole once a move settles. */
+  wholeZoom?: boolean;
+  /** Whether the ring marks the centre. */
+  centreRing?: boolean;
 }
 
 /**
@@ -44,6 +50,9 @@ export function MapViewPicker({
   onMove,
   request = null,
   height = 260,
+  bounds,
+  wholeZoom,
+  centreRing = true,
 }: MapViewPickerProps) {
   const mapless = useMapless();
 
@@ -72,24 +81,28 @@ export function MapViewPicker({
             editable={editable}
             onMove={onMove}
             request={request}
+            bounds={bounds}
+            wholeZoom={wholeZoom}
           />
-          <Box
-            aria-hidden
-            sx={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              width: 18,
-              height: 18,
-              ml: '-9px',
-              mt: '-9px',
-              zIndex: 500,
-              pointerEvents: 'none',
-              borderRadius: `${radius.full}px`,
-              border: `2px solid ${color.brand.primary.default}`,
-              boxShadow: `0 0 0 2px ${color.bg.neutral.default}`,
-            }}
-          />
+          {centreRing && (
+            <Box
+              aria-hidden
+              sx={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                width: 18,
+                height: 18,
+                ml: '-9px',
+                mt: '-9px',
+                zIndex: 500,
+                pointerEvents: 'none',
+                borderRadius: `${radius.full}px`,
+                border: `2px solid ${color.brand.primary.default}`,
+                boxShadow: `0 0 0 2px ${color.bg.neutral.default}`,
+              }}
+            />
+          )}
         </>
       )}
     </Box>

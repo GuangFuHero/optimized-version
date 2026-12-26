@@ -16,6 +16,7 @@ import {
 import { Button, designTokens, TextInput } from '@rescue-frontend/ui';
 
 import { DisasterTypesRow } from './disaster-types-row';
+import { MapBoundsRow } from './map-bounds-row';
 import { MapViewRow } from './map-view-row';
 import { SettingsRow, SettingsSection } from './settings-layout';
 import {
@@ -170,6 +171,11 @@ export function EventSection({
       />
       <MapViewRow
         saved={settings.map_view ?? null}
+        canEdit={canEdit}
+        needsName={needsName}
+      />
+      <MapBoundsRow
+        saved={settings.map_bounds ?? null}
         canEdit={canEdit}
         needsName={needsName}
       />

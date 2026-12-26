@@ -48,10 +48,10 @@ describe('名稱與簡稱', () => {
     expect(basicsChanged({ name: '花蓮', shortName: '花' }, saved)).toBe(true);
   });
 
-  it('never carries map_view, so saving the name leaves the map where it was', () => {
-    expect(basicsBody({ name: '花蓮', shortName: '' })).not.toHaveProperty(
-      'map_view',
-    );
+  it('never carries map_view or map_bounds, so saving the name leaves the map where it was', () => {
+    const body = basicsBody({ name: '花蓮', shortName: '' });
+    expect(body).not.toHaveProperty('map_view');
+    expect(body).not.toHaveProperty('map_bounds');
   });
 });
 

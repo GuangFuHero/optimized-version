@@ -63,7 +63,8 @@ async def update_project_settings(
     warning (ADR-169) — see `_unmatched_disaster_types`.
 
     `map_view` arrives as one value, `{lat, lng, zoom}` or None, and is stored in three columns
-    (ADR-395); None clears all three.
+    (ADR-395); None clears all three. `map_bounds` works the same way over `{west, south, east, north}`
+    and four columns.
     """
     await require_scope(actor, Perm.PROJECT_EDIT, db)
     current = await project_settings_repository.get_singleton(db)
@@ -75,6 +76,14 @@ async def update_project_settings(
             "map_center_lat": view.get("lat"),
             "map_center_lng": view.get("lng"),
             "map_zoom": view.get("zoom"),
+        }
+    if "map_bounds" in values:
+        bounds = values["map_bounds"] or {}
+        values = {key: value for key, value in values.items() if key != "map_bounds"} | {
+            "map_bounds_west": bounds.get("west"),
+            "map_bounds_south": bounds.get("south"),
+            "map_bounds_east": bounds.get("east"),
+            "map_bounds_north": bounds.get("north"),
         }
     if "disaster_types" in values:
         # Feature 018 closed the vocabulary, so an unknown label is now rejected outright;
